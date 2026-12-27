@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BarMenuTrigger, useBarPlacement } from "@/components/bar-item";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { useAppExtensions } from "@/features/extensions";
+import { useActiveExtensions } from "@/features/extensions";
 import { useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
@@ -29,8 +29,6 @@ import { useQueryWhen } from "@/queries/useQueryWhen";
 
 const SEARCH_THRESHOLD = 5;
 
-const LEGACY_CHIP_KEY = `${USER_SCRIPTS_EXTENSION}:scripts`;
-
 /** The active project's scripts, plus the user's own scripts. */
 export function RunScriptButton() {
   const [open, setOpen] = useExclusiveMenu("titlebar-run-script");
@@ -46,7 +44,7 @@ export function RunScriptButton() {
     suppressTipAfterMenuClose();
   };
 
-  const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
+  const userScriptsOn = useActiveExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION);
   const runner = useScriptRunner(open);
   const { data, running, pinned, recent } = runner;
   const userScriptsQuery = useQueryWhen(["user-scripts"], {
@@ -59,14 +57,6 @@ export function RunScriptButton() {
     if (open && userScriptsOn) void userScriptsQuery.refetch();
   }, [open, userScriptsOn]);
   const userScripts = userScriptsQuery.data;
-
-  useEffect(() => {
-    const onOpen = (e: Event) => {
-      if ((e as CustomEvent<unknown>).detail === LEGACY_CHIP_KEY) setOpen(true);
-    };
-    window.addEventListener("qterm:open-extension-chip", onOpen);
-    return () => window.removeEventListener("qterm:open-extension-chip", onOpen);
-  }, [setOpen]);
 
   const scripts = useMemo(() => (data?.scripts ?? []).map((s) => s.name), [data]);
   const groups = useMemo(

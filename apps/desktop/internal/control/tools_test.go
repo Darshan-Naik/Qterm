@@ -201,7 +201,7 @@ func (stubHost) AppExtensionReload(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
 func (stubHost) ListExtensionAgentTools() []Tool { return nil }
-func (stubHost) RunExtensionAgentTool(string, map[string]any) (any, error) {
+func (stubHost) RunExtensionAgentTool(string, string, map[string]any) (any, error) {
 	return nil, Fail("no extension tools")
 }
 func (stubHost) AppExtensionLogs(string, map[string]any) (any, error) {

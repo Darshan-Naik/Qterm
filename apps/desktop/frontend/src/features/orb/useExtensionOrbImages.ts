@@ -1,4 +1,4 @@
-import { useAppExtensions, useAssetBase } from "@/features/extensions/store";
+import { useActiveExtensions, useAssetBase } from "@/features/extensions/store";
 import { resolveOrbImage } from "@/features/extensions/bots";
 import type { ExtensionInfo } from "@/features/extensions/types";
 
@@ -10,7 +10,7 @@ let cached = new Map<string, string | null>();
  * null. Resolved once per extension list for every orb on screen.
  */
 export function useExtensionOrbImage(state: string): string | null {
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
   const base = useAssetBase();
   if (!cacheFor || cacheFor.extensions !== extensions || cacheFor.base !== base) {
     cacheFor = { extensions, base };

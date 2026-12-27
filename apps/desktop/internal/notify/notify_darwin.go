@@ -11,7 +11,7 @@ package notify
 void QtermNotifyInit(void);
 void QtermNotifyRequestAuth(void);
 int QtermNotifyAuthStatus(void);
-void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId, const char *approvalId, int silent);
+void QtermNotifyPost(const char *ident, const char *title, const char *from, const char *body, const char *sessionId, const char *approvalId, int silent);
 void QtermNotifyRemove(const char *ident);
 void QtermSetDockBadge(int count);
 int QtermAppIsActive(void);
@@ -92,10 +92,12 @@ func (darwinPoster) Post(n Note) {
 	}
 	cIdent := C.CString(ident)
 	cTitle := C.CString(n.Title)
+	cFrom := C.CString(n.From)
 	cBody := C.CString(n.Body)
 	cSID := C.CString(n.SessionID)
 	cAID := C.CString(n.ApprovalID)
 	defer C.free(unsafe.Pointer(cAID))
+	defer C.free(unsafe.Pointer(cFrom))
 	defer C.free(unsafe.Pointer(cIdent))
 	defer C.free(unsafe.Pointer(cTitle))
 	defer C.free(unsafe.Pointer(cBody))
@@ -104,7 +106,7 @@ func (darwinPoster) Post(n Note) {
 	if n.Silent {
 		silent = 1
 	}
-	C.QtermNotifyPost(cIdent, cTitle, cBody, cSID, cAID, silent)
+	C.QtermNotifyPost(cIdent, cTitle, cFrom, cBody, cSID, cAID, silent)
 }
 
 func (darwinPoster) Remove(ids ...string) {

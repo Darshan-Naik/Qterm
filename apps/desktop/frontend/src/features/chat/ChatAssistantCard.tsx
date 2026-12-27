@@ -3,6 +3,7 @@ import { Check, ChevronRight, Copy } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
 import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
+import { ChatExtensionActions } from "./ChatExtensionActions";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { ChatItem } from "./types";
 
@@ -58,6 +59,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
     <div
       className="group/reply relative max-w-full space-y-2 bg-chat-assistant text-[13.5px] leading-relaxed text-foreground"
       data-chat-reply=""
+      data-chat-message="assistant"
     >
       {!streaming && item.text ? (
         <button
@@ -69,6 +71,11 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
         >
           {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
         </button>
+      ) : null}
+      {!streaming && item.text ? (
+        <div className="absolute -left-6 top-6 !mt-0 flex flex-col opacity-0 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100">
+          <ChatExtensionActions role="assistant" itemId={item.id} text={item.text} />
+        </div>
       ) : null}
 
       <ChatMarkdown source={item.text || ""} cardsFor={item.id} />

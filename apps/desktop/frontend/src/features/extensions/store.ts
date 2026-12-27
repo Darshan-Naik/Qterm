@@ -1,25 +1,18 @@
 import { useSyncExternalStore } from "react";
-import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { openSettings, uiStore } from "@/store/ui";
 import { ListAppExtensions } from "./api";
-import { handleExtensionAsk, setOpenExtensionDialog, setOpenExtensionPanel } from "./runtimeStore";
-import {
-  applyExtensionTheme,
-  findExtensionTheme,
-  resyncActiveExtensionTheme,
-  setThemeAssetBase,
-  syncContributedFonts,
-} from "./themes";
-import type { AppExtUiEvent, BarItemRuntime, BarLabelSegment, ExtensionInfo, ExtensionTone } from "./types";
+import { resyncActiveExtensionTheme, setThemeAssetBase, syncContributedFonts } from "./themes";
+import type { BarItemRuntime, ExtensionInfo } from "./types";
 
 type Off = (() => void) | undefined;
 
 let extensions: ExtensionInfo[] = [];
+let active: ExtensionInfo[] = [];
 let assetUrl = "";
 let assetToken = "";
 let ready = false;
 let refreshing: Promise<void> | null = null;
+let changedMeanwhile = false;
 
 const listeners = new Set<() => void>();
 const uiListeners = new Set<() => void>();
@@ -44,180 +37,16 @@ function on(event: string, handler: (...args: unknown[]) => void): Off {
   return (EventsOn as (e: string, h: (...a: unknown[]) => void) => Off)(event, handler);
 }
 
-function extensionIdOf(payload: AppExtUiEvent): string {
-  return String(payload.extensionId || payload.extensionID || "").trim();
-}
-
-/** Older names map onto the four tones the bar draws. */
-export function toneOf(value: unknown): ExtensionTone | undefined {
-  switch (value) {
-    case "warning":
-    case "warn":
-      return "warning";
-    case "error":
-    case "critical":
-      return "error";
-    case "success":
-    case "ok":
-      return "success";
-    case "running":
-      return "running";
-    default:
-      return undefined;
-  }
-}
-
-function segmentsOf(value: unknown): BarLabelSegment[] {
-  if (!Array.isArray(value)) return [];
-  const out: BarLabelSegment[] = [];
-  for (const raw of value) {
-    const seg = (raw || {}) as { text?: unknown; tone?: unknown };
-    const text = typeof seg.text === "string" ? seg.text : "";
-    if (text) out.push({ text, tone: toneOf(seg.tone) });
-  }
-  return out;
-}
-
-function badgeOf(params: Record<string, unknown>): string {
-  const raw = params.badge ?? params.text ?? params.count;
-  if (raw == null || raw === "" || raw === 0 || raw === false) return "";
-  return String(raw).slice(0, 4);
-}
-
-function patchRuntime(key: string, patch: BarItemRuntime) {
+export function patchBarRuntime(key: string, patch: BarItemRuntime) {
   barRuntime = { ...barRuntime, [key]: { ...barRuntime[key], ...patch } };
   emitUi();
 }
 
-function applyUiEvent(raw: unknown) {
-  const payload = (raw || {}) as AppExtUiEvent;
-  const extId = extensionIdOf(payload);
-  const action = String(payload.action || "").trim();
-  const params = (payload.params || {}) as Record<string, unknown>;
-  const item = String(params.item ?? payload.item ?? "").trim();
-  const requestId = String(payload.requestId || params.requestId || "").trim();
-
-  if (requestId && (action === "confirm" || action === "prompt" || action === "showMenu")) {
-    handleExtensionAsk(requestId, action, params);
-    return;
-  }
-
-  if (!extId || !action) return;
-
-  const key = `${extId}:${item || "*"}`;
-  const ext = extensions.find((e) => e.id === extId);
-
-  if (action === "setLabel" || action === "ui.setLabel") {
-    const segments = segmentsOf(params.segments);
-    patchRuntime(key, {
-      label: String(params.text ?? payload.text ?? ""),
-      tone: toneOf(params.tone ?? payload.tone),
-      segments: segments.length > 0 ? segments : undefined,
-    });
-    return;
-  }
-
-  if (action === "setVisible" || action === "ui.setVisible") {
-    patchRuntime(key, { visible: (params.visible ?? payload.visible) !== false });
-    return;
-  }
-
-  if (action === "setBadge" || action === "ui.setBadge") {
-    patchRuntime(key, { badge: badgeOf(params) });
-    return;
-  }
-
-  if (action === "closePopover" || action === "ui.closePopover") {
-    closePopoverKey = item ? `${extId}:${item}` : `${extId}:*`;
-    closePopoverSeq += 1;
-    emitUi();
-    return;
-  }
-
-  if (action === "openPanel" || action === "ui.openPanel") {
-    const panelId = String(params.panel || "").trim();
-    const panel = ext?.contributes?.panels?.find((p) => p.id === panelId);
-    if (panel) {
-      setOpenExtensionPanel({
-        extensionId: extId,
-        panelId,
-        title: panel.title,
-        entry: panel.entry,
-      });
-    }
-    return;
-  }
-
-  if (action === "openDialog" || action === "ui.openDialog") {
-    const dialogId = String(params.dialog || "").trim();
-    const dialog = ext?.contributes?.dialogs?.find((d) => d.id === dialogId);
-    if (dialog) {
-      setOpenExtensionDialog({
-        extensionId: extId,
-        dialogId,
-        title: dialog.title,
-        entry: dialog.entry,
-        width: dialog.width,
-        height: dialog.height,
-      });
-    }
-    return;
-  }
-
-  if (action === "closeDialog" || action === "ui.closeDialog") {
-    setOpenExtensionDialog(null);
-    return;
-  }
-
-  if (action === "setTheme" || action === "ui.setTheme") {
-    const themeId = String(params.theme || "").trim();
-    applyExtensionTheme(findExtensionTheme(extensions, themeId));
-    return;
-  }
-
-  if (action === "openSettings" || action === "ui.openSettings") {
-    const page = String(params.page || "extensions");
-    openSettings(page as "extensions");
-    return;
-  }
-
-  if (action === "showSidebar" || action === "setSidebar" || action === "ui.showSidebar" || action === "ui.setSidebar") {
-    const view = String(params.view || "").trim();
-    const slot = ext?.contributes?.sidebar?.find((v) => v.id === view);
-    if (!slot) return;
-    const visible = action.endsWith("setSidebar") ? params.visible !== false : true;
-    patchRuntime(`${extId}:${view}`, { visible });
-    if (!visible) return;
-    if (slot.side === "left") {
-      uiStore.set({ sidebarOpen: true });
-      window.dispatchEvent(new CustomEvent("qterm:show-extension-left", { detail: `${extId}:${view}` }));
-    } else if ((slot.placement || "tab") === "tab") {
-      uiStore.set({ sidebarView: `ext:${extId}:${view}` });
-    }
-    return;
-  }
-
-  if (action === "insertInComposer" || action === "ui.insertInComposer") {
-    const text = String(params.text || "");
-    if (text) {
-      window.dispatchEvent(new CustomEvent("qterm:insert-composer", { detail: text }));
-    }
-    return;
-  }
-
-  if (action === "openFile" || action === "ui.openFile") {
-    const path = String(params.path || "");
-    if (path) {
-      const projectId = String(params.projectId || "") || null;
-      void import("@/features/files/open").then((m) => m.openFileViewer({ projectId, path }));
-    }
-    return;
-  }
-
-  if (action === "revealTerminal" || action === "ui.revealTerminal") {
-    const sessionId = String(params.sessionId || "").trim();
-    if (sessionId) void import("@/lib/sessions").then((m) => m.focusSession(sessionId));
-  }
+/** Closes an extension's open popover: `${extensionId}:${itemId}`, or `:*` for any of its. */
+export function signalClosePopover(key: string) {
+  closePopoverKey = key;
+  closePopoverSeq += 1;
+  emitUi();
 }
 
 function bindEvents() {
@@ -227,24 +56,26 @@ function bindEvents() {
     on("appext:changed", () => {
       void refreshExtensions();
     }),
-    on("appext:ui", (raw) => {
-      applyUiEvent(raw);
-    }),
-    on("appext:toast", (raw) => {
-      const t = (raw || {}) as { extensionId?: string; message?: string; description?: string; tone?: string };
-      const message = String(t.message || "").trim();
-      if (!message) return;
-      const name = extensions.find((e) => e.id === t.extensionId)?.name;
-      const opts = { description: t.description || name || undefined };
-      if (t.tone === "error") toast.error(message, opts);
-      else if (t.tone === "success") toast.success(message, opts);
-      else toast(message, opts);
-    }),
   ];
 }
 
+/** Every installed extension, on or off: for the page that manages them. */
 export function getExtensions(): ExtensionInfo[] {
   return extensions;
+}
+
+/** The ones that are on. Nothing while they are all held off. */
+export function getActiveExtensions(): ExtensionInfo[] {
+  return active;
+}
+
+export function findActiveExtension(id: string): ExtensionInfo | null {
+  return active.find((e) => e.id === id) ?? null;
+}
+
+/** Every extension is held off, whichever are on. */
+export function areExtensionsPaused(): boolean {
+  return extensions.some((e) => e.paused);
 }
 
 let assetBaseSnap: { url: string; token: string } = { url: assetUrl, token: assetToken };
@@ -277,24 +108,29 @@ export function getClosePopoverSignal(): { key: string | null; seq: number } {
   return closeSignalSnap;
 }
 
-export async function refreshExtensions(): Promise<void> {
-  if (refreshing) return refreshing;
-  refreshing = (async () => {
+async function readExtensions(): Promise<void> {
+  do {
+    changedMeanwhile = false;
     try {
       const list = await ListAppExtensions();
       extensions = Array.isArray(list) ? list : [];
-      ready = true;
-      syncContributedFonts(extensions);
-      resyncActiveExtensionTheme(extensions);
-      emit();
     } catch {
       extensions = [];
-      ready = true;
-      emit();
-    } finally {
-      refreshing = null;
     }
-  })();
+    // News that came while this was read may not be in it.
+  } while (changedMeanwhile);
+  active = extensions.filter((e) => e.enabled && !e.paused);
+  ready = true;
+  syncContributedFonts(active);
+  resyncActiveExtensionTheme(active);
+  emit();
+}
+
+export function refreshExtensions(): Promise<void> {
+  if (refreshing) changedMeanwhile = true;
+  refreshing ??= readExtensions().finally(() => {
+    refreshing = null;
+  });
   return refreshing;
 }
 
@@ -323,6 +159,11 @@ export function subscribeExtensionUi(onStoreChange: () => void): () => void {
 
 export function useAppExtensions(): ExtensionInfo[] {
   return useSyncExternalStore(subscribeExtensions, getExtensions, getExtensions);
+}
+
+/** The extensions that are on; what they add to the app is drawn from this. */
+export function useActiveExtensions(): ExtensionInfo[] {
+  return useSyncExternalStore(subscribeExtensions, getActiveExtensions, getActiveExtensions);
 }
 
 export function useAssetBase(): { url: string; token: string } {

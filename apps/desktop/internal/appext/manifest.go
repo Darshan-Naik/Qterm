@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -305,6 +306,9 @@ func parseThemes(value any) ([]Theme, error) {
 		if base == "" {
 			base = "dark"
 		}
+		if known, ok := baseThemeAliases[base]; ok {
+			base = known
+		}
 		if !knownBaseTheme(base) {
 			return nil, fail("%s.base must be one of %s.", where, strings.Join(BaseThemes, ", "))
 		}
@@ -331,7 +335,93 @@ func parseThemes(value any) ([]Theme, error) {
 	return out, nil
 }
 
+// parseIconThemes reads contributes.iconThemes and checks that each theme's
+// iconTheme names one of them.
+func parseIconThemes(value any, themes []Theme) ([]IconTheme, error) {
+	list, err := objectList(value, "contributes.iconThemes")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]IconTheme, 0, len(list))
+	for i, item := range list {
+		where := fmt.Sprintf("contributes.iconThemes[%d]", i)
+		id, err := partField(item, "id", where)
+		if err != nil {
+			return nil, err
+		}
+		label, err := textField(item, "label", where, 60)
+		if err != nil {
+			return nil, err
+		}
+		path, err := cleanTypedFile(item["path"], where+".path", jsonFile, ".json")
+		if err != nil {
+			return nil, err
+		}
+		it := IconTheme{ID: id, Label: label, Path: path}
+		if item["icons"] != nil {
+			if it.Icons, err = cleanTypedFile(item["icons"], where+".icons", jsonFile, ".json"); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, it)
+	}
+	if err := uniqueIDs(out, func(t IconTheme) string { return t.ID }, "contributes.iconThemes"); err != nil {
+		return nil, err
+	}
+	for i, t := range themes {
+		if t.IconTheme != "" && !slices.ContainsFunc(out, func(it IconTheme) bool { return it.ID == t.IconTheme }) {
+			return nil, fail("contributes.themes[%d].iconTheme %q isn't one of contributes.iconThemes.", i, t.IconTheme)
+		}
+	}
+	return out, nil
+}
+
+// openKinds are what a command's open can name.
+var openKinds = []string{"panel", "dialog", "window", "sidebar", "theme", "iconTheme"}
+
+// isOpenTarget reports whether a command's open is like "panel:board".
+func isOpenTarget(value string) bool {
+	kind, id, _ := strings.Cut(value, ":")
+	return slices.Contains(openKinds, kind) && partPattern.MatchString(id)
+}
+
+// warn notes a mistake the extension can run without: it is logged, and said
+// by app_extension_validate, but installs made before the check keep loading.
+func (c *Contributes) warn(format string, args ...any) {
+	c.warnings = append(c.warnings, fmt.Sprintf(format, args...))
+}
+
+// settingHolds reports whether a value fits a setting's type.
+func settingHolds(s Setting, value any) bool {
+	switch s.Type {
+	case "boolean":
+		_, ok := value.(bool)
+		return ok
+	case "number":
+		_, ok := value.(float64)
+		return ok
+	case "string":
+		text, ok := value.(string)
+		return ok && len(text) <= 4000
+	case "select":
+		text, ok := value.(string)
+		return ok && slices.ContainsFunc(s.Options, func(o SettingOption) bool { return o.Value == text })
+	}
+	return false
+}
+
 func parseStyles(value any) ([]Style, error) {
+	// A bare path is a stylesheet for every window.
+	if arr, ok := value.([]any); ok {
+		full := make([]any, len(arr))
+		for i, item := range arr {
+			full[i] = item
+			if path, ok := item.(string); ok {
+				full[i] = map[string]any{"file": path}
+			}
+		}
+		value = full
+	}
 	list, err := objectList(value, "contributes.styles")
 	if err != nil {
 		return nil, err
@@ -646,6 +736,10 @@ func parseContributes(value any) (Contributes, error) {
 	}
 	out.Themes = themes
 
+	if out.IconThemes, err = parseIconThemes(raw["iconThemes"], themes); err != nil {
+		return out, err
+	}
+
 	styles, err := parseStyles(raw["styles"])
 	if err != nil {
 		return out, err
@@ -697,6 +791,11 @@ func parseContributes(value any) (Contributes, error) {
 		id, err := partField(item, "id", where)
 		if err != nil {
 			return out, err
+		}
+		// ui.setVisible names what it shows by id alone.
+		if slices.ContainsFunc(out.TitleBar, func(b BarItem) bool { return b.ID == id }) ||
+			slices.ContainsFunc(out.BottomBar, func(b BottomBarItem) bool { return b.ID == id }) {
+			out.warn("%s.id %q is already a title-bar or bottom-bar item's, so ui.setVisible moves both.", where, id)
 		}
 		title, err := textField(item, "title", where, 40)
 		if err != nil {
@@ -786,7 +885,9 @@ func parseContributes(value any) (Contributes, error) {
 		}
 		if open, err := optTextField(item, "open", where, 120); err != nil {
 			return out, err
-		} else if open != "" {
+		} else if open != "" && !isOpenTarget(open) {
+			out.warn("%s.open %q left out. It must look like \"panel:<id>\", with one of %s.", where, open, strings.Join(openKinds, ", "))
+		} else {
 			cmd.Open = open
 		}
 		out.Commands = append(out.Commands, cmd)
@@ -847,8 +948,12 @@ func parseContributes(value any) (Contributes, error) {
 				setting.Options = append(setting.Options, SettingOption{Value: ov, Label: ol})
 			}
 		}
-		if def, ok := item["default"]; ok {
-			setting.Default = def
+		if def, ok := item["default"]; ok && def != nil {
+			if settingHolds(setting, def) {
+				setting.Default = def
+			} else {
+				out.warn("%s.default left out: it doesn't fit the setting's type.", where)
+			}
 		}
 		out.Settings = append(out.Settings, setting)
 	}
@@ -1009,8 +1114,19 @@ func parseContributes(value any) (Contributes, error) {
 			return out, err
 		}
 		tool := Tool{Name: name, Description: desc}
-		if schema, ok := item["inputSchema"].(map[string]any); ok {
-			tool.InputSchema = schema
+		if raw := item["inputSchema"]; raw != nil {
+			schema, _ := raw.(map[string]any)
+			if schema != nil && schema["type"] == nil {
+				schema["type"] = "object"
+			}
+			if schema["type"] != "object" {
+				out.warn("%s.inputSchema left out. It must be a JSON Schema of type \"object\".", where)
+			} else {
+				if _, ok := schema["properties"].(map[string]any); !ok {
+					schema["properties"] = map[string]any{}
+				}
+				tool.InputSchema = schema
+			}
 		}
 		out.Tools = append(out.Tools, tool)
 	}
@@ -1092,6 +1208,7 @@ func ParseManifest(value any) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
+	warnings = append(warnings, contributes.warnings...)
 	if len(contributes.Tools) > 0 {
 		hasTools := false
 		for _, c := range caps {

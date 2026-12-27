@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useAppExtensions, useBarRuntime } from "./store";
+import { useActiveExtensions, useBarRuntime } from "./store";
 import type { ExtensionInfo, ExtensionSidebarView } from "./types";
 
 export type ShownSidebarView = {
@@ -19,12 +19,11 @@ export const DEFAULT_EXTENSION_TAB_ORDER = 1000;
  * runtime ui.setVisible, `when: "git"`, then sorts by `order` (stable).
  */
 export function useExtensionSidebarViews(side: "left" | "right", isGit: boolean): ShownSidebarView[] {
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
   const runtime = useBarRuntime();
   return useMemo(() => {
     const out: ShownSidebarView[] = [];
     for (const extension of extensions) {
-      if (!extension.enabled) continue;
       for (const view of extension.contributes?.sidebar || []) {
         if ((view.side || "right") !== side) continue;
         if (view.when === "git" && !isGit) continue;

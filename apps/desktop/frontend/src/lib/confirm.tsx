@@ -39,7 +39,7 @@ export function ConfirmHost() {
         <DialogHeader>
           <DialogTitle>{state.title}</DialogTitle>
           {state.description ? (
-            <DialogDescription>{state.description}</DialogDescription>
+            <DialogDescription className="whitespace-pre-line">{state.description}</DialogDescription>
           ) : null}
         </DialogHeader>
         <div className="mt-5 flex justify-end gap-2.5">

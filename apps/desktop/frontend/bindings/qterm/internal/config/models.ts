@@ -280,6 +280,11 @@ export interface AppConfig {
     "defaultAdapterId"?: string;
 
     /**
+     * ExtensionsPaused holds every app extension off, whichever are on.
+     */
+    "extensionsPaused"?: boolean;
+
+    /**
      * AppExtensions stores enable/grant records for installed app extensions.
      */
     "appExtensions"?: AppExtensionRecord[] | null;

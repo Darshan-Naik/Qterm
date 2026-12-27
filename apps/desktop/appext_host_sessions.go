@@ -256,10 +256,18 @@ func (c *appextCallbacks) GitBlame(projectID, path string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b := git.GetBlame(root, rel); b != nil {
-		return b, nil
+	b := git.GetBlame(root, rel)
+	if b == nil {
+		return nil, nil
 	}
-	return nil, nil
+	// A line not committed yet has no hash: null rather than "".
+	lines := make([]*string, len(b.Lines))
+	for i := range b.Lines {
+		if b.Lines[i] != "" {
+			lines[i] = &b.Lines[i]
+		}
+	}
+	return map[string]any{"commits": b.Commits, "lines": lines}, nil
 }
 
 func (c *appextCallbacks) GitCommit(projectID, hash string) (any, error) {

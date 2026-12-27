@@ -93,6 +93,7 @@ export default function App() {
   if (rawWindowKind === "extension") {
     return (
       <BaseProviders>
+        <ExtensionStyles scope="panel" />
         <Suspense fallback={null}>
           <ExtensionWindowPage />
         </Suspense>

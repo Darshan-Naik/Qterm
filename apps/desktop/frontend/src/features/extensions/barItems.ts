@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { selectActiveProjectId } from "@/lib/activeProject";
 import { useUI } from "@/store/ui";
-import { useAppExtensions, useBarRuntime } from "./store";
+import { useActiveExtensions, useBarRuntime } from "./store";
 import type {
   BarItemRuntime,
   ExtensionBarItem,
@@ -42,12 +42,11 @@ export function hasLabel(runtime?: BarItemRuntime): boolean {
 
 /** What enabled extensions add to one bar, in manifest `order` (stable for ties). */
 export function useExtensionBarItems(bar: "titleBar" | "bottomBar"): ExtensionBarEntry[] {
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
   const runtime = useBarRuntime();
   return useMemo(() => {
     const out: ExtensionBarEntry[] = [];
     for (const extension of extensions) {
-      if (!extension.enabled) continue;
       const items: Array<ExtensionBarItem | ExtensionBottomBarItem> = extension.contributes?.[bar] || [];
       for (const item of items) {
         const key = `${extension.id}:${item.id}`;

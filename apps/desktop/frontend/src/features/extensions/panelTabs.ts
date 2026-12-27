@@ -6,6 +6,7 @@ export type PanelTab = {
   panelId: string;
   title: string;
   entry: string;
+  params?: Record<string, unknown>;
 };
 
 export type PanelTabs = {
@@ -21,7 +22,11 @@ export const panelKey = (p: Pick<PanelTab, "extensionId" | "panelId">): string =
 export function openPanelTab(state: PanelTabs, panel: PanelTab): PanelTabs {
   const key = panelKey(panel);
   const at = state.tabs.findIndex((t) => panelKey(t) === key);
-  const tabs = at >= 0 ? state.tabs.map((t, i) => (i === at ? panel : t)) : [...state.tabs, panel];
+  // Opened again without params, the page keeps the ones it has.
+  const tabs =
+    at >= 0
+      ? state.tabs.map((t, i) => (i === at ? { ...panel, params: panel.params ?? t.params } : t))
+      : [...state.tabs, panel];
   return { tabs, active: key };
 }
 

@@ -70,6 +70,7 @@ export function ToolSidebar() {
             <aside
               className="flex h-full min-w-0 shrink-0 flex-col overflow-hidden border-l border-border/60 bg-sidebar text-sidebar-foreground titlebar-no-drag"
               style={{ width }}
+              data-region="right-sidebar"
               data-tool-panel={view}
               aria-label="Tools"
             >

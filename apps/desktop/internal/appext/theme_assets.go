@@ -215,6 +215,11 @@ func parseThemeExtras(item map[string]any, where string, theme *Theme) error {
 			return err
 		}
 	}
+	if item["iconTheme"] != nil {
+		if theme.IconTheme, err = partField(item, "iconTheme", where); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -257,6 +262,13 @@ func themeFiles(c Contributes) [][2]string {
 			out = append(out, [2]string{t.Editor, where + ".editor"})
 		}
 		faces(t.Fonts, where+".fonts")
+	}
+	for i, t := range c.IconThemes {
+		where := fmt.Sprintf("contributes.iconThemes[%d]", i)
+		out = append(out, [2]string{t.Path, where + ".path"})
+		if t.Icons != "" {
+			out = append(out, [2]string{t.Icons, where + ".icons"})
+		}
 	}
 	faces(c.Fonts, "contributes.fonts")
 	return out

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 
@@ -11,8 +12,14 @@ import (
 	"qterm/internal/appwin"
 )
 
-func (c *appextCallbacks) OpenExtensionWindow(extensionID, windowID string) error {
-	return c.app.openExtensionWindow(extensionID, windowID)
+func (c *appextCallbacks) OpenExtensionWindow(extensionID, windowID string, params map[string]any) error {
+	return c.app.openExtensionWindow(extensionID, windowID, params)
+}
+
+// OpenAppExtensionWindow opens one of an extension's windows for a command
+// that names it (open: "window:<id>").
+func (a *App) OpenAppExtensionWindow(extensionID, windowID string) error {
+	return a.openExtensionWindow(extensionID, windowID, nil)
 }
 
 func (c *appextCallbacks) CloseExtensionWindow(extensionID, windowID string) error {
@@ -39,7 +46,7 @@ func (c *appextCallbacks) CloseExtensionWindows(extensionID string) {
 	}
 }
 
-func (a *App) openExtensionWindow(extensionID, windowID string) error {
+func (a *App) openExtensionWindow(extensionID, windowID string, params map[string]any) error {
 	if a == nil || a.windows == nil || a.appext == nil {
 		return fmt.Errorf("The app is not ready.")
 	}
@@ -103,6 +110,12 @@ func (a *App) openExtensionWindow(extensionID, windowID string) error {
 	q.Set("window", "extension")
 	q.Set("ext", extensionID)
 	q.Set("win", windowID)
+	if raw, err := json.Marshal(params); err == nil && len(params) > 0 {
+		q.Set("params", string(raw))
+	}
+	if transparent {
+		q.Set("transparent", "1")
+	}
 	opts := application.WebviewWindowOptions{
 		Name:          name,
 		Title:         spec.Title,

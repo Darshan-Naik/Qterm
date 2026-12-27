@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from "react";
 import { Check, Copy, GitFork, RotateCcw } from "lucide-react";
 import { InvocationChip, readCommandMention, readMcpMention } from "@/features/prompt";
 import { cn } from "@/lib/utils";
+import { ChatExtensionActions } from "./ChatExtensionActions";
 import { ChatMessageAction } from "./ChatMessageAction";
 import { ChatSentImage } from "./ChatSentImage";
 import { useChatTimeline } from "./chatTimelineContext";
@@ -25,7 +26,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
   const unshownCount = Math.max(0, (item.imageCount || 0) - thumbnails.length);
 
   return (
-    <div className="group/user flex items-start justify-end gap-1 pt-4" data-chat-user={item.id}>
+    <div className="group/user flex items-start justify-end gap-1 pt-4" data-chat-user={item.id} data-chat-message="user">
       <div className="mt-1.5 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/user:opacity-100">
         {text ? (
           <ChatMessageAction
@@ -55,6 +56,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
             onClick={() => onFork(item)}
           />
         ) : null}
+        <ChatExtensionActions role="user" itemId={item.id} text={text} />
       </div>
       {/* Steered into a running turn and not yet read: dashed, like a
           queued message, until the agent's next step takes it in. */}

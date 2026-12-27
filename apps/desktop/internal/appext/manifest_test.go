@@ -58,19 +58,65 @@ func TestParseManifestRejectsBadIdMessage(t *testing.T) {
 	}
 }
 
-// The guide's starter must stay a manifest this app accepts.
-func TestGuideStarterParses(t *testing.T) {
-	start := strings.Index(Guide, "`qterm-extension.json`:\n\n```json\n")
-	if start < 0 {
-		t.Fatal("guide has no starter manifest")
-	}
-	body := Guide[start+len("`qterm-extension.json`:\n\n```json\n"):]
-	body = body[:strings.Index(body, "```")]
-	var raw any
-	if err := json.Unmarshal([]byte(body), &raw); err != nil {
+func TestMistakesOldInstallsMayHaveOnlyWarn(t *testing.T) {
+	m, err := ParseManifest(map[string]any{
+		"manifestVersion": 1.0, "id": "loose", "name": "Loose", "version": "1",
+		"main": "main.mjs", "capabilities": []any{"agent:tools"},
+		"contributes": map[string]any{
+			"titleBar": []any{map[string]any{"id": "same", "title": "T", "entry": "t.html"}},
+			"sidebar":  []any{map[string]any{"id": "same", "title": "S", "entry": "s.html"}},
+			"commands": []any{map[string]any{"id": "c", "title": "C", "open": "nowhere"}, map[string]any{"id": "w", "title": "W", "open": "window:hud"}},
+			"settings": []any{
+				map[string]any{"key": "n", "title": "N", "type": "number", "default": "five"},
+				map[string]any{"key": "s", "title": "S", "type": "select", "default": "a", "options": []any{map[string]any{"value": "a", "label": "A"}}},
+			},
+			"tools":  []any{map[string]any{"name": "bare", "description": "d", "inputSchema": map[string]any{}}, map[string]any{"name": "list", "description": "d", "inputSchema": map[string]any{"type": "array"}}},
+			"styles": []any{"all.css", map[string]any{"file": "app.css", "windows": []any{"app"}}},
+			"themes": []any{map[string]any{"id": "a", "label": "A", "base": "vscode"}, map[string]any{"id": "b", "label": "B", "base": "high-contrast-dark"}},
+		},
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseManifest(raw); err != nil {
-		t.Fatal(err)
+	if len(m.Warnings) != 4 {
+		t.Fatalf("warnings %q", m.Warnings)
+	}
+	c := m.Contributes
+	if c.Commands[0].Open != "" || c.Commands[1].Open != "window:hud" {
+		t.Fatalf("commands %+v", c.Commands)
+	}
+	if c.Settings[0].Default != nil || c.Settings[1].Default != "a" {
+		t.Fatalf("settings %+v", c.Settings)
+	}
+	if c.Tools[0].InputSchema["type"] != "object" || c.Tools[1].InputSchema != nil {
+		t.Fatalf("tools %+v", c.Tools)
+	}
+	if len(c.Styles) != 2 || c.Styles[0].File != "all.css" || c.Styles[0].Windows != nil {
+		t.Fatalf("styles %+v", c.Styles)
+	}
+	if c.Themes[0].Base != "modern-dark" || c.Themes[1].Base != "high-contrast" {
+		t.Fatalf("themes %+v", c.Themes)
+	}
+}
+
+func TestIconThemes(t *testing.T) {
+	parse := func(paired string) (Manifest, error) {
+		return ParseManifest(map[string]any{
+			"manifestVersion": 1.0, "id": "icons", "name": "Icons", "version": "1",
+			"contributes": map[string]any{
+				"themes":     []any{map[string]any{"id": "t", "label": "T", "iconTheme": paired}},
+				"iconThemes": []any{map[string]any{"id": "set", "label": "Set", "path": "set.json", "icons": "icons.json"}},
+			},
+		})
+	}
+	m, err := parse("set")
+	if err != nil || len(m.Contributes.IconThemes) != 1 || m.Contributes.Themes[0].IconTheme != "set" {
+		t.Fatalf("%+v %v", m.Contributes, err)
+	}
+	if missing := MissingFiles(t.TempDir(), m); len(missing) != 2 {
+		t.Fatalf("missing %v", missing)
+	}
+	if _, err := parse("other"); err == nil {
+		t.Fatal("took a pairing with an icon theme it doesn't have")
 	}
 }

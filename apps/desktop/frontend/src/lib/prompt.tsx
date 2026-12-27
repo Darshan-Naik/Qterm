@@ -37,7 +37,7 @@ function PromptDialog({ options: state }: { options: PromptOptions }) {
       <DialogContent showClose={false}>
         <DialogHeader>
           <DialogTitle>{state.title}</DialogTitle>
-          {state.description ? <DialogDescription>{state.description}</DialogDescription> : null}
+          {state.description ? <DialogDescription className="whitespace-pre-line">{state.description}</DialogDescription> : null}
         </DialogHeader>
         <form
           className="mt-4 flex flex-col gap-4"

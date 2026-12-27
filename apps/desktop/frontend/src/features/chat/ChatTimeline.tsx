@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { ChatStopTask } from "../../../wailsjs/go/main/App";
-import { ExtensionMessageActions } from "@/features/extensions";
-import type { ExtensionMessageAction } from "@/features/extensions/types";
 import { ChatOrb } from "@/features/orb";
 import { openReview } from "@/features/review/openReview";
 import { cn } from "@/lib/utils";
@@ -52,7 +50,6 @@ export function ChatTimeline({
   hiddenItemId,
   botChat,
   underDoodle = false,
-  messageActions,
   extensionBlocks,
   commands,
   onPermission,
@@ -79,7 +76,6 @@ export function ChatTimeline({
   botChat?: boolean;
   /** A doodle lies over the last lines: they scroll clear of it. */
   underDoodle?: boolean;
-  messageActions: Array<ExtensionMessageAction & { extensionId: string }>;
   extensionBlocks: ChatExtensionBlock[];
   commands?: ChatCommand[];
   onPermission: (itemId: string, approved: boolean) => void;
@@ -258,9 +254,6 @@ export function ChatTimeline({
     }
   }, [pendingJump, entries, setFollow]);
 
-  const blocksKey = JSON.stringify(extensionBlocks);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const stableBlocks = useMemo(() => extensionBlocks, [blocksKey]);
   const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
   const onOpenDiff = useCallback((path: string) => openChatDiff(projectId, cwd, path), [projectId, cwd]);
   const openTurnChanges = useCallback(
@@ -294,7 +287,7 @@ export function ChatTimeline({
       onFork,
       branchBlocked,
       onOpenTask,
-      extensionBlocks: stableBlocks,
+      extensionBlocks,
       commands,
     }),
     [
@@ -313,7 +306,7 @@ export function ChatTimeline({
       onFork,
       branchBlocked,
       onOpenTask,
-      stableBlocks,
+      extensionBlocks,
       commands,
     ]
   );
@@ -391,12 +384,6 @@ export function ChatTimeline({
                       onForm={onForm}
                     />
                     {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
-                    {!readOnly && (item.kind === "user" || item.kind === "assistant") ? (
-                      <ExtensionMessageActions
-                        actions={messageActions}
-                        role={item.kind === "user" ? "user" : "assistant"}
-                      />
-                    ) : null}
                   </div>
                 );
               })}

@@ -593,6 +593,8 @@ type AppConfig struct {
 	OrchestratorRolesOff map[string][]string `json:"orchestratorRolesOff,omitempty"`
 	// DefaultAdapterID is the preferred agent CLI id for new bots/orchestrators when unset.
 	DefaultAdapterID string `json:"defaultAdapterId,omitempty"`
+	// ExtensionsPaused holds every app extension off, whichever are on.
+	ExtensionsPaused bool `json:"extensionsPaused,omitempty"`
 	// AppExtensions stores enable/grant records for installed app extensions.
 	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
 	// Automations are scheduled prompts the app delivers to agent sessions.

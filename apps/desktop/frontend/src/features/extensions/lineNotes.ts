@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { useAppExtensions } from "./store";
+import { useActiveExtensions } from "./store";
 
 // Bumped when an extension says its line notes changed (editor.refresh), so
 // open viewers ask again for the line in front.
@@ -28,10 +28,9 @@ export function useLineNotesRefresh(): number {
 
 /** Whether a running extension writes line notes, so viewers only ask then. */
 export function useLineNotesOn(): boolean {
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
   return extensions.some(
     (e) =>
-      e.enabled &&
       !!e.contributes?.editor?.lineNotes &&
       e.granted.includes("files:read") &&
       e.background === "running"

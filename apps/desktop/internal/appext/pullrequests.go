@@ -1,6 +1,10 @@
 package appext
 
-import "qterm/internal/pullrequest"
+import (
+	"strings"
+
+	"qterm/internal/pullrequest"
+)
 
 // Extensions read pull requests through the app's PR service, so they share
 // its cache and its short error lines.
@@ -21,8 +25,12 @@ func fromSummary(s pullrequest.Summary, author, updatedAt string) PullRequest {
 }
 
 // ListPullRequests is the newest PRs in a state, or those matching query.
-func ListPullRequests(projectPath, query, state string) PullRequestList {
+// Open ones named in include are listed however old they are.
+func ListPullRequests(projectPath, query, state string, include []int) PullRequestList {
 	l := pullrequest.Default().ListPRs(projectPath, query, state, false)
+	if l.Available && state != "closed" && strings.TrimSpace(query) == "" {
+		l = pullrequest.Default().WithOpen(projectPath, l, include)
+	}
 	out := PullRequestList{Available: l.Available, PRs: make([]PullRequest, 0, len(l.PRs)), More: l.More, Reason: l.Reason}
 	for _, it := range l.PRs {
 		out.PRs = append(out.PRs, fromSummary(it.Summary, it.Author, it.UpdatedAt))

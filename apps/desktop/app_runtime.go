@@ -50,6 +50,17 @@ func (a *App) emit(name string, data ...any) {
 	a.app.Event.Emit(name, data...)
 }
 
+// emitToMain sends an event to the main window alone, for what only it can do
+// or answer. False when there is no window to send it to.
+func (a *App) emitToMain(name string, data any) bool {
+	w, ok := a.mainWindow()
+	if !ok || w == nil {
+		return false
+	}
+	w.DispatchWailsEvent(&application.CustomEvent{Name: name, Data: data})
+	return true
+}
+
 // bindWindowFullscreenEvents pushes fullscreen transitions for a window to the
 // frontend so titlebar chrome collapses or restores --traffic-inset live.
 func (a *App) bindWindowFullscreenEvents(w application.Window) {

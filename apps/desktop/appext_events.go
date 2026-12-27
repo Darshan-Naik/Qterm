@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"qterm/internal/activity"
@@ -165,9 +166,24 @@ func (a *App) forwardChatEventToAppext(ev chat.Event) {
 	switch ev.Type {
 	case "item":
 		if ev.Item != nil && m.HasListeners("chat:read") {
-			m.EmitEvent("chat.item", map[string]any{"sessionId": ev.SessionID, "item": ev.Item}, "chat:read")
+			appextChats.saw(ev.SessionID, ev.Item.ID)
+			m.EmitEvent("chat.item", map[string]any{"sessionId": ev.SessionID, "item": appextChatItem(*ev.Item)}, "chat:read")
+		}
+	case "state":
+		// Items go (a rewind, a notice that no longer applies) by a new
+		// snapshot that lacks them.
+		if ev.State == nil {
+			return
+		}
+		if !m.HasListeners("chat:read") {
+			appextChats.forget(ev.SessionID)
+			return
+		}
+		for _, id := range appextChats.gone(ev.SessionID, ev.State.Items) {
+			m.EmitEvent("chat.removed", map[string]any{"sessionId": ev.SessionID, "itemId": id}, "chat:read")
 		}
 	case "cleared":
+		appextChats.forget(ev.SessionID)
 		// The whole conversation went: no single item id.
 		if m.HasListeners("chat:read") {
 			m.EmitEvent("chat.removed", map[string]any{"sessionId": ev.SessionID, "itemId": nil}, "chat:read")
@@ -185,6 +201,49 @@ func (a *App) forwardChatEventToAppext(ev chat.Event) {
 			m.EmitEvent("chat.status", map[string]any{"sessionId": ev.SessionID, "status": "error"}, "workspace:read")
 		}
 	}
+}
+
+// chatItemsSeen is which items of each chat extensions have been told of, so
+// they can be told which ones went.
+type chatItemsSeen struct {
+	mu    sync.Mutex
+	chats map[string]map[string]struct{}
+}
+
+var appextChats = chatItemsSeen{chats: map[string]map[string]struct{}{}}
+
+func (c *chatItemsSeen) saw(sessionID, itemID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.chats[sessionID] == nil {
+		c.chats[sessionID] = map[string]struct{}{}
+	}
+	c.chats[sessionID][itemID] = struct{}{}
+}
+
+// gone is what was in the chat before and isn't in items, which is what it
+// holds from now on.
+func (c *chatItemsSeen) gone(sessionID string, items []chat.Item) []string {
+	next := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		next[item.ID] = struct{}{}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []string
+	for id := range c.chats[sessionID] {
+		if _, ok := next[id]; !ok {
+			out = append(out, id)
+		}
+	}
+	c.chats[sessionID] = next
+	return out
+}
+
+func (c *chatItemsSeen) forget(sessionID string) {
+	c.mu.Lock()
+	delete(c.chats, sessionID)
+	c.mu.Unlock()
 }
 
 // forwardAgentEventToAppext passes an agent hook (state, tool) on.

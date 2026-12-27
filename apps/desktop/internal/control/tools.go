@@ -619,7 +619,7 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 			return host.ComputerCall(caller, computerMethod(tool), args)
 		}
 		if strings.HasPrefix(tool, extensionToolPrefix) {
-			return host.RunExtensionAgentTool(tool, args)
+			return host.RunExtensionAgentTool(caller, tool, args)
 		}
 		return nil, Fail(fmt.Sprintf("Unknown tool %q.", tool))
 	}

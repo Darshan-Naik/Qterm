@@ -182,7 +182,7 @@ func TestServerPagePolicyFollowsNetworkGrant(t *testing.T) {
 		"index.html": "<!doctype html><script src=\"/__sdk.js\"></script>",
 		"worker.js":  "self.onmessage = () => {};",
 	})
-	own := "http://127.0.0.1:4321/ext/demo/ http://127.0.0.1:4321/__sdk.js"
+	own := "http://127.0.0.1:4321/ext/demo/ http://127.0.0.1:4321/t/" + srv.token + "/ext/demo/ http://127.0.0.1:4321/__sdk.js"
 
 	rec := getExt(t, srv, "/ext/demo/index.html?token="+srv.token)
 	if rec.Code != http.StatusOK {
@@ -226,7 +226,7 @@ func TestServerPagePolicyFollowsNetworkGrant(t *testing.T) {
 }
 
 func TestPagePolicyFallsBackToSelf(t *testing.T) {
-	csp := pagePolicy("", "demo", false)
+	csp := pagePolicy("", "tok", "demo", false)
 	if !strings.HasPrefix(csp, "default-src 'self' data: blob:;") {
 		t.Fatalf("unexpected CSP without an origin: %s", csp)
 	}

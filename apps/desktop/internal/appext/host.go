@@ -3,10 +3,11 @@ package appext
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"qterm/internal/fsx"
-	"qterm/internal/keepawake"
 	"runtime"
 	"slices"
 	"strings"
@@ -37,10 +38,7 @@ func (p hostParams) str(key string, max int) (string, error) {
 		return "", hostFail("%q must be a non-empty string.", key)
 	}
 	s = strings.TrimSpace(s)
-	if len(s) > max {
-		s = s[:max]
-	}
-	return s, nil
+	return cut(s, max), nil
 }
 
 func (p hostParams) optStr(key string, max int) string {
@@ -53,10 +51,28 @@ func (p hostParams) optStr(key string, max int) string {
 		return ""
 	}
 	s = strings.TrimSpace(s)
-	if len(s) > max {
-		s = s[:max]
+	return cut(s, max)
+}
+
+// raw is a string kept as it was given, spaces and line ends included.
+func (p hostParams) raw(key string, max int) (string, bool) {
+	s, ok := p[key].(string)
+	return cut(s, max), ok
+}
+
+func (p hostParams) object(key string) map[string]any {
+	if m, ok := p[key].(map[string]any); ok {
+		return m
 	}
-	return s
+	return map[string]any{}
+}
+
+// cut keeps at most max bytes, never half a character.
+func cut(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return strings.ToValidUTF8(s[:max], "")
 }
 
 // Host dispatches extension host API calls with capability checks.
@@ -67,6 +83,9 @@ type Host struct {
 	workers   *Workers
 	onPost    func(extensionID, name string, payload any)
 	methodMap map[string]hostMethod
+
+	asksMu sync.Mutex
+	asks   map[string]int // extension id → questions it has up for the user
 
 	storesMu    sync.Mutex
 	stores      map[string]map[string]any
@@ -80,10 +99,13 @@ func NewHost(registry *Registry, dataDir string, cb HostCallbacks, workers *Work
 		dataDir:     dataDir,
 		cb:          cb,
 		workers:     workers,
+		asks:        map[string]int{},
 		stores:      map[string]map[string]any{},
 		writeTimers: map[string]*time.Timer{},
 	}
 	h.methodMap = h.methods()
+	maps.Copy(h.methodMap, h.uiMethods())
+	maps.Copy(h.methodMap, h.terminalMethods())
 	return h
 }
 
@@ -205,27 +227,7 @@ func (h *Host) setSetting(id, key string, value any) error {
 	if !found {
 		return hostFail("The extension has no setting %q.", key)
 	}
-	fits := false
-	switch setting.Type {
-	case "boolean":
-		_, fits = value.(bool)
-	case "number":
-		_, fits = value.(float64)
-	case "string":
-		s, ok := value.(string)
-		fits = ok && len(s) <= 4000
-	case "select":
-		s, ok := value.(string)
-		if ok {
-			for _, o := range setting.Options {
-				if o.Value == s {
-					fits = true
-					break
-				}
-			}
-		}
-	}
-	if !fits {
+	if !settingHolds(setting, value) {
 		return hostFail("That isn't a value %q can hold.", key)
 	}
 	h.storesMu.Lock()
@@ -250,14 +252,35 @@ func (h *Host) setSetting(id, key string, value any) error {
 	return nil
 }
 
-func (h *Host) askUI(id, action string, params map[string]any) (any, error) {
-	if h.cb == nil {
-		return nil, hostFail("The app is not ready.")
+// isWebLink keeps shell.openExternal to pages: any other scheme opens an app
+// or a file on this Mac.
+func isWebLink(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// nameOf is the extension's name as the user knows it.
+func (h *Host) nameOf(id string) string {
+	if ext := h.registry.Get(id); ext != nil && ext.Manifest != nil {
+		return ext.Manifest.Name
 	}
-	if err := h.cb.UIRequest(id, action, params); err != nil {
-		return nil, err
+	return id
+}
+
+// intList reads a list of positive whole numbers, at most max of them.
+func intList(v any, max int) []int {
+	arr, _ := v.([]any)
+	out := make([]int, 0, len(arr))
+	for _, item := range arr {
+		f, ok := item.(float64)
+		if !ok || f <= 0 || f != float64(int(f)) {
+			continue
+		}
+		if out = append(out, int(f)); len(out) == max {
+			break
+		}
 	}
-	return map[string]any{"ok": true}, nil
+	return out
 }
 
 func (h *Host) projectPath(projectID string) (string, error) {
@@ -389,264 +412,6 @@ func (h *Host) methods() map[string]hostMethod {
 				return nil, hostFail("This extension has no background script running.")
 			}
 			return h.workers.Request(id, map[string]any{"type": "request", "name": name, "payload": params["payload"]}, CommandTimeout)
-		}},
-		"ui.setLabel": {run: func(id string, params hostParams) (any, error) {
-			item, err := params.str("item", 64)
-			if err != nil {
-				return nil, err
-			}
-			text := ""
-			if s, ok := params["text"].(string); ok {
-				text = s
-				if len(text) > 32 {
-					text = text[:32]
-				}
-			}
-			var segments []any
-			if arr, ok := params["segments"].([]any); ok {
-				for i, s := range arr {
-					if i >= 4 {
-						break
-					}
-					obj, ok := s.(map[string]any)
-					if !ok {
-						continue
-					}
-					seg := map[string]any{}
-					if t, ok := obj["text"].(string); ok {
-						if len(t) > 8 {
-							t = t[:8]
-						}
-						seg["text"] = t
-					}
-					if t, ok := obj["tone"].(string); ok {
-						seg["tone"] = t
-					}
-					segments = append(segments, seg)
-				}
-			}
-			return h.askUI(id, "setLabel", map[string]any{
-				"item": item, "text": text, "tone": params.optStr("tone", 20), "segments": segments,
-			})
-		}},
-		"ui.setVisible": {run: func(id string, params hostParams) (any, error) {
-			item, err := params.str("item", 64)
-			if err != nil {
-				return nil, err
-			}
-			visible := params["visible"] != false
-			return h.askUI(id, "setVisible", map[string]any{"item": item, "visible": visible})
-		}},
-		"ui.closePopover": {run: func(id string, params hostParams) (any, error) {
-			item, err := params.str("item", 64)
-			if err != nil {
-				return nil, err
-			}
-			return h.askUI(id, "closePopover", map[string]any{"item": item})
-		}},
-		"ui.revealSession": {needs: "workspace:read", run: func(_ string, params hostParams) (any, error) {
-			sessionID, err := params.str("sessionId", 64)
-			if err != nil {
-				return nil, err
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			if err := h.cb.RevealSession(sessionID); err != nil {
-				return nil, err
-			}
-			return map[string]any{"ok": true}, nil
-		}},
-		"ui.toast": {run: func(id string, params hostParams) (any, error) {
-			message, err := params.str("message", 300)
-			if err != nil {
-				return nil, err
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			if err := h.cb.NotifyToast(id, message, params.optStr("description", 600), params.optStr("tone", 20)); err != nil {
-				return nil, err
-			}
-			return map[string]any{"ok": true}, nil
-		}},
-		"ui.openWindow": {run: func(id string, params hostParams) (any, error) {
-			windowID, err := params.str("window", 64)
-			if err != nil {
-				return nil, err
-			}
-			ext := h.registry.Active(id)
-			if ext == nil || ext.Manifest == nil {
-				return nil, hostFail("This extension is switched off.")
-			}
-			found := false
-			for _, w := range ext.Manifest.Contributes.Windows {
-				if w.ID == windowID {
-					found = true
-					break
-				}
-			}
-			if !found {
-				return nil, hostFail("The extension has no window %q.", windowID)
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			if err := h.cb.OpenExtensionWindow(id, windowID); err != nil {
-				return nil, err
-			}
-			return map[string]any{"ok": true}, nil
-		}},
-		"ui.closeWindow": {run: func(id string, params hostParams) (any, error) {
-			windowID, err := params.str("window", 64)
-			if err != nil {
-				return nil, err
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			if err := h.cb.CloseExtensionWindow(id, windowID); err != nil {
-				return nil, err
-			}
-			return map[string]any{"ok": true}, nil
-		}},
-		"ui.openPanel": {run: func(id string, params hostParams) (any, error) {
-			panel, err := params.str("panel", 64)
-			if err != nil {
-				return nil, err
-			}
-			ext := h.registry.Active(id)
-			if ext == nil || ext.Manifest == nil {
-				return nil, hostFail("This extension is switched off.")
-			}
-			found := false
-			for _, p := range ext.Manifest.Contributes.Panels {
-				if p.ID == panel {
-					found = true
-					break
-				}
-			}
-			if !found {
-				return nil, hostFail("The extension has no panel %q.", panel)
-			}
-			return h.askUI(id, "openPanel", map[string]any{"panel": panel})
-		}},
-		"ui.openDialog": {run: func(id string, params hostParams) (any, error) {
-			dialog, err := params.str("dialog", 64)
-			if err != nil {
-				return nil, err
-			}
-			ext := h.registry.Active(id)
-			if ext == nil || ext.Manifest == nil {
-				return nil, hostFail("This extension is switched off.")
-			}
-			found := false
-			for _, d := range ext.Manifest.Contributes.Dialogs {
-				if d.ID == dialog {
-					found = true
-					break
-				}
-			}
-			if !found {
-				return nil, hostFail("The extension has no dialog %q.", dialog)
-			}
-			return h.askUI(id, "openDialog", map[string]any{"dialog": dialog})
-		}},
-		"ui.closeDialog": {run: func(id string, params hostParams) (any, error) {
-			dialog := params.optStr("dialog", 64)
-			return h.askUI(id, "closeDialog", map[string]any{"dialog": dialog})
-		}},
-		"ui.setTheme": {run: func(id string, params hostParams) (any, error) {
-			theme, err := params.str("theme", 64)
-			if err != nil {
-				return nil, err
-			}
-			return h.askUI(id, "setTheme", map[string]any{"theme": theme})
-		}},
-		"ui.setBadge": {run: func(id string, params hostParams) (any, error) {
-			item, err := params.str("item", 64)
-			if err != nil {
-				return nil, err
-			}
-			return h.askUI(id, "setBadge", map[string]any{
-				"item": item, "badge": params["badge"], "count": params["count"],
-			})
-		}},
-		"ui.showSidebar": {run: func(id string, params hostParams) (any, error) {
-			view := params.optStr("view", 64)
-			return h.askUI(id, "showSidebar", map[string]any{"view": view})
-		}},
-		"ui.setSidebar": {run: func(id string, params hostParams) (any, error) {
-			return h.askUI(id, "setSidebar", map[string]any{
-				"view": params.optStr("view", 64), "visible": params["visible"] != false,
-			})
-		}},
-		"ui.insertInComposer": {run: func(id string, params hostParams) (any, error) {
-			text, err := params.str("text", 20_000)
-			if err != nil {
-				return nil, err
-			}
-			return h.askUI(id, "insertInComposer", map[string]any{"text": text})
-		}},
-		"ui.openSettings": {run: func(id string, params hostParams) (any, error) {
-			page := params.optStr("page", 64)
-			if page == "" {
-				page = "extensions"
-			}
-			return h.askUI(id, "openSettings", map[string]any{"page": page})
-		}},
-		"ui.openFile": {run: func(id string, params hostParams) (any, error) {
-			path, err := params.str("path", 1000)
-			if err != nil {
-				return nil, err
-			}
-			return h.askUI(id, "openFile", map[string]any{
-				"path": path, "projectId": params.optStr("projectId", 64),
-			})
-		}},
-		"ui.revealTerminal": {run: func(id string, params hostParams) (any, error) {
-			sessionID := params.optStr("sessionId", 64)
-			return h.askUI(id, "revealTerminal", map[string]any{"sessionId": sessionID})
-		}},
-		"ui.confirm": {run: func(id string, params hostParams) (any, error) {
-			message, err := params.str("message", 600)
-			if err != nil {
-				return nil, err
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			return h.cb.UIAsk(id, "confirm", map[string]any{
-				"message": message,
-				"title":   params.optStr("title", 80),
-				"ok":      params.optStr("ok", 40),
-				"cancel":  params.optStr("cancel", 40),
-			})
-		}},
-		"ui.prompt": {run: func(id string, params hostParams) (any, error) {
-			message, err := params.str("message", 600)
-			if err != nil {
-				return nil, err
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			return h.cb.UIAsk(id, "prompt", map[string]any{
-				"message":     message,
-				"title":       params.optStr("title", 80),
-				"placeholder": params.optStr("placeholder", 200),
-				"value":       params.optStr("value", 4000),
-			})
-		}},
-		"ui.showMenu": {run: func(id string, params hostParams) (any, error) {
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			return h.cb.UIAsk(id, "showMenu", map[string]any{
-				"items": params["items"],
-				"x":     params["x"],
-				"y":     params["y"],
-			})
 		}},
 		"activity.get": {needs: "workspace:read", run: func(_ string, _ hostParams) (any, error) {
 			return ActivityFromCallbacks(h.cb), nil
@@ -804,8 +569,13 @@ func (h *Host) methods() map[string]hostMethod {
 				return nil, err
 			}
 			mood := params.optStr("mood", 40)
+			if mood == "" && params["mood"] != nil {
+				return nil, hostFail("%q must be a mood, or null to clear it.", "mood")
+			}
 			var duration int64
-			if n, ok := asInt(params["durationMs"]); ok {
+			if n, ok := params["seconds"].(float64); ok {
+				duration = int64(n * 1000)
+			} else if n, ok := asInt(params["durationMs"]); ok {
 				duration = int64(n)
 			}
 			if h.cb == nil {
@@ -936,15 +706,15 @@ func (h *Host) methods() map[string]hostMethod {
 			if err != nil {
 				return nil, err
 			}
-			path, err := h.projectPath(projectID)
-			if err != nil {
-				return nil, err
-			}
 			state := "open"
 			if params["state"] == "closed" {
 				state = "closed"
 			}
-			return ListPullRequests(path, params.optStr("query", 200), state), nil
+			if h.cb == nil {
+				return nil, hostFail("The app is not ready.")
+			}
+			// include: numbers to list however old they are, if still open.
+			return h.cb.ListPullRequests(projectID, params.optStr("query", 200), state, intList(params["include"], 50))
 		}},
 		"pullRequests.forBranch": {needs: "pullRequests:read", run: func(_ string, params hostParams) (any, error) {
 			projectID, err := params.str("projectId", 64)
@@ -1011,28 +781,28 @@ func (h *Host) methods() map[string]hostMethod {
 					return nil, err
 				}
 			}
-			return map[string]any{"active": keepawake.Active()}, nil
+			return h.keepAwakeStatus()
 		}},
 		"keepAwake.get": {needs: "system:read", run: func(_ string, _ hostParams) (any, error) {
-			return map[string]any{"active": keepawake.Active()}, nil
+			return h.keepAwakeStatus()
 		}},
 		"keepAwake.set": {needs: "system:control", run: func(_ string, params hostParams) (any, error) {
 			on := params["active"] == true || params["on"] == true
 			if err := h.setKeepAwake(keepAwakeModeOf(on, params.optStr("mode", 20))); err != nil {
 				return nil, err
 			}
-			return map[string]any{"active": keepawake.Active()}, nil
+			return h.keepAwakeStatus()
 		}},
-		"notifications.show": {needs: "notifications", run: func(_ string, params hostParams) (any, error) {
-			title, err := params.str("title", 120)
-			if err != nil {
-				return nil, err
-			}
-			body := params.optStr("body", 600)
+		"notifications.show": {needs: "notifications", run: func(id string, params hostParams) (any, error) {
 			if h.cb == nil {
 				return nil, hostFail("The app is not ready.")
 			}
-			if err := h.cb.ShowNotification(title, body); err != nil {
+			from := h.nameOf(id)
+			title := params.optStr("title", 120)
+			if title == "" {
+				title = from
+			}
+			if err := h.cb.ShowNotification(Banner{From: from, Title: title, Body: params.optStr("body", 600)}); err != nil {
 				return nil, err
 			}
 			return map[string]any{"ok": true}, nil
@@ -1048,9 +818,9 @@ func (h *Host) methods() map[string]hostMethod {
 			return map[string]any{"text": text}, nil
 		}},
 		"clipboard.writeText": {needs: "clipboard", run: func(_ string, params hostParams) (any, error) {
-			text, err := params.str("text", 200_000)
-			if err != nil {
-				return nil, err
+			text, ok := params["text"].(string)
+			if !ok {
+				return nil, hostFail("%q must be text.", "text")
 			}
 			if h.cb == nil {
 				return nil, hostFail("The app is not ready.")
@@ -1061,86 +831,20 @@ func (h *Host) methods() map[string]hostMethod {
 			return map[string]any{"ok": true}, nil
 		}},
 		"shell.openExternal": {needs: "shell:open", run: func(_ string, params hostParams) (any, error) {
-			url, err := params.str("url", 2000)
+			link, err := params.str("url", 2000)
 			if err != nil {
 				return nil, err
+			}
+			if !isWebLink(link) {
+				return nil, hostFail("Only http and https links can be opened.")
 			}
 			if h.cb == nil {
 				return nil, hostFail("The app is not ready.")
 			}
-			if err := h.cb.OpenURL(url); err != nil {
+			if err := h.cb.OpenURL(link); err != nil {
 				return nil, err
 			}
 			return map[string]any{"ok": true}, nil
-		}},
-		"terminals.focused": {needs: "terminals:read", run: func(_ string, _ hostParams) (any, error) {
-			if h.cb == nil {
-				return map[string]any{"sessionId": ""}, nil
-			}
-			return map[string]any{"sessionId": h.cb.FocusedSessionID()}, nil
-		}},
-		"terminals.list": {needs: "terminals:read", run: func(_ string, _ hostParams) (any, error) {
-			if h.cb == nil {
-				return []map[string]any{}, nil
-			}
-			return h.cb.ListTerminals(), nil
-		}},
-		"terminals.create": {needs: "terminals:control", run: func(_ string, params hostParams) (any, error) {
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			return h.cb.CreateTerminal(params.optStr("name", 80), params.optStr("cwd", 1000))
-		}},
-		"terminals.read": {needs: "terminals:read", run: func(_ string, params hostParams) (any, error) {
-			sessionID, err := params.str("sessionId", 64)
-			if err != nil {
-				return nil, err
-			}
-			maxBytes := 64_000
-			if n, ok := asInt(params["maxBytes"]); ok && n > 0 {
-				maxBytes = n
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			text, err := h.cb.ReadTerminal(sessionID, maxBytes)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"text": text}, nil
-		}},
-		"terminals.interrupt": {needs: "terminals:control", run: func(_ string, params hostParams) (any, error) {
-			sessionID, err := params.str("sessionId", 64)
-			if err != nil {
-				return nil, err
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			if err := h.cb.InterruptTerminal(sessionID); err != nil {
-				return nil, err
-			}
-			return map[string]any{"ok": true}, nil
-		}},
-		"terminals.write": {needs: "terminals:control", run: func(_ string, params hostParams) (any, error) {
-			text, err := params.str("text", 100_000)
-			if err != nil {
-				return nil, err
-			}
-			sessionID := params.optStr("sessionId", 64)
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			if sessionID == "" {
-				sessionID = h.cb.FocusedSessionID()
-			}
-			if sessionID == "" {
-				return nil, hostFail("No terminal is focused.")
-			}
-			if err := h.cb.WriteSession(sessionID, text); err != nil {
-				return nil, err
-			}
-			return map[string]any{"ok": true, "sessionId": sessionID}, nil
 		}},
 	}
 }
@@ -1230,11 +934,7 @@ func (h *Host) CallHost(extensionID, method string, params any) (any, error) {
 	if h.registry.Active(extensionID) == nil {
 		return nil, hostFail("This extension is switched off.")
 	}
-	methods := h.methodMap
-	if methods == nil {
-		methods = h.methods()
-	}
-	entry, ok := methods[method]
+	entry, ok := h.methodMap[method]
 	if !ok {
 		return nil, hostFail("The app has no %q.", method)
 	}

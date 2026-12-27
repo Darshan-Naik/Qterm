@@ -12,7 +12,7 @@ import {
 import type { ExtensionInfo } from "./types.ts";
 
 const ext = (id: string, enabled: boolean, fonts?: ExtensionInfo["contributes"]["fonts"]) =>
-  ({ id, enabled, contributes: { fonts } }) as unknown as ExtensionInfo;
+  ({ id, enabled, rev: 3, contributes: { fonts } }) as unknown as ExtensionInfo;
 
 describe("themeDeclarations", () => {
   it("maps colours, terminal entries, fonts and radius to custom properties", () => {
@@ -105,7 +105,7 @@ describe("contributedFonts", () => {
       ext("c", true),
     ]);
     assert.deepEqual(out.fonts, { sans: "B Sans", terminal: "A Mono" });
-    assert.deepEqual(out.faces, [{ extensionId: "a", face: { family: "A Sans", file: "a.woff2" } }]);
+    assert.deepEqual(out.faces, [{ extensionId: "a", rev: 3, face: { family: "A Sans", file: "a.woff2" } }]);
   });
 });
 
@@ -126,6 +126,7 @@ describe("extensionAssetUrl", () => {
     );
     assert.equal(extensionAssetUrl("http://h", "", "dusk", "a.css"), "http://h/ext/dusk/a.css");
     assert.equal(extensionAssetUrl("", "t", "dusk", "a.css"), "");
+    assert.equal(extensionAssetUrl("http://h", "", "dusk", "a.css", 4), "http://h/ext/dusk/a.css?v=4");
   });
 
   it("keeps the token when a stylesheet's relative url() resolves against it", () => {

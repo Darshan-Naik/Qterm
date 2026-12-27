@@ -173,6 +173,15 @@ export function AppExtensionsAssetBase(): $CancellablePromise<appext$0.AssetInfo
 }
 
 /**
+ * AppExtensionsWindowReady: the main window has drawn. A launch that never
+ * gets here has the next one start with extensions held off, and that one
+ * says so here.
+ */
+export function AppExtensionsWindowReady(): $CancellablePromise<void> {
+    return $Call.ByID(2961512153);
+}
+
+/**
  * AppUpdateState is where the updater stands.
  */
 export function AppUpdateState(): $CancellablePromise<update$0.State> {
@@ -2355,6 +2364,14 @@ export function OpenAppExtensionPanel(extensionID: string, panelID: string): $Ca
 }
 
 /**
+ * OpenAppExtensionWindow opens one of an extension's windows for a command
+ * that names it (open: "window:<id>").
+ */
+export function OpenAppExtensionWindow(extensionID: string, windowID: string): $CancellablePromise<void> {
+    return $Call.ByID(2152047205, extensionID, windowID);
+}
+
+/**
  * OpenBotBubbleMenu opens the floating right-click menu next to the cursor
  * (above fullscreen spaces too, where a native NSMenu cannot attach to a panel).
  */
@@ -2703,7 +2720,7 @@ export function ResolveAgentInstructions(adapterID: string): $CancellablePromise
 }
 
 /**
- * ResolveAppExtensionUIAsk completes a ui.confirm / ui.prompt / ui.showMenu request.
+ * ResolveAppExtensionUIAsk is the user's answer to a confirm, prompt, menu or dialog.
  */
 export function ResolveAppExtensionUIAsk(requestID: string, resultJSON: string): $CancellablePromise<void> {
     return $Call.ByID(324400922, requestID, resultJSON);
@@ -3140,6 +3157,14 @@ export function SetAppExtensionAutoUpdate(id: string, on: boolean): $Cancellable
 
 export function SetAppExtensionEnabled(id: string, enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(2406743036, id, enabled);
+}
+
+/**
+ * SetAppExtensionsPaused holds every extension off, or lets the ones that are
+ * on run again. Each one's own switch stays as it was.
+ */
+export function SetAppExtensionsPaused(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2615419062, on);
 }
 
 /**

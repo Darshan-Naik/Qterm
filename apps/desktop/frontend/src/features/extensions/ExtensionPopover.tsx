@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
 
 const MIN_HEIGHT = 60;
@@ -9,6 +10,7 @@ const MAX_HEIGHT = 720;
 /** One of an extension's pages beside its bar item. The page may ask for a new height as it settles. */
 export function ExtensionPopover({
   extensionId,
+  viewId,
   entry,
   width = 320,
   height = 240,
@@ -16,19 +18,20 @@ export function ExtensionPopover({
   onOpenChange,
   trigger,
   tooltip,
-  context,
+  params,
   side = "bottom",
   align = "end",
 }: {
   extensionId: string;
+  viewId: string;
   entry: string;
   width?: number;
   height?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactNode;
-  tooltip?: string;
-  context?: Record<string, unknown>;
+  tooltip: string;
+  params?: Record<string, unknown>;
   side?: "top" | "bottom";
   align?: "start" | "end";
 }) {
@@ -51,15 +54,17 @@ export function ExtensionPopover({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <div style={{ width, height: frameHeight, maxWidth: "calc(100vw - 2rem)" }}>
-          <ExtensionFrame
-            extensionId={extensionId}
-            entry={entry}
-            context={context}
-            minHeight={MIN_HEIGHT}
-            onHeight={onHeight}
-            fill
-            className="h-full"
-          />
+          <ExtensionBoundary extensionId={extensionId}>
+            <ExtensionFrame
+              extensionId={extensionId}
+              entry={entry}
+              kind="titlebar"
+              viewId={viewId}
+              title={tooltip}
+              params={params}
+              onHeight={onHeight}
+            />
+          </ExtensionBoundary>
         </div>
       </PopoverContent>
     </Popover>

@@ -137,6 +137,7 @@ type App struct {
 	hideAfterFullscreen    bool
 	lsp                    *lsp.Manager
 	appext                 *appext.Manager
+	appextBars             appextBarState
 	browser                *browser.Manager
 	browserHist            *browser.History
 	browserExt             *browser.ExtensionManager
@@ -307,6 +308,7 @@ func (a *App) prewarmWorkspace() {
 
 // onMainReady runs when the main window runtime is ready — reliable emit point.
 func (a *App) onMainReady() {
+	dropAppextAsks()
 	if a.ready {
 		a.emit("app:ready")
 		_ = a.SyncBotOverlays()

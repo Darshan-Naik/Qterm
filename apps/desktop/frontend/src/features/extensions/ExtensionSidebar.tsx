@@ -3,12 +3,12 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { useGitStatus } from "@/queries";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
+import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
 import { ExtensionIcon } from "./ExtensionIcon";
+import { ExtensionSidebarBlock } from "./ExtensionSidebarBlock";
 import { useBarContext } from "./barItems";
 import { useExtensionSidebarViews } from "./sidebarViews";
-
-const DEFAULT_BLOCK_HEIGHT = 160;
 
 /**
  * Pinned top or bottom extension blocks for a sidebar side. Absent while none is showing.
@@ -37,20 +37,7 @@ export function ExtensionSidebarBlocks({
       )}
     >
       {blocks.map((shown) => (
-        <div
-          key={shown.key}
-          data-extension-view={shown.key}
-          className="shrink-0 border-b border-border/50 last:border-b-0"
-          style={{ height: shown.view.height ?? DEFAULT_BLOCK_HEIGHT }}
-        >
-          <ExtensionFrame
-            extensionId={shown.extension.id}
-            entry={shown.view.entry}
-            context={context}
-            fill
-            className="h-full"
-          />
-        </div>
+        <ExtensionSidebarBlock key={shown.key} shown={shown} params={context} />
       ))}
     </div>
   );
@@ -86,20 +73,7 @@ export function ExtensionSidebar() {
   const activeTab = tabs.find((t) => t.key === active) ?? tabs[0];
 
   const block = (shown: (typeof views)[number]) => (
-    <div
-      key={shown.key}
-      data-extension-view={shown.key}
-      className="shrink-0 border-b border-border/50 last:border-b-0"
-      style={{ height: shown.view.height ?? DEFAULT_BLOCK_HEIGHT }}
-    >
-      <ExtensionFrame
-        extensionId={shown.extension.id}
-        entry={shown.view.entry}
-        context={context}
-        fill
-        className="h-full"
-      />
-    </div>
+    <ExtensionSidebarBlock key={shown.key} shown={shown} params={context} />
   );
 
   return (
@@ -137,15 +111,17 @@ export function ExtensionSidebar() {
               })}
             </nav>
           ) : null}
-          <div className="min-h-0 flex-1">
-            <ExtensionFrame
-              key={activeTab.key}
-              extensionId={activeTab.extension.id}
-              entry={activeTab.view.entry}
-              context={context}
-              fill
-              className="h-full"
-            />
+          <div className="min-h-0 flex-1" data-extension-section={activeTab.key}>
+            <ExtensionBoundary key={activeTab.key} extensionId={activeTab.extension.id}>
+              <ExtensionFrame
+                extensionId={activeTab.extension.id}
+                entry={activeTab.view.entry}
+                kind="sidebar"
+                viewId={activeTab.view.id}
+                title={activeTab.view.title}
+                params={context}
+              />
+            </ExtensionBoundary>
           </div>
         </div>
       ) : (

@@ -1,6 +1,7 @@
 package appext
 
 import (
+	"sort"
 	"strings"
 	"time"
 )
@@ -23,11 +24,13 @@ func (m *Manager) lineNoteProviders() []string {
 		if active == nil || active.Manifest.Contributes.Editor == nil || !active.Manifest.Contributes.Editor.LineNotes {
 			continue
 		}
-		if !m.registry.HasGrant(ext.ID, "files:read") || active.Worker == nil {
+		worker := m.registry.WorkerOf(ext.ID)
+		if !m.registry.HasGrant(ext.ID, "files:read") || worker == nil || !worker.Ready() {
 			continue
 		}
 		ids = append(ids, ext.ID)
 	}
+	sort.Strings(ids)
 	return ids
 }
 

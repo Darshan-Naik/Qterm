@@ -25,6 +25,7 @@ export function AppSidebar() {
 
   return (
     <div
+      data-region="left-sidebar"
       className="motion-sidebar flex h-full shrink-0 overflow-hidden border-r border-border/60"
       style={{ width: open ? shellWidth : 0, borderRightWidth: open ? undefined : 0 }}
       aria-hidden={!open}

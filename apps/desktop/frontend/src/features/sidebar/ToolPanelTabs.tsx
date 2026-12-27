@@ -10,6 +10,7 @@ import { useUI } from "@/store/ui";
 import {
   APP_TAB_ORDER,
   DEFAULT_EXTENSION_TAB_ORDER,
+  ExtensionBoundary,
   ExtensionIcon,
   useExtensionSidebarViews,
 } from "@/features/extensions";
@@ -95,11 +96,13 @@ export function ToolPanelTabs() {
           active: view === key,
           onClick: () => selectToolsSection(key),
           icon: (
-            <ExtensionIcon
-              extensionId={slot.extension.id}
-              icon={slot.view.icon}
-              className="size-3.5 shrink-0"
-            />
+            <ExtensionBoundary extensionId={slot.extension.id} silent>
+              <ExtensionIcon
+                extensionId={slot.extension.id}
+                icon={slot.view.icon}
+                className="size-3.5 shrink-0"
+              />
+            </ExtensionBoundary>
           ),
         };
       }),

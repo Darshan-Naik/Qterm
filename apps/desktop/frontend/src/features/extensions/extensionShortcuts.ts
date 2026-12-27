@@ -1,8 +1,8 @@
 import { chordId, eventMatchesChord, resolveBindings } from "@/lib/shortcuts";
 import { uiStore } from "@/store/ui";
 import { bindCommandKeys, type BoundCommand } from "./commandKeys";
-import { executeExtensionCommand } from "./commands";
-import { getExtensions } from "./store";
+import { runExtensionCommand } from "./commands";
+import { getActiveExtensions } from "./store";
 import type { ExtensionCommand, ExtensionInfo } from "./types";
 
 type Target = { ext: ExtensionInfo; cmd: ExtensionCommand };
@@ -11,12 +11,11 @@ type Target = { ext: ExtensionInfo; cmd: ExtensionCommand };
 let cached: { exts: ExtensionInfo[]; keys: unknown; bound: BoundCommand<Target>[] } | null = null;
 
 function boundCommands(): BoundCommand<Target>[] {
-  const exts = getExtensions();
+  const exts = getActiveExtensions();
   const keys = uiStore.get().keybindings;
   if (cached && cached.exts === exts && cached.keys === keys) return cached.bound;
   const appChords = Object.values(resolveBindings(keys)).flat();
   const wanted = exts
-    .filter((ext) => ext.enabled)
     .flatMap((ext) =>
       (ext.contributes?.commands || []).map((cmd) => ({ keybinding: cmd.keybinding, target: { ext, cmd } }))
     );
@@ -41,7 +40,7 @@ export function handleExtensionShortcut(e: KeyboardEvent): boolean {
   if (!hit) return false;
   e.preventDefault();
   e.stopPropagation();
-  void executeExtensionCommand(hit.ext, hit.cmd);
+  void runExtensionCommand(hit.ext, hit.cmd.id);
   return true;
 }
 

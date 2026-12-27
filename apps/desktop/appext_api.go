@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
@@ -95,6 +94,13 @@ func (p *appextPersist) RemoveRecord(id string) {
 	})
 }
 
+func (p *appextPersist) Paused() bool { return p.app.store.Get().ExtensionsPaused }
+
+func (p *appextPersist) SetPaused(on bool) {
+	_ = p.app.store.Update(func(cfg *config.AppConfig) { cfg.ExtensionsPaused = on })
+	_ = p.app.store.SaveNow()
+}
+
 type appextCallbacks struct {
 	app *App
 }
@@ -106,16 +112,17 @@ func (c *appextCallbacks) ListProjects() []appext.ProjectInfo {
 	cfg := c.app.store.Get()
 	out := make([]appext.ProjectInfo, 0, len(cfg.Projects))
 	for _, p := range cfg.Projects {
-		out = append(out, appext.ProjectInfo{ID: p.ID, Name: p.Name, Path: p.Path})
+		out = append(out, appext.ProjectInfo{ID: p.ID, Name: p.Name, Path: p.Path, Color: p.Color})
 	}
 	return out
 }
 
+// ListSessions is every agent session; plain terminals are ListTerminals'.
 func (c *appextCallbacks) ListSessions(projectID string) []appext.SessionInfo {
 	cfg := c.app.store.Get()
 	out := make([]appext.SessionInfo, 0, len(cfg.Sessions))
 	for _, s := range cfg.Sessions {
-		if projectID != "" && s.ProjectID != projectID {
+		if !isAgentSessionMeta(s) || (projectID != "" && s.ProjectID != projectID) {
 			continue
 		}
 		out = append(out, c.describeSession(s))
@@ -153,32 +160,26 @@ func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionIn
 	}
 }
 
+// GetActivity is what the menu bar lists: sessions by what they want of the
+// user, the latest to change first.
 func (c *appextCallbacks) GetActivity() appext.Activity {
-	cfg := c.app.store.Get()
-	projects := map[string]config.ProjectMeta{}
-	for _, p := range cfg.Projects {
-		projects[p.ID] = p
-	}
-	out := appext.Activity{
-		Input:   []appext.ActivityBucket{},
-		Done:    []appext.ActivityBucket{},
-		Running: []appext.ActivityBucket{},
-	}
-	for _, s := range cfg.Sessions {
-		bucket := appext.ActivityBucket{SessionID: s.ID, Name: s.Name}
-		if p, ok := projects[s.ProjectID]; ok {
-			bucket.Project = p.Name
+	rows := func(list []AgentActivityRow) []appext.ActivityBucket {
+		out := make([]appext.ActivityBucket, len(list))
+		for i, row := range list {
+			out[i] = appext.ActivityBucket(row)
 		}
-		switch c.app.activity.State(s.ID).Bucket() {
-		case activity.BucketWaiting:
-			out.Input = append(out.Input, bucket)
-		case activity.BucketDone:
-			out.Done = append(out.Done, bucket)
-		case activity.BucketRunning:
-			out.Running = append(out.Running, bucket)
-		}
+		return out
 	}
-	return out
+	now := c.app.resolvedTrayActivity()
+	return appext.Activity{Input: rows(now.Input), Done: rows(now.Done), Running: rows(now.Running)}
+}
+
+func (c *appextCallbacks) KeepAwakeStatus() map[string]any {
+	st := c.app.KeepAwakeStatus()
+	return map[string]any{
+		"mode": st.Mode, "active": st.Active, "lid": st.Lid,
+		"lidAvailable": st.LidAvailable, "lidSupported": st.LidSupported,
+	}
 }
 
 func (c *appextCallbacks) SetKeepAwake(mode string) error {
@@ -195,10 +196,7 @@ func (c *appextCallbacks) RevealSession(sessionID string) error {
 }
 
 func (c *appextCallbacks) NotifyToast(extensionID, message, description, tone string) error {
-	if c.app.app == nil {
-		return nil
-	}
-	c.app.emit("appext:toast", map[string]any{
+	c.app.emitToMain("appext:toast", map[string]any{
 		"extensionId": extensionID,
 		"message":     message,
 		"description": description,
@@ -208,14 +206,14 @@ func (c *appextCallbacks) NotifyToast(extensionID, message, description, tone st
 }
 
 func (c *appextCallbacks) UIRequest(extensionID, action string, params map[string]any) error {
-	if c.app.app == nil {
-		return fmt.Errorf("The app is not ready.")
-	}
-	c.app.emit("appext:ui", map[string]any{
+	c.app.appextBars.note(extensionID, action, params)
+	if !c.app.emitToMain("appext:ui", map[string]any{
 		"extensionId": extensionID,
 		"action":      action,
 		"params":      params,
-	})
+	}) {
+		return fmt.Errorf("The app's window is closed.")
+	}
 	return nil
 }
 
@@ -234,6 +232,14 @@ func (c *appextCallbacks) ProjectPath(projectID string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("No project %q.", projectID)
+}
+
+func (c *appextCallbacks) ListPullRequests(projectID, query, state string, include []int) (appext.PullRequestList, error) {
+	path, err := c.ProjectPath(projectID)
+	if err != nil {
+		return appext.PullRequestList{}, err
+	}
+	return appext.ListPullRequests(path, query, state, include), nil
 }
 
 // LinkedPullRequests is each live session's branch PR in the project. Lookups
@@ -323,6 +329,7 @@ func (a *App) startAppExtensions() {
 		}
 		a.emit("appext:event", map[string]any{"extensionIds": ids, "name": name, "payload": payload})
 	}
+	mgr.OnPaused = a.rebuildAppMenu
 	if err := mgr.Start(); err != nil {
 		println("app extensions:", err.Error())
 		return
@@ -405,6 +412,39 @@ func (a *App) SetAppExtensionEnabled(id string, enabled bool) {
 	if a.appext != nil {
 		a.appext.SetEnabled(id, enabled)
 	}
+}
+
+// SetAppExtensionsPaused holds every extension off, or lets the ones that are
+// on run again. Each one's own switch stays as it was.
+func (a *App) SetAppExtensionsPaused(on bool) {
+	if a.appext != nil {
+		a.appext.SetPaused(on)
+	}
+}
+
+// AppExtensionsWindowReady: the main window has drawn. A launch that never
+// gets here has the next one start with extensions held off, and that one
+// says so here.
+func (a *App) AppExtensionsWindowReady() {
+	if a.appext == nil || a.app == nil {
+		return
+	}
+	for _, said := range a.appextBars.all() {
+		if a.appext.Registry().Active(said.extensionID) != nil {
+			a.emitToMain("appext:ui", map[string]any{
+				"extensionId": said.extensionID, "action": said.action, "params": said.params,
+			})
+		}
+	}
+	if !a.appext.WindowReady() {
+		return
+	}
+	dlg := a.app.Dialog.Question().
+		SetTitle("Extensions are off").
+		SetMessage(appmode.AppTitle + " didn't finish starting last time.")
+	dlg.AddButton("Keep Off").SetAsDefault().SetAsCancel()
+	dlg.AddButton("Turn On").OnClick(func() { go a.SetAppExtensionsPaused(false) })
+	dlg.Show()
 }
 
 func (a *App) ReloadAppExtension(id string) error {
@@ -643,7 +683,7 @@ func (a *App) handleExtensionLink(id, installURL string) bool {
 		})
 		if ok, _ := res["ok"].(bool); !ok {
 			msg, _ := res["error"].(string)
-			a.emit("appext:toast", map[string]any{"message": "Couldn't install the extension", "description": msg, "tone": "error"})
+			a.emitToMain("appext:toast", map[string]any{"message": "Couldn't install the extension", "description": msg, "tone": "error"})
 			return
 		}
 		if ext, ok := res["extension"].(*appext.Info); ok && ext != nil {

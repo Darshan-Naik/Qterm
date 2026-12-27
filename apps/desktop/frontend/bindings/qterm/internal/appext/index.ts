@@ -20,6 +20,7 @@ export type {
     EditorTheme,
     FontFace,
     Fonts,
+    IconTheme,
     Info,
     LineNote,
     LogLine,

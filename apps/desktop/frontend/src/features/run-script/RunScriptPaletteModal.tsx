@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Eraser, Pin, PinOff, Play, Search, Square, SquareTerminal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { useAppExtensions } from "@/features/extensions";
+import { useActiveExtensions } from "@/features/extensions";
 import { fuzzyRank, type FuzzyKey } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
 import { RuntimeLabel } from "./RuntimeLabel";
@@ -44,7 +44,7 @@ export function RunScriptPaletteModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
+  const userScriptsOn = useActiveExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION);
 
   const userScriptsQuery = useQueryWhen(["user-scripts"], {
     fetcher: listUserScripts,

@@ -7,6 +7,7 @@ type ErrorBoundaryProps = {
   fallback?: (error: Error, retry: () => void) => ReactNode;
   /** A new value (another tab, another file) gets a fresh try. */
   resetKey?: unknown;
+  onError?: () => void;
   children: ReactNode;
 };
 
@@ -20,6 +21,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, { error: Error 
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error(`${this.props.name} failed to draw`, error, info.componentStack);
+    this.props.onError?.();
   }
 
   componentDidUpdate(before: ErrorBoundaryProps) {

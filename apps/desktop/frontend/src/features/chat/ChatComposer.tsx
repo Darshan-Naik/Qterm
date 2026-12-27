@@ -70,6 +70,7 @@ const CHROME_COMMAND = /^\/chrome(?:\s+([\s\S]*))?$/i;
 
 export type ChatComposerHandle = {
   setText: (next: string) => void;
+  getText: () => string;
   focus: () => void;
   insertText: (inserted: string) => void;
   attachPaths: (paths: string[]) => void;
@@ -298,6 +299,7 @@ export function ChatComposer({
       menu.setCaret(next.length);
       setRecallIdx(-1);
     },
+    getText: () => text,
     focus: () => areaRef.current?.focus(),
     insertText,
     attachPaths,
@@ -537,6 +539,7 @@ export function ChatComposer({
 
   const box = (
     <div
+      data-chat="composer"
       className={cn(
         "relative flex cursor-text flex-col border border-border/70 bg-composer transition-colors focus-within:border-border",
         compact ? "gap-1 rounded-xl px-3 py-1.5" : "gap-2 rounded-2xl px-4 pb-2.5 pt-3.5",

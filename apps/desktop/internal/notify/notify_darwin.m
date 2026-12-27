@@ -229,7 +229,7 @@ void QtermSetDockBadge(int count) {
 	});
 }
 
-void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId, const char *approvalId, int silent) {
+void QtermNotifyPost(const char *ident, const char *title, const char *from, const char *body, const char *sessionId, const char *approvalId, int silent) {
 	QtermNotifyInit();
 	if (ident == NULL || title == NULL) {
 		return;
@@ -241,6 +241,9 @@ void QtermNotifyPost(const char *ident, const char *title, const char *body, con
 	NSString *nid = [NSString stringWithUTF8String:ident];
 	UNMutableNotificationContent *content = [UNMutableNotificationContent new];
 	content.title = [NSString stringWithUTF8String:title];
+	if (from != NULL && from[0] != 0) {
+		content.subtitle = [NSString stringWithUTF8String:from];
+	}
 	if (body != NULL) {
 		content.body = [NSString stringWithUTF8String:body];
 	}

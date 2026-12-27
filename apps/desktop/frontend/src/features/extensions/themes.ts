@@ -20,7 +20,7 @@ function readSavedTheme(): string {
   return readDevice(SAVED_THEME_KEY) || "";
 }
 
-type ActiveTheme = ExtensionTheme & { key?: string; extensionId?: string };
+type ActiveTheme = ExtensionTheme & { key?: string; extensionId?: string; rev?: number };
 
 let activeThemeKey: string | null = null;
 let activeThemeObj: ActiveTheme | null = null;
@@ -72,18 +72,19 @@ export function useActiveEditorTheme(): ExtensionEditorTheme | null {
   return useSyncExternalStore(subscribeExtensionTheme, getActiveEditorTheme, getActiveEditorTheme);
 }
 
-export function listExtensionThemes(
-  extensions: ExtensionInfo[],
-): Array<ExtensionTheme & { extensionId: string; extensionName: string; key: string }> {
-  const out: Array<ExtensionTheme & { extensionId: string; extensionName: string; key: string }> = [];
+export type ListedTheme = ExtensionTheme & { extensionId: string; extensionName: string; key: string; rev: number };
+
+/** Every theme these extensions bring; callers pass the ones that are on. */
+export function listExtensionThemes(extensions: ExtensionInfo[]): ListedTheme[] {
+  const out: ListedTheme[] = [];
   for (const ext of extensions) {
-    if (!ext.enabled) continue;
     for (const theme of ext.contributes?.themes || []) {
       out.push({
         ...theme,
         extensionId: ext.id,
         extensionName: ext.name,
         key: `${ext.id}:${theme.id}`,
+        rev: ext.rev,
       });
     }
   }
@@ -100,8 +101,8 @@ function ensureStyle(id: string): HTMLStyleElement {
   return style;
 }
 
-function facesCss(extensionId: string, faces: ExtensionFontFace[]): string {
-  return fontFaceCss(faces, (file) => extensionAssetUrl(assetUrl, assetToken, extensionId, file));
+function facesCss(extensionId: string, rev: number | undefined, faces: ExtensionFontFace[]): string {
+  return fontFaceCss(faces, (file) => extensionAssetUrl(assetUrl, assetToken, extensionId, file, rev));
 }
 
 // Settles once the theme's stylesheet has loaded (or failed to), so the
@@ -113,7 +114,7 @@ export function whenExtensionThemeStyled(): Promise<void> {
 
 function applyThemeSheet(theme: ActiveTheme | null) {
   const href =
-    theme?.style && theme.extensionId ? extensionAssetUrl(assetUrl, assetToken, theme.extensionId, theme.style) : "";
+    theme?.style && theme.extensionId ? extensionAssetUrl(assetUrl, assetToken, theme.extensionId, theme.style, theme.rev) : "";
   const link = document.getElementById(THEME_SHEET_ID) as HTMLLinkElement | null;
   if (!href) {
     link?.remove();
@@ -135,8 +136,27 @@ function applyThemeSheet(theme: ActiveTheme | null) {
 }
 
 function themeCss(theme: ActiveTheme): string {
-  const faces = theme.extensionId ? facesCss(theme.extensionId, theme.fonts?.faces || []) : "";
-  return [faces, declarationsCss(":root", themeDeclarations(theme))].filter(Boolean).join("\n");
+  const faces = theme.extensionId ? facesCss(theme.extensionId, theme.rev, theme.fonts?.faces || []) : "";
+  return [faces, themeVarsCss(theme)].filter(Boolean).join("\n");
+}
+
+/** Over the built-in theme it is laid on, whose rules name up to two classes. */
+function themeVarsCss(theme: ActiveTheme): string {
+  return declarationsCss(":root:root:root", themeDeclarations(theme));
+}
+
+/**
+ * The active theme's variables and the fonts extensions set, for the next
+ * launch to start in. Not the files they load: those are at another address
+ * by then.
+ */
+export function extensionThemeVars(): string {
+  return [
+    declarationsCss(":where(:root)", themeDeclarations({ colors: {}, fonts: fonts.fonts })),
+    activeThemeObj ? themeVarsCss(activeThemeObj) : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /**
@@ -179,27 +199,16 @@ export function resyncActiveExtensionTheme(extensions: ExtensionInfo[]) {
   const current = activeThemeObj;
   if (!current || !activeThemeKey) {
     const saved = readSavedTheme();
-    if (!saved) return;
-    const themes = listExtensionThemes(extensions);
+    const themes = saved ? listExtensionThemes(extensions) : [];
     const found = themes.find((t) => t.key === saved) || themes.find((t) => t.id === saved);
     if (found) applyExtensionTheme(found);
+    // What the last launch left to start in, from a theme that is gone or off.
+    else document.getElementById(THEME_STYLE_ID)?.remove();
     return;
   }
   const next = listExtensionThemes(extensions).find((t) => t.key === activeThemeKey);
   if (!next) applyExtensionTheme(null, true);
   else if (JSON.stringify(next) !== JSON.stringify(current)) applyExtensionTheme(next);
-}
-
-export function findExtensionTheme(
-  extensions: ExtensionInfo[],
-  themeId: string,
-): (ExtensionTheme & { extensionId: string; key: string }) | null {
-  for (const ext of extensions) {
-    if (!ext.enabled) continue;
-    const found = ext.contributes?.themes?.find((t) => t.id === themeId);
-    if (found) return { ...found, extensionId: ext.id, key: `${ext.id}:${found.id}` };
-  }
-  return null;
 }
 
 // ── Fonts set outside a theme ───────────────────────────────────────────────
@@ -216,7 +225,7 @@ export function getContributedFonts(): ContributedFonts {
 }
 
 function fontsCss(): string {
-  const faces = fonts.faces.map(({ extensionId, face }) => facesCss(extensionId, [face]));
+  const faces = fonts.faces.map(({ extensionId, rev, face }) => facesCss(extensionId, rev, [face]));
   // :where() keeps these below a theme's own :root, whichever is added first.
   const vars = declarationsCss(":where(:root)", themeDeclarations({ colors: {}, fonts: fonts.fonts }));
   return [...faces, vars].filter(Boolean).join("\n");

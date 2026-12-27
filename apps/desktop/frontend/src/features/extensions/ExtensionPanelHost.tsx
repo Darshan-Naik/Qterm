@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
+import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
 import { ExtensionPanelTabs } from "./ExtensionPanelTabs";
 import { panelKey } from "./panelTabs";
 import { keepExtensionPanels, setOpenExtensionPanel, useExtensionPanelTabs } from "./runtimeStore";
-import { useAppExtensions } from "./store";
+import { useActiveExtensions } from "./store";
 
 /**
  * Extension panels as workspace tabs, over the panes while one is in front.
@@ -14,12 +15,12 @@ import { useAppExtensions } from "./store";
  */
 export function ExtensionPanelHost() {
   const { tabs, active } = useExtensionPanelTabs();
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const overlay = useUI((s) => s.editorOverlay);
   const sessionName = useUI((s) => s.sessions.find((x) => x.id === s.focusedSessionId)?.name);
 
-  const enabled = useMemo(() => new Set(extensions.filter((e) => e.enabled).map((e) => e.id)), [extensions]);
+  const enabled = useMemo(() => new Set(extensions.map((e) => e.id)), [extensions]);
   useEffect(() => keepExtensionPanels(enabled), [enabled]);
 
   // Not on mount: a panel opened from a session keeps the front.
@@ -53,14 +54,17 @@ export function ExtensionPanelHost() {
         {tabs.map((tab) => {
           const key = panelKey(tab);
           return (
-            <div key={key} className={cn("absolute inset-0 overflow-auto", key !== active && "hidden")}>
-              <ExtensionFrame
-                extensionId={tab.extensionId}
-                entry={tab.entry}
-                context={{ panel: tab.panelId }}
-                className="min-h-full"
-                minHeight={200}
-              />
+            <div key={key} className={cn("absolute inset-0", key !== active && "hidden")}>
+              <ExtensionBoundary extensionId={tab.extensionId}>
+                <ExtensionFrame
+                  extensionId={tab.extensionId}
+                  entry={tab.entry}
+                  kind="panel"
+                  viewId={tab.panelId}
+                  title={tab.title}
+                  params={tab.params}
+                />
+              </ExtensionBoundary>
             </div>
           );
         })}

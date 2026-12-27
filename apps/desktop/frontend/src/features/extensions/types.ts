@@ -125,6 +125,18 @@ export type ExtensionTheme = {
   /** The VS Code colour theme file `editorTheme` was read from. */
   editor?: string;
   editorTheme?: ExtensionEditorTheme;
+  /** One of the extension's own iconThemes, put on with it. */
+  iconTheme?: string;
+};
+
+/** File and folder icons (matches Go appext.IconTheme). */
+export type ExtensionIconTheme = {
+  id: string;
+  label: string;
+  /** A VS Code icon-theme JSON file. */
+  path: string;
+  /** Optionally every SVG by icon name, in one JSON file. */
+  icons?: string;
 };
 
 export type ExtensionStyle = {
@@ -187,6 +199,7 @@ export type ExtensionTool = {
 
 export type ExtensionContributes = {
   themes?: ExtensionTheme[];
+  iconThemes?: ExtensionIconTheme[];
   styles?: ExtensionStyle[];
   /** On under any theme; a theme's own win. */
   fonts?: ExtensionFonts;
@@ -229,6 +242,8 @@ export type ExtensionInfo = {
   hasMain: boolean;
   /** Goes up on every reload. */
   rev: number;
+  /** Every extension is held off at once; `enabled` keeps the user's choice for this one. */
+  paused: boolean;
 };
 
 /** The parts of a manifest the catalog lists. */
@@ -284,13 +299,9 @@ export type InstallAppExtensionResult = {
 /** Runtime UI updates from Go (`appext:ui`). */
 export type AppExtUiEvent = {
   extensionId?: string;
-  extensionID?: string;
   action?: string;
   params?: Record<string, unknown>;
-  item?: string;
-  text?: string;
-  tone?: string;
-  visible?: boolean;
+  /** Set when the extension waits for the user's answer. */
   requestId?: string;
 };
 
@@ -315,15 +326,8 @@ export type OpenPanelState = {
   panelId: string;
   title: string;
   entry: string;
-} | null;
-
-export type OpenDialogState = {
-  extensionId: string;
-  dialogId: string;
-  title: string;
-  entry: string;
-  width?: number;
-  height?: number;
+  /** What the page gets as `context.params`; left out, an open panel keeps its own. */
+  params?: Record<string, unknown>;
 } | null;
 
 export const MESSAGE_MARKER = "__qterm";

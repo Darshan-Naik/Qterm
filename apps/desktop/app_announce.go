@@ -19,6 +19,8 @@ type announcement struct {
 	body  string
 	// sessionID is who it is about: a session, or an orchestrator by its tab.
 	sessionID string
+	// from is who it is from when that is not the app: an extension.
+	from string
 	// approvalID can be allowed or denied on the spot.
 	approvalID string
 	// reply: the agent can be answered in words.
@@ -37,7 +39,7 @@ func (a *App) announce(n announcement) {
 	}
 	if a.poster != nil {
 		a.poster.Post(notify.Note{
-			ID: n.tag, Title: n.title, Body: n.body, SessionID: n.sessionID, ApprovalID: n.approvalID, Silent: n.silent,
+			ID: n.tag, Title: n.title, From: n.from, Body: n.body, SessionID: n.sessionID, ApprovalID: n.approvalID, Silent: n.silent,
 		})
 	}
 }
@@ -59,6 +61,8 @@ func (a *App) noticeFor(n announcement) notch.Notice {
 		Open: func() { a.focusSessionInApp(n.sessionID) },
 	}
 	if n.sessionID == "" {
+		// Where a session's notice names its project.
+		out.Project = n.from
 		return out
 	}
 	row := a.trayRowForSession(n.sessionID)

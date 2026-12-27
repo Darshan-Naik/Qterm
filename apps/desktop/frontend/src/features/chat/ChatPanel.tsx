@@ -210,7 +210,9 @@ export function ChatPanel({
   useEffect(() => {
     const onInsert = (e: Event) => {
       const detail = (e as CustomEvent<{ sessionId?: string; text?: string }>).detail;
-      if (detail?.sessionId !== sessionId || !detail.text) return;
+      if (detail?.sessionId !== sessionId || !detail.text || !composerRef.current) return;
+      // Says to whoever asked that there was a composer to put it in.
+      e.preventDefault();
       composerRef.current?.insertText(detail.text);
       composerRef.current?.focus();
     };
@@ -513,7 +515,9 @@ export function ChatPanel({
         glow
         doodle={loaded ? doodle : undefined}
         toolbarActions={
-          !readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null
+          !readOnly ? (
+            <ExtensionComposerActions sessionId={sessionId} getText={() => composerRef.current?.getText() ?? ""} />
+          ) : null
         }
         canRetry={state.canRetry}
         suggestion={state.suggestion}
@@ -669,6 +673,8 @@ export function ChatPanel({
 
   return (
     <div
+      data-chat="panel"
+      data-session-id={sessionId}
       className="flex h-full min-h-0 w-full bg-chat"
       style={orbColor ? ({ "--chat-orb-color": orbColor } as CSSProperties) : undefined}
       onMouseDown={focusPane}
@@ -687,15 +693,7 @@ export function ChatPanel({
           </div>
         ) : null}
 
-        {chatParts.timeline ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-            <ExtensionChatTimeline
-              extensionId={chatParts.timeline.extensionId}
-              entry={chatParts.timeline.entry}
-              title={chatParts.timeline.title}
-            />
-          </div>
-        ) : (
+        <div className="relative flex min-h-0 flex-1 flex-col">
           <ChatTimeline
             sessionId={sessionId}
             paneId={paneId}
@@ -707,7 +705,6 @@ export function ChatPanel({
             hiddenItemId={dockedPlanId}
             botChat={!!ownBot}
             underDoodle={hasDoodle && doodle === "over"}
-            messageActions={chatParts.messageActions}
             extensionBlocks={chatParts.blocks}
             commands={commands}
             onPermission={handlePermission}
@@ -721,7 +718,8 @@ export function ChatPanel({
             onFork={canBranch ? handleFork : undefined}
             onOpenTask={setOpenTask}
           />
-        )}
+          <ExtensionChatTimeline sessionId={sessionId} />
+        </div>
 
         {ownBot ? (
           <BotJobsPanel botId={ownBot.id} botName={ownBot.name} onOpenWorker={setWorkerId} />

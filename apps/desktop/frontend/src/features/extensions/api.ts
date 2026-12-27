@@ -18,6 +18,11 @@ export function SetAppExtensionEnabled(id: string, enabled: boolean): Promise<vo
   return App.SetAppExtensionEnabled(id, enabled);
 }
 
+/** Holds every extension off, or lets the ones that are on run again. */
+export function SetAppExtensionsPaused(on: boolean): Promise<void> {
+  return App.SetAppExtensionsPaused(on);
+}
+
 export function ReloadAppExtension(id: string): Promise<void> {
   return App.ReloadAppExtension(id);
 }

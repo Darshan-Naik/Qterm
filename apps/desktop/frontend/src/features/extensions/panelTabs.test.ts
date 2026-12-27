@@ -27,3 +27,9 @@ test("drops tabs of switched-off extensions", () => {
   const s = keepPanelTabs({ tabs: [tab("a", "1"), tab("b", "2")], active: "b:2" }, new Set(["a"]));
   assert.deepEqual(s, { tabs: [tab("a", "1")], active: null });
 });
+
+test("a panel opened again keeps its params unless given new ones", () => {
+  const first = openPanelTab({ tabs: [], active: null }, { ...tab("x", "a"), params: { id: 1 } });
+  assert.deepEqual(openPanelTab(first, tab("x", "a")).tabs[0].params, { id: 1 });
+  assert.deepEqual(openPanelTab(first, { ...tab("x", "a"), params: { id: 2 } }).tabs[0].params, { id: 2 });
+});

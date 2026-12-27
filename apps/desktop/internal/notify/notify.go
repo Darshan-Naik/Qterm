@@ -2,9 +2,11 @@ package notify
 
 // Note is a local user notification.
 type Note struct {
-	ID        string
-	Title     string
-	Body      string
+	ID    string
+	Title string
+	Body  string
+	// From is who it is from when that isn't the app itself.
+	From      string
 	SessionID string
 	// An approval the banner can answer with Allow and Deny.
 	ApprovalID string

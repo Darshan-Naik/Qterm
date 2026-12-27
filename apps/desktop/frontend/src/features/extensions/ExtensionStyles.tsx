@@ -1,24 +1,28 @@
 import { useEffect } from "react";
-import { useAppExtensions, useAssetBase } from "./store";
+import { useActiveExtensions, useAssetBase } from "./store";
 import { extensionAssetUrl } from "./themeTokens";
 
 const STYLE_ATTR = "data-qterm-ext-style";
 
 /** Injects contributes.styles link tags for the given scope (default: app). */
 export function ExtensionStyles({ scope = "app" }: { scope?: string }) {
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
   const { url, token } = useAssetBase();
+
+  // For stylesheets to key on.
+  useEffect(() => {
+    document.documentElement.dataset.window = scope;
+  }, [scope]);
 
   useEffect(() => {
     if (!url) return;
     const keep = new Set<string>();
 
     for (const ext of extensions) {
-      if (!ext.enabled) continue;
       for (const style of ext.contributes?.styles || []) {
         const windows = style.windows || [];
         if (windows.length && !windows.includes(scope)) continue;
-        const href = extensionAssetUrl(url, token, ext.id, style.file);
+        const href = extensionAssetUrl(url, token, ext.id, style.file, ext.rev);
         const key = `${ext.id}:${style.file}:${scope}`;
         keep.add(key);
         let link: HTMLLinkElement | null = null;

@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { extensionAssetURL } from "./bots";
-import { useAssetBase } from "./store";
+import { useAppExtensions, useAssetBase } from "./store";
 
 // Names the shipped extensions and most manifests use, so the bar paints
 // without waiting on a lazy icon chunk.
@@ -91,8 +91,9 @@ export function ExtensionIcon({
   className?: string;
 }) {
   useAssetBase();
+  const rev = useAppExtensions().find((e) => e.id === extensionId)?.rev;
   if (icon?.includes(".")) {
-    const src = extensionAssetURL(extensionId, icon);
+    const src = extensionAssetURL(extensionId, icon, rev);
     if (!src) return <span aria-hidden className={cn("shrink-0", className)} />;
     return (
       <img src={src} alt="" draggable={false} className={cn("shrink-0 object-contain", className)} />

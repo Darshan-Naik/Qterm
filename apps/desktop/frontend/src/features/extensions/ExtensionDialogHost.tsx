@@ -1,70 +1,68 @@
-import { useEffect } from "react";
-import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
-import { useOpenExtensionDialog, setOpenExtensionDialog } from "./runtimeStore";
+import {
+  closeExtensionDialog,
+  closeExtensionMenu,
+  useExtensionOverlays,
+  type OpenExtensionDialog,
+} from "./overlays";
+import { useActiveExtensions } from "./store";
 
-/** Modal host for contributes.dialogs opened via ui.openDialog. */
-export function ExtensionDialogHost() {
-  const dialog = useOpenExtensionDialog();
+const DEFAULT_WIDTH = 480;
+const DEFAULT_HEIGHT = 320;
 
-  useEffect(() => {
-    if (!dialog) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setOpenExtensionDialog(null);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dialog]);
-
-  if (!dialog) return null;
-
-  const width = dialog.width || 520;
-  const height = dialog.height || 420;
-
+function ExtensionDialog({ open }: { open: OpenExtensionDialog }) {
+  const { dialog } = open;
+  const [height, setHeight] = useState(dialog.height ?? DEFAULT_HEIGHT);
   return (
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) setOpenExtensionDialog(null);
-      }}
-    >
-      <div
-        className="flex max-h-[90vh] flex-col overflow-hidden rounded-xl border border-border/60 bg-background shadow-xl"
-        style={{
-          width: Math.min(width, 900),
-          maxWidth: "calc(100vw - 2rem)",
-          height: Math.min(height, 720),
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={dialog.title}
+    <Dialog open onOpenChange={(next) => !next && closeExtensionDialog(null)}>
+      <DialogContent
+        className="flex max-h-[calc(100vh-4rem)] flex-col gap-3 p-4"
+        style={{ width: dialog.width ?? DEFAULT_WIDTH, maxWidth: "calc(100% - 2rem)" }}
+        data-extension-dialog={`${open.extensionId}:${dialog.id}`}
+        aria-describedby={undefined}
       >
-        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/40 px-3">
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{dialog.title}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 w-7 p-0"
-            aria-label="Close dialog"
-            onClick={() => setOpenExtensionDialog(null)}
-          >
-            <X className="size-3.5" />
-          </Button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <DialogHeader>
+          <DialogTitle className="text-[14px]">{open.title}</DialogTitle>
+        </DialogHeader>
+        <div className="min-h-0 shrink overflow-hidden" style={{ height }}>
           <ExtensionFrame
-            extensionId={dialog.extensionId}
+            extensionId={open.extensionId}
             entry={dialog.entry}
-            context={{ dialog: dialog.dialogId }}
-            className="h-full"
-            fill
+            kind="dialog"
+            viewId={dialog.id}
+            title={open.title}
+            params={open.params}
+            // Only a dialog that didn't fix its height follows its page.
+            onHeight={dialog.height ? undefined : (next) => setHeight(Math.min(720, Math.max(80, next)))}
           />
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * One of an extension's pages as a dialog. The page closes it with a result
+ * (ui.closeDialog); Escape, the backdrop and the close button dismiss it with
+ * none. Mounted once, in the main window.
+ */
+export function ExtensionDialogHost() {
+  const { dialog, menu } = useExtensionOverlays();
+  const extensions = useActiveExtensions();
+  // What an extension has up goes with it when it is switched off.
+  useEffect(() => {
+    const gone = (id: string) => !extensions.some((e) => e.id === id);
+    if (dialog && gone(dialog.extensionId)) closeExtensionDialog(null);
+    if (menu && gone(menu.extensionId)) closeExtensionMenu(null);
+  }, [extensions, dialog, menu]);
+
+  if (!dialog) return null;
+  return (
+    <ExtensionBoundary extensionId={dialog.extensionId} silent onError={() => closeExtensionDialog(null)}>
+      <ExtensionDialog key={dialog.requestId ?? dialog.dialog.id} open={dialog} />
+    </ExtensionBoundary>
   );
 }

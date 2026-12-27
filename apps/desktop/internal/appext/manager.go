@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +56,13 @@ type Manager struct {
 	// OnPageEvent hears news for extensions' pages. extensionIDs are the
 	// ones allowed to hear it; the UI posts it to their frames.
 	OnPageEvent func(extensionIDs []string, name string, payload any)
+	// OnPaused hears every extension being held off at once, or let go.
+	OnPaused func()
+
+	startup *startupCheck
+	// heldAtStart: this launch held extensions off itself, and the user
+	// hasn't been told yet.
+	heldAtStart bool
 
 	mu         sync.Mutex
 	installing sync.Mutex
@@ -75,6 +83,7 @@ func NewManager(dataDir string, persist Persistence, cb HostCallbacks) (*Manager
 		cb:       cb,
 		server:   NewServer(reg),
 		catalog:  NewCatalog(),
+		startup:  newStartupCheck(dataDir),
 	}
 	m.server.catalogImage = m.catalog.Image
 	host := NewHost(reg, dataDir, cb, nil)
@@ -89,6 +98,8 @@ func NewManager(dataDir string, persist Persistence, cb HostCallbacks) (*Manager
 	// extension's own pages alone.
 	host.SetPostHandler(m.postToPages)
 	workers.onPost = m.postToPages
+	workers.onState = m.notifyChanged
+	workers.asking = host.asking
 	return m, nil
 }
 
@@ -115,6 +126,11 @@ func (m *Manager) Start() error {
 		return err
 	}
 	ClearStaging(m.dataDir)
+	// Before anything of theirs loads. The user is told once the window is up.
+	if m.startup.begin(m.anyRuns()) {
+		m.heldAtStart = true
+		m.setPausedLocked(true)
+	}
 	if err := m.server.Start(); err != nil {
 		return err
 	}
@@ -132,6 +148,7 @@ func (m *Manager) Start() error {
 func (m *Manager) Stop() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.startup.end()
 	if m.workers != nil {
 		m.workers.StopAll()
 	}
@@ -292,6 +309,9 @@ func (m *Manager) Reload(id string) *Info {
 	defer m.mu.Unlock()
 	if m.registry.recordOf(id) == nil {
 		return nil
+	}
+	if m.cb != nil {
+		m.cb.CloseExtensionWindows(id)
 	}
 	m.loadLocked(id)
 	m.notifyChanged()
@@ -485,20 +505,25 @@ type AgentTool struct {
 	InputSchema map[string]any `json:"inputSchema,omitempty"`
 }
 
-// ListAgentTools returns tools from enabled extensions that hold agent:tools.
+// ListAgentTools returns tools from enabled extensions that hold agent:tools
+// and whose script is up and answers them.
 func (m *Manager) ListAgentTools() []AgentTool {
 	if m == nil {
 		return nil
 	}
 	out := []AgentTool{}
 	for _, ext := range m.registry.All() {
-		if m.registry.Active(ext.ID) == nil || ext.Manifest == nil {
+		if m.registry.Active(ext.ID) == nil || !m.registry.HasGrant(ext.ID, "agent:tools") {
 			continue
 		}
-		if !m.registry.HasGrant(ext.ID, "agent:tools") {
+		worker := m.registry.WorkerOf(ext.ID)
+		if worker == nil {
 			continue
 		}
 		for _, tool := range ext.Manifest.Contributes.Tools {
+			if !worker.Answers(tool.Name) {
+				continue
+			}
 			out = append(out, AgentTool{
 				ExtensionID: ext.ID,
 				Name:        tool.Name,
@@ -508,11 +533,13 @@ func (m *Manager) ListAgentTools() []AgentTool {
 			})
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ToolName < out[j].ToolName })
 	return out
 }
 
-// RunAgentTool asks an extension worker to run a contributed tool.
-func (m *Manager) RunAgentTool(toolName string, args any) (any, error) {
+// RunAgentTool asks an extension's script to run a contributed tool. from is
+// the session whose agent called it.
+func (m *Manager) RunAgentTool(toolName string, args any, from ToolCaller) (any, error) {
 	extID, name, ok := ParseAgentToolName(toolName)
 	if !ok {
 		return nil, fmt.Errorf("Unknown extension tool %q.", toolName)
@@ -523,13 +550,11 @@ func (m *Manager) RunAgentTool(toolName string, args any) (any, error) {
 	if !m.registry.HasGrant(extID, "agent:tools") {
 		return nil, fmt.Errorf("That extension was not granted agent tools.")
 	}
-	if m.workers == nil {
-		return nil, fmt.Errorf("This extension has no background script running.")
-	}
 	return m.workers.Request(extID, map[string]any{
-		"type": "tool",
-		"name": name,
-		"args": args,
+		"type":    "tool",
+		"name":    name,
+		"args":    args,
+		"context": from,
 	}, ToolTimeout)
 }
 

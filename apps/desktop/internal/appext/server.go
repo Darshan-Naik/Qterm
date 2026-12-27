@@ -245,7 +245,7 @@ func (s *Server) serveExt(w http.ResponseWriter, r *http.Request, rest string) {
 	if boundURL != "" && origin != "" && origin != boundURL {
 		origin = boundURL
 	}
-	w.Header().Set("Content-Security-Policy", pagePolicy(origin, ext.ID, s.registry.HasGrant(ext.ID, "network")))
+	w.Header().Set("Content-Security-Policy", pagePolicy(origin, s.token, ext.ID, s.registry.HasGrant(ext.ID, "network")))
 	if extLower == ".html" || extLower == ".htm" {
 		if st.Size() > maxExtHTMLBytes {
 			http.Error(w, "file too large", http.StatusRequestEntityTooLarge)
@@ -263,6 +263,11 @@ func (s *Server) serveExt(w http.ResponseWriter, r *http.Request, rest string) {
 		body := injectHTMLBootStyle(raw, scheme)
 		http.ServeContent(w, r, st.Name(), st.ModTime(), bytes.NewReader(body))
 		return
+	}
+	// An address with a revision changes when the extension is reloaded, so an
+	// image (one icon can be in hundreds of rows) is read once per revision.
+	if strings.HasPrefix(ctype, "image/") && r.URL.Query().Has("v") {
+		w.Header().Set("Cache-Control", "private, max-age=86400")
 	}
 	http.ServeFile(w, r, abs)
 }
@@ -302,12 +307,14 @@ func requestOrigin(r *http.Request) string {
 // pagePolicy is the Content-Security-Policy for an extension's pages: its own
 // folder, the SDK, data: and blob:, and https:/wss: only with the network
 // grant. Sources are scoped to /ext/{id}/ so a page can't read another
-// extension's files from the same origin. Pages post to the app through
+// extension's files from the same origin. That folder is served with the token
+// in the path too, which is how a page's relative links reach it. Pages post to the app through
 // postMessage, which no directive covers.
-func pagePolicy(origin, id string, network bool) string {
+func pagePolicy(origin, token, id string, network bool) string {
 	own := "'self'"
 	if origin != "" {
-		own = origin + "/ext/" + id + "/ " + origin + SDKPath
+		folder := "/ext/" + id + "/ "
+		own = origin + folder + origin + tokenPathPrefix + token + folder + origin + SDKPath
 	}
 	web, remote := "", ""
 	if network {

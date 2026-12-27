@@ -11,7 +11,6 @@ import { SplitGrid, WorkspaceTabSync } from "@/features/panes";
 import { TerminalDrawer } from "@/features/terminal";
 import { AutomationsHost } from "@/features/automations";
 import {
-  ExtensionDialogHost,
   ExtensionPanelHost,
   ExtensionSidebar,
   ExtensionStyles,
@@ -60,7 +59,7 @@ export function WorkspaceLayout() {
             <ExtensionSidebar />
           </div>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-            <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-region="workspace">
               <SplitGrid />
               <AnimatePresence>
                 {overlay ? (
@@ -131,7 +130,6 @@ export function WorkspaceLayout() {
         <AutomationsHost />
         <RunScriptPaletteHost />
         <WorkspaceTabSync />
-        <ExtensionDialogHost />
       </div>
     </BarsProvider>
   );

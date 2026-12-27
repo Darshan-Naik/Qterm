@@ -22,17 +22,10 @@ export function ExtensionBarPopover({ entry }: { entry: ExtensionBarEntry }) {
     if (signal.key === key || signal.key === `${extension.id}:*`) setOpen(false);
   }, [signal, key, extension.id, setOpen]);
 
-  useEffect(() => {
-    const onOpen = (e: Event) => {
-      if ((e as CustomEvent<string>).detail === key) setOpen(true);
-    };
-    window.addEventListener("qterm:open-extension-chip", onOpen);
-    return () => window.removeEventListener("qterm:open-extension-chip", onOpen);
-  }, [key, setOpen]);
-
   return (
     <ExtensionPopover
       extensionId={extension.id}
+      viewId={item.id}
       entry={item.entry ?? ""}
       width={item.width}
       height={item.height}
@@ -40,7 +33,7 @@ export function ExtensionBarPopover({ entry }: { entry: ExtensionBarEntry }) {
       onOpenChange={setOpen}
       side={side}
       align={align}
-      context={context}
+      params={context}
       tooltip={item.title}
       trigger={<ExtensionBarButton entry={entry} active={open} />}
     />

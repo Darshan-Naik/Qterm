@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
 import type { Tokens } from "marked";
-import { ExtensionChatBlock } from "@/features/extensions/ExtensionChatParts";
+import { ExtensionChatBlock } from "@/features/extensions/ExtensionChatBlock";
 import { ChatShellCard } from "../ChatShellCard";
 import { useChatTimeline } from "../chatTimelineContext";
 import { CodeBlock } from "./CodeBlock";
@@ -14,7 +14,7 @@ const ChatMermaidCard = lazy(() =>
 
 /** A fenced block: drawn by the card for its language in a reply, else shown as code. */
 export function MarkdownFence({ token, path }: { token: Tokens.Code; path: string }) {
-  const { disabled, extensionBlocks } = useChatTimeline();
+  const { sessionId, disabled, extensionBlocks } = useChatTimeline();
   const owner = useMarkdownCards();
   const languages = useMemo(() => new Set(extensionBlocks.map((b) => b.language.toLowerCase())), [extensionBlocks]);
   const lang = fenceLanguage(token);
@@ -27,10 +27,11 @@ export function MarkdownFence({ token, path }: { token: Tokens.Code; path: strin
       return (
         <ExtensionChatBlock
           extensionId={ext.extensionId}
+          sessionId={sessionId}
           language={lang}
           entry={ext.entry}
           height={ext.height}
-          code={token.text}
+          source={token.text}
         />
       );
     }

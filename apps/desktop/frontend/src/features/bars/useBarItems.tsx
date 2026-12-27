@@ -1,5 +1,11 @@
 import { useMemo } from "react";
-import { ExtensionBarItem, ExtensionIcon, useExtensionBarItems, type ExtensionBarEntry } from "@/features/extensions";
+import {
+  ExtensionBarItem,
+  ExtensionBoundary,
+  ExtensionIcon,
+  useExtensionBarItems,
+  type ExtensionBarEntry,
+} from "@/features/extensions";
 import { useUI, type UIState } from "@/store/ui";
 import type { BarItem } from "./barContext";
 import type { BarArea } from "./barLayout";
@@ -31,9 +37,17 @@ export function useBarItems(): BarItem[] {
     const extensionItem = (entry: ExtensionBarEntry, area: BarArea): BarItem => ({
       id: entry.key,
       title: entry.item.title,
-      icon: <ExtensionIcon extensionId={entry.extension.id} icon={entry.item.icon} className={ICON_CLASS} />,
+      icon: (
+        <ExtensionBoundary extensionId={entry.extension.id} silent>
+          <ExtensionIcon extensionId={entry.extension.id} icon={entry.item.icon} className={ICON_CLASS} />
+        </ExtensionBoundary>
+      ),
       area,
-      node: <ExtensionBarItem entry={entry} />,
+      node: (
+        <ExtensionBoundary extensionId={entry.extension.id} silent>
+          <ExtensionBarItem entry={entry} />
+        </ExtensionBoundary>
+      ),
       hidden: isHidden(entry.key),
       dormant: !entry.visible,
     });

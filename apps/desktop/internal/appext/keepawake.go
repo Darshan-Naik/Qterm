@@ -26,3 +26,10 @@ func (h *Host) setKeepAwake(mode string) error {
 	}
 	return h.cb.SetKeepAwake(mode)
 }
+
+func (h *Host) keepAwakeStatus() (any, error) {
+	if h.cb == nil {
+		return nil, hostFail("The app is not ready.")
+	}
+	return h.cb.KeepAwakeStatus(), nil
+}

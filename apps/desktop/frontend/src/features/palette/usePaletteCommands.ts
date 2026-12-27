@@ -97,9 +97,10 @@ import {
 import { asStatus } from "@/features/git/types";
 import { checkForUpdates } from "@/features/updates";
 import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
-import { executeExtensionCommand } from "@/features/extensions/commands";
+import { runExtensionCommand } from "@/features/extensions/commands";
+import { applyIconTheme, useIconThemes } from "@/features/extensions/iconThemes";
 import { resolveExtensionIcon } from "@/features/extensions/icons";
-import { useAppExtensions } from "@/features/extensions/store";
+import { useActiveExtensions } from "@/features/extensions/store";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script/RunScriptPaletteHost";
 import { NAV } from "@/features/settings/nav";
 import { archiveFocusedSession } from "@/lib/menuActions";
@@ -143,7 +144,8 @@ export function usePaletteCommands(
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const activeScope = useUI((s) => s.activeScope);
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
+  const iconThemes = useIconThemes();
   const themes = useThemeChoices();
   const { orchestrators } = useOrchestratorsData();
   const { data: botsData } = useBots();
@@ -1028,9 +1030,20 @@ export function usePaletteCommands(
         run: () => applyThemeChoice(t.key),
       })),
 
+      // ── File icons ────────────────────────────────────────────────────────
+      ...(iconThemes.choices.length > 0 ? [{ key: "", label: "Default", extensionName: "" }, ...iconThemes.choices] : [])
+        .map<PaletteCommand>((t) => ({
+          id: `icon-theme-${t.key || "default"}`,
+          label: `File Icons: ${t.label}`,
+          group: "Theme",
+          icon: FolderOpen,
+          detail: t.key === iconThemes.current ? "Current" : t.extensionName || undefined,
+          keywords: ["appearance", "icons", "files", "extension"],
+          run: () => applyIconTheme(t.key),
+        })),
+
       // ── Extension Contributed Commands ────────────────────────────────────
       ...extensions
-        .filter((ext) => ext.enabled)
         .flatMap((ext) =>
           (ext.contributes?.commands || []).map<PaletteCommand>((cmd) => ({
             id: `extension-${ext.id}-${cmd.id}`,
@@ -1039,7 +1052,7 @@ export function usePaletteCommands(
             icon: resolveExtensionIcon(cmd.icon),
             hotkey: cmd.keybinding,
             keywords: [ext.name, "extension", cmd.id],
-            run: () => executeExtensionCommand(ext, cmd),
+            run: () => runExtensionCommand(ext, cmd.id),
           })),
         ),
     ];
@@ -1058,6 +1071,7 @@ export function usePaletteCommands(
     activeProjectId,
     snippets,
     themes,
+    iconThemes,
     extensions,
     orchestrators,
     bots,

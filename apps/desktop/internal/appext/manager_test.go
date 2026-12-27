@@ -9,7 +9,11 @@ import (
 
 type memPersist struct {
 	records map[string]Record
+	paused  bool
 }
+
+func (p *memPersist) Paused() bool      { return p.paused }
+func (p *memPersist) SetPaused(on bool) { p.paused = on }
 
 func (p *memPersist) ListRecords() []Record {
 	out := make([]Record, 0, len(p.records))

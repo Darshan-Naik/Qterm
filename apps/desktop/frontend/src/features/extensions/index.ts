@@ -23,6 +23,7 @@ export {
   ResolveAppExtensionUIAsk,
 } from "./api";
 export {
+  useActiveExtensions,
   useAppExtensions,
   refreshExtensions,
   getAssetBase,
@@ -30,9 +31,7 @@ export {
 } from "./store";
 export {
   useExtensionPanelTabs,
-  useOpenExtensionDialog,
   setOpenExtensionPanel,
-  setOpenExtensionDialog,
   setLinkedExtension,
 } from "./runtimeStore";
 export { useExtensionRuntime } from "./useExtensionRuntime";
@@ -53,25 +52,20 @@ export { ExtensionsPage } from "./ExtensionsPage";
 export { ExtensionSettings } from "./ExtensionSettings";
 export { ExtensionPanelHost } from "./ExtensionPanelHost";
 export { ExtensionPanelTabs } from "./ExtensionPanelTabs";
-export { ExtensionDialogHost } from "./ExtensionDialogHost";
+export { ExtensionBoundary } from "./ExtensionBoundary";
 export { ExtensionWindowPage } from "./ExtensionWindowPage";
 export { ExtensionStyles } from "./ExtensionStyles";
-export {
-  ExtensionComposerActions,
-  ExtensionMessageActions,
-  ExtensionChatBlock,
-  ExtensionChatTimeline,
-  useExtensionChatParts,
-} from "./ExtensionChatParts";
+export { ExtensionComposerActions } from "./ExtensionComposerActions";
+export { ExtensionChatTimeline } from "./ExtensionChatTimeline";
+export { useExtensionChatParts } from "./chatParts";
 export {
   listExtensionThemes,
   applyExtensionTheme,
-  findExtensionTheme,
   getActiveExtensionThemeKey,
   useActiveExtensionThemeKey,
 } from "./themes";
 export { resolveExtensionIcon } from "./icons";
-export { executeExtensionCommand } from "./commands";
+export { runExtensionCommand } from "./commands";
 export {
   listExtensionBotFaces,
   resolveBotFaceImage,

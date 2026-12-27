@@ -2,6 +2,7 @@ package appext
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -22,6 +23,8 @@ type Registry struct {
 	mu      sync.RWMutex
 	loaded  map[string]*Loaded
 	persist Persistence
+	// paused holds every extension off at once, whichever are switched on.
+	paused atomic.Bool
 }
 
 // NewRegistry creates an empty registry backed by persist. Records are read
@@ -31,10 +34,14 @@ func NewRegistry(persist Persistence) *Registry {
 	if persist != nil {
 		persist = &cachedPersist{inner: persist}
 	}
-	return &Registry{
+	r := &Registry{
 		loaded:  map[string]*Loaded{},
 		persist: persist,
 	}
+	if persist != nil {
+		r.paused.Store(persist.Paused())
+	}
+	return r
 }
 
 // cachedPersist keeps the last ListRecords until the next write.
@@ -69,6 +76,8 @@ func (c *cachedPersist) UpdateRecord(id string, mutate func(*Record)) {
 	c.drop()
 }
 func (c *cachedPersist) RemoveRecord(id string) { c.inner.RemoveRecord(id); c.drop() }
+func (c *cachedPersist) Paused() bool           { return c.inner.Paused() }
+func (c *cachedPersist) SetPaused(on bool)      { c.inner.SetPaused(on) }
 
 func (r *Registry) recordOf(id string) *Record {
 	if r.persist == nil {
@@ -146,8 +155,15 @@ func (r *Registry) HasGrant(id, capability string) bool {
 	return false
 }
 
-// Active returns a loaded, enabled extension with a valid manifest.
+// Paused reports whether every extension is held off.
+func (r *Registry) Paused() bool { return r.paused.Load() }
+
+// Active returns a loaded, enabled extension with a valid manifest, unless
+// all of them are held off.
 func (r *Registry) Active(id string) *Loaded {
+	if r.Paused() {
+		return nil
+	}
 	rec := r.recordOf(id)
 	ext := r.Get(id)
 	if rec == nil || !rec.Enabled || ext == nil || ext.Manifest == nil {
@@ -207,6 +223,7 @@ func (r *Registry) infoOf(rec Record) Info {
 	}
 	info.AutoUpdate = rec.AutoUpdate == nil || *rec.AutoUpdate
 	info.Pending = []string{}
+	info.Paused = r.Paused()
 
 	r.mu.RLock()
 	ext := r.loaded[rec.ID]
@@ -287,6 +304,16 @@ func (r *Registry) SetBackground(id, status string) {
 	if ext := r.loaded[id]; ext != nil {
 		ext.Background = status
 	}
+}
+
+// BackgroundOf is how an extension's script is doing.
+func (r *Registry) BackgroundOf(id string) string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if ext := r.loaded[id]; ext != nil {
+		return ext.Background
+	}
+	return "none"
 }
 
 // PendingGrants is what caps asks for that granted doesn't hold.

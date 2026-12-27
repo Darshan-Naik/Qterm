@@ -1,15 +1,14 @@
 package appext
 
 import (
-	"bufio"
-	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -26,8 +25,7 @@ const (
 
 // PendingReply waits for a worker reply.
 type PendingReply struct {
-	ch     chan replyResult
-	cancel context.CancelFunc
+	ch chan replyResult
 }
 
 type replyResult struct {
@@ -38,17 +36,46 @@ type replyResult struct {
 
 // Worker is a Node child process speaking NDJSON.
 type Worker struct {
-	cmd         *exec.Cmd
-	stdin       *json.Encoder
-	stdinCloser io.Closer
-	ready       bool
-	stopping    bool
-	Commands    map[string]struct{}
-	Tools       map[string]struct{}
-	nextReq     int
-	pending     map[int]*PendingReply
-	mu          sync.Mutex
-	done        chan struct{}
+	cmd      *exec.Cmd
+	out      *outbox
+	ready    bool
+	stopping bool
+	Commands map[string]struct{}
+	Tools    map[string]struct{}
+	nextReq  int
+	pending  map[int]*PendingReply
+	mu       sync.Mutex
+	done     chan struct{}
+	// settled closes once the script is up or has failed to start; whoever
+	// asked something of it before then waits on this.
+	settled    chan struct{}
+	settleOnce sync.Once
+	failure    string
+}
+
+// settle ends the wait for a script to start. failure "" = it is up.
+func (worker *Worker) settle(failure string) {
+	worker.settleOnce.Do(func() {
+		worker.mu.Lock()
+		worker.failure = failure
+		worker.mu.Unlock()
+		close(worker.settled)
+	})
+}
+
+// Ready reports whether the script finished starting.
+func (worker *Worker) Ready() bool {
+	worker.mu.Lock()
+	defer worker.mu.Unlock()
+	return worker.ready
+}
+
+// Answers reports whether the script is up and registered this tool.
+func (worker *Worker) Answers(tool string) bool {
+	worker.mu.Lock()
+	defer worker.mu.Unlock()
+	_, ok := worker.Tools[tool]
+	return worker.ready && ok
 }
 
 type hostCaller func(extensionID, method string, params any) (any, error)
@@ -60,6 +87,19 @@ type Workers struct {
 	nodeBin  string
 	script   string // path to extracted worker.mjs
 	onPost   func(extensionID, name string, payload any)
+	// onState hears that a script started, failed or stopped by itself.
+	onState func()
+	// asking reports whether the extension has a question up for the user:
+	// its answer to us can't come before theirs to it.
+	asking func(extensionID string) bool
+}
+
+// setState records how a script is doing and tells whoever shows it.
+func (w *Workers) setState(id, status string) {
+	w.registry.SetBackground(id, status)
+	if w.onState != nil {
+		w.onState()
+	}
 }
 
 // NewWorkers creates a worker manager. scriptDir receives the embedded worker.mjs.
@@ -106,9 +146,10 @@ func (w *Workers) Stop(id string) {
 	worker.mu.Lock()
 	worker.stopping = true
 	worker.mu.Unlock()
+	worker.settle("The extension was stopped.")
 	w.rejectAll(worker, "The extension was stopped.")
 	_ = worker.write(map[string]any{"type": "stop"})
-	worker.closeStdin()
+	worker.out.close()
 	go func() {
 		timer := time.NewTimer(stopGrace)
 		defer timer.Stop()
@@ -131,23 +172,7 @@ func (w *Workers) StopAll() {
 }
 
 func (worker *Worker) write(msg map[string]any) error {
-	worker.mu.Lock()
-	defer worker.mu.Unlock()
-	if worker.stdin == nil {
-		return fmt.Errorf("worker stdin closed")
-	}
-	return worker.stdin.Encode(msg)
-}
-
-func (worker *Worker) closeStdin() {
-	worker.mu.Lock()
-	closer := worker.stdinCloser
-	worker.stdin = nil
-	worker.stdinCloser = nil
-	worker.mu.Unlock()
-	if closer != nil {
-		_ = closer.Close()
-	}
+	return worker.out.put(msg, false)
 }
 
 // Start launches the background script for an active extension.
@@ -192,53 +217,53 @@ func (w *Workers) Start(id string) {
 	}
 
 	worker := &Worker{
-		cmd:         cmd,
-		stdin:       json.NewEncoder(stdin),
-		stdinCloser: stdin,
-		Commands:    map[string]struct{}{},
-		Tools:       map[string]struct{}{},
-		nextReq:     1,
-		pending:     map[int]*PendingReply{},
-		done:        make(chan struct{}),
+		cmd:      cmd,
+		out:      newOutbox(),
+		Commands: map[string]struct{}{},
+		Tools:    map[string]struct{}{},
+		nextReq:  1,
+		pending:  map[int]*PendingReply{},
+		done:     make(chan struct{}),
+		settled:  make(chan struct{}),
 	}
+	go worker.out.drain(stdin)
 	w.registry.SetWorker(id, worker)
 	w.registry.SetBackground(id, "stopped")
 
 	readyTimer := time.AfterFunc(readyTimeout, func() {
-		worker.mu.Lock()
-		ready := worker.ready
-		worker.mu.Unlock()
-		if ready {
+		if worker.Ready() || w.registry.WorkerOf(id) != worker {
 			return
 		}
 		w.registry.AppendLog(id, "error", "The background script did not finish starting.")
-		w.registry.SetBackground(id, "failed")
+		worker.settle("The extension's background script did not start.")
+		w.setState(id, "failed")
 	})
 
 	go func() {
-		sc := bufio.NewScanner(stdout)
-		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-		for sc.Scan() {
-			line := sc.Bytes()
+		readLines(stdout, maxWorkerLine, func(line []byte) {
 			var msg map[string]any
 			if err := json.Unmarshal(line, &msg); err != nil {
-				continue
+				return
 			}
+			// A script replaced by a reload may still be talking on its way out.
 			if w.registry.WorkerOf(id) != worker {
-				continue
+				return
 			}
 			w.handleMessage(id, worker, msg, readyTimer)
-		}
+		}, func() {
+			w.registry.AppendLog(id, "error", "The background script sent a message over 64 MB, which was skipped.")
+		})
 		readyTimer.Stop()
-		worker.closeStdin()
+		worker.out.close()
+		worker.settle("The extension's background script stopped.")
 		w.rejectAll(worker, "The extension's background script stopped.")
 		if w.registry.ClearWorkerIf(id, worker) {
 			worker.mu.Lock()
 			stopping := worker.stopping
 			worker.mu.Unlock()
 			if !stopping {
-				w.registry.SetBackground(id, "failed")
 				w.registry.AppendLog(id, "error", "The background script exited.")
+				w.setState(id, "failed")
 			}
 		}
 		_ = cmd.Wait()
@@ -264,12 +289,15 @@ func (w *Workers) handleMessage(id string, worker *Worker, msg map[string]any, r
 		worker.Commands = toSet(msg["commands"])
 		worker.Tools = toSet(msg["tools"])
 		worker.mu.Unlock()
-		w.registry.SetBackground(id, "running")
+		worker.settle("")
+		w.setState(id, "running")
 	case "failed":
 		readyTimer.Stop()
 		errText, _ := msg["error"].(string)
 		w.registry.AppendLog(id, "error", errText)
-		w.registry.SetBackground(id, "failed")
+		first, _, _ := strings.Cut(errText, "\n")
+		worker.settle(first)
+		w.setState(id, "failed")
 	case "log":
 		level, _ := msg["level"].(string)
 		text, _ := msg["text"].(string)
@@ -344,49 +372,69 @@ func asInt(v any) (int, bool) {
 	}
 }
 
-// Request asks the worker for a command/tool/request reply.
+// Request asks the worker for a command/tool/request reply. One that is
+// still starting is waited for.
 func (w *Workers) Request(id string, msg map[string]any, timeout time.Duration) (any, error) {
 	worker := w.registry.WorkerOf(id)
 	if worker == nil {
-		return nil, fmt.Errorf("The extension is not running.")
+		return nil, w.whyNotRunning(id)
 	}
+	<-worker.settled
 	worker.mu.Lock()
 	if !worker.ready {
+		failure := worker.failure
 		worker.mu.Unlock()
-		return nil, fmt.Errorf("The extension is still starting.")
+		if failure == "" {
+			failure = "The extension's background script stopped."
+		}
+		return nil, errors.New(failure)
 	}
 	reqID := worker.nextReq
 	worker.nextReq++
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	pending := &PendingReply{ch: make(chan replyResult, 1), cancel: cancel}
+	pending := &PendingReply{ch: make(chan replyResult, 1)}
 	worker.pending[reqID] = pending
 	worker.mu.Unlock()
+	forget := func() {
+		worker.mu.Lock()
+		delete(worker.pending, reqID)
+		worker.mu.Unlock()
+	}
 
 	msg["reqId"] = reqID
 	if err := worker.write(msg); err != nil {
-		worker.mu.Lock()
-		delete(worker.pending, reqID)
-		worker.mu.Unlock()
-		cancel()
+		forget()
 		return nil, err
 	}
 
-	select {
-	case <-ctx.Done():
-		worker.mu.Lock()
-		delete(worker.pending, reqID)
-		worker.mu.Unlock()
-		return nil, fmt.Errorf("The extension did not answer in time.")
-	case res := <-pending.ch:
-		if !res.ok {
-			if res.err == "" {
-				res.err = "The extension failed."
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	for {
+		select {
+		case <-timer.C:
+			if w.asking != nil && w.asking(id) {
+				timer.Reset(timeout)
+				continue
 			}
-			return nil, fmt.Errorf("%s", res.err)
+			forget()
+			return nil, fmt.Errorf("The extension did not answer in time.")
+		case res := <-pending.ch:
+			if !res.ok {
+				if res.err == "" {
+					res.err = "The extension failed."
+				}
+				return nil, fmt.Errorf("%s", res.err)
+			}
+			return res.result, nil
 		}
-		return res.result, nil
 	}
+}
+
+// whyNotRunning is why an extension's script can't be asked anything.
+func (w *Workers) whyNotRunning(id string) error {
+	if w.registry.BackgroundOf(id) == "needs-approval" {
+		return fmt.Errorf("The extension's background script hasn't been allowed to run yet.")
+	}
+	return fmt.Errorf("This extension has no background script running.")
 }
 
 // Emit sends an event to a running worker.
@@ -395,5 +443,5 @@ func (w *Workers) Emit(id, name string, payload any) {
 	if worker == nil {
 		return
 	}
-	_ = worker.write(map[string]any{"type": "event", "name": name, "payload": payload})
+	_ = worker.out.put(map[string]any{"type": "event", "name": name, "payload": payload}, true)
 }

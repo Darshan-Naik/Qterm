@@ -1,4 +1,4 @@
-import { useAppExtensions } from "@/features/extensions/store";
+import { useActiveExtensions } from "@/features/extensions/store";
 import { listExtensionBotFaces } from "@/features/extensions/bots";
 import type { ExtensionBotFace, ExtensionInfo } from "@/features/extensions/types";
 import { extensionFaceIcon } from "./botFaceIcon";
@@ -22,7 +22,6 @@ function derive(extensions: ExtensionInfo[]): Derived {
   }));
   const looks: Looks = { poses: {}, moods: {} };
   for (const ext of extensions) {
-    if (!ext.enabled) continue;
     // Later extensions win where two restyle the same pose or mood.
     Object.assign(looks.poses, ext.contributes?.bots?.poses);
     Object.assign(looks.moods, ext.contributes?.bots?.moods);
@@ -34,5 +33,5 @@ function derive(extensions: ExtensionInfo[]): Derived {
 
 /** Faces contributed by enabled extensions, plus their restyles of the built-in ones. */
 export function useExtensionBotFaces(): Derived {
-  return derive(useAppExtensions());
+  return derive(useActiveExtensions());
 }

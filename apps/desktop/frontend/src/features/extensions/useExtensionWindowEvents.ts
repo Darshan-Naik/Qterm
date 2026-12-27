@@ -2,10 +2,12 @@ import { useEffect } from "react";
 import { useRootDark } from "@/lib/rootAttrs";
 import { useUI } from "@/store/ui";
 import { DEFAULT_SCOPE } from "@/store/defaults";
+import { AppExtensionsWindowReady } from "../../../wailsjs/go/main/App";
 import { EmitAppExtensionEvent } from "./api";
 import { dispatchToFrames } from "./frames";
-import { useAppExtensions } from "./store";
+import { useActiveExtensions, useExtensionsReady } from "./store";
 import { useActiveExtensionThemeKey } from "./themes";
+import { followExtensionRequests } from "./uiRequests";
 
 /**
  * The main window's news for extensions: the theme and visibility for
@@ -18,7 +20,17 @@ export function useExtensionWindowEvents() {
   const dark = useRootDark();
   const scope = useUI((s) => s.activeScope);
   const sessionId = useUI((s) => s.focusedSessionId);
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
+  const uiReady = useUI((s) => s.uiReady);
+  const extensionsReady = useExtensionsReady();
+
+  useEffect(followExtensionRequests, []);
+
+  // Drawn, and listening: the app holds extensions off next time if a launch
+  // never gets this far, and says again what they last said of their items.
+  useEffect(() => {
+    if (uiReady && extensionsReady) void AppExtensionsWindowReady().catch(() => undefined);
+  }, [uiReady, extensionsReady]);
 
   useEffect(() => {
     // One event for a change that moves both the theme and its scheme.
@@ -43,7 +55,7 @@ export function useExtensionWindowEvents() {
 
   useEffect(() => {
     const ids = extensions
-      .filter((e) => e.enabled && (e.granted ?? []).includes("workspace:read"))
+      .filter((e) => (e.granted ?? []).includes("workspace:read"))
       .map((e) => e.id);
     if (ids.length === 0) return;
     dispatchToFrames(ids, "workspace.active", {

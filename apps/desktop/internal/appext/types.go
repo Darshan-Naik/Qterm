@@ -54,7 +54,7 @@ const (
 	ManifestVersion    = 1
 	SDKPath            = "/__sdk.js"
 	MessageMarker      = "__qterm"
-	MaxLogLines        = 200
+	MaxLogLines        = 400
 	MaxContributeItems = 64
 	MaxStorageBytes    = 5 * 1024 * 1024
 	SettingsStorageKey = "__settings"
@@ -114,6 +114,9 @@ type Info struct {
 	HasMain     bool        `json:"hasMain"`
 	// Rev goes up on every reload, so pages re-read their files.
 	Rev int `json:"rev"`
+	// Paused: every extension is held off at once. Enabled keeps what the
+	// user chose for this one.
+	Paused bool `json:"paused"`
 }
 
 // Manifest describes one extension folder.
@@ -138,13 +141,21 @@ type Manifest struct {
 // BaseThemes an extension theme may build on (Qterm appearance modes).
 var BaseThemes = []string{"dark", "modern-dark", "light", "high-contrast"}
 
+// baseThemeAliases are other names a manifest may use for the same base.
+var baseThemeAliases = map[string]string{
+	"vscode":             "modern-dark",
+	"high-contrast-dark": "high-contrast",
+}
+
 // StyleScopes limit where an injected stylesheet applies.
 var StyleScopes = []string{"app", "panel", "overlay", "quick-entry"}
 
 // Contributes lists UI and tools the extension adds.
 type Contributes struct {
 	Themes []Theme `json:"themes,omitempty"`
-	Styles []Style `json:"styles,omitempty"`
+	// IconThemes draw file and folder icons, picked apart from the theme.
+	IconThemes []IconTheme `json:"iconThemes,omitempty"`
+	Styles     []Style     `json:"styles,omitempty"`
 	// Fonts are on while the extension is, under any theme; a theme's own win.
 	Fonts     *Fonts            `json:"fonts,omitempty"`
 	TitleBar  []BarItem         `json:"titleBar,omitempty"`
@@ -160,6 +171,8 @@ type Contributes struct {
 	Orbs      *OrbsContribute   `json:"orbs,omitempty"`
 	Tools     []Tool            `json:"tools,omitempty"`
 	Editor    *EditorContribute `json:"editor,omitempty"`
+
+	warnings []string
 }
 
 // EditorContribute extends the file viewer. LineNotes: the background
@@ -202,6 +215,18 @@ type Theme struct {
 	Editor string `json:"editor,omitempty"`
 	// EditorTheme is Editor's contents, read when the extension loads.
 	EditorTheme *EditorTheme `json:"editorTheme,omitempty"`
+	// IconTheme is one of the extension's own iconThemes, put on with it.
+	IconTheme string `json:"iconTheme,omitempty"`
+}
+
+// IconTheme is a set of file and folder icons: a VS Code icon-theme file,
+// and optionally one JSON file holding every SVG by icon name, so a large
+// set doesn't ship as hundreds of files.
+type IconTheme struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Path  string `json:"path"`
+	Icons string `json:"icons,omitempty"`
 }
 
 // ThemeFontKeys are the fonts a theme or contributes.fonts may set.
@@ -431,8 +456,8 @@ type SessionInfo struct {
 	ExtensionID string `json:"extensionId,omitempty"`
 	// Background runs are listed under their extension and archived once
 	// their turn is done.
-	Background bool `json:"background,omitempty"`
-	Archived   bool `json:"archived,omitempty"`
+	Background bool `json:"background"`
+	Archived   bool `json:"archived"`
 	// ReadOnly sessions (a bot's worker, a released team member) are only
 	// to be read, by the user and extensions alike.
 	ReadOnly bool `json:"readOnly,omitempty"`
@@ -479,20 +504,32 @@ var PermissionModes = []string{"ask", "accept-edits", "plan", "auto", "full-acce
 
 // ProjectInfo is a project summary for host API callers.
 type ProjectInfo struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Path            string `json:"path"`
-	Color           string `json:"color,omitempty"`
-	ParentProjectID string `json:"parentProjectId,omitempty"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	Color string `json:"color,omitempty"`
+	// ParentProjectID is null: a worktree belongs to its project here rather
+	// than being one.
+	ParentProjectID *string `json:"parentProjectId"`
 }
 
 // SystemUsage is CPU and memory for system.usage.
 type SystemUsage struct {
-	CPUPercent       float64            `json:"cpuPercent"`
-	MemoryUsedBytes  uint64             `json:"memoryUsedBytes"`
-	MemoryTotalBytes uint64             `json:"memoryTotalBytes"`
-	MemoryPressure   *string            `json:"memoryPressure"` // normal|warning|critical or null
-	Groups           []SystemUsageGroup `json:"groups"`
+	CPUPercent       float64 `json:"cpuPercent"`
+	Cores            int     `json:"cores"`
+	MemoryUsedBytes  uint64  `json:"memoryUsedBytes"`
+	MemoryTotalBytes uint64  `json:"memoryTotalBytes"`
+	MemoryPressure   *string `json:"memoryPressure"` // normal|warning|critical or null
+	// App is the app and everything it started: Groups added up, so zero
+	// without the breakdown.
+	App    SystemUsageShare   `json:"app"`
+	Groups []SystemUsageGroup `json:"groups"`
+}
+
+// SystemUsageShare is a part of the machine's CPU (0 to 100) and memory.
+type SystemUsageShare struct {
+	CPUPercent  float64 `json:"cpuPercent"`
+	MemoryBytes uint64  `json:"memoryBytes"`
 }
 
 // SystemUsageGroup is one session/terminal/app/other slice of usage.
@@ -545,6 +582,48 @@ type Persistence interface {
 	PutRecord(Record)
 	UpdateRecord(id string, mutate func(*Record))
 	RemoveRecord(id string)
+	// Paused is every extension held off at once. SetPaused returns once it
+	// is on disk: an extension that takes the app down must not outrun it.
+	Paused() bool
+	SetPaused(bool)
+}
+
+// Terminal is a plain terminal as extensions see it.
+type Terminal struct {
+	ID string `json:"id"`
+	// SessionID is the same id, by its older name.
+	SessionID string  `json:"sessionId"`
+	Name      string  `json:"name"`
+	ProjectID string  `json:"projectId"`
+	Cwd       string  `json:"cwd"`
+	Command   *string `json:"command"`
+	Running   bool    `json:"running"`
+	// ExitCode is how the last command in it ended, null when none has.
+	ExitCode *int   `json:"exitCode"`
+	State    string `json:"state"`
+}
+
+// CreateTerminalRequest is terminals.create as the app receives it.
+type CreateTerminalRequest struct {
+	ProjectID string
+	Name      string
+	Cwd       string
+	Command   string
+}
+
+// ToolCaller is the session an agent tool was called from.
+type ToolCaller struct {
+	SessionID string  `json:"sessionId"`
+	ProjectID *string `json:"projectId"`
+	Cwd       *string `json:"cwd"`
+}
+
+// Banner is a notification an extension asked for. From is the extension's
+// own name, shown with it so it can't pass for the app.
+type Banner struct {
+	From  string
+	Title string
+	Body  string
 }
 
 // HostCallbacks are App-injected hooks so appext never imports main.
@@ -567,6 +646,8 @@ type HostCallbacks interface {
 	PromptSession(sessionID, prompt string) error
 	InterruptSession(sessionID string) error
 	GetActivity() Activity
+	// KeepAwakeStatus is the mode and whether the Mac is held awake now.
+	KeepAwakeStatus() map[string]any
 	// SetKeepAwake picks off | agents | always.
 	SetKeepAwake(mode string) error
 	ActiveWorkspace() map[string]any
@@ -578,22 +659,27 @@ type HostCallbacks interface {
 	ListFiles(projectID, relPath string) (any, error)
 	ReadFile(projectID, relPath string) (any, error)
 	WriteFile(projectID, relPath, content string) error
-	ListTerminals() []map[string]any
-	CreateTerminal(name, cwd string) (map[string]any, error)
-	ReadTerminal(sessionID string, maxBytes int) (string, error)
-	InterruptTerminal(sessionID string) error
+	ListTerminals(projectID string) []Terminal
+	CreateTerminal(req CreateTerminalRequest) (Terminal, error)
+	// ReadTerminal is the last maxChars of what one printed, as plain text,
+	// and whether there was more.
+	ReadTerminal(id string, maxChars int) (term Terminal, output string, truncated bool, err error)
+	InterruptTerminal(id string) error
 	RevealSession(sessionID string) error
 	NotifyToast(extensionID, message, description, tone string) error
-	ShowNotification(title, body string) error
+	ShowNotification(b Banner) error
 	ClipboardRead() (string, error)
 	ClipboardWrite(text string) error
 	UIRequest(extensionID, action string, params map[string]any) error
+	// UIAsk is UIRequest for what the user answers. Nil when the main window
+	// went away with the question still up.
 	UIAsk(extensionID, action string, params map[string]any) (any, error)
 	OpenURL(url string) error
-	OpenExtensionWindow(extensionID, windowID string) error
+	OpenExtensionWindow(extensionID, windowID string, params map[string]any) error
 	CloseExtensionWindow(extensionID, windowID string) error
 	CloseExtensionWindows(extensionID string)
 	ProjectPath(projectID string) (string, error)
+	ListPullRequests(projectID, query, state string, include []int) (PullRequestList, error)
 	LinkedPullRequests(projectID string) ([]LinkedPullRequest, error)
 	OpenPullRequest(projectID string, number int) error
 	FocusedSessionID() string

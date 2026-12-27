@@ -146,6 +146,11 @@ export interface Command {
  */
 export interface Contributes {
     "themes"?: Theme[] | null;
+
+    /**
+     * IconThemes draw file and folder icons, picked apart from the theme.
+     */
+    "iconThemes"?: IconTheme[] | null;
     "styles"?: Style[] | null;
 
     /**
@@ -224,6 +229,18 @@ export interface Fonts {
 }
 
 /**
+ * IconTheme is a set of file and folder icons: a VS Code icon-theme file,
+ * and optionally one JSON file holding every SVG by icon name, so a large
+ * set doesn't ship as hundreds of files.
+ */
+export interface IconTheme {
+    "id": string;
+    "label": string;
+    "path": string;
+    "icons"?: string;
+}
+
+/**
  * Info is an extension as the list UI sees it.
  */
 export interface Info {
@@ -258,6 +275,12 @@ export interface Info {
      * Rev goes up on every reload, so pages re-read their files.
      */
     "rev": number;
+
+    /**
+     * Paused: every extension is held off at once. Enabled keeps what the
+     * user chose for this one.
+     */
+    "paused": boolean;
 }
 
 /**
@@ -439,6 +462,11 @@ export interface Theme {
      * EditorTheme is Editor's contents, read when the extension loads.
      */
     "editorTheme"?: EditorTheme | null;
+
+    /**
+     * IconTheme is one of the extension's own iconThemes, put on with it.
+     */
+    "iconTheme"?: string;
 }
 
 /**

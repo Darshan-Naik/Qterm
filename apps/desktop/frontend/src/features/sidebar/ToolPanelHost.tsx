@@ -4,7 +4,8 @@ import { MOTION_EASE } from "@/lib/motion";
 import { gitFolder, projectCheckout, splitCheckoutId } from "@/lib/checkout";
 import { useUI } from "@/store/ui";
 import { projectById } from "@/features/git/gitScope";
-import { useAppExtensions } from "@/features/extensions/store";
+import { ExtensionBoundary } from "@/features/extensions/ExtensionBoundary";
+import { useActiveExtensions } from "@/features/extensions/store";
 import { resolveToolsProjectId } from "./toolsToggle";
 
 const FilesPanel = lazy(() => import("@/features/files/FilesPanel").then((m) => ({ default: m.FilesPanel })));
@@ -30,7 +31,7 @@ export function ToolPanelHost() {
   const atHome = !!focusedSessionId && !fallbackProjectId;
   const filesProjectId = atHome ? null : filesPanelProjectId || fallbackProjectId;
   const filesCheckout = useUI((s) => (filesProjectId ? projectCheckout(s, filesProjectId) : null));
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
 
   let content: ReactNode = null;
   if (view === "session") {
@@ -73,19 +74,24 @@ export function ToolPanelHost() {
         Extension panel unavailable.
       </div>
     ) : (
-      <ExtensionFrame
-        extensionId={ext.id}
-        entry={slot.entry}
-        context={{
-          projectId: project.id,
-          projectPath: project.path,
-          projectName: project.name,
-          cwd: gitPath,
-          sessionId: focusedSessionId,
-        }}
-        fill
-        className="h-full min-h-full"
-      />
+      <div className="min-h-0 flex-1" data-extension-section={`${extId}:${viewId}`}>
+        <ExtensionBoundary extensionId={ext.id}>
+          <ExtensionFrame
+            extensionId={ext.id}
+            entry={slot.entry}
+            kind="sidebar"
+            viewId={slot.id}
+            title={slot.title}
+            params={{
+              projectId: project.id,
+              projectPath: project.path,
+              projectName: project.name,
+              cwd: gitPath,
+              sessionId: focusedSessionId,
+            }}
+          />
+        </ExtensionBoundary>
+      </div>
     );
   }
 

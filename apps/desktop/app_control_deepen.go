@@ -380,12 +380,18 @@ func (h *controlHost) AppExtensionGuide(caller string, args map[string]any) (any
 }
 
 func appextSummary(info appext.Info) map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"id": info.ID, "name": info.Name, "version": info.Version,
 		"enabled": info.Enabled, "source": info.Source.Kind,
 		"background": info.Background, "granted": info.Granted,
 		"pending": info.Pending, "error": info.Error,
 	}
+	if info.Paused {
+		// The user has every extension held off: none runs until they turn
+		// them on.
+		out["allExtensionsOff"] = true
+	}
+	return out
 }
 
 func (h *controlHost) AppExtensionList(caller string, args map[string]any) (any, error) {
@@ -521,11 +527,15 @@ func (h *controlHost) ListExtensionAgentTools() []control.Tool {
 	return out
 }
 
-func (h *controlHost) RunExtensionAgentTool(tool string, args map[string]any) (any, error) {
+func (h *controlHost) RunExtensionAgentTool(caller, tool string, args map[string]any) (any, error) {
 	if h.app.appext == nil {
 		return nil, control.Fail("Extensions are not ready.")
 	}
-	return h.app.appext.RunAgentTool(tool, args)
+	from := appext.ToolCaller{SessionID: caller}
+	if meta, ok := h.app.sessionMeta(caller); ok {
+		from.ProjectID, from.Cwd = &meta.ProjectID, &meta.Cwd
+	}
+	return h.app.appext.RunAgentTool(tool, args, from)
 }
 
 func (h *controlHost) AppExtensionReload(caller string, args map[string]any) (any, error) {

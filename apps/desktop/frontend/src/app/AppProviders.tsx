@@ -12,7 +12,8 @@ import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
 import { useUsagesPanelOpen } from "@/features/files/navigation";
 import { useExtensionRuntime } from "@/features/extensions";
-import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
+import { ExtensionDialogHost } from "@/features/extensions/ExtensionDialogHost";
+import { ExtensionMenuHost } from "@/features/extensions/ExtensionMenuHost";
 import { useThemeFollow, useThemeSync } from "@/features/themes";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
@@ -147,7 +148,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <AgentVersionPrompt />
         <McpSignInListener />
         <PluginAutoUpdateListener />
-        <ExtensionAskHost />
+        <ExtensionDialogHost />
+        <ExtensionMenuHost />
         <ConfirmHost />
         <PromptHost />
         <ExclusiveMenuDismiss />

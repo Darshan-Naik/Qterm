@@ -63,7 +63,7 @@ export function fontFaceCss(faces: ExtensionFontFace[], urlFor: (file: string) =
 
 export type ContributedFonts = {
   fonts: Pick<ExtensionFonts, "sans" | "mono" | "terminal">;
-  faces: Array<{ extensionId: string; face: ExtensionFontFace }>;
+  faces: Array<{ extensionId: string; rev?: number; face: ExtensionFontFace }>;
 };
 
 /** Fonts enabled extensions set outside a theme. If two set the same one, the later wins. */
@@ -75,7 +75,7 @@ export function contributedFonts(extensions: ExtensionInfo[]): ContributedFonts 
     if (fonts.sans) out.fonts.sans = fonts.sans;
     if (fonts.mono) out.fonts.mono = fonts.mono;
     if (fonts.terminal) out.fonts.terminal = fonts.terminal;
-    for (const face of fonts.faces || []) out.faces.push({ extensionId: ext.id, face });
+    for (const face of fonts.faces || []) out.faces.push({ extensionId: ext.id, rev: ext.rev, face });
   }
   return out;
 }
@@ -97,12 +97,20 @@ export function terminalFontFor(
  * goes in the path, not the query, so relative url()s in a stylesheet served
  * from here carry it too.
  */
-export function extensionAssetUrl(base: string, token: string, extensionId: string, file: string): string {
+export function extensionAssetUrl(
+  base: string,
+  token: string,
+  extensionId: string,
+  file: string,
+  /** The extension's revision: a reload changes the address, which is what re-reads the file. */
+  rev = 0,
+): string {
   if (!base) return "";
   const prefix = token ? `${base}/t/${encodeURIComponent(token)}` : base;
-  return `${prefix}/ext/${encodeURIComponent(extensionId)}/${file
+  const path = file
     .replace(/^\//, "")
     .split("/")
     .map(encodeURIComponent)
-    .join("/")}`;
+    .join("/");
+  return `${prefix}/ext/${encodeURIComponent(extensionId)}/${path}${rev ? `?v=${rev}` : ""}`;
 }

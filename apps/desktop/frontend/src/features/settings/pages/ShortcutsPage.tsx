@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useAppExtensions } from "@/features/extensions";
+import { useActiveExtensions } from "@/features/extensions";
 import { extensionShortcutBound } from "@/features/extensions/extensionShortcuts";
 import { fuzzyMatches } from "@/lib/fuzzy";
 import {
@@ -47,7 +47,7 @@ function parseKeybindingDisplay(raw: string): string[] {
 
 export function ShortcutsPage() {
   const keybindings = useUI((s) => s.keybindings);
-  const extensions = useAppExtensions();
+  const extensions = useActiveExtensions();
   const [query, setQuery] = useState("");
   const hasCustom = Object.keys(keybindings).length > 0;
   const q = query.trim();
@@ -85,7 +85,6 @@ export function ShortcutsPage() {
 
   const extensionGroups = useMemo(() => {
     return extensions
-      .filter((ext) => ext.enabled)
       .map((ext) => {
         const rows: InfoRow[] = (ext.contributes?.commands || [])
           .filter((cmd) => Boolean(cmd.keybinding))
