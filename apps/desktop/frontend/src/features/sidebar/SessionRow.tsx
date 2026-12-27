@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/context-menu";
 import { collectSessionIds, uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { SessionManager } from "../../../wailsjs/go/main/App";
+import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
 import { renameSession } from "@/lib/sessionRename";
 import { viewportRect } from "@/lib/viewportRect";
@@ -426,11 +427,13 @@ export function SessionRow({
           <div
             role="button"
             tabIndex={0}
+            data-nav-row=""
             draggable={canDrag && !editing}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             className={cn(
               "flex min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left",
+              NAV_ROW_FOCUS,
               canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
             )}
             onClick={(e) => {

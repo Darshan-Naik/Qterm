@@ -1,69 +1,57 @@
 import { useEffect } from "react";
 import { Archive, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { navRows, rowAt, rowStep } from "@/lib/navRows";
 import { archiveSelectedSessions } from "@/lib/sessionArchive";
 import { clearSessionSelection, selectSession } from "@/lib/sessionSelection";
-import { focusSession } from "@/lib/sessions";
 import { uiStore, useUI } from "@/store/ui";
 
-/** Arrow-key walk + multi-select action strip for the sessions rail. */
+const sessionOf = (row: HTMLElement | undefined) => row?.closest<HTMLElement>("[data-session-row]")?.dataset.sessionRow;
+
+/**
+ * The keyboard in the sessions rail: the arrows, Home and End move through its
+ * rows and Shift with an arrow selects sessions on the way. Also the actions
+ * for the sessions selected.
+ */
 export function SidebarSessionNav() {
   const selected = useUI((s) => s.selectedSessionIds);
-  const focused = useUI((s) => s.focusedSessionId);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const active = document.activeElement;
       const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea, [contenteditable=true]")) return;
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Escape") return;
-
-      const st = uiStore.get();
+      // From the search box, Down goes to what it found; its other keys are its own.
+      const fromSearch = e.key === "ArrowDown" && !!target?.closest("[data-sidebar-search]");
+      if (!fromSearch && target?.closest("input, textarea, [contenteditable=true]")) return;
       if (e.key === "Escape") {
-        if (st.selectedSessionIds.length) {
+        if (uiStore.get().selectedSessionIds.length) {
           e.preventDefault();
           clearSessionSelection();
         }
         return;
       }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const list = document.querySelector<HTMLElement>("[data-sidebar-sessions]");
+      if (!active || !list || !(fromSearch || list.contains(active))) return;
 
-      if (!st.sidebarOpen || st.appMode !== "workspace" || st.zenMode || st.editorOverlay) return;
-      const sidebar = document.querySelector("[data-sidebar-sessions]");
-      if (!sidebar) return;
-      // Only handle arrow keys when focus is explicitly inside the sessions sidebar.
-      if (!document.activeElement || !sidebar.contains(document.activeElement)) return;
-
-      const rowEls = Array.from(sidebar.querySelectorAll<HTMLElement>("[data-session-row]"));
-      const ids = rowEls.map((el) => el.dataset.sessionRow || "").filter(Boolean);
-      if (ids.length === 0) return;
-
+      const rows = navRows(list);
+      const at = fromSearch ? -1 : rowAt(rows, active);
+      const to = rowStep(e.key, at, rows.length);
+      if (to === null) return;
       e.preventDefault();
-      const activeRowId =
-        (document.activeElement.closest("[data-session-row]") as HTMLElement | null)?.dataset
-          .sessionRow || null;
-      const current =
-        (activeRowId && ids.includes(activeRowId) ? activeRowId : null) ||
-        (focused && ids.includes(focused) ? focused : ids[0]);
-      const idx = ids.indexOf(current);
-      const nextIdx =
-        e.key === "ArrowDown"
-          ? Math.min(ids.length - 1, Math.max(0, idx) + 1)
-          : Math.max(0, Math.max(0, idx) - 1);
-      const next = ids[nextIdx];
-      if (!next) return;
+      const next = rows[to];
       if (e.shiftKey) {
-        selectSession(next, { rangeTo: current, additive: true });
-      } else {
-        selectSession(next);
+        const from = sessionOf(rows[at]);
+        const id = sessionOf(next);
+        if (id) selectSession(id, from ? { rangeTo: from, additive: true } : undefined);
       }
-      void focusSession(next);
-      const row = sidebar.querySelector(`[data-session-row="${next}"]`) as HTMLElement | null;
-      row?.scrollIntoView({ block: "nearest" });
-      const focusable = row?.querySelector('[role="button"]') as HTMLElement | null;
-      focusable?.focus({ preventScroll: true });
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: "nearest" });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focused]);
+  }, []);
 
   if (selected.length < 2) return null;
 

@@ -34,6 +34,7 @@ export function BotWorkerRow({ botName, job, className }: { botName: string; job
       <ContextMenuTrigger asChild>
         <button
           type="button"
+          data-nav-row=""
           onClick={open}
           title={`${job.title || "Job"} · ${look.label}${project ? ` · ${project.name}` : ""}`}
           className={cn(

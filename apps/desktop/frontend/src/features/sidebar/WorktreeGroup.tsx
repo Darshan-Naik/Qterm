@@ -15,6 +15,7 @@ import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { checkoutId, checkoutInFront } from "@/lib/checkout";
 import { confirm } from "@/lib/confirm";
 import { goToWorktree, pickWorktree } from "@/lib/goToProject";
+import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { removeWorktree as deleteWorktree } from "@/lib/removeWorktree";
 import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -116,7 +117,8 @@ export function WorktreeGroup({
               aria-label={
                 hasSessions ? (folded ? `Expand ${label}` : `Collapse ${label}`) : label
               }
-              className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 pr-1 text-left"
+              data-nav-row=""
+              className={cn("flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 pr-1 text-left", NAV_ROW_FOCUS)}
               onClick={() => {
                 if (hasSessions) toggleFolded(foldKey);
                 if (!projectId) return;

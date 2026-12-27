@@ -54,6 +54,7 @@ export function AutomationRow({
         <div className="group/auto relative min-w-0" {...vtKey(`automation-${automation.id}`)}>
           <button
             type="button"
+            data-nav-row=""
             onClick={open}
             title={`${automation.name} · ${scheduleLabel(automation.schedule)} · ${
               automation.enabled ? `next ${formatRunTimestamp(automation.nextRunAt, now)}` : "paused"

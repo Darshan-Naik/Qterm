@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
 import type { SessionInfo } from "@/store/ui";
 import { ExtensionIcon, useAppExtensions } from "@/features/extensions";
@@ -33,7 +34,11 @@ export function ExtensionRunsRow({
       <button
         type="button"
         aria-expanded={open}
-        className="group/ext flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+        data-nav-row=""
+        className={cn(
+          "group/ext flex h-7 w-full min-w-0 items-center gap-1.5 px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground",
+          NAV_ROW_FOCUS
+        )}
         onClick={() => setOpen((v) => !v)}
       >
         <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />

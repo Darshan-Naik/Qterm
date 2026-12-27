@@ -64,6 +64,7 @@ export function BotRow({
           <ContextMenuTrigger asChild>
             <button
               type="button"
+              data-nav-row=""
               onClick={openBot}
               title={bot.purpose ? `${bot.name}: ${bot.purpose}` : bot.name}
               className={cn(

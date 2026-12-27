@@ -52,6 +52,7 @@ import {
 } from "@/features/orchestrators";
 import { createAgentChat, createTerminal, isUnbound, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { ExtensionRunsRow } from "./ExtensionRunsRow";
 import { groupExtensionRuns } from "./extensionRuns";
 import { requestDeleteProjectSessions } from "@/lib/panes";
@@ -408,8 +409,10 @@ export function ProjectRow({
               </WithTooltip>
               <button
                 type="button"
+                data-nav-row=""
                 className={cn(
-                  "relative flex min-w-0 flex-1 cursor-pointer items-center rounded-md py-1 pr-1 text-left text-[13.5px] leading-tight",
+                  "relative flex min-w-0 flex-1 cursor-pointer items-center py-1 pr-1 text-left text-[13.5px] leading-tight",
+                  NAV_ROW_FOCUS,
                   active ? "font-medium text-foreground" : "text-foreground/80",
                   "group-hover:[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]",
                   rowActive && "[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]"

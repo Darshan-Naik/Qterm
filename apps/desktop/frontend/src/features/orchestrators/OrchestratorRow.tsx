@@ -33,6 +33,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { confirm } from "@/lib/confirm";
 import { isWorkingState } from "@/lib/workingStates";
 import { focusSession } from "@/lib/sessions";
+import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
 import { scopeOf, transitionIn } from "@/lib/viewTransition";
 import { useUI } from "@/store/ui";
@@ -143,7 +144,8 @@ function OrchestratorMemberItem({
       <button
         type="button"
         role="button"
-        className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left"
+        data-nav-row=""
+        className={cn("flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left", NAV_ROW_FOCUS)}
         onClick={() => void focusSession(member.sessionId)}
       >
         <span className="truncate">{label}</span>
@@ -274,7 +276,8 @@ export function OrchestratorRow({
             </button>
             <button
               type="button"
-              className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]"
+              data-nav-row=""
+              className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]", NAV_ROW_FOCUS)}
               onClick={() => {
                 if (orchestrator.leadSessionId) void focusSession(orchestrator.leadSessionId);
                 else setExpanded((v) => !v);

@@ -10,6 +10,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
 import { addProjectFolder } from "@/lib/menuActions";
+import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
@@ -144,7 +145,11 @@ export function ProjectsSection() {
       {projects.length === 0 && !query ? (
         <button
           type="button"
-          className="mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[13px] leading-tight text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+          data-nav-row=""
+          className={cn(
+            "mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 px-2 text-left text-[13px] leading-tight text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+            NAV_ROW_FOCUS
+          )}
           onClick={() => void addProjectFolder()}
         >
           <FolderPlus className="size-3.5 shrink-0 opacity-70" />

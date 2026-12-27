@@ -30,6 +30,7 @@ export function SidebarSearch({ inputRef, onFold }: SidebarSearchProps) {
         onBlur={(event) => {
           if (!event.currentTarget.value.trim()) onFold();
         }}
+        data-sidebar-search=""
         placeholder="Search sessions"
         aria-label="Search sessions and projects"
         className="h-9 w-full rounded-md bg-transparent pl-8 pr-8 text-[13px] text-sidebar-foreground outline-none transition-colors placeholder:text-muted-foreground/45 hover:bg-muted/30 focus:bg-muted/40 focus:placeholder:text-muted-foreground"
