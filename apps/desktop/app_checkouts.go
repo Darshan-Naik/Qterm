@@ -45,10 +45,17 @@ func (a *App) checkoutRoot(id string) (string, bool) {
 		return "", false
 	}
 	root, ok := git.CheckoutOf(p.Path, worktree)
-	if !ok || root != filepath.Clean(worktree) {
+	if !ok || root != realFolder(worktree) {
 		return "", false
 	}
 	return root, true
+}
+
+func realFolder(path string) string {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	return filepath.Clean(path)
 }
 
 // CheckoutAt is the checkout of a project that folder is in, or "" when it is

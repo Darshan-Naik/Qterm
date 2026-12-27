@@ -8,7 +8,8 @@ import (
 
 // CheckoutOf is the root of the checkout folder is in, out of the ones the
 // project at projectPath has: its own folder, or a worktree of its repository.
-// False when folder is in neither. It reads what git keeps on disk rather than
+// False when folder is in neither. A worktree is named by its real path, as
+// git itself lists it, whichever link folder went through. It reads what git keeps on disk rather than
 // running git, since every file the user opens asks.
 func CheckoutOf(projectPath, folder string) (string, bool) {
 	if projectPath == "" || !filepath.IsAbs(folder) {
@@ -25,7 +26,7 @@ func CheckoutOf(projectPath, folder string) (string, bool) {
 			return projectPath, true
 		}
 		if sameRepository(own, root) {
-			return root, true
+			return realPath(root), true
 		}
 	}
 	// No repository, or one of its own kept inside the project.

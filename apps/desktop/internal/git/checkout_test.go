@@ -38,19 +38,25 @@ func TestCheckoutOf(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(wt, link); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, c := range []struct {
 		name, project, folder, want string
 	}{
 		{"its own folder", root, root, root},
 		{"spelled with a slash", root, root + "/", root},
 		{"a folder in it", root, sub, root},
-		{"a worktree", root, wt, wt},
-		{"a folder in a worktree", root, wtSub, wt},
-		{"a worktree kept elsewhere", root, far, far},
-		{"a worktree of a project further down", sub, wt, wt},
+		{"a worktree", root, wt, realPath(wt)},
+		{"a worktree by way of a link", root, link, realPath(wt)},
+		{"a folder in a worktree", root, wtSub, realPath(wt)},
+		{"a worktree kept elsewhere", root, far, realPath(far)},
+		{"a worktree of a project further down", sub, wt, realPath(wt)},
 		{"above a project further down", sub, root, sub},
-		{"the main checkout, from a worktree", wt, root, root},
-		{"a sibling worktree", wt, far, far},
+		{"the main checkout, from a worktree", wt, root, realPath(root)},
+		{"a sibling worktree", wt, far, realPath(far)},
 		{"a repository inside it", root, nested, root},
 		{"a plain project", plain, plainSub, plain},
 		{"another repository", root, other, ""},
