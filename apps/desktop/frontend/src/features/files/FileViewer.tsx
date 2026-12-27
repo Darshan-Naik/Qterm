@@ -497,6 +497,8 @@ export function FileViewer({
     path,
     version: result?.mtimeMs ?? 0,
     dirty,
+    // The end of the line holds one note: the app's own blame, while that is on.
+    held: blameOn && gitTarget !== null,
   });
 
   const revert = () => {

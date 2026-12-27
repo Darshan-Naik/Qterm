@@ -19,14 +19,16 @@ type TLineNotesArgs = {
   /** Changes when the file on disk does (its modified time). */
   version: number;
   dirty: boolean;
+  /** Something else is written at the end of the line. */
+  held: boolean;
 };
 
-export function useLineNotes({ editor, editorGen, projectId, path, version, dirty }: TLineNotesArgs): void {
+export function useLineNotes({ editor, editorGen, projectId, path, version, dirty, held }: TLineNotesArgs): void {
   const enabled = useLineNotesOn();
   const refresh = useLineNotesRefresh();
 
   useEffect(() => {
-    if (!editor || !enabled || !projectId || !path || dirty) return;
+    if (!editor || !enabled || held || !projectId || !path || dirty) return;
     const decorations = editor.createDecorationsCollection();
     let asked = 0;
     let lastLine = 0;
@@ -86,5 +88,5 @@ export function useLineNotes({ editor, editorGen, projectId, path, version, dirt
         /* editor already disposed */
       }
     };
-  }, [editor, editorGen, enabled, projectId, path, version, dirty, refresh]);
+  }, [editor, editorGen, enabled, projectId, path, version, dirty, held, refresh]);
 }

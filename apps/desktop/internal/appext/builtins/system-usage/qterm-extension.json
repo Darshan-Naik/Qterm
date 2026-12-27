@@ -2,9 +2,9 @@
   "manifestVersion": 1,
   "id": "system-usage",
   "name": "System usage",
-  "version": "1.0.0",
-  "description": "CPU and memory in use on this machine, in the title bar.",
-  "author": "Qterm",
+  "version": "1.1.1",
+  "description": "CPU and memory in use on this Mac, in the title bar, and which session is using it.",
+  "author": "Darshan Naik",
   "main": "main.mjs",
   "capabilities": ["system:read", "workspace:read"],
   "contributes": {
@@ -22,7 +22,7 @@
       }
     ],
     "titleBar": [
-      { "id": "usage", "title": "CPU and memory in use", "icon": "cpu", "entry": "popover.html", "width": 320, "height": 150 }
+      { "id": "usage", "title": "CPU and memory in use on this Mac", "icon": "cpu", "entry": "popover.html", "width": 320, "height": 150 }
     ]
   }
 }

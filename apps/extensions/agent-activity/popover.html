@@ -2,49 +2,66 @@
 <meta charset="utf-8" />
 <script src="/__sdk.js"></script>
 <style>
-  body { font-size: 12px; padding: 8px; color: var(--foreground); font-family: var(--font-sans, system-ui, sans-serif); }
-  .empty { color: var(--muted-foreground); }
-  .row { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 4px; cursor: pointer; }
-  .row:hover { background: var(--accent); }
-  .head { font-size: 10.5px; font-weight: 600; color: var(--muted-foreground); margin: 8px 0 4px; }
+  body { font-size: 12px; padding: 4px; overflow-x: hidden; }
+  .head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 4px; font-size: 10.5px; font-weight: 600; color: var(--muted-foreground); }
+  .head .count { font-weight: 400; opacity: 0.8; }
+  .dot { width: 6px; height: 6px; flex: none; border-radius: 99px; }
+  .bucket + .bucket { margin-top: 4px; border-top: 1px solid color-mix(in oklch, var(--border) 60%, transparent); padding-top: 4px; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  .row { display: flex; width: 100%; align-items: center; gap: 8px; border: 0; border-radius: 4px; background: none; padding: 6px 8px; text-align: left; cursor: pointer; }
+  .row:hover, .row:focus-visible { background: var(--accent); color: var(--accent-foreground); outline: none; }
+  .who { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+  .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { font-size: 10px; color: color-mix(in oklch, var(--muted-foreground) 80%, transparent); }
+  .empty { padding: 10px 8px; color: var(--muted-foreground); }
 </style>
 <div id="list"></div>
 <script>
   const BUCKETS = [
-    { key: 'input', label: 'Needs input' },
-    { key: 'done', label: 'Done' },
-    { key: 'running', label: 'Running' },
+    { key: 'input', label: 'Needs input', color: 'var(--status-waiting, #d97706)' },
+    { key: 'done', label: 'Done', color: 'var(--status-success, #16a34a)' },
+    { key: 'running', label: 'Running', color: 'var(--status-running, #2563eb)' },
   ];
 
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
   const draw = (activity) => {
-    const root = document.getElementById('list');
-    root.replaceChildren();
-    let any = false;
-    for (const { key, label } of BUCKETS) {
-      const items = activity[key] || [];
-      if (!items.length) continue;
-      any = true;
-      const head = document.createElement('div');
-      head.className = 'head';
-      head.textContent = label + ' (' + items.length + ')';
-      root.append(head);
-      for (const session of items) {
-        const row = document.createElement('button');
-        row.className = 'row';
-        row.textContent = session.name + (session.project ? ' · ' + session.project : '');
+    const sections = BUCKETS.filter(({ key }) => activity[key].length > 0).map(({ key, label, color }) => {
+      const section = el('div', 'bucket');
+      const head = el('div', 'head');
+      const dot = el('span', 'dot');
+      dot.style.background = color;
+      head.append(dot, el('span', '', label), el('span', 'count', String(activity[key].length)));
+      const rows = el('ul');
+      for (const session of activity[key]) {
+        const row = el('button', 'row');
+        row.title = session.name;
+        // The project's colour, so a session is placed before its name is read.
+        const mark = el('span', 'dot');
+        mark.style.background = session.color || 'color-mix(in oklch, var(--muted-foreground) 40%, transparent)';
+        const who = el('span', 'who');
+        who.append(el('span', '', session.name));
+        if (session.project) who.append(el('span', 'small', session.project));
+        row.append(mark, who);
         row.onclick = async () => {
           await qterm.ui.revealSession({ sessionId: session.sessionId });
           await qterm.ui.closePopover({ item: 'activity' });
         };
-        root.append(row);
+        const item = el('li');
+        item.append(row);
+        rows.append(item);
       }
-    }
-    if (!any) {
-      const empty = document.createElement('div');
-      empty.className = 'empty';
-      empty.textContent = 'Nothing needs you right now.';
-      root.append(empty);
-    }
+      section.append(head, rows);
+      return section;
+    });
+    document.getElementById('list').replaceChildren(
+      ...(sections.length > 0 ? sections : [el('div', 'empty', 'Nothing needs you right now.')]),
+    );
     qterm.resize();
   };
 

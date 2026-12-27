@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 1,
+  "id": "git-blame",
+  "name": "Git blame",
+  "version": "1.0.0",
+  "description": "Who last changed the line you're on, after it. Hover for the commit and its pull request.",
+  "author": "Darshan Naik",
+  "main": "main.mjs",
+  "capabilities": ["files:read", "git:read", "pullRequests:read"],
+  "contributes": {
+    "editor": { "lineNotes": true },
+    "settings": [
+      { "key": "enabled", "title": "Show on the current line", "type": "boolean", "default": true },
+      { "key": "pullRequests", "title": "Find the pull request", "description": "Asks GitHub when you rest on a line.", "type": "boolean", "default": true }
+    ],
+    "commands": [
+      { "id": "toggle", "title": "Git Blame: Toggle line blame", "icon": "user-round" }
+    ]
+  }
+}

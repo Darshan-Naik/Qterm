@@ -2,190 +2,296 @@
 <meta charset="utf-8" />
 <script src="/__sdk.js"></script>
 <style>
-  /* The app's status colours (globals.css), light then dark. */
-  :root { --pr-open: #16a34a; --pr-merged: #2563eb; --pr-closed: #dc2626; --pr-wait: #d97706; }
-  :root[data-dark='1'] { --pr-open: oklch(0.72 0.16 150); --pr-merged: oklch(0.70 0.16 250); --pr-closed: oklch(0.66 0.21 25); --pr-wait: oklch(0.78 0.16 75); }
   html, body { height: 100%; }
   body { display: flex; flex-direction: column; font-size: 12px; overflow: hidden; }
   .filter { flex: none; padding: 6px 8px; border-bottom: 1px solid color-mix(in oklch, var(--border) 60%, transparent); }
-  .filter input { width: 100%; height: 26px; border: 0; border-radius: 6px; background: color-mix(in oklch, var(--muted) 60%, transparent); padding: 0 8px; outline: none; }
-  .filter input::placeholder { color: color-mix(in oklch, var(--muted-foreground) 70%, transparent); }
-  .filter input:focus-visible { box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring) 40%, transparent); }
-  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+  .filter input { width: 100%; height: 26px; border: 0; border-radius: 6px; background: color-mix(in oklch, var(--muted) 40%, transparent); padding: 0 8px; outline: none; }
+  .filter input::placeholder { color: color-mix(in oklch, var(--muted-foreground) 60%, transparent); }
+  .filter input:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
   h2 { margin: 0; padding: 4px 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
   section + section { margin-top: 8px; }
   ul { margin: 0; padding: 0; list-style: none; }
-  .row { display: flex; width: 100%; align-items: flex-start; gap: 6px; border: 0; border-radius: 6px; background: none; padding: 5px 6px; text-align: left; cursor: pointer; }
-  .row:hover { background: color-mix(in oklch, var(--accent) 60%, transparent); }
-  .row:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring) 40%, transparent); }
+  .row { display: flex; width: 100%; align-items: flex-start; gap: 6px; border: 0; border-radius: 4px; background: none; padding: 4px 6px; text-align: left; cursor: pointer; }
+  .row:hover { background: color-mix(in oklch, var(--accent) 40%, transparent); }
+  .row:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
   .row svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
   .body { display: flex; flex: 1; min-width: 0; flex-direction: column; }
-  .body > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta { font-size: 10.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
-  .why { font-size: 10.5px; color: color-mix(in oklch, var(--muted-foreground) 80%, transparent); }
-  .dot { flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 99px; }
-  .note { padding: 16px 12px; text-align: center; color: var(--muted-foreground); }
-  .closed { flex: none; border-top: 1px solid color-mix(in oklch, var(--border) 60%, transparent); padding: 2px 6px; }
-  .fold { display: flex; width: 100%; align-items: center; gap: 4px; border: 0; background: none; padding: 5px 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); cursor: pointer; }
+  .body > span, .meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { display: flex; min-width: 0; align-items: center; gap: 4px; font-size: 10px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .meta .fixed { flex: none; }
+  .why { font-size: 10px; color: color-mix(in oklch, var(--muted-foreground) 80%, transparent); }
+  .checks { flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 99px; }
+  .note { display: flex; flex-direction: column; gap: 4px; padding: 12px; text-align: center; color: var(--muted-foreground); }
+  .note.alone { padding: 24px 12px; }
+  .closed { flex: none; border-top: 1px solid color-mix(in oklch, var(--border) 60%, transparent); padding: 4px 8px; }
+  .fold { display: flex; width: 100%; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); cursor: pointer; }
   .fold:hover { color: var(--foreground); }
   .fold svg { width: 12px; height: 12px; transition: transform 0.15s; }
   .fold[aria-expanded='true'] svg { transform: rotate(90deg); }
   .closed-list { max-height: 38vh; overflow-y: auto; padding-bottom: 4px; }
   [hidden] { display: none !important; }
 </style>
-<div class="filter"><input id="filter" placeholder="Search by title or #number" aria-label="Search pull requests" /></div>
+<div class="filter"><input id="filter" placeholder="Search by title or #number…" aria-label="Search pull requests" /></div>
 <div class="scroll" id="open"></div>
 <div class="closed" id="closed" hidden>
   <button class="fold" id="fold" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
-    <span>Closed</span>
+    <span id="fold-label">Closed</span>
   </button>
   <div class="closed-list" id="closed-list" hidden></div>
 </div>
 <script>
-  // The project's PRs: the ones tied to it on top (its branch's, and each
-  // session's branch's, whatever their state), then the newest open ones.
-  // Search reaches the rest; closed and merged ones sit folded below.
-  // Rows open the PR in the app.
+  // The project's repository's open pull requests: the newest few, with the
+  // search box reaching the rest by title or number. The ones tied to this
+  // project — its checked-out branch's, and any a session here raised — are
+  // pulled out on top, and are listed however old they are.
+  //
+  // The checked-out branch's PR leads the list whatever its state: a merged
+  // one isn't among the open PRs, but it is still the answer to "what
+  // happened to this branch".
 
-  const POLL_MS = 120000;
-  const SEARCH_MS = 300;
+  const POLL_MS = 120_000;
+  // A search is a `gh` call per pause in typing, not per keystroke.
+  const SEARCH_DEBOUNCE_MS = 300;
   const $ = (id) => document.getElementById(id);
 
-  const ICON = {
-    open: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/>',
-    draft: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6V5"/><path d="M18 11v-1"/><path d="M6 9v12"/>',
-    merged: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
-    closed: '<circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="m21 3-6 6"/><path d="m21 9-6-6"/><path d="M18 11.5V15"/><circle cx="18" cy="18" r="3"/>',
+  const STATE = {
+    open: { label: 'Open', color: 'var(--status-success, #16a34a)', icon: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/>' },
+    draft: { label: 'Draft', color: 'var(--muted-foreground)', icon: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6V5"/><path d="M18 11v-1"/><path d="M6 9v12"/>' },
+    // Blue in every theme. The accent colour isn't: it is orange in one of them.
+    merged: { label: 'Merged', color: 'var(--status-running, #2563eb)', icon: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>' },
+    closed: { label: 'Closed', color: 'var(--status-error, #dc2626)', icon: '<circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="m21 3-6 6"/><path d="m21 9-6-6"/><path d="M18 11.5V15"/><circle cx="18" cy="18" r="3"/>' },
   };
-  const TONE = { open: 'var(--pr-open)', draft: 'var(--muted-foreground)', merged: 'var(--pr-merged)', closed: 'var(--pr-closed)' };
-  const LABEL = { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' };
   const CHECKS = {
-    passing: ['Checks passing', 'var(--pr-open)'],
-    failing: ['Checks failing', 'var(--pr-closed)'],
-    pending: ['Checks running', 'var(--pr-wait)'],
+    passing: { label: 'Checks passing', color: 'var(--status-success, #16a34a)' },
+    failing: { label: 'Checks failing', color: 'var(--status-error, #dc2626)' },
+    pending: { label: 'Checks running', color: 'var(--status-waiting, #d97706)' },
   };
 
-  const el = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
+  // The CLI and `gh` don't always agree on case or a trailing slash.
+  const sameUrl = (a, b) => a.replace(/\/+$/, '').toLowerCase() === b.replace(/\/+$/, '').toLowerCase();
+
+  // Typed loosely, like the app's other filters: the letters in order.
+  const fuzzy = (needle, hay) => {
+    const want = needle.trim().toLowerCase();
+    const text = hay.toLowerCase();
+    let at = 0;
+    for (const ch of want) {
+      if (ch === ' ') continue;
+      at = text.indexOf(ch, at);
+      if (at === -1) return false;
+      at += 1;
+    }
+    return true;
   };
 
-  const ago = (iso) => {
-    const t = Date.parse(iso || '');
-    if (Number.isNaN(t)) return '';
-    const d = Math.max(0, Date.now() - t);
-    if (d < 60000) return 'now';
-    if (d < 3600000) return Math.floor(d / 60000) + 'm';
-    if (d < 86400000) return Math.floor(d / 3600000) + 'h';
-    return Math.floor(d / 86400000) + 'd';
+  const relative = (ts) => {
+    const diff = Math.max(0, Date.now() - ts);
+    const minute = 60_000, hour = 3_600_000, day = 86_400_000;
+    if (diff < minute) return 'now';
+    if (diff < hour) return `${Math.floor(diff / minute)}m`;
+    if (diff < day) return `${Math.floor(diff / hour)}h`;
+    const date = new Date(ts);
+    return diff < 7 * day
+      ? date.toLocaleDateString(undefined, { weekday: 'short' })
+      : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   };
 
-  // Per project, so coming back shows the last answer while a fresh one loads.
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  // What is known of one project. Kept per project, so coming back to one
+  // shows its last answer at once while a fresh one is read behind it.
+  const fresh = () => ({ recent: null, branch: null, links: [], closed: null, loading: false });
   const known = new Map();
   let projectId = null;
   let filter = '';
-  let found = null, foundFor = null;
-  let closedOpen = false, closed = null, closedFor = null;
+  // The answer to the search as typed, across every open PR; null while it
+  // is on its way.
+  let found = null;
+  let foundFor = '';
+  let closedOpen = false;
+  let closedFound = null;
+  let closedFor = null;
 
   const data = () => {
-    if (!known.has(projectId)) known.set(projectId, { recent: null, branch: null, links: [], loading: false });
+    if (!known.has(projectId)) known.set(projectId, fresh());
     return known.get(projectId);
   };
 
-  const row = (pr, why) => {
-    const state = ICON[pr.state] ? pr.state : 'open';
-    const b = el('button', 'row');
-    b.title = `${LABEL[state]} #${pr.number} ${pr.title}` + (pr.headRefName ? `\n${pr.headRefName} → ${pr.baseRefName || ''}` : '');
-    b.onclick = () => qterm.pullRequests.open({ projectId, number: pr.number }).catch((err) => {
-      qterm.ui && qterm.ui.toast && qterm.ui.toast({ message: err.message || String(err), tone: 'error' });
-    });
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '2');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.innerHTML = ICON[state];
-    svg.style.color = TONE[state];
+  const row = (pr, linkedBy) => {
+    const state = STATE[pr.state] ?? STATE.open;
+    const updatedAt = pr.updatedAt ? Date.parse(pr.updatedAt) : NaN;
+    const hasTime = !Number.isNaN(updatedAt);
+    const button = el('button', 'row');
+    button.title = [
+      `${state.label} pull request #${pr.number}: ${pr.title}`,
+      pr.headRefName ? `${pr.headRefName} → ${pr.baseRefName}` : null,
+      hasTime ? `Updated ${new Date(updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', hour12: true })}` : null,
+    ].filter(Boolean).join('\n');
+    button.onclick = () =>
+      qterm.pullRequests
+        .open({ projectId, number: pr.number })
+        .catch((err) => qterm.ui.toast({ message: err.message, tone: 'error' }));
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '2');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.innerHTML = state.icon;
+    icon.style.color = state.color;
     const body = el('span', 'body');
-    body.append(el('span', '', pr.title || `Pull request #${pr.number}`));
-    const meta = [`#${pr.number}`];
-    if (pr.author) meta.push(pr.author);
-    if (pr.updatedAt) meta.push(ago(pr.updatedAt));
-    body.append(el('span', 'meta', meta.join(' · ')));
-    if (why && why.length) body.append(el('span', 'why', why.join(' · ')));
-    b.append(svg, body);
-    const c = CHECKS[pr.checks];
-    if (c) {
-      const dot = el('span', 'dot');
-      dot.style.background = c[1];
-      dot.title = c[0];
+    body.append(el('span', '', pr.title));
+    const meta = el('span', 'meta');
+    meta.append(el('span', 'fixed', `#${pr.number}`), el('span', '', pr.author ?? state.label));
+    if (hasTime) meta.append(el('span', 'fixed', `· ${relative(updatedAt)}`));
+    body.append(meta);
+    if (linkedBy) body.append(el('span', 'why', linkedBy.join(' · ')));
+    button.append(icon, body);
+    const checks = CHECKS[pr.checks];
+    if (checks) {
+      const dot = el('span', 'checks');
+      dot.style.background = checks.color;
+      dot.title = checks.label;
       dot.setAttribute('role', 'img');
-      dot.setAttribute('aria-label', c[0]);
-      b.append(dot);
+      dot.setAttribute('aria-label', checks.label);
+      button.append(dot);
     }
-    const li = el('li');
-    li.append(b);
-    return li;
+    const item = el('li');
+    item.append(button);
+    return item;
   };
 
   const section = (title, items) => {
-    const s = el('section');
-    const ul = el('ul');
-    ul.append(...items);
-    s.append(el('h2', '', title), ul);
-    return s;
+    const box = el('section');
+    const list = el('ul');
+    list.append(...items);
+    box.append(el('h2', '', title), list);
+    return box;
   };
 
-  const matches = (pr) => {
-    const q = filter.trim().toLowerCase().replace(/^#/, '');
-    return !q || String(pr.number) === q || (pr.title || '').toLowerCase().includes(q);
+  const note = (lines, alone) => {
+    const box = el('div', alone ? 'note alone' : 'note');
+    for (const line of [].concat(lines)) box.append(el('div', '', line));
+    return box;
   };
 
   const draw = () => {
     const { recent, branch, links, loading } = data();
-    const q = filter.trim();
-    const answer = q && foundFor === q ? found : null;
-    // Tied PRs: the branch's, then each session's branch's, by number.
-    const tied = new Map();
+    const isSearch = filter.trim().length > 0;
+    const matches = (pr) => fuzzy(filter, `#${pr.number} ${pr.title}`);
+    const recentPrs = recent?.prs ?? [];
+    const answer = isSearch && foundFor === filter.trim() ? found : null;
+    // The matches already in hand show at once. The search of every PR — the
+    // host's own, which wants its words spelled out — then leads the list
+    // with whatever else it found; nothing already showing drops out.
+    const inHand = recentPrs.filter(matches);
+    const pool = !isSearch
+      ? recentPrs
+      : answer
+        ? [...answer.prs, ...inHand.filter((pr) => !answer.prs.some((hit) => sameUrl(hit.url, pr.url)))]
+        : inHand;
+    const branchShown =
+      branch && !pool.some((pr) => sameUrl(pr.url, branch.url)) && (!isSearch || matches(branch));
+    const listed = branchShown ? [branch, ...pool] : pool;
+    // A session's own PR is listed whatever became of it; one no longer open
+    // isn't among those, so it is drawn from what the link says of it.
+    const done = links.filter(
+      (link, at) =>
+        link.number &&
+        link.title &&
+        !listed.some((pr) => sameUrl(pr.url, link.url)) &&
+        links.findIndex((other) => sameUrl(other.url, link.url)) === at &&
+        (!isSearch || matches(link)),
+    );
+    const all = [...listed, ...done];
+
     const why = new Map();
-    const tie = (pr, label) => {
-      if (!pr || !pr.number) return;
-      if (!tied.has(pr.number)) tied.set(pr.number, pr);
-      why.set(pr.number, [...(why.get(pr.number) || []), label].filter((v, i, a) => a.indexOf(v) === i));
-    };
-    if (branch) tie(branch, 'This branch');
-    for (const l of links) if (l.number) tie({ number: l.number, title: l.title, state: l.state, checks: l.checks, url: l.url }, l.session || 'Session');
-    const linked = [...tied.values()].filter(matches);
-    const pool = (answer ? answer.prs : (recent && recent.prs) || []).filter((pr) => !tied.has(pr.number) && (answer || matches(pr)));
+    for (const pr of all) {
+      const labels = [];
+      if (branch && sameUrl(branch.url, pr.url)) labels.push('Current branch');
+      for (const link of links) if (sameUrl(link.url, pr.url)) labels.push(link.session);
+      if (labels.length > 0) why.set(pr.number, labels);
+    }
+    const linked = all.filter((pr) => why.has(pr.number));
+    const others = all.filter((pr) => !why.has(pr.number));
+    const empty = linked.length === 0 && others.length === 0;
+
+    // What the rows alone don't say: why there are none, or that there are
+    // more than these.
+    const says = isSearch
+      ? !answer
+        ? 'Searching all open pull requests…'
+        : !answer.available
+          ? (answer.reason ?? 'Pull requests could not be searched.')
+          : empty
+            ? 'No open pull requests match.'
+            : answer.more
+              ? 'More match than are shown. Narrow the search to see the rest.'
+              : null
+      : !recent
+        ? loading
+          ? 'Loading pull requests…'
+          : 'Pull requests could not be loaded.'
+        : !recent.available
+          ? (recent.reason ?? [
+              "Pull requests aren't available for this project.",
+              'They need a GitHub remote and the GitHub CLI (gh), signed in.',
+            ])
+          : empty
+            ? 'No open pull requests.'
+            : recent.more
+              ? 'Showing the most recent. Search to find older ones.'
+              : null;
 
     const parts = [];
-    if (linked.length) parts.push(section('Linked', linked.map((pr) => row(pr, why.get(pr.number)))));
-    if (pool.length) parts.push(section(q ? 'Matches' : linked.length ? 'Recent' : 'Open', pool.map((pr) => row(pr))));
-
-    let say = null;
-    if (recent && !recent.available) say = recent.reason || 'Pull requests are unavailable.';
-    else if (!recent) say = loading ? 'Loading…' : null;
-    else if (q && !answer) say = parts.length ? null : 'Searching…';
-    else if (!parts.length) say = q ? 'No open pull requests match.' : 'No open pull requests.';
-    else if ((answer || recent).more) say = q ? 'More match. Narrow the search.' : 'Newest shown. Search for older ones.';
-    if (say) parts.push(el('div', 'note', say));
+    if (linked.length > 0) {
+      parts.push(section(`Linked · ${linked.length}`, linked.map((pr) => row(pr, why.get(pr.number)))));
+    }
+    if (others.length > 0) {
+      const title = isSearch ? `Matches · ${others.length}` : linked.length > 0 ? 'Other recent' : 'Recent';
+      parts.push(section(title, others.map((pr) => row(pr))));
+    }
+    if (says) parts.push(note(says, empty));
     $('open').replaceChildren(...parts);
 
-    $('closed').hidden = !(recent && recent.available);
+    // Finished work: docked under the list, folded until asked for. Hidden
+    // when PRs can't be read at all.
+    $('closed').hidden = !recent?.available;
     $('fold').setAttribute('aria-expanded', String(closedOpen));
     $('closed-list').hidden = !closedOpen;
-    if (!closedOpen) return;
-    const list = closedFor === q ? closed : null;
-    const rows = ((list && list.prs) || []).filter((pr) => !tied.has(pr.number));
-    const closedSay = !list ? 'Loading…' : !list.available ? (list.reason || 'Could not load.') : !rows.length ? 'None.' : null;
-    const ul = el('ul');
-    ul.append(...rows.map((pr) => row(pr)));
-    $('closed-list').replaceChildren(ul, ...(closedSay ? [el('div', 'note', closedSay)] : []));
+    if (!closedOpen) {
+      $('fold-label').textContent = 'Closed';
+      return;
+    }
+    const list = closedFor === filter.trim() ? closedFound : null;
+    const shown = new Set(all.map((pr) => pr.number));
+    // One already on show above (the branch's merged one) isn't repeated.
+    const closedPrs = (list?.prs ?? []).filter((pr) => !shown.has(pr.number));
+    $('fold-label').textContent = list?.available && isSearch ? `Closed · ${closedPrs.length}` : 'Closed';
+    const closedSays = !list
+      ? 'Loading closed pull requests…'
+      : !list.available
+        ? (list.reason ?? 'Closed pull requests could not be loaded.')
+        : closedPrs.length === 0
+          ? isSearch
+            ? 'No closed pull requests match.'
+            : 'No closed pull requests.'
+          : list.more
+            ? isSearch
+              ? 'More match than are shown. Narrow the search to see the rest.'
+              : 'Showing the most recent. Search to find older ones.'
+            : null;
+    const closedRows = el('ul');
+    closedRows.append(...closedPrs.map((pr) => row(pr)));
+    $('closed-list').replaceChildren(closedRows, ...(closedSays ? [note(closedSays, false)] : []));
   };
 
   const UNAVAILABLE = { available: false, prs: [], more: false };
@@ -196,70 +302,85 @@
     const mine = data();
     mine.loading = true;
     draw();
-    const [recent, lookup, links] = await Promise.all([
-      qterm.pullRequests.list({ projectId: id, state: 'open' }).catch(() => UNAVAILABLE),
+    // Who raised what first, so their PRs are asked for by number however
+    // old they are.
+    const links = await qterm.pullRequests.linked({ projectId: id }).catch(() => mine.links);
+    const include = links.flatMap((link) => (link.number === null ? [] : [link.number]));
+    const [recent, lookup] = await Promise.all([
+      qterm.pullRequests.list({ projectId: id, state: 'open', include }).catch(() => UNAVAILABLE),
       qterm.pullRequests.forBranch({ projectId: id }).catch(() => null),
-      qterm.pullRequests.linked({ projectId: id }).catch(() => mine.links),
     ]);
-    // A failed read says nothing about the PRs; keep what is on screen.
-    if (recent.available || !(mine.recent && mine.recent.available)) mine.recent = recent;
-    if (lookup && lookup.available) mine.branch = lookup.pr;
-    mine.links = Array.isArray(links) ? links : [];
+    mine.links = links;
+    // An unavailable read (offline, `gh` timed out) says nothing about the
+    // PRs, so a list already in hand stays rather than blinking off.
+    if (recent.available || !mine.recent?.available) mine.recent = recent;
+    if (lookup?.available) mine.branch = lookup.pr;
     mine.loading = false;
-    void qterm.storage.set({ key: `project:${id}`, value: { recent: mine.recent, branch: mine.branch, links: mine.links } }).catch(() => {});
+    // Kept across restarts, so the tab opens on its last answer.
+    void qterm.storage.set({ key: `project:${id}`, value: { recent: mine.recent, branch: mine.branch, links } });
     if (id === projectId) draw();
   };
 
-  let timer = null;
+  let searchTimer = null;
   const search = () => {
-    clearTimeout(timer);
+    clearTimeout(searchTimer);
+    const text = filter.trim();
     draw();
-    const q = filter.trim();
-    if (!q && !closedOpen) return;
-    timer = setTimeout(async () => {
+    if (!text && !closedOpen) return;
+    searchTimer = setTimeout(async () => {
       const id = projectId;
-      const [o, c] = await Promise.all([
-        q ? qterm.pullRequests.list({ projectId: id, state: 'open', query: q }).catch(() => UNAVAILABLE) : null,
-        closedOpen ? qterm.pullRequests.list({ projectId: id, state: 'closed', query: q }).catch(() => UNAVAILABLE) : null,
+      const [open, closed] = await Promise.all([
+        text ? qterm.pullRequests.list({ projectId: id, state: 'open', query: text }).catch(() => UNAVAILABLE) : null,
+        closedOpen
+          ? qterm.pullRequests.list({ projectId: id, state: 'closed', query: text }).catch(() => UNAVAILABLE)
+          : null,
       ]);
-      if (id !== projectId || q !== filter.trim()) return;
-      if (o) { found = o; foundFor = q; }
-      if (c) { closed = c; closedFor = q; }
+      // An answer only counts for the question it was asked with.
+      if (id !== projectId || text !== filter.trim()) return;
+      if (open) [found, foundFor] = [open, text];
+      if (closed) [closedFound, closedFor] = [closed, text];
       draw();
-    }, q ? SEARCH_MS : 0);
+    }, text ? SEARCH_DEBOUNCE_MS : 0);
   };
 
-  $('filter').oninput = (e) => { filter = e.target.value; search(); };
-  $('filter').onkeydown = (e) => {
-    if (e.key !== 'Escape') return;
-    e.target.value = filter = '';
+  $('filter').oninput = (event) => {
+    filter = event.target.value;
     search();
   };
-  $('fold').onclick = () => { closedOpen = !closedOpen; search(); };
+  $('filter').onkeydown = (event) => {
+    if (event.key !== 'Escape') return;
+    event.target.value = filter = '';
+    search();
+  };
+  $('fold').onclick = () => {
+    closedOpen = !closedOpen;
+    search();
+  };
 
   const show = async (context) => {
-    document.documentElement.dataset.dark = qterm.theme && qterm.theme.dark ? '1' : '';
-    const next = (context && context.projectId) || null;
+    const next = context.params?.projectId ?? context.projectId ?? null;
     if (next === projectId) return;
     projectId = next;
-    found = foundFor = closed = closedFor = null;
+    found = closedFound = closedFor = null;
     if (!projectId) {
-      $('open').replaceChildren(el('div', 'note', 'Open a project to see its pull requests.'));
+      $('open').replaceChildren(note('Open a project to see its pull requests.', true));
       $('closed').hidden = true;
       return;
     }
-    if (!known.has(next)) {
-      const saved = await qterm.storage.get({ key: `project:${next}` }).catch(() => null);
-      if (saved && !known.has(next)) known.set(next, { recent: null, branch: null, links: [], loading: false, ...saved });
+    if (!known.has(projectId)) {
+      const saved = await qterm.storage.get({ key: `project:${projectId}` }).catch(() => null);
+      if (saved && !known.has(next)) known.set(next, { ...fresh(), ...saved });
     }
     if (next !== projectId) return;
+    draw();
     search();
     void load();
   };
 
-  qterm.events.on('theme.changed', (t) => { document.documentElement.dataset.dark = t && t.dark ? '1' : ''; });
   qterm.onContext(show);
   qterm.ready.then(show);
+  // Kept current while on screen: a slow poll, and a re-read when the app
+  // comes back to the front.
   setInterval(() => document.visibilityState === 'visible' && load(), POLL_MS);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && load());
 </script>

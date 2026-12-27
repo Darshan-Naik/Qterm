@@ -1,0 +1,72 @@
+{
+  "manifestVersion": 1,
+  "id": "github-dark",
+  "name": "GitHub Dark",
+  "version": "1.0.0",
+  "description": "GitHub's dark default theme for the app, the terminal and the code editor.",
+  "author": "Darshan Naik",
+  "capabilities": [],
+  "contributes": {
+    "themes": [
+      {
+        "id": "github-dark",
+        "label": "GitHub Dark",
+        "base": "dark",
+        "colors": {
+          "background": "#0d1117",
+          "foreground": "#e6edf3",
+          "card": "#161b22",
+          "card-foreground": "#e6edf3",
+          "popover": "#161b22",
+          "popover-foreground": "#e6edf3",
+          "primary": "#1f6feb",
+          "primary-foreground": "#ffffff",
+          "secondary": "#21262d",
+          "secondary-foreground": "#e6edf3",
+          "muted": "#161b22",
+          "muted-foreground": "#7d8590",
+          "accent": "#282e33",
+          "accent-foreground": "#e6edf3",
+          "destructive": "#da3633",
+          "destructive-foreground": "#ffffff",
+          "border": "#30363d",
+          "input": "#30363d",
+          "ring": "#1f6feb",
+          "rail": "#010409",
+          "sidebar": "#010409",
+          "panel": "#0d1117",
+          "titlebar": "#010409",
+          "status-idle": "#7d8590",
+          "status-running": "#58a6ff",
+          "status-waiting": "#d29922",
+          "status-error": "#f85149",
+          "status-success": "#3fb950"
+        },
+        "terminal": {
+          "background": "#0d1117",
+          "foreground": "#e6edf3",
+          "cursor": "#2f81f7",
+          "cursorAccent": "#0d1117",
+          "selectionBackground": "#1e4273",
+          "black": "#484f58",
+          "red": "#ff7b72",
+          "green": "#3fb950",
+          "yellow": "#d29922",
+          "blue": "#58a6ff",
+          "magenta": "#bc8cff",
+          "cyan": "#39c5cf",
+          "white": "#b1bac4",
+          "brightBlack": "#6e7681",
+          "brightRed": "#ffa198",
+          "brightGreen": "#56d364",
+          "brightYellow": "#e3b341",
+          "brightBlue": "#79c0ff",
+          "brightMagenta": "#d2a8ff",
+          "brightCyan": "#56d4dd",
+          "brightWhite": "#ffffff"
+        },
+        "editor": "editor-theme.json"
+      }
+    ]
+  }
+}

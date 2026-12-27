@@ -2,41 +2,161 @@
 <meta charset="utf-8" />
 <script src="/__sdk.js"></script>
 <style>
-  body { font-size: 12px; padding: 10px; color: var(--foreground); font-family: var(--font-sans, system-ui, sans-serif); }
-  .line { margin: 4px 0; }
-  .muted { color: var(--muted-foreground); font-size: 11px; }
+  /* Padded rows are sized to their list, not past it. */
+  *, *::before, *::after { box-sizing: border-box; }
+  body { font-size: 11.5px; overflow-x: hidden; }
+  .meters { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+  .meter-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .meter-head b { font-weight: 500; }
+  .dim { color: var(--muted-foreground); }
+  .num { font-variant-numeric: tabular-nums; }
+  .track { height: 4px; border-radius: 99px; background: var(--muted); overflow: hidden; }
+  .fill { height: 100%; border-radius: 99px; background: color-mix(in oklch, var(--foreground) 50%, transparent); transition: width 0.5s ease-out; }
+  .section { border-top: 1px solid color-mix(in oklch, var(--border) 60%, transparent); }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px 4px; font-size: 10.5px; font-weight: 600; color: var(--muted-foreground); }
+  .section-head span + span { font-weight: 400; }
+  ul { margin: 0; padding: 0 4px 4px; list-style: none; max-height: 288px; overflow: hidden auto; }
+  .row { display: flex; width: 100%; align-items: center; gap: 8px; border: 0; border-radius: 4px; background: none; padding: 6px 8px; text-align: left; }
+  button.row { cursor: pointer; }
+  button.row:hover { background: var(--accent); color: var(--accent-foreground); }
+  .dot { width: 6px; height: 6px; flex: none; border-radius: 99px; background: color-mix(in oklch, var(--muted-foreground) 40%, transparent); }
+  .who { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+  .who span, .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .what { display: flex; flex-direction: column; flex: none; align-items: flex-end; line-height: 1.25; }
+  .small { font-size: 10px; color: color-mix(in oklch, var(--muted-foreground) 80%, transparent); }
+  .empty { padding: 4px 12px 12px; color: var(--muted-foreground); }
 </style>
-<div id="root">Loading…</div>
+<div class="meters">
+  <div>
+    <div class="meter-head"><b>CPU</b><span id="cpu-detail" class="dim num"></span></div>
+    <div class="track"><div id="cpu-fill" class="fill" style="width: 0"></div></div>
+  </div>
+  <div>
+    <div class="meter-head"><b>Memory</b><span id="memory-detail" class="dim num"></span></div>
+    <div class="track"><div id="memory-fill" class="fill" style="width: 0"></div></div>
+  </div>
+</div>
+<div class="section">
+  <div class="section-head"><span>From this app</span><span id="app-total" class="num"></span></div>
+  <div id="measuring" class="empty">Measuring…</div>
+  <ul id="rows"></ul>
+</div>
 <script>
+  // Rows are a session (or terminal) plus everything it started, so a build
+  // an agent kicked off counts against that agent's session.
+  const INTERVAL_MS = 2_000;
+  const $ = (id) => document.getElementById(id);
+
   const bytes = (n) => {
     const gb = n / 1024 ** 3;
-    return gb >= 1 ? gb.toFixed(gb >= 10 ? 0 : 1) + ' GB' : Math.round(n / 1024 ** 2) + ' MB';
+    return gb >= 1 ? `${gb.toFixed(gb >= 10 ? 0 : 1)} GB` : `${Math.round(n / 1024 ** 2)} MB`;
+  };
+  const percent = (value) => (value > 0 && value < 0.5 ? '<1%' : `${Math.round(value)}%`);
+  const loadColor = (value) =>
+    value >= 90 ? 'var(--status-error)' : value >= 75 ? 'var(--status-waiting)' : '';
+  const memoryColor = (pressure, value) =>
+    pressure === null
+      ? loadColor(value)
+      : pressure === 'critical'
+        ? 'var(--status-error)'
+        : pressure === 'warning'
+          ? 'var(--status-waiting)'
+          : '';
+
+  const meter = (name, value, detail, color) => {
+    $(`${name}-detail`).textContent = detail;
+    const fill = $(`${name}-fill`);
+    fill.style.width = `${Math.min(100, Math.max(0, value))}%`;
+    fill.style.background = color;
   };
 
-  const draw = async () => {
-    const root = document.getElementById('root');
-    try {
-      const usage = await qterm.system.usage({ breakdown: true });
-      root.replaceChildren();
-      const cpu = document.createElement('div');
-      cpu.className = 'line';
-      cpu.textContent = 'CPU ' + Math.round(usage.cpuPercent) + '%';
-      const mem = document.createElement('div');
-      mem.className = 'line';
-      mem.textContent = 'Memory ' + bytes(usage.memoryUsedBytes) + ' / ' + bytes(usage.memoryTotalBytes);
-      root.append(cpu, mem);
-      if (usage.memoryPressure) {
-        const p = document.createElement('div');
-        p.className = 'muted';
-        p.textContent = 'Pressure: ' + usage.memoryPressure;
-        root.append(p);
-      }
-    } catch (err) {
-      root.textContent = err && err.message ? err.message : String(err);
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  let projects = [];
+  // A worktree wears its parent project's colour and is named after both.
+  const projectOf = (projectId) => {
+    const project = projects.find((p) => p.id === projectId);
+    if (!project) return { detail: '', color: '' };
+    const parent = projects.find((p) => p.id === project.parentProjectId);
+    return {
+      detail: parent ? `${parent.name} · ${project.name}` : project.name,
+      color: (parent ?? project).color ?? '',
+    };
+  };
+
+  // Everything the app started, added up.
+  const total = (groups) =>
+    groups.reduce(
+      (sum, g) => ({ cpuPercent: Math.min(100, sum.cpuPercent + g.cpuPercent), memoryBytes: sum.memoryBytes + g.memoryBytes }),
+      { cpuPercent: 0, memoryBytes: 0 },
+    );
+
+  const describe = (group) => {
+    if (group.kind === 'app') return { name: 'The app itself', detail: 'Windows and helpers', color: '' };
+    if (group.kind === 'other') {
+      return { name: 'Background tools', detail: 'Language servers, git and the like', color: '' };
     }
+    return { name: group.name, ...projectOf(group.projectId) };
+  };
+
+  const draw = (usage) => {
+    const memory = (usage.memoryUsedBytes / usage.memoryTotalBytes) * 100;
+    meter('cpu', usage.cpuPercent, usage.cores ? `${percent(usage.cpuPercent)} of ${usage.cores} cores` : percent(usage.cpuPercent), loadColor(usage.cpuPercent));
+    meter(
+      'memory',
+      memory,
+      `${bytes(usage.memoryUsedBytes)} of ${bytes(usage.memoryTotalBytes)}`,
+      memoryColor(usage.memoryPressure, memory),
+    );
+    $('measuring').hidden = usage.groups.length > 0;
+    const app = usage.app ?? total(usage.groups);
+    $('app-total').textContent =
+      usage.groups.length > 0 ? `${percent(app.cpuPercent)} CPU · ${bytes(app.memoryBytes)}` : '';
+    $('rows').replaceChildren(
+      ...usage.groups.map((group) => {
+        const { name, detail, color } = describe(group);
+        const jumps = group.kind === 'session';
+        const row = el(jumps ? 'button' : 'div', 'row');
+        const dot = el('span', 'dot');
+        if (color) dot.style.background = color;
+        const who = el('span', 'who');
+        who.append(el('span', '', name));
+        if (detail) who.append(el('span', 'small', detail));
+        const what = el('span', 'what num');
+        what.append(el('span', '', percent(group.cpuPercent)), el('span', 'small', bytes(group.memoryBytes)));
+        row.append(dot, who, what);
+        row.title = name;
+        if (jumps) {
+          row.onclick = async () => {
+            await qterm.ui.revealSession({ sessionId: group.id });
+            await qterm.ui.closePopover({ item: 'usage' });
+          };
+        }
+        const item = el('li');
+        item.append(row);
+        return item;
+      }),
+    );
     qterm.resize();
   };
 
-  qterm.ready.then(draw);
-  setInterval(draw, 5000);
+  const sample = async () => {
+    try {
+      draw(await qterm.system.usage({ breakdown: true }));
+    } catch {
+      // A failed reading keeps the last one on screen.
+    }
+  };
+
+  qterm.ready.then(async () => {
+    projects = await qterm.projects.list().catch(() => []);
+    await sample();
+    // The page only exists while the popover is open, so this stops with it.
+    setInterval(sample, INTERVAL_MS);
+  });
 </script>

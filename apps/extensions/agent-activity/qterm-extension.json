@@ -2,9 +2,9 @@
   "manifestVersion": 1,
   "id": "agent-activity",
   "name": "Agent activity",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "description": "Sessions that need input, are done or are running, across every project, in the title bar.",
-  "author": "Qterm",
+  "author": "Darshan Naik",
   "main": "main.mjs",
   "capabilities": ["workspace:read"],
   "contributes": {

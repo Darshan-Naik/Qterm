@@ -1,0 +1,80 @@
+{
+  "manifestVersion": 1,
+  "id": "jetbrains-dark",
+  "name": "JetBrains Dark",
+  "version": "1.0.0",
+  "description": "The JetBrains IDEs' dark look, with JetBrains Mono in code and the terminal.",
+  "author": "Darshan Naik",
+  "capabilities": [],
+  "contributes": {
+    "themes": [
+      {
+        "id": "jetbrains-dark",
+        "label": "JetBrains Dark",
+        "base": "dark",
+        "colors": {
+          "background": "#1e1f22",
+          "foreground": "#dfe1e5",
+          "card": "#2b2d30",
+          "card-foreground": "#dfe1e5",
+          "popover": "#2b2d30",
+          "popover-foreground": "#dfe1e5",
+          "primary": "#3574f0",
+          "primary-foreground": "#ffffff",
+          "secondary": "#393b40",
+          "secondary-foreground": "#dfe1e5",
+          "muted": "#2b2d30",
+          "muted-foreground": "#868a91",
+          "accent": "#393b40",
+          "accent-foreground": "#dfe1e5",
+          "destructive": "#db5c5c",
+          "destructive-foreground": "#ffffff",
+          "border": "#393b40",
+          "input": "#43454a",
+          "ring": "#3574f0",
+          "rail": "#2b2d30",
+          "sidebar": "#2b2d30",
+          "panel": "#1e1f22",
+          "titlebar": "#2b2d30",
+          "status-idle": "#868a91",
+          "status-running": "#548af7",
+          "status-waiting": "#f2c55c",
+          "status-error": "#f75464",
+          "status-success": "#5fb865",
+          "chat": "#1e1f22",
+          "chat-user": "#2b2d30",
+          "composer": "#2b2d30"
+        },
+        "terminal": {
+          "background": "#1e1f22",
+          "foreground": "#bcbec4",
+          "cursor": "#ced0d6",
+          "cursorAccent": "#1e1f22",
+          "selectionBackground": "#214283",
+          "black": "#000000",
+          "red": "#f0524f",
+          "green": "#5c962c",
+          "yellow": "#a68a0d",
+          "blue": "#3993d4",
+          "magenta": "#a771bf",
+          "cyan": "#00a3a3",
+          "white": "#808080",
+          "brightBlack": "#595959",
+          "brightRed": "#ff4050",
+          "brightGreen": "#4fc414",
+          "brightYellow": "#e5bf00",
+          "brightBlue": "#1fb0ff",
+          "brightMagenta": "#ed7eed",
+          "brightCyan": "#00e5e5",
+          "brightWhite": "#ffffff"
+        },
+        "fonts": {
+          "mono": "'JetBrains Mono Variable', 'JetBrains Mono', Menlo, monospace",
+          "terminal": "'JetBrains Mono Variable', 'JetBrains Mono', Menlo, monospace"
+        },
+        "radius": "0.45rem",
+        "editor": "editor-theme.json"
+      }
+    ]
+  }
+}
