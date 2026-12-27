@@ -1,8 +1,9 @@
 import { memo, useCallback } from "react";
 import { Pencil, X } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { PromptText } from "@/features/prompt";
+import { PromptText, readablePrompt } from "@/features/prompt";
 import { openChatFile } from "../chatFileLinks";
+import { parseTaskReport } from "../delegation/taskMessages";
 import type { ChatQueuedMessage } from "../types";
 
 type ComposerQueueProps = {
@@ -41,7 +42,11 @@ export const ComposerQueue = memo(function ComposerQueue({
           <span className="shrink-0 pt-px text-[11px] text-muted-foreground">Queued</span>
           {/* Selectable and shown in full past one line, so it can be read back. */}
           <span className="max-h-24 min-w-0 flex-1 cursor-text select-text overflow-y-auto whitespace-pre-wrap break-words">
-            <PromptText text={message.text} onOpenFile={onOpenFile} />
+            {parseTaskReport(message.text) ? (
+              readablePrompt(message.text)
+            ) : (
+              <PromptText text={message.text} onOpenFile={onOpenFile} />
+            )}
           </span>
           {message.imageCount ? (
             <span className="shrink-0 pt-px text-[11px] text-muted-foreground">

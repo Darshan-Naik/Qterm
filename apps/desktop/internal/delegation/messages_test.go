@@ -15,3 +15,14 @@ func TestMarkersSurviveAnyName(t *testing.T) {
 		t.Fatalf("report: %q", got)
 	}
 }
+
+func TestIsMessage(t *testing.T) {
+	for _, text := range []string{FormatTask("Fix [a] · b", "s1", "Look"), FormatReport(HeldUp, "Review", "s2", ""), FormatReport(Done, "x", "s3", "ok")} {
+		if !IsMessage(text) {
+			t.Errorf("not told apart: %q", text)
+		}
+	}
+	if IsMessage("[Task from session] what is this?") {
+		t.Error("took the user's own words")
+	}
+}

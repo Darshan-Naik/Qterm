@@ -1,3 +1,4 @@
+import { readablePrompt } from "../prompt/readable.ts";
 import type { ChatItem } from "./types.ts";
 
 const plain = (text: string) =>
@@ -9,7 +10,9 @@ export function messageSaying(items: readonly ChatItem[], snippet: string): Chat
   if (!said) return null;
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
-    if ((it.kind === "user" || it.kind === "assistant") && plain(it.text || "").includes(said)) return it;
+    // The user's as the index has it: with its tags as words (talkOf in app_session_index.go).
+    const text = it.kind === "user" ? readablePrompt(it.text || "") : it.kind === "assistant" ? it.text || "" : "";
+    if (plain(text).includes(said)) return it;
   }
   return null;
 }

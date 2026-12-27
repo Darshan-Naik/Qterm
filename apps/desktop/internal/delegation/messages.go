@@ -30,6 +30,11 @@ const (
 // A name can hold anything; a bracket, a dot or a newline would end the marker.
 var breaksMarker = regexp.MustCompile(`[\]\n·]+`)
 
+var markerRE = regexp.MustCompile(`^\[(?:Task from session|Delegated task (?:done|failed|stopped|held up)) · .+ · id \S+\]\n`)
+
+// IsMessage: a task or a report, which reach a chat as messages nobody typed.
+func IsMessage(text string) bool { return markerRE.MatchString(text) }
+
 func inMarker(text string) string {
 	return strings.Join(strings.Fields(breaksMarker.ReplaceAllString(text, " ")), " ")
 }

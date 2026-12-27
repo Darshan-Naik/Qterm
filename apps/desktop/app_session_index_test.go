@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/delegation"
 	"qterm/internal/schedules"
 )
 
@@ -156,5 +158,16 @@ func TestTurnEndIsIndexed(t *testing.T) {
 			t.Fatal("the turn was never indexed")
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestTalkReadsTagsAsWords(t *testing.T) {
+	talk := talkOf([]chat.Item{
+		{Kind: "user", Text: "Carry on from @session:fix-login:3f2a and https://github.com/a/b/pull/7"},
+		{Kind: "user", Text: delegation.FormatTask("Lead", "s1", "Look at it")},
+		{Kind: "assistant", Text: "Done"},
+	})
+	if want := []string{"Carry on from @fix-login and #7"}; !slices.Equal(talk.Prompts, want) {
+		t.Fatalf("got %q, want %q", talk.Prompts, want)
 	}
 }

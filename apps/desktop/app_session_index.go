@@ -16,8 +16,10 @@ import (
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/delegation"
 	"qterm/internal/managed"
 	"qterm/internal/orchestrators"
+	"qterm/internal/prompttext"
 	"qterm/internal/schedules"
 	"qterm/internal/sessionsearch"
 )
@@ -311,8 +313,9 @@ func talkOf(items []chat.Item) sessionsearch.Talk {
 		case it.Kind == "assistant":
 			talk.Replies = append(talk.Replies, it.Text)
 		case it.Kind == "user" && !schedules.IsScheduledPrompt(it.Text) && !orchestrators.IsOrchestratorMessage(it.Text) &&
-			!bots.IsInternalMessage(it.Text) && !bots.IsJobNews(it.Text):
-			talk.Prompts = append(talk.Prompts, it.Text)
+			!bots.IsInternalMessage(it.Text) && !bots.IsJobNews(it.Text) && !delegation.IsMessage(it.Text):
+			// As it is shown: nobody searches for the id in a tag (messageSaying.ts reads it the same).
+			talk.Prompts = append(talk.Prompts, prompttext.Readable(it.Text))
 		}
 	}
 	return talk
