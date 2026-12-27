@@ -85,6 +85,9 @@ import * as orchestrators$0 from "./internal/orchestrators/models.js";
 import * as projectscripts$0 from "./internal/projectscripts/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as promptstash$0 from "./internal/promptstash/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as pullrequest$0 from "./internal/pullrequest/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -2259,6 +2262,13 @@ export function ListSessions(): $CancellablePromise<$models.SessionDTO[] | null>
     return $Call.ByID(827108744);
 }
 
+/**
+ * ListStashedPrompts is what the user set aside, newest first.
+ */
+export function ListStashedPrompts(): $CancellablePromise<promptstash$0.Prompt[] | null> {
+    return $Call.ByID(647875338);
+}
+
 export function LookupPullRequest(path: string, force: boolean): $CancellablePromise<pullrequest$0.Lookup> {
     return $Call.ByID(2454215301, path, force);
 }
@@ -2550,6 +2560,10 @@ export function PromptItems(adapterID: string, folder: string): $CancellableProm
     return $Call.ByID(4100486453, adapterID, folder);
 }
 
+export function PromptTags(): $CancellablePromise<$models.PromptTags> {
+    return $Call.ByID(2957937174);
+}
+
 /**
  * ProviderUpdates returns the settings and every provider's last known state.
  */
@@ -2637,6 +2651,10 @@ export function RemoveProject(id: string): $CancellablePromise<void> {
 
 export function RemoveProjectGroup(id: string): $CancellablePromise<void> {
     return $Call.ByID(3997384049, id);
+}
+
+export function RemoveStashedPrompt(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1284195057, id);
 }
 
 /**
@@ -3503,6 +3521,13 @@ export function StartDictation(): $CancellablePromise<dictation$0.StartResult> {
 }
 
 /**
+ * StashPrompt sets aside what a message box holds.
+ */
+export function StashPrompt(draft: promptstash$0.Draft, projectID: string): $CancellablePromise<void> {
+    return $Call.ByID(3562339608, draft, projectID);
+}
+
+/**
  * StopAllBotJobs cancels every live job for a bot.
  */
 export function StopAllBotJobs(botID: string): $CancellablePromise<void> {
@@ -3599,6 +3624,13 @@ export function TakeHandedText(tabID: string): $CancellablePromise<$models.Hande
  */
 export function TakeOverBotJob(jobID: string): $CancellablePromise<string> {
     return $Call.ByID(3479983856, jobID);
+}
+
+/**
+ * TakeStashedPrompt hands one back for a message box; null when it is gone.
+ */
+export function TakeStashedPrompt(id: string): $CancellablePromise<promptstash$0.Draft | null> {
+    return $Call.ByID(753550088, id);
 }
 
 /**

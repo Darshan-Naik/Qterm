@@ -398,6 +398,45 @@ export interface PluginAutoUpdateSettings {
     "updatePlugins": boolean;
 }
 
+export interface PromptTagAgent {
+    "adapterId": string;
+    "name": string;
+    "models": chat$0.ModelInfo[] | null;
+}
+
+export interface PromptTagProject {
+    "id": string;
+    "name": string;
+    "path": string;
+    "color"?: string;
+}
+
+export interface PromptTagSession {
+    "id": string;
+    "name": string;
+    "projectId": string;
+
+    /**
+     * Where is its project's name, and its worktree's when it has one.
+     */
+    "where": string;
+    "color"?: string;
+}
+
+/**
+ * PromptTags is what "@" in a prompt box can name besides files: sessions,
+ * projects, and the agents work can be given to. Asked of the app rather than
+ * read from a window's store, as not every window with a prompt box has one.
+ */
+export interface PromptTags {
+    /**
+     * last active first
+     */
+    "sessions": PromptTagSession[] | null;
+    "projects": PromptTagProject[] | null;
+    "agents": PromptTagAgent[] | null;
+}
+
 /**
  * ProviderUpdate is one agent CLI's version and update state.
  */

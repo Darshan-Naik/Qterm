@@ -38,6 +38,7 @@ import (
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
 	"qterm/internal/project"
+	"qterm/internal/promptstash"
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/ptyemit"
 	"qterm/internal/relaunch"
@@ -169,8 +170,10 @@ type App struct {
 	dictation        *dictation.Service
 	doodles          *doodles.Service
 	doodleMenu       atomic.Value // DoodleMenu: what View offers to do with it
-	instrOnce        sync.Map     // sessionID → struct{} once standing instructions injected
-	namesShared      sync.Map     // sessionID → conversation and name its agent was last given
+	stash            *promptstash.Store
+	stashOnce        sync.Once
+	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
+	namesShared      sync.Map // sessionID → conversation and name its agent was last given
 	tray             *appTray
 	quitMu           sync.Mutex
 	quitConfirmed    bool
