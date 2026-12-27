@@ -15,6 +15,11 @@ const transcriptTitleTailBytes = 256 * 1024
 // tail of a session transcript: `custom-title` (explicit user rename) outranks
 // `ai-title` (agent-generated summary).
 func LastTranscriptTitleFromJSONL(path string) (title string, isUser bool) {
+	return LastTranscriptTitle(path, transcriptTitleTailBytes)
+}
+
+// LastTranscriptTitle is LastTranscriptTitleFromJSONL over the last tail bytes.
+func LastTranscriptTitle(path string, tail int64) (title string, isUser bool) {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return "", false
@@ -31,8 +36,8 @@ func LastTranscriptTitleFromJSONL(path string) (title string, isUser bool) {
 	}
 	size := info.Size()
 	start := int64(0)
-	if size > transcriptTitleTailBytes {
-		start = size - transcriptTitleTailBytes
+	if size > tail {
+		start = size - tail
 	}
 	if start > 0 {
 		if _, err := f.Seek(start, io.SeekStart); err != nil {

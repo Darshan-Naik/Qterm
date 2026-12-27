@@ -159,6 +159,7 @@ type App struct {
 	doodles          *doodles.Service
 	doodleMenu       atomic.Value // DoodleMenu: what View offers to do with it
 	instrOnce        sync.Map     // sessionID → struct{} once standing instructions injected
+	namesShared      sync.Map     // sessionID → conversation and name its agent was last given
 	tray             *appTray
 	quitMu           sync.Mutex
 	quitConfirmed    bool

@@ -173,6 +173,7 @@ func (c *appextCallbacks) ResetSession(sessionID string) error {
 		a.closeSideChat(sessionID)
 		a.closeACP(sessionID)
 		a.instrOnce.Delete(sessionID)
+		a.namesShared.Delete(sessionID)
 		a.forgetHistory(sessionID)
 		if a.chat != nil {
 			a.chat.Clear(sessionID)

@@ -40,6 +40,19 @@ func AsTranscriptLister(a Adapter) (TranscriptLister, bool) {
 	return l, ok && l != nil
 }
 
+// SessionRenamer is an adapter that can put a name of the user's on a
+// conversation in the agent's own records. It fails for one the agent hasn't
+// written down yet.
+type SessionRenamer interface {
+	RenameSession(cwd, sessionID, name string) error
+}
+
+// AsSessionRenamer returns the rename surface when the adapter has one.
+func AsSessionRenamer(a Adapter) (SessionRenamer, bool) {
+	r, ok := a.(SessionRenamer)
+	return r, ok && r != nil
+}
+
 // HistoryRelocator is an adapter that files conversations by folder and can
 // move one to another, so a session that changes place takes its conversation
 // with it. Adapters without it can't.

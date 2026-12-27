@@ -190,6 +190,7 @@ func (a *App) stopSession(sessionID string) {
 	a.closeACP(sessionID)
 	a.cancelConnectNudgeChecks(sessionID)
 	a.instrOnce.Delete(sessionID)
+	a.namesShared.Delete(sessionID)
 	a.forgetHistory(sessionID)
 	if a.chat != nil {
 		a.chat.Clear(sessionID)

@@ -48,7 +48,11 @@ func (a *App) RenameSession(id, name string) bool {
 	if err := a.guardUserLifecycle(id); err != nil {
 		return false
 	}
-	return a.renameSession(id, name, renameUser)
+	if !a.renameSession(id, name, renameUser) {
+		return false
+	}
+	a.shareSessionName(id)
+	return true
 }
 
 // SetSessionName updates a terminal name without locking (bootstrap / system fixes).

@@ -149,6 +149,9 @@ func loadProjectTranscripts(byID map[string]*sessionAgg) {
 			if mt > a.updated {
 				a.updated = mt
 			}
+			if given := givenTitle(path); given != "" {
+				a.title = given
+			}
 			if a.title != "" && len(a.body) > 0 && a.cwd != "" {
 				continue
 			}

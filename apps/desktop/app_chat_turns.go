@@ -55,6 +55,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 	if ev.Gone {
 		return
 	}
+	a.shareSessionName(ev.SessionID)
 	a.noteMemberTurn(ev.SessionID, false, ev.Failed != "")
 	if !a.shuttingDown && !stopped && news && strings.TrimSpace(ev.Reply) != "" {
 		a.wakeBotBubbleForSession(ev.SessionID)

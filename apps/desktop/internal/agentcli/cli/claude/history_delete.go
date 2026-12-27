@@ -147,7 +147,10 @@ func (adapter) TranscriptSession(path string) (core.Session, bool) {
 		return core.Session{}, false
 	}
 	head := readHeader(path)
-	title, cwd := head.title, head.cwd
+	title, cwd := givenTitle(path), head.cwd
+	if title == "" {
+		title = head.title
+	}
 	if cwd == "" {
 		cwd = decodeClaudeProjectDir(filepath.Base(filepath.Dir(path)))
 	}

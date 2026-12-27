@@ -415,6 +415,30 @@ func TranscriptPath(cliID, cwd, sessionID string) string {
 	return l.TranscriptPath(cwd, sessionID)
 }
 
+// CanRenameHistory reports whether an agent's conversations can be named from
+// outside it.
+func CanRenameHistory(cliID string) bool {
+	a, ok := Find(cliID)
+	if !ok {
+		return false
+	}
+	_, ok = core.AsSessionRenamer(a)
+	return ok
+}
+
+// RenameHistory names a conversation in the agent's own records.
+func RenameHistory(cliID, cwd, sessionID, name string) error {
+	a, ok := Find(cliID)
+	if !ok {
+		return fmt.Errorf("unknown agent CLI %q", cliID)
+	}
+	r, ok := core.AsSessionRenamer(a)
+	if !ok {
+		return fmt.Errorf("this agent can’t rename its conversations")
+	}
+	return r.RenameSession(cwd, sessionID, name)
+}
+
 // CanRelocateHistory reports whether an agent's conversations can be moved to
 // another folder.
 func CanRelocateHistory(cliID string) bool {
