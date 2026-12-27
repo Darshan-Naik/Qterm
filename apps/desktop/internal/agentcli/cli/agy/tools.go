@@ -283,6 +283,7 @@ func enrichPluginFromDisk(item *core.ToolItem, installPath string) {
 	if err != nil || !st.IsDir() {
 		return
 	}
+	item.Path = installPath
 	if b, err := os.ReadFile(filepath.Join(installPath, "plugin.json")); err == nil {
 		var meta map[string]any
 		if json.Unmarshal(b, &meta) == nil {

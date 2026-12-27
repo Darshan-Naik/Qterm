@@ -515,7 +515,9 @@ func ListTools(id string) ([]core.ToolItem, error) {
 	if !a.Installed() {
 		return nil, fmt.Errorf("%s isn’t connected. Connect it in Settings first.", a.Name())
 	}
-	return t.ListTools()
+	items, err := t.ListTools()
+	core.FillToolPaths(items)
+	return items, err
 }
 
 // ListToolsIn lists a CLI's tools plus those the given project keeps itself.
@@ -525,7 +527,9 @@ func ListToolsIn(id, projectPath string) ([]core.ToolItem, error) {
 		return items, err
 	}
 	a, _ := Find(id)
-	return append(items, projectTools(a, projectPath)...), nil
+	own := projectTools(a, projectPath)
+	core.FillToolPaths(own)
+	return append(items, own...), nil
 }
 
 // projectTools lists what a project keeps for an agent: its own skills and
@@ -610,6 +614,7 @@ func SetToolEnabled(id string, kind core.ToolKind, toolID string, enabled bool) 
 }
 
 // UpdateTool updates a plugin/extension/marketplace (not the qterm bridge).
+// A marketplace without an id is all of them.
 func UpdateTool(id string, kind core.ToolKind, toolID string) error {
 	t, a, err := asTooling(id)
 	if err != nil {
@@ -620,6 +625,9 @@ func UpdateTool(id string, kind core.ToolKind, toolID string) error {
 	}
 	if err := core.GuardQtermSystem(toolID); err != nil {
 		return err
+	}
+	if toolID == "" && kind != core.ToolKindMarketplace {
+		return fmt.Errorf("%s: nothing named to update", a.Name())
 	}
 	caps := t.ToolsCaps()
 	if !caps.Update {

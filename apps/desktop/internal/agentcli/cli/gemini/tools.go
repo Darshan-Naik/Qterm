@@ -166,20 +166,38 @@ func listExtensions() []core.ToolItem {
 	return out
 }
 
+func skillRoots() []string {
+	return []string{
+		filepath.Join(core.UserHomeDir(), ".gemini", "skills"),
+		filepath.Join(core.UserHomeDir(), ".agents", "skills"),
+	}
+}
+
+// skillDir is where a skill the CLI only named is kept, or "".
+func skillDir(name string) string {
+	for _, root := range skillRoots() {
+		dir := filepath.Join(root, name)
+		if st, err := os.Stat(dir); err == nil && st.IsDir() {
+			return dir
+		}
+	}
+	return ""
+}
+
 func listStandaloneSkills() []core.ToolItem {
 	if bin, err := core.FirstBinary("gemini"); err == nil {
 		if text, err := core.RunCLI(core.DefaultToolsTimeout, bin, "skills", "list"); err == nil {
 			if parsed := parseNameLines(text, core.ToolKindSkill); len(parsed) > 0 {
+				for i := range parsed {
+					parsed[i].Source = skillDir(parsed[i].Name)
+				}
 				return parsed
 			}
 		}
 	}
 	var out []core.ToolItem
 	seen := map[string]bool{}
-	for _, root := range []string{
-		filepath.Join(core.UserHomeDir(), ".gemini", "skills"),
-		filepath.Join(core.UserHomeDir(), ".agents", "skills"),
-	} {
+	for _, root := range skillRoots() {
 		entries, _ := os.ReadDir(root)
 		for _, e := range entries {
 			if !e.IsDir() || seen[e.Name()] {
@@ -341,6 +359,7 @@ func enrichExtensionFromDisk(item *core.ToolItem, installPath string) {
 	if err != nil || !st.IsDir() {
 		return
 	}
+	item.Path = installPath
 
 	for _, rel := range []string{"gemini-extension.json", "extension.json"} {
 		b, err := os.ReadFile(filepath.Join(installPath, rel))

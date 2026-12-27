@@ -116,8 +116,7 @@ func (adapter) UpdateTool(kind core.ToolKind, id string) error {
 		_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "update", id)
 		return err
 	case core.ToolKindMarketplace:
-		_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "marketplace", "update", id)
-		return err
+		return core.UpdateMarketplaces(bin, "update", id)
 	default:
 		return fmt.Errorf("grok: update kind %q not supported", kind)
 	}

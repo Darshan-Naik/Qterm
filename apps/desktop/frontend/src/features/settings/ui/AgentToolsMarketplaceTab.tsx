@@ -1,4 +1,4 @@
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronRight, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
+import { revealTool } from "./revealTool";
 import { useCollapsedSections } from "./useCollapsedSections";
 import { isToolInstalled, type MarketplaceSection, type ToolsCaps } from "./agentToolsModel";
 
@@ -31,6 +32,9 @@ export type AgentToolsMarketplaceTabProps = {
   onQuickSourceChange: (value: string) => void;
   onInstallPlugin: (source: string) => void;
   onUpdate: (tool: AgentToolItem) => void;
+  /** Refreshes every marketplace; absent when the agent can't. */
+  onUpdateAll?: () => void;
+  updatingAll: boolean;
   onUninstall: (tool: AgentToolItem) => void;
 };
 
@@ -52,30 +56,49 @@ export function AgentToolsMarketplaceTab({
   onQuickSourceChange,
   onInstallPlugin,
   onUpdate,
+  onUpdateAll,
+  updatingAll,
   onUninstall,
 }: AgentToolsMarketplaceTabProps) {
   const { isCollapsed, toggle } = useCollapsedSections(searching);
   // A search shows only the marketplaces it found something in.
   const shown = searching ? sections.filter((s) => s.items.length > 0) : sections;
+  const canUpdateAll = !!onUpdateAll && sections.some((s) => s.meta);
   return (
     <div className="space-y-4 px-5 py-4">
-      {caps.install ? (
+      {caps.install || canUpdateAll ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="md"
-            variant="secondary"
-            onClick={onToggleAddMarketplace}
-          >
-            {showAddMarketplace ? "Cancel" : "Add marketplace"}
-          </Button>
-          <Button
-            size="md"
-            variant="ghost"
-            className="text-muted-foreground"
-            onClick={onToggleQuickInstall}
-          >
-            {showQuickInstall ? "Cancel" : "Install by id"}
-          </Button>
+          {caps.install ? (
+            <>
+              <Button
+                size="md"
+                variant="secondary"
+                onClick={onToggleAddMarketplace}
+              >
+                {showAddMarketplace ? "Cancel" : "Add marketplace"}
+              </Button>
+              <Button
+                size="md"
+                variant="ghost"
+                className="text-muted-foreground"
+                onClick={onToggleQuickInstall}
+              >
+                {showQuickInstall ? "Cancel" : "Install by id"}
+              </Button>
+            </>
+          ) : null}
+          {canUpdateAll ? (
+            <Button
+              size="md"
+              variant="ghost"
+              className="ml-auto text-muted-foreground"
+              disabled={busy || updatingAll}
+              onClick={onUpdateAll}
+            >
+              <RefreshCw className={cn("size-3.5", updatingAll && "animate-spin")} />
+              Update all
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -152,7 +175,7 @@ export function AgentToolsMarketplaceTab({
                     <span className="truncate text-[12.5px] font-medium">{section.name}</span>
                     <span className="text-[11px] opacity-60">{section.items.length}</span>
                   </button>
-                  {section.meta && (caps.update || caps.uninstall) ? (
+                  {section.meta && (caps.update || caps.uninstall || section.meta.path) ? (
                     <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -175,7 +198,12 @@ export function AgentToolsMarketplaceTab({
                             Update
                           </DropdownMenuItem>
                         ) : null}
-                        {caps.update && caps.uninstall ? <DropdownMenuSeparator /> : null}
+                        {section.meta.path ? (
+                          <DropdownMenuItem onSelect={() => revealTool(section.meta!.path!)}>
+                            Reveal in Finder
+                          </DropdownMenuItem>
+                        ) : null}
+                        {caps.uninstall && (caps.update || section.meta.path) ? <DropdownMenuSeparator /> : null}
                         {caps.uninstall ? (
                           <DropdownMenuItem
                             disabled={busy}

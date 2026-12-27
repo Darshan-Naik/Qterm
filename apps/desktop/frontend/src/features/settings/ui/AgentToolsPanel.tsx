@@ -87,6 +87,7 @@ export function AgentToolsPanel({
   const pluginUpdates = usePluginUpdates(cliID, open);
   const [recheckingPlugins, setRecheckingPlugins] = useState(false);
   const [updatingAllPlugins, setUpdatingAllPlugins] = useState(false);
+  const [updatingMarketplaces, setUpdatingMarketplaces] = useState(false);
   const projects = useUI((s) => s.projects);
   const sessions = useUI((s) => s.sessions);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -338,7 +339,8 @@ export function AgentToolsPanel({
       await UpdateAgentTool(cliID, tool.kind, tool.id);
       toast.success("Updated");
       await refresh();
-      if (tool.kind === "plugin") void recheckPlugins();
+      // A marketplace just refreshed can offer newer versions.
+      if (tool.kind === "plugin" || tool.kind === "marketplace") void recheckPlugins();
     });
   };
 
@@ -363,6 +365,20 @@ export function AgentToolsPanel({
     if (failed.length > 0) toast.error(`Couldn't update ${failed.join(", ")}`);
     await refresh();
     void recheckPlugins();
+  };
+
+  const updateAllMarketplaces = async () => {
+    setUpdatingMarketplaces(true);
+    try {
+      await UpdateAgentTool(cliID, "marketplace", "");
+      toast.success("Marketplaces updated");
+      await refresh();
+      void recheckPlugins();
+    } catch (e: unknown) {
+      toast.error(errorMessage(e, "Update failed"));
+    } finally {
+      setUpdatingMarketplaces(false);
+    }
   };
 
   const toggle = async (tool: AgentToolItem, enabled: boolean) => {
@@ -587,6 +603,8 @@ export function AgentToolsPanel({
                     onQuickSourceChange={setQuickSource}
                     onInstallPlugin={(source) => void installPlugin(source)}
                     onUpdate={(tool) => void update(tool)}
+                    onUpdateAll={caps.update ? () => void updateAllMarketplaces() : undefined}
+                    updatingAll={updatingMarketplaces}
                     onUninstall={(tool) => void uninstall(tool)}
                   />
                 ) : null}

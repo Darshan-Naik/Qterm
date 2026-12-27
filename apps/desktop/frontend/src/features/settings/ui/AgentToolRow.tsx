@@ -9,10 +9,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { revealTool } from "./revealTool";
 
 export type AgentToolPart = {
   name: string;
   description?: string;
+  path?: string;
 };
 
 export type AgentToolItem = {
@@ -28,6 +30,8 @@ export type AgentToolItem = {
   available?: boolean;
   installCount?: number;
   managedBy?: string;
+  /** Where it is on disk, when it is there. */
+  path?: string;
   skills?: AgentToolPart[];
   hooks?: AgentToolPart[];
   agents?: AgentToolPart[];
@@ -112,8 +116,9 @@ export function AgentToolRow({
     (tool.agents?.length || 0) +
     (tool.mcpServers?.length || 0);
   const expandable = !!onToggleExpand && nestedCount > 0;
-  const showMenu =
-    !tool.system && !managed && !tool.available && !!(canUpdate || canUninstall || onEdit);
+  const changeable = !tool.system && !managed && !tool.available;
+  const showChanges = changeable && !!(canUpdate || canUninstall || onEdit);
+  const showMenu = showChanges || !!tool.path;
 
   return (
     <div className="px-4 py-3.5">
@@ -220,7 +225,8 @@ export function AgentToolRow({
             <span className="text-[11px] text-muted-foreground">Built-in</span>
           ) : managed ? (
             <span className="text-[11px] text-muted-foreground">Managed by plugin</span>
-          ) : showMenu ? (
+          ) : null}
+          {showMenu ? (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -235,18 +241,21 @@ export function AgentToolRow({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[9.5rem]">
-                {onEdit ? (
+                {changeable && onEdit ? (
                   <DropdownMenuItem disabled={busy} onSelect={() => onEdit()}>
                     Edit
                   </DropdownMenuItem>
                 ) : null}
-                {canUpdate && onUpdate ? (
+                {changeable && canUpdate && onUpdate ? (
                   <DropdownMenuItem disabled={busy} onSelect={() => onUpdate()}>
                     Update
                   </DropdownMenuItem>
                 ) : null}
-                {(canUpdate || onEdit) && canUninstall ? <DropdownMenuSeparator /> : null}
-                {canUninstall && onUninstall ? (
+                {tool.path ? (
+                  <DropdownMenuItem onSelect={() => revealTool(tool.path!)}>Reveal in Finder</DropdownMenuItem>
+                ) : null}
+                {changeable && canUninstall && (canUpdate || onEdit || tool.path) ? <DropdownMenuSeparator /> : null}
+                {changeable && canUninstall && onUninstall ? (
                   <DropdownMenuItem
                     disabled={busy}
                     className="text-destructive focus:bg-destructive/10 focus:text-destructive"

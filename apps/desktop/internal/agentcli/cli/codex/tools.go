@@ -94,8 +94,7 @@ func (adapter) UpdateTool(kind core.ToolKind, id string) error {
 	}
 	switch kind {
 	case core.ToolKindMarketplace:
-		_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "marketplace", "upgrade", id)
-		return err
+		return core.UpdateMarketplaces(bin, "upgrade", id)
 	case core.ToolKindPlugin:
 		// There's no plugin update: a plugin is added from its marketplace's
 		// snapshot, which stays pinned until refreshed, so re-adding alone
@@ -317,8 +316,14 @@ func listMarketplaces() []core.ToolItem {
 				if len(fields) == 0 {
 					continue
 				}
+				// The rest of the row is the folder it is kept in, when there is one.
+				root := strings.TrimSpace(strings.TrimPrefix(line, fields[0]))
+				if !filepath.IsAbs(root) {
+					root = ""
+				}
 				out = append(out, core.ToolItem{
 					ID: fields[0], Name: fields[0], Kind: core.ToolKindMarketplace, Enabled: true,
+					Source: root,
 				})
 			}
 		}
@@ -390,6 +395,7 @@ func enrichPluginFromDisk(item *core.ToolItem, installPath string) {
 	if err != nil || !st.IsDir() {
 		return
 	}
+	item.Path = installPath
 
 	for _, rel := range []string{
 		filepath.Join(".codex-plugin", "plugin.json"),

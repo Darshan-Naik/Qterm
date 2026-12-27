@@ -38,6 +38,10 @@ type ToolItem struct {
 	Hooks        []ToolPart `json:"hooks,omitempty"`
 	Agents       []ToolPart `json:"agents,omitempty"`
 	MCPServers   []ToolPart `json:"mcpServers,omitempty"`
+	// Path is where it is on disk, for revealing it: a skill's SKILL.md, a
+	// plugin's or marketplace's folder, the file a server is configured in.
+	// Adapters only set it when Source isn't that; see FillToolPaths.
+	Path string `json:"path,omitempty"`
 	// MCP is how a server is set up, on entries the app can edit.
 	MCP *MCPServer `json:"mcp,omitempty"`
 }
@@ -46,6 +50,7 @@ type ToolItem struct {
 type ToolPart struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
+	Path        string `json:"path,omitempty"` // where it is on disk, when known
 }
 
 // ToolsCaps describes what management ops a CLI supports.
@@ -81,6 +86,17 @@ type Tooling interface {
 // own files (project skills), listed alongside the global ones.
 type ProjectTooling interface {
 	ListProjectTools(projectPath string) ([]ToolItem, error)
+}
+
+// UpdateMarketplaces refreshes one marketplace, or every one of them when no
+// name is given: the CLI itself knows which have somewhere to refresh from.
+func UpdateMarketplaces(bin, verb, name string) error {
+	args, timeout := []string{"plugin", "marketplace", verb}, 5*time.Minute
+	if name != "" {
+		args, timeout = append(args, name), DefaultToolsTimeout
+	}
+	_, err := RunCLI(timeout, bin, args...)
+	return err
 }
 
 // DefaultToolsTimeout is the max wait for CLI plugin/skill subprocesses.

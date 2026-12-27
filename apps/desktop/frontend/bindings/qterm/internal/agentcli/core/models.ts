@@ -202,6 +202,13 @@ export interface ToolItem {
     "mcpServers"?: ToolPart[] | null;
 
     /**
+     * Path is where it is on disk, for revealing it: a skill's SKILL.md, a
+     * plugin's or marketplace's folder, the file a server is configured in.
+     * Adapters only set it when Source isn't that; see FillToolPaths.
+     */
+    "path"?: string;
+
+    /**
      * MCP is how a server is set up, on entries the app can edit.
      */
     "mcp"?: MCPServer | null;
@@ -229,6 +236,11 @@ export enum ToolKind {
 export interface ToolPart {
     "name": string;
     "description"?: string;
+
+    /**
+     * where it is on disk, when known
+     */
+    "path"?: string;
 }
 
 /**

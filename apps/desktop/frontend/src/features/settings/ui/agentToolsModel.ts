@@ -150,6 +150,7 @@ export function deriveAgentToolsView(
         description: skill.description,
         enabled: plugin.enabled,
         managedBy: pluginLabel(plugin),
+        path: skill.path || plugin.path,
       };
       if (matchesToolQuery(row, q) || matchesToolQuery(plugin, q)) skillRows.push(row);
     }
@@ -170,6 +171,7 @@ export function deriveAgentToolsView(
         enabled: plugin.enabled,
         managedBy: pluginLabel(plugin),
         system: !!plugin.system,
+        path: plugin.path,
       };
       if (matchesToolQuery(row, q) || matchesToolQuery(plugin, q)) mcpRows.push(row);
     }
