@@ -111,12 +111,12 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "move_session",
-			Description: "Move a session (by default your own) into another project, keeping its conversation. The move happens when its current turn ends: the agent restarts in the new folder on the same conversation and is prompted to continue. If you move yourself, end your turn right after calling this.",
+			Description: "Move a session (by default your own) into another project or a worktree, keeping its conversation. When work you have started needs its own checkout, use create_worktree, then this with cwd. The move happens when its current turn ends: the agent restarts in the new folder on the same conversation and is prompted to continue. If you move yourself, end your turn right after calling this.",
 			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"projectId"},
+				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string", "description": "Project to move into (see list_projects)."},
+					"projectId": map[string]any{"type": "string", "description": "Project to move into (see list_projects). Leave out when cwd says it."},
+					"cwd":       map[string]any{"type": "string", "description": "Folder to run in, such as a worktree from create_worktree. Defaults to the project's own."},
 					"sessionId": map[string]any{"type": "string", "description": "Session to move. Defaults to your own."},
 					"prompt":    map[string]any{"type": "string", "description": "What to do once it runs in the new place. Defaults to continuing the work."},
 				},
@@ -384,7 +384,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "create_worktree",
-			Description: "Create a git worktree for a branch, so a parallel line of work has its own checkout instead of switching branches under a running session. An existing branch is checked out; a new one is made from the current HEAD, or from commitish. Shares what the project shares with its worktrees and runs its setup script. Start work in it with spawn_session and cwd.",
+			Description: "Create a git worktree for a branch, so a parallel line of work has its own checkout instead of switching branches under a running session. An existing branch is checked out; a new one is made from the current HEAD, or from commitish. Shares what the project shares with its worktrees and runs its setup script. Start work in it with spawn_session and cwd, or take your own there with move_session.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
