@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -156,43 +157,41 @@ func readDarwinMemory() (used, total uint64) {
 	if err != nil || total == 0 {
 		return 0, total
 	}
-	pageSize := uint64(4096)
-	var free, inactive, speculative, purgeable uint64
-	for _, line := range strings.Split(string(vm), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "page size of") {
-			parts := strings.Fields(line)
-			if len(parts) >= 4 {
-				if n, err := strconv.ParseUint(parts[3], 10, 64); err == nil {
-					pageSize = n
-				}
-			}
-			continue
-		}
-		key, val, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		n, err := strconv.ParseUint(strings.TrimSpace(strings.TrimSuffix(val, ".")), 10, 64)
-		if err != nil {
-			continue
-		}
-		switch key {
-		case "Pages free":
-			free = n
-		case "Pages inactive":
-			inactive = n
-		case "Pages speculative":
-			speculative = n
-		case "Pages purgeable":
-			purgeable = n
-		}
-	}
-	reclaimable := (free + inactive + speculative + purgeable) * pageSize
+	reclaimable := reclaimableMemory(string(vm))
 	if reclaimable > total {
 		reclaimable = total
 	}
 	return total - reclaimable, total
+}
+
+var vmPageSize = regexp.MustCompile(`page size of (\d+) bytes`)
+
+// reclaimableMemory is what macOS gives back on demand, read from vm_stat:
+// free pages, the file cache it fills spare memory with, and what apps
+// marked purgeable. The rest is "used" as Activity Monitor means it.
+func reclaimableMemory(vm string) uint64 {
+	// 16384 on Apple silicon, 4096 on Intel.
+	pageSize := uint64(4096)
+	if m := vmPageSize.FindStringSubmatch(vm); m != nil {
+		if n, err := strconv.ParseUint(m[1], 10, 64); err == nil {
+			pageSize = n
+		}
+	}
+	var pages uint64
+	for _, line := range strings.Split(vm, "\n") {
+		key, val, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "Pages free", "File-backed pages", "Pages purgeable":
+			n, err := strconv.ParseUint(strings.TrimSpace(strings.TrimSuffix(val, ".")), 10, 64)
+			if err == nil {
+				pages += n
+			}
+		}
+	}
+	return pages * pageSize
 }
 
 func memoryPressure() *string {
@@ -228,9 +227,16 @@ func GetSystemUsage(breakdown bool) SystemUsage {
 	if breakdown {
 		groups = usageBreakdown()
 	}
+	var app SystemUsageShare
+	for _, g := range groups {
+		app.CPUPercent = min(100, app.CPUPercent+g.CPUPercent)
+		app.MemoryBytes += g.MemoryBytes
+	}
 	used, total := systemMemory()
 	return SystemUsage{
 		CPUPercent:       systemCPUPercent(),
+		Cores:            runtime.NumCPU(),
+		App:              app,
 		MemoryUsedBytes:  used,
 		MemoryTotalBytes: total,
 		MemoryPressure:   memoryPressure(),
