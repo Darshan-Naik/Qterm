@@ -121,3 +121,12 @@ func TestScreenshotPicksWhatToCapture(t *testing.T) {
 		t.Fatalf("whole page: %d %v", surf.whole, err)
 	}
 }
+
+func TestSnapshotLimits(t *testing.T) {
+	if js := snapshotJS(SnapshotOptions{}); !strings.Contains(js, `"maxNodes":500,"maxText":8000`) || !strings.Contains(js, `"maxChars":48000`) {
+		t.Fatalf("defaults: %.200s", js)
+	}
+	if js := snapshotJS(SnapshotOptions{MaxNodes: 2000}); !strings.Contains(js, `"maxNodes":2000`) || !strings.Contains(js, `"maxChars":0`) {
+		t.Fatalf("what was asked for is what is listed: %.200s", js)
+	}
+}

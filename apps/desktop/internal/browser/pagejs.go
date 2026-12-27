@@ -48,19 +48,30 @@ type SnapshotOptions struct {
 	MaxText         int    `json:"maxText"`
 	InteractiveOnly bool   `json:"interactiveOnly"`
 	Selector        string `json:"selector"`
+	// MaxChars bounds the elements listed when no MaxNodes was asked for, so a
+	// page of long links doesn't fill the agent's context.
+	MaxChars int `json:"maxChars"`
 }
+
+// What a snapshot holds unless it is asked for more or less.
+const (
+	snapshotNodes = 500
+	snapshotChars = 48000
+	snapshotText  = 8000
+)
 
 func snapshotJS(o SnapshotOptions) string {
 	if o.MaxNodes <= 0 {
-		o.MaxNodes = 150
+		o.MaxNodes, o.MaxChars = snapshotNodes, snapshotChars
 	}
 	if o.MaxText <= 0 {
-		o.MaxText = 8000
+		o.MaxText = snapshotText
 	}
 	return script(snapshotBodyJS, o)
 }
 
-// A password's value never leaves the page.
+// A password's value never leaves the page. What didn't fit is said outright:
+// an agent takes a control it isn't told of for one that isn't there.
 const snapshotBodyJS = `
   let root = document.body;
   if (p.selector) {
@@ -85,8 +96,12 @@ const snapshotBodyJS = `
     const own = el.tagName === 'INPUT' && /^(button|submit|reset)$/.test(el.type) ? el.value : '';
     return (el.getAttribute('aria-label') || labelled || label || el.getAttribute('alt') || el.getAttribute('title') || (el.tagName === 'SELECT' ? '' : el.innerText) || own || el.placeholder || el.name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   };
+  let chars = 0, left = 0;
   for (const el of root ? root.querySelectorAll(interesting) : []) {
-    if (nodes.length >= p.maxNodes) break;
+    if (left || nodes.length >= p.maxNodes || (p.maxChars && chars >= p.maxChars)) {
+      if (shown(el)) left++;
+      continue;
+    }
     if (!shown(el)) continue;
     const ref = 'e' + ++store.seq;
     store.refs.set(ref, el);
@@ -105,9 +120,13 @@ const snapshotBodyJS = `
       disabled: isDisabled(el) || undefined,
       visible: true,
     });
+    if (p.maxChars) chars += JSON.stringify(nodes[nodes.length - 1]).length;
   }
-  const text = p.interactiveOnly || !root ? '' : (root.innerText || root.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, p.maxText);
-  return { url: location.href, title: document.title || '', text, nodes };
+  const full = p.interactiveOnly || !root ? '' : (root.innerText || root.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  const cut = [];
+  if (left) cut.push(left + ' more elements further down are not listed: pass selector for one part of the page, or a higher maxNodes.');
+  if (full.length > p.maxText) cut.push('The text is cut short: browser_read_page has the rest.');
+  return { url: location.href, title: document.title || '', text: full.slice(0, p.maxText), nodes, truncated: cut.length > 0, note: cut.join(' ') };
 `
 
 func readTextJS(selector string, maxText int) string {

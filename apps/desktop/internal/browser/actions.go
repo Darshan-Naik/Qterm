@@ -16,6 +16,9 @@ type SnapshotResult struct {
 	Text  string           `json:"text"`
 	Nodes []SnapshotNode   `json:"nodes"`
 	Marks []AnnotationView `json:"annotations,omitempty"`
+	// Truncated: the page holds more than this, and Note says what of it.
+	Truncated bool   `json:"truncated,omitempty"`
+	Note      string `json:"note,omitempty"`
 }
 
 // SnapshotNode is one interactive or labeled element.
