@@ -30,6 +30,7 @@ import {
 import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import type { SessionManagerInfo } from "@/features/chat/types";
+import { TERMINAL_DROP_ATTR, useProjectDropsHere } from "@/features/sidebar/projectDrag";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { triggerAppFind } from "@/lib/findController";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
@@ -89,6 +90,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   const [scrolledUp, setScrolledUp] = useState(() => isTerminalScrolledUp(sessionId));
   const mountedFontRef = useRef(termFontSize);
   const isDrawer = isTerminalDrawerPaneId(paneId);
+  const projectOver = useProjectDropsHere(sessionId);
 
   useEffect(() => {
     setExited(isTerminalExited(sessionId));
@@ -250,11 +252,18 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   return (
     <div
       data-session-id={sessionId}
+      {...(manager?.readOnly ? null : { [TERMINAL_DROP_ATTR]: sessionId })}
       className="relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel"
       onMouseDown={ensureFocus}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
+      {projectOver ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-30 bg-primary/5 ring-2 ring-inset ring-primary/40"
+        />
+      ) : null}
       <ContextMenu
         onOpenChange={(open) => {
           if (open) {

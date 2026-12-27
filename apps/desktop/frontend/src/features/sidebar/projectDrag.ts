@@ -2,18 +2,29 @@ import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "re
 import { toast } from "sonner";
 import { MoveProjectToGroup, ReorderProjects } from "../../../wailsjs/go/main/App";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
+import { dropPathsInTerminal } from "@/features/terminal/dropPaths";
 import { uiStore } from "@/store/ui";
 import { viewportRect } from "@/lib/viewportRect";
 import { dropPlace, moveId, type DropPlace } from "./projectOrder";
 
 /**
- * Drag to reorder projects in the rail. Pointer events rather than HTML5
+ * Drag to reorder projects in the rail, or onto a terminal to type the
+ * project's path there. Pointer events rather than HTML5
  * drag and drop (the webview can drop `drop` events), hit-tested at most once
  * a frame, and saved once on release.
  */
 const START_PX = 6;
 
-type DragState = { dragId: string; overId: string | null; place: DropPlace };
+type DragState = {
+  dragId: string;
+  overId: string | null;
+  place: DropPlace;
+  /** The terminal under the pointer. */
+  terminalId: string | null;
+};
+
+/** A terminal that takes typing carries its session's id in this. */
+export const TERMINAL_DROP_ATTR = "data-terminal-drop";
 
 let state: DragState | null = null;
 let suppressClick = false;
@@ -29,6 +40,9 @@ function subscribe(fn: () => void) {
     listeners.delete(fn);
   };
 }
+
+const terminalAt = (x: number, y: number) =>
+  document.elementFromPoint(x, y)?.closest(`[${TERMINAL_DROP_ATTR}]`)?.getAttribute(TERMINAL_DROP_ATTR) || null;
 
 function hitTest(x: number, y: number): { id: string; place: DropPlace } | null {
   const row = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>(
@@ -84,8 +98,9 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
     const hit = hitTest(last.x, last.y);
     const overId = hit && hit.id !== state.dragId ? hit.id : null;
     const place = hit?.place ?? state.place;
-    if (overId === state.overId && place === state.place) return;
-    state = { ...state, overId, place };
+    const terminalId = hit ? null : terminalAt(last.x, last.y);
+    if (overId === state.overId && place === state.place && terminalId === state.terminalId) return;
+    state = { ...state, overId, place, terminalId };
     emit();
   };
 
@@ -93,7 +108,7 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
     last = { x: ev.clientX, y: ev.clientY };
     if (!state) {
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < START_PX) return;
-      state = { dragId: projectId, overId: null, place: "before" };
+      state = { dragId: projectId, overId: null, place: "before", terminalId: null };
       beginDragResize("grabbing");
       emit();
     }
@@ -109,6 +124,8 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
   };
 
   const onUp = () => {
+    // The last move may still be waiting for its frame.
+    if (frame) update();
     finish();
     const done = state;
     if (!done) return;
@@ -121,6 +138,10 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
       suppressClick = false;
     }, 0);
     if (done.overId) void commit(done.dragId, done.overId, done.place);
+    else if (done.terminalId) {
+      const path = uiStore.get().projects.find((p) => p.id === done.dragId)?.path;
+      if (path) dropPathsInTerminal(done.terminalId, [path]);
+    }
   };
 
   const onCancel = () => {
@@ -146,6 +167,11 @@ export function useProjectDropMark(projectId: string): DropPlace | null {
   return useSyncExternalStore(subscribe, () =>
     state && state.overId === projectId ? state.place : null
   );
+}
+
+/** Whether letting go now types the dragged project's path in this terminal. */
+export function useProjectDropsHere(sessionId: string): boolean {
+  return useSyncExternalStore(subscribe, () => state?.terminalId === sessionId);
 }
 
 /** Whether this row is the one being dragged. */

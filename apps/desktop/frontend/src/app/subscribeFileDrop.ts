@@ -1,9 +1,7 @@
-import { findLeafBySession, uiStore } from "@/store/ui";
-import { focusTerminal } from "@/features/terminal/sessionTerminals";
+import { uiStore } from "@/store/ui";
+import { dropPathsInTerminal } from "@/features/terminal/dropPaths";
 import { isSessionDragActive } from "@/lib/sessionDrag";
-import { formatDroppedPaths } from "@/lib/shellQuote";
 import { importDroppedFiles } from "@/features/files";
-import { SetFocusedSession, WriteSession } from "../../wailsjs/go/main/App";
 import { OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
 
 function sessionIdAtPoint(x: number, y: number): string {
@@ -40,19 +38,7 @@ export function subscribeFileDrop(): () => void {
       return;
     }
 
-    const text = formatDroppedPaths(paths);
-    if (!text) return;
-
-    const tree = uiStore.get().splitTree;
-    const pane = findLeafBySession(tree, sessionId);
-    if (pane) {
-      uiStore.set({ focusedPaneId: pane.id, focusedSessionId: sessionId });
-    } else {
-      uiStore.set({ focusedSessionId: sessionId });
-    }
-    void SetFocusedSession(sessionId);
-    focusTerminal(sessionId);
-    void WriteSession(sessionId, text).catch(() => {});
+    dropPathsInTerminal(sessionId, paths);
   }, false);
 
   return () => {
