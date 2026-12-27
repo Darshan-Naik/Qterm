@@ -7,7 +7,7 @@ import { closeSettings, uiStore, useUI, type SettingsPage } from "@/store/ui";
 import { NAV } from "./nav";
 import { SettingsSidebar } from "./SettingsSidebar";
 
-const UpdatesPage = lazy(() => import("@/features/updates").then((m) => ({ default: m.UpdatesPage })));
+const UpdatesPage = lazy(() => import("@/features/updates/UpdatesPage").then((m) => ({ default: m.UpdatesPage })));
 const ExtensionsPage = lazy(() =>
   import("@/features/extensions/ExtensionsPage").then((m) => ({ default: m.ExtensionsPage }))
 );

@@ -26,17 +26,25 @@ function setProviders(list: ProviderUpdate[] | null | undefined) {
   }));
 }
 
-/** Check one provider, or all of them when adapterId is empty. */
-export async function checkProviders(adapterId = "", fresh = true) {
+/**
+ * Check one provider, or all of them when adapterId is empty. Quiet leaves a
+ * failure to the caller's own words; the list is then empty.
+ */
+export async function checkProviders(
+  adapterId = "",
+  fresh = true,
+  { quiet = false } = {},
+): Promise<ProviderUpdate[]> {
   try {
-    setProviders(
-      (await CheckProviderUpdates(
-        adapterId,
-        fresh,
-      )) as unknown as ProviderUpdate[],
-    );
+    const list = (await CheckProviderUpdates(
+      adapterId,
+      fresh,
+    )) as unknown as ProviderUpdate[];
+    setProviders(list);
+    return list ?? [];
   } catch (e) {
-    toast.error(errorText(e, "Couldn't check for updates"));
+    if (!quiet) toast.error(errorText(e, "Couldn't check for updates"));
+    return [];
   }
 }
 

@@ -11,15 +11,16 @@ import (
 
 const maxQuitConfirmNames = 5
 
-// workingSessionNames names the sessions quitting would cut short: an agent
-// mid-turn, stopped on a question, or with work left running.
+// workingSessionNames names the sessions quitting would cut off: an agent
+// mid-turn or stopped on a question. One at its prompt, a shell, and whatever
+// else runs in a terminal carry on or start again, and aren't asked about.
 func (a *App) workingSessionNames() []string {
 	if a == nil {
 		return nil
 	}
 	var names []string
 	for _, s := range a.activity.Snapshot() {
-		if !s.Busy() && !s.Background() {
+		if !s.Busy() {
 			continue
 		}
 		name := strings.TrimSpace(a.sessionDisplayName(s.SessionID))
@@ -140,6 +141,34 @@ func (a *App) shouldQuit() bool {
 	}
 	a.showQuitConfirmDialog(working, onDecision)
 	return false
+}
+
+// confirmRestart asks the same question before restarting into an update, and
+// waits for the answer. Asked before anything is started: a no leaves the
+// update ready and untouched.
+func (a *App) confirmRestart() bool {
+	working := a.workingSessionNames()
+	if len(working) == 0 || !a.confirmQuitEnabled() {
+		return true
+	}
+	a.quitMu.Lock()
+	if a.quitPromptOpen {
+		a.quitMu.Unlock()
+		return false
+	}
+	a.quitPromptOpen = true
+	prompter := a.quitPrompter
+	a.quitMu.Unlock()
+	if prompter == nil {
+		prompter = a.showQuitConfirmDialog
+	}
+	answer := make(chan bool, 1)
+	prompter(working, func(yes bool) { answer <- yes })
+	yes := <-answer
+	a.quitMu.Lock()
+	a.quitPromptOpen = false
+	a.quitMu.Unlock()
+	return yes
 }
 
 func (a *App) showQuitConfirmDialog(working []string, onDecision func(confirm bool)) {

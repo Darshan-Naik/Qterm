@@ -16,9 +16,10 @@ import (
 
 const (
 	eventProviderUpdates = "providers:update-changed"
-	// How long a restart into an app update waits for a provider update
-	// that's mid-write.
-	providerUpdateQuitWait = 2 * time.Minute
+	// How long a restart into an app update gives the providers' own updates,
+	// and then one that's mid-write.
+	providerUpdateQuitWait   = 2 * time.Minute
+	providerUpdateFinishWait = 30 * time.Second
 )
 
 // ProviderUpdate is one agent CLI's version and update state.
@@ -48,7 +49,7 @@ func (a *App) providerUpdates() *agentupdate.Service {
 			Enabled:  func(id string) bool { return !a.isProviderDisabled(id) },
 			ChecksOn: func() bool { return a.store != nil && config.ProviderUpdateChecksEnabled(a.store.Get()) },
 			AutoOn:   func() bool { return a.store != nil && config.ProviderAutoUpdateEnabled(a.store.Get()) },
-			Working:  func() bool { return len(a.workingSessionNames()) > 0 },
+			Working:  a.activity.AnyAtWork,
 			Emit:     func(list []agentupdate.Snapshot) { a.emit(eventProviderUpdates, list) },
 		})
 	})
@@ -91,10 +92,22 @@ func (a *App) stopProviderUpdates() {
 	}
 }
 
-// beforeAppUpdateRestart lets a running provider update finish and leaves
-// the rest for the next launch, so one restart brings everything current.
-func (a *App) beforeAppUpdateRestart() {
-	a.providerUpdates().WaitForUpdates(providerUpdateQuitWait)
+// updateProvidersBeforeRestart runs the provider updates that are waiting, so
+// one restart brings everything current. Whatever isn't done in time is left
+// for the next launch: agents never hold the app's own update up.
+func (a *App) updateProvidersBeforeRestart() {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if a.providerUpdates().HasUpdatable() {
+			a.providerUpdates().UpdateAll()
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(providerUpdateQuitWait):
+	}
+	a.providerUpdates().WaitForUpdates(providerUpdateFinishWait)
 	a.leaveProviderUpdatesForLaunch()
 }
 

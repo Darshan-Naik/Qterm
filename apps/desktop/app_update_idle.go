@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"regexp"
 	"sync"
 	"time"
@@ -61,7 +62,7 @@ func (a *App) checkUpdateIfDue(now time.Time) {
 	if !due {
 		return
 	}
-	ok := a.emitAppUpdateIfAvailable()
+	_, ok := a.upd.Check(context.Background())
 	a.updates.mu.Lock()
 	a.updates.checks.Done(time.Now(), ok)
 	a.updates.mu.Unlock()
@@ -92,17 +93,18 @@ func (a *App) followUse() bool {
 // notice.
 func (a *App) installUpdateIfIdle() {
 	quiet := a.followUse()
-	version, path, ok := a.readyAppUpdate()
+	version, _, ok := a.upd.Ready()
 	if !quiet || !ok || !a.mayInstallUnasked(version) || !a.restartLosesNothing() {
 		return
 	}
-	a.beforeAppUpdateRestart()
-	// Waiting and listing processes takes a moment, in which someone may have
-	// come back.
-	if a.shuttingDown || !a.followUse() || !a.restartLosesNothing() {
+	a.upd.FetchNewer(updateClickCheck)
+	// That takes a moment, in which someone may have come back.
+	version, _, ok = a.upd.Ready()
+	if !ok || a.shuttingDown || !a.mayInstallUnasked(version) || !a.followUse() || !a.restartLosesNothing() {
 		return
 	}
-	if err := a.store.Update(func(cfg *config.AppConfig) { cfg.IdleUpdateTried = version }); err != nil {
+	version, path, ok := a.upd.BeginInstall()
+	if !ok {
 		return
 	}
 	as := a.mainWindowAs()
@@ -110,13 +112,10 @@ func (a *App) installUpdateIfIdle() {
 	if as == relaunch.Front {
 		after = update.Open
 	}
-	if err := a.restartInto(path, after, as); err != nil {
-		println("idle update:", err.Error())
-	}
+	_ = a.restartInto(version, path, after, as)
 }
 
-// mayInstallUnasked: the user allows it, hasn't put this version off, and it
-// hasn't been tried and failed, which would restart the app over and over. A
+// mayInstallUnasked: the user allows it, and this version hasn't been tried and failed, which would restart the app over and over. A
 // dev build stays the one being worked on.
 func (a *App) mayInstallUnasked(version string) bool {
 	if a.store == nil || appmode.IsDev {
@@ -125,7 +124,6 @@ func (a *App) mayInstallUnasked(version string) bool {
 	cfg := a.store.Get()
 	version = update.Normalize(version)
 	return config.InstallUpdatesWhenIdleEnabled(cfg) &&
-		version != update.Normalize(cfg.SkippedAppUpdate) &&
 		version != update.Normalize(cfg.IdleUpdateTried) &&
 		update.Compare(version, appmode.AppVersion) > 0
 }

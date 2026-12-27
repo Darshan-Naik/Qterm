@@ -144,7 +144,6 @@ export const uiStore = createStore<UIState>({
   openFileTabs: [],
   undockedPanels: {},
   selectedSessionIds: [],
-  appUpdate: null,
 });
 
 export const useUI = createUseStore(uiStore);

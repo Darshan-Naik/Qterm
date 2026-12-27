@@ -33,6 +33,15 @@ export interface AgentPlanEntry {
 }
 
 /**
+ * AppUpdateResult says how a restart into an update went. It only comes back
+ * when there was none: with no message, the user chose to stay.
+ */
+export interface AppUpdateResult {
+    "ok": boolean;
+    "message": string;
+}
+
+/**
  * ArchivedBotJob is an ended job put away, as the UI lists it.
  */
 export interface ArchivedBotJob {
@@ -468,15 +477,6 @@ export interface SystemHotkey {
      * one holds it.
      */
     "taken": boolean;
-}
-
-/**
- * UpdateRisk describes running work that restarting to update would kill.
- */
-export interface UpdateRisk {
-    "sessionCount": number;
-    "busy": BusyTerminal[] | null;
-    "workingSessions"?: string[] | null;
 }
 
 /**

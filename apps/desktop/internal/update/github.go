@@ -21,7 +21,7 @@ const (
 	defaultWeb = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest"
 	preAPI     = "https://api.github.com/repos/" + GitHubOwner + "/" + GitHubRepo + "/releases"
 	defaultUA  = "Qterm (+https://github.com/" + GitHubOwner + "/" + GitHubRepo + ")"
-	latestDMG  = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest/download/" + AssetARM64
+	tagDMG     = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/download/%s/" + AssetARM64
 
 	ChannelStable = "stable"
 	ChannelPre    = "pre"
@@ -37,7 +37,7 @@ const (
 	cacheMaxAge   = 24 * time.Hour
 )
 
-// Status is the in-app update check result.
+// Status is what a look at the releases found.
 type Status struct {
 	Available      bool   `json:"available"`
 	CurrentVersion string `json:"currentVersion"`
@@ -45,17 +45,6 @@ type Status struct {
 	DownloadURL    string `json:"downloadUrl"`
 	ReleaseURL     string `json:"releaseUrl"`
 	ReleaseNotes   string `json:"releaseNotes,omitempty"`
-	Skipped        bool   `json:"skipped"`
-	State          string `json:"state,omitempty"`
-	Bytes          int64  `json:"bytes,omitempty"`
-	Total          int64  `json:"total,omitempty"`
-	Error          string `json:"error,omitempty"`
-}
-
-// Applied is a just-installed upgrade, shown once after restart.
-type Applied struct {
-	From string `json:"from"`
-	To   string `json:"to"`
 }
 
 // Release is the GitHub latest-release payload we care about.
@@ -104,7 +93,7 @@ func NormalizeChannel(ch string) string {
 }
 
 // Check compares current to the latest GitHub Release (Apple Silicon DMG).
-func (c *Client) Check(ctx context.Context, current, skipped string) (Status, error) {
+func (c *Client) Check(ctx context.Context, current string) (Status, error) {
 	current = Normalize(current)
 	st := Status{CurrentVersion: current}
 	rel, err := c.Latest(ctx)
@@ -112,13 +101,10 @@ func (c *Client) Check(ctx context.Context, current, skipped string) (Status, er
 		if errors.Is(err, errNotFound) {
 			return st, nil
 		}
-		if cached, ok := c.loadCachedRelease(); ok {
-			return Evaluate(current, skipped, cached, c.allowPrerelease()), nil
-		}
 		return st, err
 	}
 	c.saveCachedRelease(rel)
-	return Evaluate(current, skipped, rel, c.allowPrerelease()), nil
+	return Evaluate(current, rel, c.allowPrerelease()), nil
 }
 
 func (c *Client) allowPrerelease() bool {
@@ -230,7 +216,7 @@ func webRelease(tag string) Release {
 		HTMLURL: html,
 		Assets: []Asset{{
 			Name:               AssetARM64,
-			BrowserDownloadURL: latestDMG,
+			BrowserDownloadURL: fmt.Sprintf(tagDMG, tag),
 		}},
 	}
 }
@@ -362,7 +348,7 @@ func PickAsset(assets []Asset) string {
 
 // Evaluate maps a GitHub release onto an in-app update status.
 // When allowPre is false, prereleases are ignored (stable channel).
-func Evaluate(current, skipped string, rel Release, allowPre bool) Status {
+func Evaluate(current string, rel Release, allowPre bool) Status {
 	current = Normalize(current)
 	st := Status{CurrentVersion: current}
 	if rel.Draft || (rel.Prerelease && !allowPre) {
@@ -384,7 +370,6 @@ func Evaluate(current, skipped string, rel Release, allowPre bool) Status {
 		return st
 	}
 	st.Available = true
-	st.Skipped = Normalize(skipped) != "" && Compare(Normalize(skipped), latest) >= 0
 	return st
 }
 

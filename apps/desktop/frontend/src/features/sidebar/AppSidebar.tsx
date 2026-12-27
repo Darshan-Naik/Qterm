@@ -1,4 +1,3 @@
-import { SidebarUpdateOverlay } from "@/features/updates";
 import { useUI } from "@/store/ui";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 import { ProjectRail } from "./ProjectRail";
@@ -39,7 +38,6 @@ export function AppSidebar() {
 
             <div className="relative min-h-0 flex-1">
               <SessionsSidebarBody />
-              <SidebarUpdateOverlay />
             </div>
 
             <ArchivedSessionsSection />

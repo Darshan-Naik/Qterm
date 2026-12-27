@@ -72,8 +72,8 @@ func TestUnsavedWorkHoldsARestartOff(t *testing.T) {
 }
 
 func TestIdleInstallIsNotTriedTwice(t *testing.T) {
-	a, _ := activityApp(t, func(cfg *config.AppConfig) { cfg.IdleUpdateTried = "99.1.0"; cfg.SkippedAppUpdate = "99.2.0" })
-	for version, want := range map[string]bool{"99.0.0": true, "99.1.0": false, "99.2.0": false, "0.0.1": false} {
+	a, _ := activityApp(t, func(cfg *config.AppConfig) { cfg.IdleUpdateTried = "99.1.0" })
+	for version, want := range map[string]bool{"99.0.0": true, "99.1.0": false, "0.0.1": false} {
 		if got := a.mayInstallUnasked(version); got != want {
 			t.Errorf("%s: got %v", version, got)
 		}

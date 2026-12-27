@@ -48,6 +48,7 @@ import (
 	"qterm/internal/symbols"
 	"qterm/internal/sysperm"
 	"qterm/internal/termquery"
+	"qterm/internal/update"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -117,7 +118,7 @@ type App struct {
 	ready                  bool
 	pluginRefreshMu        sync.Mutex
 	pluginRefresh          []string
-	upd                    *appUpdateDL
+	upd                    *update.Service
 	updates                updateClock
 	opening                windowOpening
 	relaunchMu             sync.Mutex
@@ -265,11 +266,11 @@ func (a *App) startup() {
 	a.ready = true
 	a.noteLaunchVersion()
 	a.startProviderUpdates()
+	a.startAppUpdates()
 	a.startPluginUpkeep()
 	a.startUsage()
 	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
 	a.emit("app:ready")
-	go a.runUpdateClock()
 	go a.prewarmWorkspace()
 	go a.runIdleSweep()
 }

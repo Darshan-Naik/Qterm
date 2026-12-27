@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { ListUpdateRisk } from "../../../wailsjs/go/main/App";
+import { ListBusyTerminals } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
 // Terminals running a command right now. The shell's own marks say when one
@@ -33,8 +33,7 @@ function listen() {
 
 async function refresh() {
   try {
-    const risk = await ListUpdateRisk();
-    put(new Set((risk?.busy ?? []).map((b) => String(b?.id || ""))));
+    put(new Set(((await ListBusyTerminals()) ?? []).map((b) => String(b?.id || ""))));
   } catch {
     // What the events said still stands.
   }

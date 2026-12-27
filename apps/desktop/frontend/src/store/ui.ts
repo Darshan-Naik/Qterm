@@ -2,7 +2,6 @@ export type {
   AnimateState,
   SessionState,
   AppMode,
-  AppUpdateInfo,
   EditorOverlayState,
   FilesPanelState,
   GitPanelTarget,

@@ -3,8 +3,10 @@ package update
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -54,18 +56,15 @@ func TestEvaluate(t *testing.T) {
 		},
 	}
 
-	newer := Evaluate("1.6.2", "", rel, false)
+	newer := Evaluate("1.6.2", rel, false)
 	if !newer.Available || newer.LatestVersion != "1.6.3" || newer.DownloadURL != "https://ex/Qterm-macos-arm64.dmg" {
 		t.Fatalf("newer: %+v", newer)
-	}
-	if newer.Skipped {
-		t.Fatal("not skipped")
 	}
 	if newer.ReleaseNotes != "" {
 		t.Fatalf("empty body should stay empty: %q", newer.ReleaseNotes)
 	}
 
-	withNotes := Evaluate("1.6.2", "", Release{
+	withNotes := Evaluate("1.6.2", Release{
 		TagName: "v1.6.3",
 		HTMLURL: rel.HTMLURL,
 		Body:    "## What's Changed\n* fix login",
@@ -75,27 +74,17 @@ func TestEvaluate(t *testing.T) {
 		t.Fatalf("notes: %q", withNotes.ReleaseNotes)
 	}
 
-	same := Evaluate("1.6.3", "", rel, false)
+	same := Evaluate("1.6.3", rel, false)
 	if same.Available {
 		t.Fatalf("same should not be available: %+v", same)
 	}
 
-	olderSkip := Evaluate("1.6.2", "1.6.1", rel, false)
-	if !olderSkip.Available || olderSkip.Skipped {
-		t.Fatalf("older skip should not suppress a newer release: %+v", olderSkip)
-	}
-
-	skipped := Evaluate("1.6.2", "1.6.3", rel, false)
-	if !skipped.Available || !skipped.Skipped {
-		t.Fatalf("skipped: %+v", skipped)
-	}
-
-	noAsset := Evaluate("1.6.2", "", Release{TagName: "v1.6.3", HTMLURL: rel.HTMLURL}, false)
+	noAsset := Evaluate("1.6.2", Release{TagName: "v1.6.3", HTMLURL: rel.HTMLURL}, false)
 	if !noAsset.Available || noAsset.DownloadURL != rel.HTMLURL {
 		t.Fatalf("fallback download should be release page: %+v", noAsset)
 	}
 
-	draft := Evaluate("1.6.2", "", Release{TagName: "v1.6.3", Draft: true}, false)
+	draft := Evaluate("1.6.2", Release{TagName: "v1.6.3", Draft: true}, false)
 	if draft.Available {
 		t.Fatalf("draft: %+v", draft)
 	}
@@ -119,7 +108,7 @@ func TestClientCheck(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	c := &Client{HTTP: srv.Client(), API: srv.URL, UA: "Qterm-test"}
-	st, err := c.Check(context.Background(), "1.6.2", "")
+	st, err := c.Check(context.Background(), "1.6.2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +124,7 @@ func TestClientCheckHTTPError(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	c := &Client{HTTP: srv.Client(), API: srv.URL}
-	_, err := c.Check(context.Background(), "1.6.2", "")
+	_, err := c.Check(context.Background(), "1.6.2")
 	if err == nil {
 		t.Fatal("expected HTTP error")
 	}
@@ -160,14 +149,14 @@ func TestClientCheckFallsBackOn403(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	c := &Client{HTTP: srv.Client(), API: srv.URL + "/api", Web: srv.URL + "/web", UA: "Qterm-test"}
-	st, err := c.Check(context.Background(), "1.8.0", "")
+	st, err := c.Check(context.Background(), "1.8.0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !st.Available || st.LatestVersion != "1.8.1" {
 		t.Fatalf("%+v", st)
 	}
-	if st.DownloadURL != latestDMG {
+	if st.DownloadURL != fmt.Sprintf(tagDMG, "v1.8.1") {
 		t.Fatalf("download: %s", st.DownloadURL)
 	}
 	if apiHits != 0 {
@@ -188,7 +177,7 @@ func TestClientCheckAPIWhenWebForbidden(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	c := &Client{HTTP: srv.Client(), API: srv.URL + "/api", Web: srv.URL + "/web"}
-	st, err := c.Check(context.Background(), "1.8.0", "")
+	st, err := c.Check(context.Background(), "1.8.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +200,7 @@ func TestClientCheckRetriesThenSucceeds(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	c := &Client{HTTP: srv.Client(), API: srv.URL}
-	st, err := c.Check(context.Background(), "1.8.0", "")
+	st, err := c.Check(context.Background(), "1.8.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,30 +209,16 @@ func TestClientCheckRetriesThenSucceeds(t *testing.T) {
 	}
 }
 
-func TestClientCheckUsesCacheWhenRemoteFails(t *testing.T) {
-	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"tag_name":"v1.8.1","html_url":"https://github.com/Darshan-Naik/Qterm/releases/tag/v1.8.1","assets":[{"name":"Qterm-macos-arm64.dmg","browser_download_url":"https://ex/arm.dmg"}]}`))
+func TestClientCheckSaysWhenItCouldNotLook(t *testing.T) {
+	cache := filepath.Join(t.TempDir(), "latest.json")
+	(&Client{Cache: cache}).saveCachedRelease(Release{TagName: "v1.8.1"})
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "nope", http.StatusForbidden)
 	}))
-	t.Cleanup(ok.Close)
-	cache := t.TempDir() + "/latest.json"
-	c := &Client{HTTP: ok.Client(), API: ok.URL, Cache: cache}
-	if _, err := c.Check(context.Background(), "1.8.0", ""); err != nil {
-		t.Fatal(err)
-	}
-
-	fail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "nope", http.StatusInternalServerError)
-	}))
-	t.Cleanup(fail.Close)
-	c.HTTP = fail.Client()
-	c.API = fail.URL
-	st, err := c.Check(context.Background(), "1.8.0", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !st.Available || st.LatestVersion != "1.8.1" {
-		t.Fatalf("cached: %+v", st)
+	t.Cleanup(bad.Close)
+	c := &Client{HTTP: bad.Client(), API: bad.URL, Cache: cache}
+	if st, err := c.Check(context.Background(), "1.8.1"); err == nil {
+		t.Fatalf("an old answer passed for a look: %+v", st)
 	}
 }
 
@@ -262,7 +237,7 @@ func TestClientCheckWeb404SkipsAPI(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	c := &Client{HTTP: srv.Client(), API: srv.URL + "/api", Web: srv.URL + "/web"}
-	st, err := c.Check(context.Background(), "1.8.0", "")
+	st, err := c.Check(context.Background(), "1.8.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +253,7 @@ func TestClientCheckNotFound(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	c := &Client{HTTP: srv.Client(), API: srv.URL}
-	st, err := c.Check(context.Background(), "1.6.2", "")
+	st, err := c.Check(context.Background(), "1.6.2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +297,7 @@ func TestClientNotes(t *testing.T) {
 	c.saveCachedRelease(Release{
 		TagName: "v1.8.3",
 		HTMLURL: "https://github.com/Darshan-Naik/Qterm/releases/tag/v1.8.3",
-		Assets:  []Asset{{Name: AssetARM64, BrowserDownloadURL: latestDMG}},
+		Assets:  []Asset{{Name: AssetARM64, BrowserDownloadURL: fmt.Sprintf(tagDMG, "v1.8.1")}},
 	})
 
 	notes, err := c.Notes(context.Background(), "1.8.3")
@@ -350,7 +325,7 @@ func TestClientNotes(t *testing.T) {
 func TestDefaultCheckNetwork(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	st, err := Default().Check(ctx, "0.0.1", "")
+	st, err := Default().Check(ctx, "0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}

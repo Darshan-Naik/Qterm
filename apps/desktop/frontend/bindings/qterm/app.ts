@@ -173,10 +173,10 @@ export function AppExtensionsAssetBase(): $CancellablePromise<appext$0.AssetInfo
 }
 
 /**
- * ApplyAppUpdateAndRestart replaces this Mac app from the downloaded DMG after quit.
+ * AppUpdateState is where the updater stands.
  */
-export function ApplyAppUpdateAndRestart(): $CancellablePromise<void> {
-    return $Call.ByID(3656328467);
+export function AppUpdateState(): $CancellablePromise<update$0.State> {
+    return $Call.ByID(31536534);
 }
 
 export function ApproveAppExtension(id: string): $CancellablePromise<void> {
@@ -1088,9 +1088,11 @@ export function CheckDevTools(path: string, fresh: boolean): $CancellablePromise
 }
 
 /**
- * CheckForAppUpdate compares this build to the latest GitHub Release.
+ * CheckForAppUpdate looks for a newer release because someone asked, and
+ * answers them: the answer can say "error" or "up-to-date", which the shared
+ * state never does.
  */
-export function CheckForAppUpdate(): $CancellablePromise<update$0.Status> {
+export function CheckForAppUpdate(): $CancellablePromise<update$0.State> {
     return $Call.ByID(1238314424);
 }
 
@@ -1126,13 +1128,6 @@ export function CommentPullRequestLine(path: string, $number: number, target: pu
 
 export function CompleteSetup(): $CancellablePromise<void> {
     return $Call.ByID(507086583);
-}
-
-/**
- * ConsumeAppUpdated returns a just-installed upgrade once, then clears it.
- */
-export function ConsumeAppUpdated(): $CancellablePromise<update$0.Applied> {
-    return $Call.ByID(3703783751);
 }
 
 /**
@@ -1345,6 +1340,13 @@ export function DisablePullRequestAutoMerge(path: string, $number: number): $Can
  */
 export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boolean } | null> {
     return $Call.ByID(751959541);
+}
+
+/**
+ * DismissAppUpdated is the window having said that the app was updated.
+ */
+export function DismissAppUpdated(): $CancellablePromise<update$0.State> {
+    return $Call.ByID(3290381145);
 }
 
 /**
@@ -1968,6 +1970,14 @@ export function InstallAppExtensionFromURL(rawURL: string): $CancellablePromise<
     return $Call.ByID(191299253, rawURL);
 }
 
+/**
+ * InstallAppUpdate restarts into the downloaded update, or into something
+ * newer if that is out by now. It asks first when agents are at work.
+ */
+export function InstallAppUpdate(): $CancellablePromise<$models.AppUpdateResult> {
+    return $Call.ByID(3531825458);
+}
+
 export function InstallMcpExtension(): $CancellablePromise<mcp$0.ExtensionInstallResult> {
     return $Call.ByID(395460961);
 }
@@ -2103,6 +2113,13 @@ export function ListBots(): $CancellablePromise<config$0.BotMeta[] | null> {
     return $Call.ByID(1974124955);
 }
 
+/**
+ * ListBusyTerminals reports the terminals running a command.
+ */
+export function ListBusyTerminals(): $CancellablePromise<$models.BusyTerminal[] | null> {
+    return $Call.ByID(3937565533);
+}
+
 export function ListGitBranchSet(path: string): $CancellablePromise<git$0.BranchSet> {
     return $Call.ByID(4080031581, path);
 }
@@ -2185,14 +2202,6 @@ export function ListPutAwayBots(): $CancellablePromise<string[] | null> {
 
 export function ListSessions(): $CancellablePromise<$models.SessionDTO[] | null> {
     return $Call.ByID(827108744);
-}
-
-/**
- * ListUpdateRisk reports live terminals, running child commands, and busy agent
- * sessions. Off the PTY path.
- */
-export function ListUpdateRisk(): $CancellablePromise<$models.UpdateRisk> {
-    return $Call.ByID(59089387);
 }
 
 export function LookupPullRequest(path: string, force: boolean): $CancellablePromise<pullrequest$0.Lookup> {
@@ -3288,17 +3297,10 @@ export function ShowQuickEntry(): $CancellablePromise<void> {
 }
 
 /**
- * SkipAppUpdate records a version the user does not want to be prompted about.
- * Empty version clears the skip.
+ * StartAppUpdateDownload fetches the update that was found, again after a
+ * failure.
  */
-export function SkipAppUpdate(version: string): $CancellablePromise<void> {
-    return $Call.ByID(2899228120, version);
-}
-
-/**
- * StartAppUpdateDownload begins a background DMG fetch. Off the PTY path.
- */
-export function StartAppUpdateDownload(): $CancellablePromise<void> {
+export function StartAppUpdateDownload(): $CancellablePromise<update$0.State> {
     return $Call.ByID(4121330687);
 }
 

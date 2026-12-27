@@ -119,7 +119,8 @@ export interface AppConfig {
     "snippets"?: Snippet[] | null;
 
     /**
-     * SkippedAppUpdate is a normalized version the user dismissed (no launch prompt).
+     * SkippedAppUpdate is no longer asked for. Kept to tell a config that was in
+     * use before setup was recorded (see setup.go).
      */
     "skippedAppUpdate"?: string;
 

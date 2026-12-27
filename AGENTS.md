@@ -62,7 +62,9 @@ apps/desktop/internal/doodles/
   # which doodle is out, by its dates, and its sandboxed page
 
 apps/desktop/internal/update/
-  # GitHub Release check, background DMG download, restart to apply (idle or asked)
+  # GitHub Release check, background DMG download, restart to apply (idle or asked).
+  # service.go owns the state; background checks and downloads never speak up:
+  # words are for a check the user asked for (features/updates/appUpdate.tsx)
 
 apps/web/
   app/           # Next.js App Router (layout, page, metadata)

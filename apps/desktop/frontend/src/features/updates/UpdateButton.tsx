@@ -1,62 +1,46 @@
 import { useState } from "react";
 import { ArrowUpCircle, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import { useUI } from "@/store/ui";
-import { restartToUpdate, showCurrentUpdateToast } from "./checkAppUpdate";
-import { downloadPercent } from "./updateInstallWarning";
+import { isRunning, updatable, useProviderUpdates } from "@/features/provider-updates";
+import { installAppUpdate } from "./appUpdate";
+import { useAppUpdate } from "./appUpdateStore";
+import { readyHint, updateButtonLabel } from "./updateCopy";
 
 /**
- * Top-bar update button: download progress while a new version comes in,
- * then one click to restart into it. Running work asks for confirmation first.
+ * The title bar's Update button: there only while an update is downloaded and
+ * one restart away. Checking, downloading and failing all happen out of
+ * sight. A click first fetches anything newer than what is waiting, so the
+ * button counts that download before it restarts.
  */
 export function UpdateButton() {
-  const available = useUI((s) => s.appUpdate?.available ?? false);
-  const skipped = useUI((s) => s.appUpdate?.skipped ?? false);
-  const state = useUI((s) => s.appUpdate?.state ?? "");
-  const version = useUI((s) => s.appUpdate?.latestVersion ?? "");
-  const pct = useUI((s) => downloadPercent(s.appUpdate?.bytes ?? 0, s.appUpdate?.total ?? 0));
-  // Local: a successful install never replies (the app quits).
+  const update = useAppUpdate();
+  const providers = useProviderUpdates().data?.providers ?? [];
+  // Local: a successful install never replies, as the app quits.
   const [installing, setInstalling] = useState(false);
-
-  const ready = state === "ready";
-  const downloading = state === "downloading";
-  if (!installing && (!available || skipped || !(ready || downloading))) return null;
-
-  const restarting = installing && ready;
-  const label = restarting ? "Restarting..." : ready ? "Update" : `Downloading ${pct ?? 0}%`;
-  const tooltip = ready
-    ? `Qterm ${version} is ready. Restart to install.`
-    : `Downloading Qterm ${version}`;
+  const label = updateButtonLabel(update, { installing, providersRunning: providers.some(isRunning) });
+  if (!update || !label) return null;
+  const busy = label !== "Update";
 
   const onClick = async () => {
-    if (!ready) {
-      showCurrentUpdateToast();
-      return;
-    }
     setInstalling(true);
-    if (!(await restartToUpdate())) setInstalling(false);
+    const problem = await installAppUpdate();
+    if (problem === null) return;
+    setInstalling(false);
+    if (problem) toast.error("Couldn't install the update", { description: problem });
   };
 
   return (
-    <WithTooltip label={tooltip}>
+    <WithTooltip label={readyHint(update.latestVersion, updatable(providers).length)}>
       <Button
         type="button"
         size="sm"
-        variant={ready ? "default" : "ghost"}
-        disabled={restarting}
+        disabled={busy}
         onClick={() => void onClick()}
-        className={cn(
-          "h-6 shrink-0 gap-1 px-2 text-[11px] tabular-nums titlebar-no-drag [&_svg]:size-3",
-          !ready && "text-muted-foreground"
-        )}
+        className="h-6 shrink-0 gap-1 px-2 text-[11px] tabular-nums titlebar-no-drag [&_svg]:size-3"
       >
-        {restarting || downloading ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <ArrowUpCircle />
-        )}
+        {busy ? <Loader2 className="animate-spin" /> : <ArrowUpCircle />}
         {label}
       </Button>
     </WithTooltip>

@@ -1,42 +1,19 @@
 import { useEffect } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import {
-  handleIncomingAppUpdate,
-  mergeUpdateProgress,
-  runManualUpdateCheck,
-  showInstalledUpdateToast,
-  showPluginRefreshFromLaunch,
-  showPluginRefreshToast,
-} from "./checkAppUpdate";
+import { announceAppUpdated, checkForUpdates, showPluginRefresh, showPluginRefreshFromLaunch } from "./appUpdate";
 
-type Off = (() => void) | undefined;
+const on = EventsOn as unknown as (event: string, handler: (payload: unknown) => void) => (() => void) | undefined;
 
-function on(event: string, handler: (...args: any[]) => void): Off {
-  return (EventsOn as any)(event, handler) as Off;
-}
-
-/** Launch check + app menu "Check for Updates". Off the PTY path. */
+/** The app menu's "Check for Updates", and what a launch has to say. */
 export function UpdateListener() {
   useEffect(() => {
-    const offAvail = on("app:update-available", (raw) => {
-      handleIncomingAppUpdate(raw);
-    });
-    const offProg = on("app:update-progress", (raw) => {
-      mergeUpdateProgress(raw);
-    });
-    const offCheck = on("app:check-updates", () => {
-      void runManualUpdateCheck();
-    });
-    const offPlugins = on("app:plugins-refreshed", (raw) => {
-      showPluginRefreshToast(raw);
-    });
-    void showInstalledUpdateToast();
+    const offCheck = on("app:check-updates", () => void checkForUpdates());
+    const offPlugins = on("app:plugins-refreshed", showPluginRefresh);
+    void announceAppUpdated();
     void showPluginRefreshFromLaunch();
     return () => {
-      if (typeof offAvail === "function") offAvail();
-      if (typeof offProg === "function") offProg();
-      if (typeof offCheck === "function") offCheck();
-      if (typeof offPlugins === "function") offPlugins();
+      offCheck?.();
+      offPlugins?.();
     };
   }, []);
 

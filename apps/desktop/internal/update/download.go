@@ -14,10 +14,6 @@ import (
 )
 
 const (
-	StateDownloading = "downloading"
-	StateReady       = "ready"
-	StateError       = "error"
-
 	downloadHeaderTimeout = 30 * time.Second
 	downloadTLSTimeout    = 15 * time.Second
 )
@@ -29,18 +25,11 @@ var downloadStall = 45 * time.Second
 var errStalled = errors.New("update download: timeout, nothing received")
 
 var (
-	downloadAttempts = 4
-	downloadRetry    = 200 * time.Millisecond
+	downloadAttempts = 3
+	// downloadRetry is the wait before the second try, and grows with each: a
+	// network that just dropped takes a moment to come back.
+	downloadRetry = 5 * time.Second
 )
-
-// Progress is a download/install snapshot for the UI. Emitted off the PTY path.
-type Progress struct {
-	Version string `json:"version"`
-	State   string `json:"state"`
-	Bytes   int64  `json:"bytes"`
-	Total   int64  `json:"total"`
-	Error   string `json:"error,omitempty"`
-}
 
 // IsInstallerURL reports a GitHub DMG we can apply, not a release HTML page.
 func IsInstallerURL(raw string) bool {
@@ -86,7 +75,51 @@ func CachedReady(version string) (string, bool) {
 	return path, true
 }
 
+// NewestReady is the newest verified installer on disk.
+func NewestReady() (version, path string, ok bool) {
+	dir, err := CacheDir()
+	if err != nil {
+		return "", "", false
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", "", false
+	}
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".dmg") {
+			continue
+		}
+		v := cacheVersion(e.Name())
+		if v == "" || (ok && Compare(v, version) <= 0) {
+			continue
+		}
+		if p, ready := CachedReady(v); ready && verified(p) {
+			version, path, ok = v, p, true
+		}
+	}
+	return version, path, ok
+}
+
+// Fetch downloads the installer for a release and checks it is whole. Older
+// ones are only cleared away once it is, as until then they are what there is
+// to fall back to.
+func Fetch(ctx context.Context, found Status, progress func(bytes, total int64)) (string, error) {
+	path, err := CacheFile(found.LatestVersion)
+	if err != nil {
+		return "", err
+	}
+	if err := Download(ctx, found.DownloadURL, path, progress); err != nil {
+		return "", err
+	}
+	if err := Verify(path); err != nil {
+		return "", err
+	}
+	_ = RemoveStaleCache(found.LatestVersion)
+	return path, nil
+}
+
 func cacheVersion(name string) string {
+	name = strings.TrimSuffix(name, verifiedSuffix)
 	name = strings.TrimSuffix(name, ".part")
 	name = strings.TrimSuffix(name, ".dmg")
 	const prefix = "Qterm-"
@@ -97,8 +130,7 @@ func cacheVersion(name string) string {
 	return Normalize(strings.TrimSuffix(strings.TrimPrefix(name, prefix), suffix))
 }
 
-// RemoveStaleCache deletes cached installers older than latest so a ready 1.6.2
-// DMG cannot hide 1.7.0 after a newer GitHub Release is published.
+// RemoveStaleCache deletes cached installers older than latest.
 func RemoveStaleCache(latest string) error {
 	latest = Normalize(latest)
 	if latest == "" {
@@ -268,6 +300,7 @@ func Download(ctx context.Context, url, dest string, progress func(bytes, total 
 			return nil
 		}
 		last = err
+		Log(fmt.Sprintf("%s: attempt %d of %d failed", filepath.Base(dest), i+1, downloadAttempts), err)
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}

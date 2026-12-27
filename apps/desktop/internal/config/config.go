@@ -512,7 +512,8 @@ type AppConfig struct {
 	Keybindings KeybindingOverrides `json:"keybindings,omitempty"`
 	// Snippets are reusable commands inserted into the focused terminal.
 	Snippets []Snippet `json:"snippets,omitempty"`
-	// SkippedAppUpdate is a normalized version the user dismissed (no launch prompt).
+	// SkippedAppUpdate is no longer asked for. Kept to tell a config that was in
+	// use before setup was recorded (see setup.go).
 	SkippedAppUpdate string `json:"skippedAppUpdate,omitempty"`
 	// LastLaunchedAppVersion is the normalized version from the previous successful start.
 	LastLaunchedAppVersion string `json:"lastLaunchedAppVersion,omitempty"`

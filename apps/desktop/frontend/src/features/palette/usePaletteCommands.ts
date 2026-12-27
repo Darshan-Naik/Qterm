@@ -93,7 +93,7 @@ import {
   runScopedGit,
 } from "@/features/git";
 import { asStatus } from "@/features/git/types";
-import { runManualUpdateCheck } from "@/features/updates";
+import { checkForUpdates } from "@/features/updates";
 import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 import { executeExtensionCommand } from "@/features/extensions/commands";
 import { resolveExtensionIcon } from "@/features/extensions/icons";
@@ -388,7 +388,7 @@ export function usePaletteCommands(
         icon: Download,
         keywords: ["upgrade", "version", "release"],
         run: async () => {
-          await runManualUpdateCheck();
+          await checkForUpdates();
         },
       },
       {

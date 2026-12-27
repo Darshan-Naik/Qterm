@@ -254,3 +254,39 @@ func TestDownloadGivesUpOnAStalledConnection(t *testing.T) {
 		t.Fatalf("got %q after %d tries", got, hits.Load())
 	}
 }
+
+func TestFetchOffersOnlyWholeInstallers(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("XDG_CACHE_HOME", root)
+	prev := imageIntact
+	t.Cleanup(func() { imageIntact = prev })
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("dmg")) }))
+	t.Cleanup(srv.Close)
+
+	imageIntact = func(string) error { return nil }
+	if _, err := Fetch(context.Background(), Status{LatestVersion: "2.0.0", DownloadURL: srv.URL}, nil); err != nil {
+		t.Fatal(err)
+	}
+	imageIntact = func(string) error { return errors.New("checksum") }
+	if _, err := Fetch(context.Background(), Status{LatestVersion: "2.1.0", DownloadURL: srv.URL}, nil); err == nil {
+		t.Fatal("offered a damaged installer")
+	}
+	if v, _, ok := NewestReady(); !ok || v != "2.0.0" {
+		t.Fatalf("falls back to %q %v", v, ok)
+	}
+	if _, ok := CachedReady("2.1.0"); ok {
+		t.Fatal("kept the damaged one")
+	}
+	imageIntact = func(string) error { return nil }
+	if _, err := Fetch(context.Background(), Status{LatestVersion: "2.1.0", DownloadURL: srv.URL}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := CachedReady("2.0.0"); ok {
+		t.Fatal("the older one is still there")
+	}
+	dir, _ := CacheDir()
+	if left, _ := filepath.Glob(filepath.Join(dir, "*2.0.0*")); len(left) != 0 {
+		t.Fatalf("left behind %v", left)
+	}
+}

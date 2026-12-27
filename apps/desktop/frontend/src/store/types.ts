@@ -72,20 +72,6 @@ export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
  */
 export type SidebarView = "sessions" | "session" | "files" | "git" | "browser" | string;
 
-export type AppUpdateInfo = {
-  available: boolean;
-  currentVersion: string;
-  latestVersion: string;
-  downloadUrl: string;
-  releaseUrl: string;
-  releaseNotes: string;
-  skipped: boolean;
-  state: string;
-  bytes: number;
-  total: number;
-  error: string;
-};
-
 export type { KeybindingOverrides, Snippet };
 
 export type SplitNode =
@@ -275,7 +261,6 @@ export type UIState = {
   /** Multi-selected live session ids (sidebar). */
   selectedSessionIds: string[];
   /** Latest GitHub Release check. Null until the first check finishes. */
-  appUpdate: AppUpdateInfo | null;
 };
 
 export type FilesPanelState = { projectId: string };

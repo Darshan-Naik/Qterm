@@ -13,6 +13,7 @@ export {
 export type {
     AgentCLIInstall,
     AgentPlanEntry,
+    AppUpdateResult,
     ArchivedBotJob,
     BotOverlayChatAnchor,
     BotOverlayMenuState,
@@ -42,6 +43,5 @@ export type {
     ResolveOrchestratorGateDecision,
     SessionDTO,
     SystemHotkey,
-    UpdateRisk,
     WorktreeRemoveChoice
 } from "./models.js";

@@ -3,31 +3,10 @@ package main
 import (
 	"testing"
 
+	"qterm/internal/activity"
 	"qterm/internal/appmode"
 	"qterm/internal/config"
-	"qterm/internal/update"
 )
-
-func TestSkipAppUpdate(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	store, err := config.NewStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := &App{store: store}
-	if err := a.SkipAppUpdate("v1.8.0"); err != nil {
-		t.Fatal(err)
-	}
-	if got := store.Get().SkippedAppUpdate; got != "1.8.0" {
-		t.Fatalf("skipped = %q", got)
-	}
-	if err := a.SkipAppUpdate("  "); err != nil {
-		t.Fatal(err)
-	}
-	if got := store.Get().SkippedAppUpdate; got != "" {
-		t.Fatalf("cleared skipped = %q", got)
-	}
-}
 
 func TestNoteLaunchVersionAnnouncesUpgrade(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
@@ -46,9 +25,8 @@ func TestNoteLaunchVersionAnnouncesUpgrade(t *testing.T) {
 	}
 	a := &App{store: store}
 	a.noteLaunchVersion()
-	got := a.ConsumeAppUpdated()
-	if got.From != "1.6.1" || got.To != "1.7.0" {
-		t.Fatalf("applied = %+v", got)
+	if !a.consumeAppUpdated() {
+		t.Fatal("an upgrade went unsaid")
 	}
 	if store.Get().PendingUpdateFrom != "" {
 		t.Fatal("consume should clear pending")
@@ -56,8 +34,8 @@ func TestNoteLaunchVersionAnnouncesUpgrade(t *testing.T) {
 	if store.Get().LastLaunchedAppVersion != "1.7.0" {
 		t.Fatalf("last launched = %q", store.Get().LastLaunchedAppVersion)
 	}
-	if second := a.ConsumeAppUpdated(); second.To != "" {
-		t.Fatalf("second consume = %+v", second)
+	if a.consumeAppUpdated() {
+		t.Fatal("said twice")
 	}
 }
 
@@ -73,8 +51,8 @@ func TestNoteLaunchVersionFirstRunSilent(t *testing.T) {
 	}
 	a := &App{store: store}
 	a.noteLaunchVersion()
-	if got := a.ConsumeAppUpdated(); got.To != "" {
-		t.Fatalf("first launch should be silent: %+v", got)
+	if a.consumeAppUpdated() {
+		t.Fatal("first launch should be silent")
 	}
 	if store.Get().LastLaunchedAppVersion != "1.7.0" {
 		t.Fatalf("last launched = %q", store.Get().LastLaunchedAppVersion)
@@ -97,33 +75,30 @@ func TestConsumePluginRefreshOnce(t *testing.T) {
 	}
 }
 
-func TestDropStaleDownload(t *testing.T) {
-	a := &App{upd: &appUpdateDL{
-		prog: update.Progress{Version: "1.6.2", State: update.StateReady},
-	}}
-	a.dropStaleDownload("1.7.0")
-	if a.upd.prog.Version != "" || a.upd.prog.State != "" {
-		t.Fatalf("stale download kept: %+v", a.upd.prog)
-	}
-}
+func TestRestartAsksOnlyWhenAnAgentIsAtWork(t *testing.T) {
+	a, _ := activityApp(t, func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "Builder"}}
+	})
+	asked, answer := 0, false
+	a.quitPrompter = func(_ []string, decide func(bool)) { asked++; decide(answer) }
 
-func TestDropStaleDownloadKeepsCurrent(t *testing.T) {
-	a := &App{upd: &appUpdateDL{
-		prog: update.Progress{Version: "1.7.0", State: update.StateDownloading},
-	}}
-	a.dropStaleDownload("1.7.0")
-	if a.upd.prog.State != update.StateDownloading {
-		t.Fatalf("%+v", a.upd.prog)
+	// Resting, with something of its own left running in the background.
+	a.activity.Touch("s")
+	if !a.confirmRestart() || asked != 0 {
+		t.Fatalf("asked %d times about an agent at rest", asked)
 	}
-}
-
-func TestListUpdateRiskEmpty(t *testing.T) {
-	a := &App{}
-	r := a.ListUpdateRisk()
-	if r.SessionCount != 0 {
-		t.Fatalf("sessionCount = %d", r.SessionCount)
+	a.activity.Apply("s", activity.Event{Kind: activity.Prompt})
+	if a.confirmRestart() || asked != 1 {
+		t.Fatalf("went ahead on a no, asked %d", asked)
 	}
-	if r.Busy == nil || len(r.Busy) != 0 {
-		t.Fatalf("busy = %#v", r.Busy)
+	answer = true
+	if !a.confirmRestart() || asked != 2 {
+		t.Fatalf("stayed on a yes, asked %d", asked)
+	}
+	if err := a.SaveConfirmQuitWhileWorking(false); err != nil {
+		t.Fatal(err)
+	}
+	if !a.confirmRestart() || asked != 2 {
+		t.Fatal("asked with the question switched off")
 	}
 }

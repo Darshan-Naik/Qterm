@@ -32,8 +32,11 @@ func Apply(dmgPath string, after After) error {
 	}
 	cmd := exec.Command("/bin/bash", script, strconv.Itoa(os.Getpid()), dmgPath, app, string(after))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	cmd.Stdout = nil
-	cmd.Stderr = nil
+	// Whatever goes wrong from here on, there is no window left to say it in.
+	if out, err := openLog(); err == nil {
+		defer out.Close()
+		cmd.Stdout, cmd.Stderr = out, out
+	}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("update helper: %w", err)
 	}
