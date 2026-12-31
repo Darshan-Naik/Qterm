@@ -184,7 +184,7 @@ export function usePaletteCommands(
       // ── Navigation & Pickers ──────────────────────────────────────────────
       {
         id: "quick-open",
-        label: "Quick Open File",
+        label: "Quick open file",
         group: "Navigation",
         icon: FileSearch,
         hotkey: key("quickOpen"),
@@ -196,7 +196,7 @@ export function usePaletteCommands(
       },
       {
         id: "project-picker",
-        label: "Switch Project",
+        label: "Switch project",
         group: "Project",
         icon: FolderOpen,
         hotkey: key("projectPicker"),
@@ -207,7 +207,7 @@ export function usePaletteCommands(
       },
       {
         id: "session-picker",
-        label: "Switch Session",
+        label: "Switch session",
         group: "Session",
         icon: Terminal,
         hotkey: key("sessionPicker"),
@@ -218,7 +218,7 @@ export function usePaletteCommands(
       },
       {
         id: "search-sessions",
-        label: "Search in Sessions",
+        label: "Search in sessions",
         group: "Session",
         icon: TextSearch,
         hotkey: key("searchSessions"),
@@ -238,7 +238,7 @@ export function usePaletteCommands(
       },
       {
         id: "new-session",
-        label: "New Session",
+        label: "New session",
         group: "Session",
         icon: Plus,
         hotkey: key("newTerminal"),
@@ -260,7 +260,7 @@ export function usePaletteCommands(
       },
       {
         id: "settings-shortcuts",
-        label: "Keyboard Shortcuts",
+        label: "Keyboard shortcuts",
         group: "Workspace",
         icon: Keyboard,
         hotkey: key("openShortcuts"),
@@ -272,7 +272,7 @@ export function usePaletteCommands(
       // ── Workspace ─────────────────────────────────────────────────────────
       {
         id: "files-panel",
-        label: "Show Files",
+        label: "Show files",
         group: "Workspace",
         icon: Files,
         hotkey: key("filesPanel"),
@@ -302,7 +302,7 @@ export function usePaletteCommands(
       },
       {
         id: "session-details",
-        label: "Show Session Details",
+        label: "Show session details",
         group: "Workspace",
         icon: SquareStack,
         hotkey: key("sessionInspector"),
@@ -312,7 +312,7 @@ export function usePaletteCommands(
       },
       {
         id: "browser-panel",
-        label: "New Browser Tab",
+        label: "New browser tab",
         group: "Workspace",
         icon: Globe,
         hotkey: key("browserPanel"),
@@ -325,7 +325,7 @@ export function usePaletteCommands(
       },
       {
         id: "toggle-sidebar",
-        label: "Toggle Sidebar",
+        label: "Toggle sidebar",
         group: "Workspace",
         icon: PanelLeft,
         hotkey: key("toggleSidebar"),
@@ -334,7 +334,7 @@ export function usePaletteCommands(
       },
       {
         id: "toggle-tools-panel",
-        label: "Toggle Right Tools Panel",
+        label: "Toggle right tools panel",
         group: "Workspace",
         icon: PanelRight,
         hotkey: key("toggleToolsSidebar"),
@@ -343,7 +343,7 @@ export function usePaletteCommands(
       },
       {
         id: "zen-mode",
-        label: "Toggle Zen Mode",
+        label: "Toggle zen mode",
         group: "Workspace",
         icon: Maximize2,
         hotkey: key("toggleZenMode"),
@@ -352,7 +352,7 @@ export function usePaletteCommands(
       },
       {
         id: "keep-awake",
-        label: "Toggle Keep Awake",
+        label: "Toggle keep awake",
         group: "Workspace",
         icon: Coffee,
         hotkey: key("keepAwake"),
@@ -365,7 +365,7 @@ export function usePaletteCommands(
       },
       {
         id: "toggle-dictation",
-        label: "Toggle Voice Dictation",
+        label: "Toggle voice dictation",
         group: "Workspace",
         icon: Mic,
         hotkey: key("toggleDictation"),
@@ -386,7 +386,7 @@ export function usePaletteCommands(
       },
       {
         id: "quick-entry",
-        label: "Quick Entry",
+        label: "Quick entry",
         group: "Workspace",
         icon: Sparkles,
         keywords: ["prompt", "launcher", "floating"],
@@ -396,7 +396,7 @@ export function usePaletteCommands(
       },
       {
         id: "check-updates",
-        label: "Check for Updates",
+        label: "Check for updates",
         group: "Workspace",
         icon: Download,
         keywords: ["upgrade", "version", "release"],
@@ -406,7 +406,7 @@ export function usePaletteCommands(
       },
       {
         id: "reload-window",
-        label: "Reload Window",
+        label: "Reload window",
         group: "Workspace",
         icon: RefreshCw,
         keywords: ["refresh", "restart"],
@@ -416,7 +416,7 @@ export function usePaletteCommands(
       // ── Project ───────────────────────────────────────────────────────────
       {
         id: "add-project",
-        label: "New Project",
+        label: "New project",
         group: "Project",
         icon: FolderPlus,
         keywords: ["add", "folder", "open", "repository"],
@@ -427,7 +427,7 @@ export function usePaletteCommands(
       },
       {
         id: "new-worktree-term",
-        label: "New Worktree",
+        label: "New worktree",
         group: "Project",
         icon: FolderGit2,
         keywords: ["git", "branch", "terminal", "isolated"],
@@ -448,7 +448,7 @@ export function usePaletteCommands(
       },
       {
         id: "reveal-project",
-        label: "Reveal Project Folder",
+        label: "Reveal project folder",
         group: "Project",
         icon: FolderOpen,
         hotkey: key("revealProject"),
@@ -461,7 +461,7 @@ export function usePaletteCommands(
       },
       {
         id: "agent-sessions",
-        label: "Open Session History",
+        label: "Open session history",
         group: "Project",
         icon: History,
         hotkey: key("agentSessions"),
@@ -472,7 +472,7 @@ export function usePaletteCommands(
       },
       {
         id: "review-changes",
-        label: "Review Changes",
+        label: "Review changes",
         group: "Project",
         icon: FileDiff,
         hotkey: key("changesReview"),
@@ -484,7 +484,7 @@ export function usePaletteCommands(
       // ── Git ───────────────────────────────────────────────────────────────
       {
         id: "git-switch",
-        label: "Git: Switch Branch",
+        label: "Git: switch branch",
         group: "Git",
         icon: GitBranch,
         keywords: ["checkout", "branch", "create"],
@@ -495,7 +495,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-fetch",
-        label: "Git: Fetch",
+        label: "Git: fetch",
         group: "Git",
         icon: GitBranch,
         keywords: ["remote", "sync"],
@@ -506,7 +506,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-pull",
-        label: "Git: Pull",
+        label: "Git: pull",
         group: "Git",
         icon: GitBranch,
         keywords: ["remote", "sync", "download"],
@@ -517,7 +517,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-push",
-        label: "Git: Push",
+        label: "Git: push",
         group: "Git",
         icon: GitBranch,
         keywords: ["remote", "upload", "publish"],
@@ -528,7 +528,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-stash",
-        label: "Git: Stash",
+        label: "Git: stash",
         group: "Git",
         icon: Archive,
         keywords: ["save", "changes"],
@@ -539,7 +539,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-stash-pop",
-        label: "Git: Pop Stash",
+        label: "Git: pop stash",
         group: "Git",
         icon: Archive,
         keywords: ["apply", "restore"],
@@ -550,7 +550,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-stashes",
-        label: "Git: Stashes",
+        label: "Git: stashes",
         group: "Git",
         icon: Archive,
         keywords: ["list", "saved"],
@@ -562,7 +562,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-worktrees",
-        label: "Git: Worktrees",
+        label: "Git: worktrees",
         group: "Git",
         icon: FolderGit2,
         keywords: ["branches", "checkout"],
@@ -573,7 +573,7 @@ export function usePaletteCommands(
       },
       {
         id: "git-pull-requests",
-        label: "Git: Pull Requests",
+        label: "Git: pull requests",
         group: "Git",
         icon: GitPullRequest,
         hotkey: key("pullRequests"),
@@ -592,7 +592,7 @@ export function usePaletteCommands(
       // ── Session & Terminal ────────────────────────────────────────────────
       {
         id: "new-session-scope",
-        label: "New Session in Current Project",
+        label: "New session in current project",
         group: "Session",
         icon: Plus,
         hotkey: key("newTerminalInProject"),
@@ -605,7 +605,7 @@ export function usePaletteCommands(
       },
       {
         id: "new-term",
-        label: "New Terminal",
+        label: "New terminal",
         group: "Session",
         icon: Terminal,
         keywords: ["shell", "zsh", "bash", "cli"],
@@ -615,7 +615,7 @@ export function usePaletteCommands(
       },
       {
         id: "new-term-scope",
-        label: "New Terminal in Current Project",
+        label: "New terminal in current project",
         group: "Session",
         icon: Terminal,
         hotkey: key("newPlainTerminal"),
@@ -629,7 +629,7 @@ export function usePaletteCommands(
       },
       {
         id: "toggle-terminal",
-        label: "Toggle Terminal Panel",
+        label: "Toggle terminal panel",
         group: "View",
         icon: SquareTerminal,
         hotkey: key("toggleTerminal"),
@@ -638,7 +638,7 @@ export function usePaletteCommands(
       },
       {
         id: "run-script",
-        label: "Run Script",
+        label: "Run script",
         group: "Project",
         icon: Play,
         hotkey: key("scriptRunner"),
@@ -650,7 +650,7 @@ export function usePaletteCommands(
       },
       {
         id: "archive-session",
-        label: "Archive Session",
+        label: "Archive session",
         group: "Session",
         icon: Archive,
         hotkey: key("archiveSession"),
@@ -660,7 +660,7 @@ export function usePaletteCommands(
       },
       {
         id: "toggle-session-view",
-        label: "Switch Between Chat and Terminal View",
+        label: "Switch between chat and terminal view",
         group: "Session",
         icon: MessageSquare,
         hotkey: key("toggleChat"),
@@ -679,7 +679,7 @@ export function usePaletteCommands(
       },
       {
         id: "pin-active-session",
-        label: focusedSession?.pinned ? "Unpin Active Session" : "Pin Active Session",
+        label: focusedSession?.pinned ? "Unpin active session" : "Pin active session",
         group: "Session",
         icon: focusedSession?.pinned ? PinOff : Pin,
         keywords: ["keep", "tab", "favorite", "top"],
@@ -690,7 +690,7 @@ export function usePaletteCommands(
       },
       {
         id: "jump-unread",
-        label: "Next Session That Needs You",
+        label: "Next session that needs you",
         group: "Session",
         icon: Bell,
         hotkey: key("jumpUnread"),
@@ -702,7 +702,7 @@ export function usePaletteCommands(
       },
       {
         id: "find-in-terminal",
-        label: "Find in Session",
+        label: "Find in session",
         group: "Session",
         icon: Search,
         hotkey: key("findInTerminal"),
@@ -718,7 +718,7 @@ export function usePaletteCommands(
       },
       {
         id: "copy-last-output",
-        label: "Copy Last Command Output",
+        label: "Copy last command output",
         group: "Session",
         icon: ClipboardCopy,
         hotkey: key("copyLastOutput"),
@@ -740,7 +740,7 @@ export function usePaletteCommands(
       },
       {
         id: "prev-command",
-        label: "Previous Command",
+        label: "Previous command",
         group: "Session",
         icon: ArrowUp,
         hotkey: key("prevCommand"),
@@ -753,7 +753,7 @@ export function usePaletteCommands(
       },
       {
         id: "next-command",
-        label: "Next Command",
+        label: "Next command",
         group: "Session",
         icon: ArrowDown,
         hotkey: key("nextCommand"),
@@ -766,7 +766,7 @@ export function usePaletteCommands(
       },
       {
         id: "rename-terminal",
-        label: "Rename Active Session",
+        label: "Rename active session",
         group: "Session",
         icon: Terminal,
         hotkey: key("renameTerminal"),
@@ -779,7 +779,7 @@ export function usePaletteCommands(
       },
       {
         id: "delete-session",
-        label: "Delete Focused Session",
+        label: "Delete focused session",
         group: "Session",
         icon: Trash2,
         hotkey: key("deleteTerminal"),
@@ -795,7 +795,7 @@ export function usePaletteCommands(
       // ── Tabs / Panes ──────────────────────────────────────────────────────
       {
         id: "split-right",
-        label: "Split Right",
+        label: "Split right",
         group: "Tabs",
         icon: Columns2,
         hotkey: key("splitRight"),
@@ -805,7 +805,7 @@ export function usePaletteCommands(
       },
       {
         id: "split-down",
-        label: "Split Down",
+        label: "Split down",
         group: "Tabs",
         icon: Rows2,
         hotkey: key("splitDown"),
@@ -815,7 +815,7 @@ export function usePaletteCommands(
       },
       {
         id: "next-terminal",
-        label: "Next Session",
+        label: "Next session",
         group: "Tabs",
         icon: ArrowDown,
         hotkey: key("cycleTerminalNext"),
@@ -825,7 +825,7 @@ export function usePaletteCommands(
       },
       {
         id: "prev-terminal",
-        label: "Previous Session",
+        label: "Previous session",
         group: "Tabs",
         icon: ArrowUp,
         hotkey: key("cycleTerminalPrev"),
@@ -837,11 +837,11 @@ export function usePaletteCommands(
         id: "pin-active-tab",
         label: panelTabId
           ? panelTabState?.pinned
-            ? "Unpin Active Tab"
-            : "Pin Active Tab"
+            ? "Unpin active tab"
+            : "Pin active tab"
           : focusedSession?.pinned
-            ? "Unpin Active Tab"
-            : "Pin Active Tab",
+            ? "Unpin active tab"
+            : "Pin active tab",
         group: "Tabs",
         icon: (panelTabId ? panelTabState?.pinned : focusedSession?.pinned) ? PinOff : Pin,
         keywords: ["pin", "unpin", "tab", "keep", "lock"],
@@ -856,7 +856,7 @@ export function usePaletteCommands(
       },
       {
         id: "keep-tab-open",
-        label: "Keep Preview Tab Open",
+        label: "Keep preview tab open",
         group: "Tabs",
         icon: Pin,
         hotkey: key("keepTabOpen"),
@@ -875,7 +875,7 @@ export function usePaletteCommands(
       },
       {
         id: "close-pane",
-        label: "Close Active Tab",
+        label: "Close active tab",
         group: "Tabs",
         icon: X,
         hotkey: key("closePane"),
@@ -887,7 +887,7 @@ export function usePaletteCommands(
       },
       {
         id: "close-all-panes",
-        label: "Close All Tabs",
+        label: "Close all tabs",
         group: "Tabs",
         icon: XCircle,
         keywords: ["panes", "clear", "workspace"],
@@ -900,7 +900,7 @@ export function usePaletteCommands(
       // ── Agents, Orchestrators, Bots & Schedules ─────────────────────────────────
       {
         id: "new-orchestrator",
-        label: "New Orchestrator",
+        label: "New orchestrator",
         group: "Agents",
         icon: Users,
         keywords: ["task", "multi-agent", "lead", "crew"],
@@ -918,7 +918,7 @@ export function usePaletteCommands(
       })),
       {
         id: "new-bot",
-        label: "New Bot",
+        label: "New bot",
         group: "Agents",
         icon: Bot,
         keywords: ["assistant", "daemon", "create"],
@@ -938,7 +938,7 @@ export function usePaletteCommands(
       })),
       {
         id: "bot-bubbles",
-        label: "Toggle Bot Bubbles",
+        label: "Toggle bot bubbles",
         group: "Bots",
         icon: Eye,
         hotkey: key("toggleBotBubbles"),
@@ -950,7 +950,7 @@ export function usePaletteCommands(
       },
       {
         id: "new-schedule",
-        label: "New Schedule",
+        label: "New schedule",
         group: "Agents",
         icon: Clock,
         hotkey: key("newSchedule"),
@@ -1017,7 +1017,7 @@ export function usePaletteCommands(
       ...(iconThemes.choices.length > 0 ? [{ key: "", label: "Default", extensionName: "" }, ...iconThemes.choices] : [])
         .map<PaletteCommand>((t) => ({
           id: `icon-theme-${t.key || "default"}`,
-          label: `File Icons: ${t.label}`,
+          label: `File icons: ${t.label}`,
           group: "Theme",
           icon: FolderOpen,
           detail: t.key === iconThemes.current ? "Current" : t.extensionName || undefined,

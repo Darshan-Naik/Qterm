@@ -1,5 +1,5 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Braces, ChevronDown, ChevronRight, TerminalSquare, TextSearch } from "lucide-react";
+import { ChevronDown, ChevronRight, TerminalSquare, TextSearch } from "lucide-react";
 import { PaletteEmpty, PaletteSectionLabel, PaletteShell, type PaletteHint } from "@/components/palette";
 import { ProjectDot } from "@/components/project";
 import { IconButton } from "@/components/ui/icon-button";
@@ -11,6 +11,8 @@ import { createPathIndex, fuzzySearch, type FuzzyKey, type PathHit } from "@/lib
 import { buildSearchTree, flattenSearchTree, type SearchViewMode } from "@/lib/textSearchTree";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { FileIcon, openAbsoluteFile, openFileViewer, type ProjectSymbol, type SearchMatch } from "@/features/files";
+import { SymbolIcon } from "@/features/files/SymbolIcon";
+import type { OutlineKind } from "@/lib/fileOutline";
 import { cn } from "@/lib/utils";
 import { SearchScrollback } from "../../../wailsjs/go/main/App";
 import { parseGlobs, splitLineSuffix } from "./fuzzy";
@@ -518,7 +520,7 @@ export function QuickOpen() {
                     onClick={() => selectRow(row)}
                     className={rowClass(active)}
                   >
-                    <Braces className="size-4 shrink-0 text-muted-foreground" />
+                    <SymbolIcon kind={row.symbol.kind as OutlineKind} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">
                         <MatchText text={row.symbol.name || ""} indexes={row.indexes} />
