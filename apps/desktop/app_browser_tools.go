@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +62,33 @@ func (h *controlHost) showAgent(caller string, m *browser.Manager, tabID string)
 	m.AgentUsing(tabID, by)
 }
 
+// browserAgentState is what a page's hold on staying awake goes by.
+func (a *App) browserAgentState(sessionID string) browser.AgentState {
+	s := a.activity.State(sessionID)
+	return browser.AgentState{Up: s.Alive || a.chatStarted(sessionID), InTurn: s.Busy(), Background: s.Background()}
+}
+
+const (
+	hiddenWarning    = `The page is in the background (document.visibilityState is "hidden"): its timers run late and anything it does only while visible is skipped. Call browser_focus_tab before relying on what it does.`
+	wasHiddenWarning = "The page was in the background for %.1fs since your last call on this tab: its timers ran late and anything it does only while visible was skipped. It is visible again. If what you are checking happened in that time, repeat it."
+)
+
+// BrowserWarning tells an agent that a page is or was in the background: it
+// can't see that, and would take what the page then does as its own behaviour.
+func (h *controlHost) BrowserWarning(caller, tabID string) string {
+	if h.app.browser == nil {
+		return ""
+	}
+	hidden, was := h.app.browser.HiddenSince(tabID, caller)
+	switch {
+	case hidden:
+		return hiddenWarning
+	case was > 0:
+		return fmt.Sprintf(wasHiddenWarning, was.Seconds())
+	}
+	return ""
+}
+
 func agentTabView(t browser.Tab) map[string]any {
 	out := map[string]any{
 		"tabId": t.ID, "url": t.URL, "title": t.Title, "projectId": t.ProjectID, "inApp": t.InApp,
@@ -106,8 +134,9 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 	}
 	if tab.InApp {
 		h.showAgent(caller, m, tab.ID)
-		// Beside the chat the user is reading, so they see what it does there.
-		if caller != "" && h.app.focusedSession() == caller {
+		// Behind what the user is looking at, unless it is for them to watch, and
+		// then only beside the session they are in.
+		if asBool(args["split"]) && h.app.focusedSession() == caller {
 			h.app.emit("browser:agent-opened", map[string]any{"projectId": projectID, "tabId": tab.ID})
 		}
 		tab, _ = m.WaitLoad(tab.ID, agentLoadTimeout)
@@ -122,10 +151,43 @@ func (h *controlHost) BrowserListTabs(_ string, args map[string]any) (any, error
 	}
 	projectID := strings.TrimSpace(asString(args["projectId"]))
 	tabs := m.List(nil)
+	if projectID != "" {
+		tabs = slices.DeleteFunc(tabs, func(t browser.Tab) bool { return !browser.SameProject(t.ProjectID, projectID) })
+	}
+	visible := m.VisibleTabs(tabs)
 	out := make([]map[string]any, 0, len(tabs))
 	for _, t := range tabs {
-		if projectID == "" || browser.SameProject(t.ProjectID, projectID) {
-			out = append(out, agentTabView(t))
+		view := agentTabView(t)
+		if v, ok := visible[t.ID]; ok {
+			view["visible"] = v
+		}
+		out = append(out, view)
+	}
+	return out, nil
+}
+
+// tabShownIn is how long a tab brought to the front takes to be drawn there.
+const tabShownIn = 350 * time.Millisecond
+
+func (h *controlHost) BrowserFocusTab(caller string, args map[string]any) (any, error) {
+	m, tabID, err := h.scopedTab(caller, args)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.BringForward(tabID); err != nil {
+		return nil, failAgent(err)
+	}
+	tab, _ := m.Get(tabID)
+	h.app.emit("browser:changed", nil)
+	if !tab.PoppedOut {
+		h.app.emit("browser:open-panel", map[string]any{"projectId": tab.ProjectID, "tabId": tabID})
+	}
+	time.Sleep(tabShownIn)
+	out := map[string]any{"tabId": tabID}
+	if visible, ok := m.Visible(tabID); ok {
+		out["visible"] = visible
+		if !visible {
+			out["note"] = "Its window is out of view. Ask the user to bring it up."
 		}
 	}
 	return out, nil
@@ -281,7 +343,7 @@ func (h *controlHost) BrowserConsole(caller string, args map[string]any) (any, e
 		}
 		out = append(out, row)
 	}
-	return out, nil
+	return map[string]any{"entries": out}, nil
 }
 
 func (h *controlHost) BrowserNetwork(caller string, args map[string]any) (any, error) {

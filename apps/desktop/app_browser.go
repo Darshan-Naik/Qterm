@@ -33,6 +33,7 @@ func (a *App) startBrowser() {
 	hist := browser.NewHistory(a.store.DataDir())
 	a.browserHist = hist
 	a.browser = browser.NewManager(hist, a.openSystemURL)
+	a.browser.SetAgentLook(a.browserAgentState)
 	a.browserExt = browser.NewExtensionManager(a.store.DataDir())
 	if webkit.Supported() {
 		webkit.SetHandler(browserEvents{app: a})

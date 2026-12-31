@@ -513,7 +513,14 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		}
 		return nil, Fail(fmt.Sprintf("%q is not available to this session.", tool))
 	}
-	caller := c.SessionID
+	out, err := runTool(host, tool, c.SessionID, args)
+	if err != nil {
+		return nil, err
+	}
+	return withBrowserWarning(host, tool, c.SessionID, args, out), nil
+}
+
+func runTool(host Host, tool, caller string, args map[string]any) (any, error) {
 	switch tool {
 	case "list_projects":
 		return host.ListProjects(caller), nil

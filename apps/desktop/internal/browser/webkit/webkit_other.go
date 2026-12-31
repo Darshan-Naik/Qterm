@@ -16,10 +16,11 @@ func Supported() bool { return false }
 
 func SetHandler(Handler)                      {}
 func SetHost(unsafe.Pointer)                  {}
-func Create(string, string, string)           {}
+func Create(string, string, string, string)   {}
 func Show(string, Rect)                       {}
 func Hide(string)                             {}
 func HideAll()                                {}
+func Hold(string, bool)                       {}
 func Load(string, string)                     {}
 func Run(string, Command)                     {}
 func Destroy(string)                          {}

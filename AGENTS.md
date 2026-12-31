@@ -89,6 +89,13 @@ apps/desktop/app_orchestrator_*.go, internal/orchestrators/
   # one can't go on (the team deals with it, not the user), _move.go a change of
   # checkout, _promote.go a chat becoming a lead.
 
+apps/desktop/internal/browser/
+  # The built-in browser: tabs, logs, notes, passwords; webkit/ is its native pages.
+  # What an agent does in a tab is drawn over the page (presence.go), never into it.
+  # While it uses one the page stays awake wherever it is (hold.go): visible to itself,
+  # never slowed, still drawn. webkit/ does that by keeping it in a window nobody sees.
+  # A page that was hidden since the agent's last call is said so in the next result.
+
 apps/desktop/internal/notch/
   # what the notch shows and when (no windows); panel/ is its native windows.
   # Its page is frontend/notch.html + features/notch: it must not import the app.

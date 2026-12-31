@@ -17,6 +17,8 @@ static NSString *const kHandlerName = @"qtermBrowser";
 static NSString *const kPasswordsHandler = @"qtermPasswords";
 static NSString *const kPasswordsWorld = @"qterm-passwords";
 static NSString *gPasswordScript;
+static const int64_t kSlowPage = 2500 * NSEC_PER_MSEC;
+static const int64_t kLongestPose = 10 * NSEC_PER_SEC;
 
 static WKContentWorld *passwordsWorld(void) {
 	return [WKContentWorld worldWithName:kPasswordsWorld];
@@ -47,6 +49,13 @@ static NSString *originOf(WKSecurityOrigin *o) {
 @property(nonatomic, strong) QBWAgentView *agentView;
 @property(nonatomic) BOOL observing;
 @property(nonatomic) BOOL backgroundRestored;
+// The panel has the page in view, at frame in the app's window.
+@property(nonatomic) BOOL onShow;
+@property(nonatomic) NSRect place;
+// An agent is using the page: it stays awake wherever it is.
+@property(nonatomic) BOOL held;
+// Pictures being taken of it, which need it drawn.
+@property(nonatomic) int posing;
 // Pages waiting to hear whether they may use the camera or microphone.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, void (^)(WKPermissionDecision)> *mediaAsks API_AVAILABLE(macos(12.0));
 @end
@@ -109,6 +118,141 @@ static WKWebView *findAppWebView(NSView *view) {
 	return nil;
 }
 
+// MARK: where a page is
+
+// Where a page is kept while it has to be drawn and nobody is to see it: a
+// window of one point, out of view on every Space, which stays when the app is
+// hidden. WebKit goes by the window a page is in, so there the page is visible
+// to itself: its timers run at full speed and it can be pictured. The pointer
+// and the keyboard can't reach it.
+static NSPanel *gStage;
+
+static NSView *stageView(void) {
+	if (!gStage) {
+		NSRect spot = NSMakeRect(-30000, -30000, 1, 1);
+		gStage = [[NSPanel alloc] initWithContentRect:spot
+		                                    styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+		                                      backing:NSBackingStoreBuffered
+		                                        defer:NO];
+		gStage.releasedWhenClosed = NO;
+		gStage.opaque = NO;
+		gStage.backgroundColor = NSColor.clearColor;
+		gStage.hasShadow = NO;
+		gStage.ignoresMouseEvents = YES;
+		gStage.canHide = NO;
+		gStage.hidesOnDeactivate = NO;
+		gStage.excludedFromWindowsMenu = YES;
+		gStage.accessibilityElement = NO;
+		gStage.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary |
+		                            NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
+		// AppKit would move it back onto a screen.
+		[gStage setFrame:spot display:NO];
+	}
+	gStage.appearance = gHost.effectiveAppearance;
+	if (!gStage.isVisible) [gStage orderBack:nil];
+	return gStage.contentView;
+}
+
+// The stage is only up while a page is on it.
+static void clearStage(void) {
+	if (gStage.isVisible && gStage.contentView.subviews.count == 0) [gStage orderOut:nil];
+}
+
+// Whether a covered window counts as out of view for the page. WebKit has no
+// public name for it; without it a covered page sleeps, which the agent is told.
+// Returns whether anything changed.
+static BOOL sleepWhenCovered(WKWebView *wv, BOOL on) {
+	SEL get = NSSelectorFromString(@"_windowOcclusionDetectionEnabled");
+	SEL set = NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
+	if (![wv respondsToSelector:get] || ![wv respondsToSelector:set]) return NO;
+	if (((BOOL (*)(id, SEL))objc_msgSend)(wv, get) == on) return NO;
+	((void (*)(id, SEL, BOOL))objc_msgSend)(wv, set, on);
+	return YES;
+}
+
+// WebKit looks at whether a page is visible only when its view or window
+// changes. Has it look now, keeping the keyboard where it was.
+static void lookAgain(WKWebView *wv) {
+	if (wv.hidden || !wv.window || (wv.window.occlusionState & NSWindowOcclusionStateVisible)) return;
+	NSWindow *window = wv.window;
+	NSResponder *typing = window.firstResponder;
+	BOOL mine = [typing isKindOfClass:[NSView class]] && [(NSView *)typing isDescendantOf:wv];
+	wv.hidden = YES;
+	wv.hidden = NO;
+	if (mine) [window makeFirstResponder:typing];
+}
+
+// Web Inspector docked in a page is laid out beside it, and doesn't move along.
+static BOOL inspectorDocked(WKWebView *wv) {
+	SEL inspector = NSSelectorFromString(@"_inspector"), attached = NSSelectorFromString(@"isAttached");
+	id it = [wv respondsToSelector:inspector] ? ((id (*)(id, SEL))objc_msgSend)(wv, inspector) : nil;
+	return [it respondsToSelector:attached] && ((BOOL (*)(id, SEL))objc_msgSend)(it, attached);
+}
+
+static void moveTo(WKWebView *wv, NSView *parent, NSRect frame) {
+	[CATransaction begin];
+	[CATransaction setDisableActions:YES];
+	if (wv.superview != parent) {
+		// In one go, so the page is never without a window.
+		WKWebView *app = parent == gHost.contentView ? findAppWebView(parent) : nil;
+		if (app && app.superview == parent) {
+			[parent addSubview:wv positioned:NSWindowAbove relativeTo:app];
+		} else {
+			[parent addSubview:wv];
+		}
+	}
+	if (!NSEqualRects(wv.frame, frame)) wv.frame = frame;
+	[CATransaction commit];
+}
+
+// Puts a page where it belongs: in view, asleep behind the others, or on the
+// stage while it must stay awake. Everything that changes one of those calls it.
+static void settle(QBWEntry *e) {
+	WKWebView *wv = e.webView;
+	if (!wv) return;
+	BOOL awake = e.held || e.posing > 0;
+	BOOL changed = sleepWhenCovered(wv, !awake);
+	if (!e.popWindow) {
+		NSView *home = gHost.contentView;
+		if (home && e.onShow && (gHost.isVisible || !awake)) {
+			moveTo(wv, home, e.place);
+			if (wv.hidden) wv.hidden = NO;
+		} else if (awake && !inspectorDocked(wv)) {
+			moveTo(wv, stageView(), NSMakeRect(0, 0, wv.frame.size.width, wv.frame.size.height));
+			if (wv.hidden) wv.hidden = NO;
+		} else {
+			if (!wv.hidden) wv.hidden = YES;
+			if (home) moveTo(wv, home, wv.frame);
+		}
+		clearStage();
+	}
+	if (changed) lookAgain(wv);
+}
+
+static void setOnShow(QBWEntry *e, BOOL on) {
+	if (e.onShow == on) return;
+	e.onShow = on;
+	settle(e);
+}
+
+// Notices the app's window being put away (closed, minimised, the app hidden)
+// and brought back. A window that is only covered needs nothing done.
+@interface QBWHostWatch : NSObject
+@end
+
+@implementation QBWHostWatch
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+	for (QBWEntry *e in gEntries.allValues) {
+		if (!e.held || !e.onShow) continue;
+		settle(e);
+		// WebKit takes the window going away for the last word on it.
+		dispatch_async(dispatch_get_main_queue(), ^{
+			if (e.held && e.webView) lookAgain(e.webView);
+		});
+	}
+}
+@end
+
 static void reportState(QBWEntry *e, int finished) {
 	WKWebView *wv = e.webView;
 	if (!wv) return;
@@ -120,16 +264,11 @@ static void reportState(QBWEntry *e, int finished) {
 - (void)windowWillClose:(NSNotification *)note {
 	QBWEntry *e = self.entry;
 	if (!e || !e.popWindow) return;
-	WKWebView *wv = e.webView;
-	NSWindow *host = gHost;
 	e.popWindow = nil;
 	e.popDelegate = nil;
-	[wv removeFromSuperview];
-	if (host) {
-		wv.hidden = YES;
-		wv.autoresizingMask = NSViewNotSizable;
-		[host.contentView addSubview:wv];
-	}
+	e.webView.autoresizingMask = NSViewNotSizable;
+	settle(e);
+	if (e.webView.window == note.object) [e.webView removeFromSuperview];
 	qbwOnClosed(cstr(e.tabID));
 }
 @end
@@ -177,15 +316,33 @@ static void reportState(QBWEntry *e, int finished) {
 	decisionHandler(verdict == 1 ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 
-- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
-	NSString *url = webView.URL.absoluteString ?: @"";
-	if (!self.backgroundRestored && url.length > 0 && ![url isEqualToString:@"about:blank"]) {
-		self.backgroundRestored = YES;
-		@try {
-			[webView setValue:@YES forKey:@"drawsBackground"];
-		} @catch (NSException *ex) {
-		}
+// The page has something of its own to show: from here on it is drawn as any
+// browser would, white where it sets no background.
+- (void)restoreBackground {
+	NSString *url = self.webView.URL.absoluteString ?: @"";
+	if (self.backgroundRestored || !url.length || [url isEqualToString:@"about:blank"]) return;
+	self.backgroundRestored = YES;
+	@try {
+		[self.webView setValue:@YES forKey:@"drawsBackground"];
+	} @catch (NSException *ex) {
 	}
+	// Past the page's edges, its own colour.
+	if (@available(macOS 12.0, *)) {
+		self.webView.underPageBackgroundColor = nil;
+	}
+}
+
+- (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation {
+	if (self.backgroundRestored) return;
+	// One that is slow to finish is shown as it is, not left without a background.
+	__weak QBWEntry *me = self;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kSlowPage), dispatch_get_main_queue(), ^{
+		[me restoreBackground];
+	});
+}
+
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+	[self restoreBackground];
 	reportState(self, 1);
 }
 
@@ -311,11 +468,11 @@ static void reportState(QBWEntry *e, int finished) {
 
 // MARK: geometry
 
-// Place a tab view over the rectangle (x, y, w, h) the panel measured in the
-// app page's CSS pixels; vw/vh is that page's viewport, which maps onto the
+// Where in the window the rectangle (x, y, w, h) is that the panel measured in
+// the app page's CSS pixels; vw/vh is that page's viewport, which maps onto the
 // app web view's bounds whatever its zoom. AppKit's y axis points up unless
 // the content view is flipped.
-static void placeView(WKWebView *wv, NSWindow *host, double x, double y, double w, double h, double vw, double vh) {
+static NSRect placeFor(NSWindow *host, double x, double y, double w, double h, double vw, double vh) {
 	NSView *content = host.contentView;
 	WKWebView *app = findAppWebView(content);
 	NSRect base = app ? [app convertRect:app.bounds toView:content] : content.bounds;
@@ -325,21 +482,7 @@ static void placeView(WKWebView *wv, NSWindow *host, double x, double y, double 
 	double nw = w * sx;
 	double nh = h * sy;
 	double ny = content.isFlipped ? base.origin.y + y * sy : base.origin.y + base.size.height - (y + h) * sy;
-	NSRect frame = NSMakeRect(round(nx), round(ny), round(nw), round(nh));
-	if (wv.superview != content) {
-		[wv removeFromSuperview];
-		if (app && app.superview == content) {
-			[content addSubview:wv positioned:NSWindowAbove relativeTo:app];
-		} else {
-			[content addSubview:wv];
-		}
-	}
-	if (!NSEqualRects(wv.frame, frame)) {
-		[CATransaction begin];
-		[CATransaction setDisableActions:YES];
-		wv.frame = frame;
-		[CATransaction commit];
-	}
+	return NSMakeRect(round(nx), round(ny), round(nw), round(nh));
 }
 
 // MARK: C entry points
@@ -347,12 +490,17 @@ static void placeView(WKWebView *wv, NSWindow *host, double x, double y, double 
 void QBWSetHost(void *nsWindow) {
 	NSWindow *w = (__bridge NSWindow *)nsWindow;
 	dispatch_async(dispatch_get_main_queue(), ^{
+		static QBWHostWatch *watch;
+		if (!watch) watch = [QBWHostWatch new];
+		if (gHost == w) return;
+		[gHost removeObserver:watch forKeyPath:@"visible"];
 		gHost = w;
+		[w addObserver:watch forKeyPath:@"visible" options:0 context:NULL];
 	});
 }
 
-void QBWCreate(const char *tabID, const char *url, const char *userScript, const char *userAgent) {
-	NSString *tid = str(tabID), *u = str(url), *script = str(userScript), *ua = str(userAgent);
+void QBWCreate(const char *tabID, const char *url, const char *userScript, const char *ownScript, const char *userAgent) {
+	NSString *tid = str(tabID), *u = str(url), *script = str(userScript), *own = str(ownScript), *ua = str(userAgent);
 	dispatch_async(dispatch_get_main_queue(), ^{
 		if (!gEntries) gEntries = [NSMutableDictionary new];
 		if (gEntries[tid]) return;
@@ -389,6 +537,13 @@ void QBWCreate(const char *tabID, const char *url, const char *userScript, const
 			                                       forMainFrameOnly:YES
 			                                           inContentWorld:[WKContentWorld pageWorld]];
 			[ucc addUserScript:us];
+		}
+		if (own.length) {
+			WKUserScript *os = [[WKUserScript alloc] initWithSource:own
+			                                          injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+			                                       forMainFrameOnly:YES
+			                                         inContentWorld:[WKContentWorld defaultClientWorld]];
+			[ucc addUserScript:os];
 		}
 		config.userContentController = ucc;
 
@@ -438,11 +593,12 @@ void QBWShow(const char *tabID, double x, double y, double w, double h, double v
 		// Show the one tab and hide the rest in the same pass, so switching
 		// tabs never shows two pages or none.
 		for (QBWEntry *other in gEntries.allValues) {
-			if (other != e && !other.popWindow && !other.webView.hidden) other.webView.hidden = YES;
+			if (other != e && !other.popWindow) setOnShow(other, NO);
 		}
 		if (e.popWindow || w < 1 || h < 1) return;
-		placeView(e.webView, host, x, y, w, h, vw, vh);
-		if (e.webView.hidden) e.webView.hidden = NO;
+		e.place = placeFor(host, x, y, w, h, vw, vh);
+		e.onShow = YES;
+		settle(e);
 	});
 }
 
@@ -450,15 +606,26 @@ void QBWHide(const char *tabID) {
 	NSString *tid = str(tabID);
 	dispatch_async(dispatch_get_main_queue(), ^{
 		QBWEntry *e = entryFor(tid);
-		if (e && !e.popWindow && !e.webView.hidden) e.webView.hidden = YES;
+		if (e && !e.popWindow) setOnShow(e, NO);
 	});
 }
 
 void QBWHideAll(void) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		for (QBWEntry *e in gEntries.allValues) {
-			if (!e.popWindow && !e.webView.hidden) e.webView.hidden = YES;
+			if (!e.popWindow) setOnShow(e, NO);
 		}
+	});
+}
+
+void QBWHold(const char *tabID, bool held) {
+	NSString *tid = str(tabID);
+	BOOL on = held;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e || e.held == on) return;
+		e.held = on;
+		settle(e);
 	});
 }
 
@@ -510,6 +677,7 @@ void QBWDestroy(const char *tabID) {
 		e.webView.UIDelegate = nil;
 		[e.webView removeFromSuperview];
 		e.webView = nil;
+		clearStage();
 	});
 }
 
@@ -578,14 +746,25 @@ static void writePNG(NSBitmapImageRep *rep, NSString *path, long long callID) {
 	qbwOnResult(callID, cstr(path), cstr(@""));
 }
 
-static void writeSnapshot(QBWEntry *e, NSString *path, NSRect clip, long long callID, BOOL restoreHidden) {
+static void writeSnapshot(QBWEntry *e, NSString *path, NSRect clip, long long callID) {
+	// Let go of once, answer or not.
+	__block BOOL posed = YES;
+	void (^done)(void) = ^{
+		if (!posed) return;
+		posed = NO;
+		e.posing--;
+		settle(e);
+	};
+	if (!e.webView) {
+		done();
+		qbwOnResult(callID, cstr(@""), cstr(@"No page for that tab."));
+		return;
+	}
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kLongestPose), dispatch_get_main_queue(), done);
 	WKSnapshotConfiguration *config = [WKSnapshotConfiguration new];
 	if (clip.size.width >= 1 && clip.size.height >= 1) config.rect = clip;
 	[e.webView takeSnapshotWithConfiguration:config completionHandler:^(NSImage *image, NSError *error) {
-		if (restoreHidden) {
-			e.webView.hidden = YES;
-			e.webView.alphaValue = 1;
-		}
+		done();
 		if (error || !image) {
 			qbwOnResult(callID, cstr(@""), cstr(error.localizedDescription ?: @"Couldn't capture the page."));
 			return;
@@ -608,16 +787,13 @@ void QBWSnapshot(const char *tabID, const char *path, double x, double y, double
 			qbwOnResult(callID, cstr(@""), cstr(@"No page for that tab."));
 			return;
 		}
-		// A hidden view doesn't paint. Let it paint invisibly for a moment.
-		if (e.webView.hidden && !e.popWindow) {
-			e.webView.alphaValue = 0;
-			e.webView.hidden = NO;
-			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(200 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-				writeSnapshot(e, p, clip, callID, YES);
-			});
-			return;
-		}
-		writeSnapshot(e, p, clip, callID, NO);
+		// A page that isn't being drawn has nothing to picture: it gets a moment to.
+		BOOL drawn = e.held || (!e.webView.hidden && (e.webView.window.occlusionState & NSWindowOcclusionStateVisible));
+		e.posing++;
+		settle(e);
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, drawn ? 0 : (int64_t)(200 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+			writeSnapshot(e, p, clip, callID);
+		});
 	});
 }
 
@@ -674,7 +850,7 @@ void QBWSize(const char *tabID, double w, double h) {
 	NSString *tid = str(tabID);
 	dispatch_async(dispatch_get_main_queue(), ^{
 		QBWEntry *e = entryFor(tid);
-		if (e && !e.popWindow && e.webView.hidden) [e.webView setFrameSize:NSMakeSize(w, h)];
+		if (e && !e.popWindow && !e.onShow) [e.webView setFrameSize:NSMakeSize(w, h)];
 	});
 }
 
@@ -765,11 +941,11 @@ void QBWPopOut(const char *tabID, const char *title) {
 		e.popWindow = win;
 
 		WKWebView *wv = e.webView;
-		[wv removeFromSuperview];
-		wv.frame = win.contentView.bounds;
+		e.onShow = NO;
+		moveTo(wv, win.contentView, win.contentView.bounds);
 		wv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 		wv.hidden = NO;
-		[win.contentView addSubview:wv];
+		clearStage();
 		[win makeKeyAndOrderFront:nil];
 	});
 }
@@ -1134,7 +1310,7 @@ void QBWOpenDevTools(const char *tabID) {
 		if (!e || !e.webView) return;
 		// When triggered from the browser overflow menu, wait briefly for the
 		// menu to dismiss and the native view to re-appear before opening.
-		if (e.webView.hidden && !e.popWindow) {
+		if (!e.onShow && !e.popWindow) {
 			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(120 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
 				QBWEntry *later = entryFor(tid);
 				if (later && later.webView) toggleWebViewInspector(later.webView, YES);

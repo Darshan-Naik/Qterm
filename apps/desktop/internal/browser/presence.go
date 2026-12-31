@@ -228,8 +228,12 @@ func glideFor(px float64) time.Duration {
 	return min(glideMax, glideMin+time.Duration(px*float64(glidePerPx)))
 }
 
-// AgentUsing shows the user that an agent is in a tab.
-func (m *Manager) AgentUsing(tabID string, by Visitor) { m.presence.touch(tabID, by) }
+// AgentUsing shows the user that an agent is in a tab, and keeps the page awake
+// for it.
+func (m *Manager) AgentUsing(tabID string, by Visitor) {
+	m.presence.touch(tabID, by)
+	m.holds.touch(tabID, by.Agent)
+}
 
 // AgentLeft takes an agent away from the tabs it was seen in.
 func (m *Manager) AgentLeft(agent string) { m.presence.left(agent) }

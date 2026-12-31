@@ -25,6 +25,9 @@ type Surface interface {
 	// ShowAgent draws an agent at work over the tab's page, never into it;
 	// nil takes it away.
 	ShowAgent(tabID string, view *AgentView)
+	// HoldPage keeps the page visible to itself and drawn wherever it is:
+	// behind another tab, or in a window that is covered or put away.
+	HoldPage(tabID string, held bool)
 	// SizePage sizes a page nobody is looking at; one on screen has the size
 	// it is shown at.
 	SizePage(tabID string, width, height int)

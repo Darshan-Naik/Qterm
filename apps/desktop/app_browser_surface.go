@@ -39,7 +39,7 @@ func (a *App) ensureBrowserHost() {
 
 func (s *nativeSurface) EnsurePage(tabID, url, ua string) error {
 	s.app.ensureBrowserHost()
-	webkit.Create(tabID, url, ua)
+	webkit.Create(tabID, url, browser.VisibilityScript, ua)
 	return nil
 }
 
@@ -82,7 +82,7 @@ func (s *nativeSurface) Screenshot(tabID, path string, clip *browser.Rect) error
 }
 
 func (s *nativeSurface) ScreenshotAll(tabID, path string) error {
-	return webkit.SnapshotAll(tabID, path, 20*time.Second)
+	return webkit.SnapshotAll(tabID, path, 10*time.Second)
 }
 
 func (s *nativeSurface) ShowAgent(tabID string, view *browser.AgentView) {
@@ -92,6 +92,8 @@ func (s *nativeSurface) ShowAgent(tabID string, view *browser.AgentView) {
 	}
 	webkit.ShowAgent(tabID, view)
 }
+
+func (s *nativeSurface) HoldPage(tabID string, held bool) { webkit.Hold(tabID, held) }
 
 func (s *nativeSurface) SizePage(tabID string, width, height int) {
 	webkit.Size(tabID, width, height)

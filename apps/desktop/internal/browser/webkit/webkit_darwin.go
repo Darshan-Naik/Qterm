@@ -90,11 +90,12 @@ func SetHost(nsWindow unsafe.Pointer) {
 	C.QBWSetHost(nsWindow)
 }
 
-// Create makes the tab's view (hidden) and starts loading url.
-func Create(tabID, url, userAgent string) {
+// Create makes the tab's view (hidden) and starts loading url. ownScript runs
+// as each page begins, where Eval does outside the page's world.
+func Create(tabID, url, ownScript, userAgent string) {
 	withCStrings(func(c []*C.char) {
-		C.QBWCreate(c[0], c[1], c[2], c[3])
-	}, tabID, url, PageScript, userAgent)
+		C.QBWCreate(c[0], c[1], c[2], c[3], c[4])
+	}, tabID, url, PageScript, ownScript, userAgent)
 }
 
 // Show places the tab over r and hides every other docked tab.
@@ -111,6 +112,12 @@ func Hide(tabID string) {
 
 // HideAll hides every docked tab.
 func HideAll() { C.QBWHideAll() }
+
+// Hold keeps the tab's page visible to itself, and drawn, wherever it is:
+// behind other tabs, or in a window that is covered or put away.
+func Hold(tabID string, held bool) {
+	withCStrings(func(c []*C.char) { C.QBWHold(c[0], C.bool(held)) }, tabID)
+}
 
 // Load navigates the tab.
 func Load(tabID, url string) {

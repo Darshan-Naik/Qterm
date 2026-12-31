@@ -75,6 +75,9 @@ type Manager struct {
 	external OpenExternalFunc
 	hist     *History
 	presence *presence
+	holds    *holds
+	// told is what each agent was last told of a tab's visibility, by tab.
+	told map[string]map[string]pageVisibility
 }
 
 // NewManager creates an empty tab registry.
@@ -84,10 +87,12 @@ func NewManager(hist *History, external OpenExternalFunc) *Manager {
 		marks:    make(map[string][]AnnotationView),
 		logs:     make(map[string]*tabLogs),
 		loads:    make(map[string]chan struct{}),
+		told:     make(map[string]map[string]pageVisibility),
 		external: external,
 		hist:     hist,
 	}
 	m.presence = newPresence(presenceIdle, m.drawAgent)
+	m.holds = newHolds(func(string) AgentState { return AgentState{Up: true} }, m.holdPage)
 	return m
 }
 
@@ -356,6 +361,7 @@ func (m *Manager) Forget(tabID string) bool {
 
 func (m *Manager) forget(tabID string) bool {
 	m.presence.gone(tabID)
+	m.holds.drop(tabID)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	tab, ok := m.tabs[tabID]
@@ -365,6 +371,7 @@ func (m *Manager) forget(tabID string) bool {
 	delete(m.tabs, tabID)
 	delete(m.marks, tabID)
 	delete(m.logs, tabID)
+	delete(m.told, tabID)
 	if ch := m.loads[tabID]; ch != nil {
 		close(ch)
 		delete(m.loads, tabID)

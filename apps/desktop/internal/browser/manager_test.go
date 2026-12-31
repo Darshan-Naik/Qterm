@@ -19,6 +19,7 @@ type stubSurface struct {
 	sizes [][2]int
 	whole int
 	clip  *Rect
+	held  map[string]bool
 	// answer stands in for the page.
 	answer func(body string) json.RawMessage
 }
@@ -33,6 +34,14 @@ func (s *stubSurface) ShowAgent(_ string, v *AgentView) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.views = append(s.views, v)
+}
+func (s *stubSurface) HoldPage(tabID string, held bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.held == nil {
+		s.held = map[string]bool{}
+	}
+	s.held[tabID] = held
 }
 func (s *stubSurface) SizePage(_ string, w, h int) {
 	s.mu.Lock()
