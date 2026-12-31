@@ -11,7 +11,7 @@ import type { McpServerLogResult } from "./types";
 /** To the second: a connection's steps are moments apart. */
 function clock(at?: number): string {
   if (!at) return "";
-  return new Date(at).toLocaleTimeString(undefined, {
+  return new Date(at).toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",

@@ -1,3 +1,8 @@
+/** "3:07 PM", whatever the system is set to: some locales write "pm", or lead with it. */
+export function formatClock(ts: number | Date): string {
+  return new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+}
+
 /** 12-hour clock with quiet relative labels for recent times. */
 
 export function formatTime(ts: number | Date, now = Date.now()): string {
@@ -14,11 +19,7 @@ export function formatTime(ts: number | Date, now = Date.now()): string {
     date.getFullYear() === new Date(now).getFullYear() &&
     date.getMonth() === new Date(now).getMonth() &&
     date.getDate() === new Date(now).getDate();
-  const time = date.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
+  const time = formatClock(date);
   if (sameDay) return time;
   const day = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return `${day}, ${time}`;

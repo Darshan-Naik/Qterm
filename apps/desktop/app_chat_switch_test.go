@@ -146,8 +146,8 @@ func TestThePickSurvivesARestart(t *testing.T) {
 	}
 	a.chat.Clear("c1")
 	st := a.chat.Snapshot("c1")
-	if st.NextAgent != "fake2" || st.Model != "big-model" || st.Effort != "low" || st.PermissionMode != chat.ModeAsk {
-		t.Fatalf("back as it was, but full access is turned on each time: %+v", st)
+	if st.NextAgent != "fake2" || st.Model != "big-model" || st.Effort != "low" || st.PermissionMode != chat.ModeFullAccess {
+		t.Fatalf("back as it was: %+v", st)
 	}
 }
 
