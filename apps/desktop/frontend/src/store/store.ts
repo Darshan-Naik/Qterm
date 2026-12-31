@@ -212,7 +212,10 @@ export function toggleSessionSearch() {
 }
 
 export function closeSettings() {
-  if (uiStore.get().appMode === "setup") return;
+  const { appMode } = uiStore.get();
+  if (appMode === "setup") return;
+  // A field that saves as it is left hears nothing when it is taken off the page.
+  if (appMode === "settings" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
   uiStore.set({ appMode: "workspace" });
 }
 
