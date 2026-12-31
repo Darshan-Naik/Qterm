@@ -78,7 +78,12 @@ it("a restored layout keeps tabs of projects still there, and files of none", ()
   const own = panelTabId(file("a.ts"));
   const gone = panelTabId(file("a.ts", "gone"));
   const loose = panelTabId(file("/tmp/a.ts", null));
-  assert.deepEqual(livePanelTabs([own, gone, loose, "session"], new Set(["p"])), [own, loose]);
+  const ownBrowser = panelTabId({ kind: "browser", projectId: "p", tabId: "t1" });
+  const goneBrowser = panelTabId({ kind: "browser", projectId: "gone", tabId: "t2" });
+  assert.deepEqual(
+    livePanelTabs([own, gone, loose, ownBrowser, goneBrowser, "session"], new Set(["p"])),
+    [own, loose, ownBrowser]
+  );
 });
 
 it("pruneTabStates forgets closed tabs, and changes nothing when none are", () => {

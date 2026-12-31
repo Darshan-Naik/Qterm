@@ -98,11 +98,11 @@ func Create(tabID, url, ownScript, userAgent string) {
 	}, tabID, url, PageScript, ownScript, userAgent)
 }
 
-// Show places the tab over r and hides every other docked tab.
-func Show(tabID string, r Rect) {
+// Show places the tab over r and hides any other docked tab in the same pane.
+func Show(tabID, paneID string, r Rect) {
 	withCStrings(func(c []*C.char) {
-		C.QBWShow(c[0], C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.double(r.ViewportW), C.double(r.ViewportH))
-	}, tabID)
+		C.QBWShow(c[0], c[1], C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.double(r.ViewportW), C.double(r.ViewportH))
+	}, tabID, paneID)
 }
 
 // Hide hides one docked tab.
@@ -485,6 +485,26 @@ func qbwOnLoadFailed(tabID, url, errText *C.char) {
 	post(func() {
 		if h := currentHandler(); h != nil {
 			h.LoadFailed(id, u, e)
+		}
+	})
+}
+
+//export qbwResolveDownloadPath
+func qbwResolveDownloadPath(suggested *C.char) *C.char {
+	dir := defaultDownloadsDir()
+	dest, err := ResolveDownloadPath(dir, C.GoString(suggested))
+	if err != nil {
+		return C.CString("")
+	}
+	return C.CString(dest)
+}
+
+//export qbwOnDownload
+func qbwOnDownload(tabID, filename, path, errText *C.char) {
+	id, name, p, e := C.GoString(tabID), C.GoString(filename), C.GoString(path), C.GoString(errText)
+	post(func() {
+		if h := currentHandler(); h != nil {
+			h.DownloadFinished(id, name, p, e)
 		}
 	})
 }

@@ -217,8 +217,9 @@ func (e browserEvents) OpenWindow(tabID, url string) {
 	if !ok {
 		return
 	}
-	if _, err := m.Open(projectID, url, true); err == nil {
+	if tab, err := m.Open(projectID, url, true); err == nil {
 		e.app.emit("browser:changed", nil)
+		e.app.emit("browser:open-panel", map[string]any{"projectId": projectID, "tabId": tab.ID})
 	}
 }
 
@@ -238,6 +239,15 @@ func (e browserEvents) LoadFailed(tabID, url, errText string) {
 	if tab, ok := m.Get(tabID); ok {
 		e.app.emit("browser:tab", tab)
 	}
+}
+
+func (e browserEvents) DownloadFinished(tabID, filename, path, errText string) {
+	e.app.emit("browser:download", map[string]any{
+		"tabId":    tabID,
+		"filename": filename,
+		"path":     path,
+		"error":    errText,
+	})
 }
 
 // AllowNavigation runs on the main thread: only cheap checks here.

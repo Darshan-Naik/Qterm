@@ -11,6 +11,7 @@ import type { BrowserTab } from "./types";
 
 type BrowserPageHostProps = {
   tab: BrowserTab | null;
+  paneId?: string;
   undocked: boolean;
   shown?: boolean;
   frozen?: boolean;
@@ -24,7 +25,15 @@ type BrowserPageHostProps = {
  * A cached snapshot sits underneath so opening menus, dialogs, or drawing
  * overlays never reveals a blank surface.
  */
-export function BrowserPageHost({ tab, undocked, shown = true, frozen = false, overlay, onOpen }: BrowserPageHostProps) {
+export function BrowserPageHost({
+  tab,
+  paneId,
+  undocked,
+  shown = true,
+  frozen = false,
+  overlay,
+  onOpen,
+}: BrowserPageHostProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const appMode = useUI((s) => s.appMode);
   const blank = !tab || (tab.url === "about:blank" && !tab.loading);
@@ -33,7 +42,7 @@ export function BrowserPageHost({ tab, undocked, shown = true, frozen = false, o
   const tabId = live ? tab.id : null;
   const snapshotUrl = useTabSnapshot(tabId);
 
-  useNativePageView(hostRef, tabId, live && shown && appMode === "workspace", frozen);
+  useNativePageView(hostRef, tabId, live && shown && appMode === "workspace", frozen, paneId);
 
   // Warm the snapshot shortly after each page load settles so menus open over
   // the real page with zero flicker.

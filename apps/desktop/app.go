@@ -364,6 +364,9 @@ func (a *App) shutdown() {
 		if a.ptyOut != nil {
 			a.ptyOut.FlushAll()
 		}
+		if a.browser != nil {
+			a.browser.FlushTabs()
+		}
 		a.stopTalkIndex()
 		a.activity.Close()
 		a.stopSchedules()

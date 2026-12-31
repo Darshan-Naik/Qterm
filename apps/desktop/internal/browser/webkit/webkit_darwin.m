@@ -43,7 +43,7 @@ static NSString *originOf(WKSecurityOrigin *o) {
 @property(nonatomic, weak) QBWEntry *entry;
 @end
 
-@interface QBWEntry : NSObject <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
+@interface QBWEntry : NSObject <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate>
 @property(nonatomic, copy) NSString *tabID;
 @property(nonatomic, strong) WKWebView *webView;
 @property(nonatomic, strong) NSWindow *popWindow;
@@ -51,8 +51,9 @@ static NSString *originOf(WKSecurityOrigin *o) {
 @property(nonatomic, strong) QBWAgentView *agentView;
 @property(nonatomic) BOOL observing;
 @property(nonatomic) BOOL backgroundRestored;
-// The panel has the page in view, at frame in the app's window.
+// The panel has the page in view, at frame in the app's window, inside paneID.
 @property(nonatomic) BOOL onShow;
+@property(nonatomic, copy) NSString *paneID;
 @property(nonatomic) NSRect place;
 // An agent is using the page: it stays awake wherever it is.
 @property(nonatomic) BOOL held;
@@ -60,6 +61,8 @@ static NSString *originOf(WKSecurityOrigin *o) {
 @property(nonatomic) int posing;
 // Pages waiting to hear whether they may use the camera or microphone.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, void (^)(WKPermissionDecision)> *mediaAsks API_AVAILABLE(macos(12.0));
+// Active downloads keyed by WKDownload -> destination NSURL.
+@property(nonatomic, strong) NSMapTable<id, NSURL *> *downloads API_AVAILABLE(macos(11.3));
 @end
 
 static long long gMediaSeq;
@@ -315,7 +318,76 @@ static void reportState(QBWEntry *e, int finished) {
 		return;
 	}
 	int verdict = qbwAllowNavigation(cstr(self.tabID), cstr(url), mainFrame ? 1 : 0);
-	decisionHandler(verdict == 1 ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+	if (verdict != 1) {
+		decisionHandler(WKNavigationActionPolicyCancel);
+		return;
+	}
+	if (@available(macOS 11.3, *)) {
+		if (action.shouldPerformDownload) {
+			decisionHandler(WKNavigationActionPolicyDownload);
+			return;
+		}
+	}
+	decisionHandler(WKNavigationActionPolicyAllow);
+}
+
+- (void)webView:(WKWebView *)webView
+    decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse
+                      decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler {
+	if (@available(macOS 11.3, *)) {
+		if (!navigationResponse.canShowMIMEType) {
+			decisionHandler(WKNavigationResponsePolicyDownload);
+			return;
+		}
+	}
+	decisionHandler(WKNavigationResponsePolicyAllow);
+}
+
+- (void)webView:(WKWebView *)webView
+    navigationAction:(WKNavigationAction *)navigationAction
+   didBecomeDownload:(WKDownload *)download API_AVAILABLE(macos(11.3)) {
+	download.delegate = self;
+}
+
+- (void)webView:(WKWebView *)webView
+    navigationResponse:(WKNavigationResponse *)navigationResponse
+     didBecomeDownload:(WKDownload *)download API_AVAILABLE(macos(11.3)) {
+	download.delegate = self;
+}
+
+- (void)download:(WKDownload *)download
+    decideDestinationUsingResponse:(NSURLResponse *)response
+                 suggestedFilename:(NSString *)suggestedFilename
+                 completionHandler:(void (^)(NSURL * _Nullable destination))completionHandler API_AVAILABLE(macos(11.3)) {
+	char *cpath = qbwResolveDownloadPath(cstr(suggestedFilename ?: @""));
+	NSString *path = str(cpath);
+	free(cpath);
+	if (!path.length) {
+		completionHandler(nil);
+		return;
+	}
+	NSURL *dest = [NSURL fileURLWithPath:path isDirectory:NO];
+	if (!self.downloads) self.downloads = [NSMapTable strongToStrongObjectsMapTable];
+	[self.downloads setObject:dest forKey:download];
+	completionHandler(dest);
+}
+
+- (void)downloadDidFinish:(WKDownload *)download API_AVAILABLE(macos(11.3)) {
+	NSURL *dest = [self.downloads objectForKey:download];
+	[self.downloads removeObjectForKey:download];
+	NSString *path = dest.path ?: @"";
+	NSString *name = path.lastPathComponent ?: @"";
+	qbwOnDownload(cstr(self.tabID), cstr(name), cstr(path), cstr(@""));
+}
+
+- (void)download:(WKDownload *)download
+    didFailWithError:(NSError *)error
+          resumeData:(NSData *)resumeData API_AVAILABLE(macos(11.3)) {
+	NSURL *dest = [self.downloads objectForKey:download];
+	[self.downloads removeObjectForKey:download];
+	NSString *name = dest.lastPathComponent ?: @"";
+	NSString *errText = error.localizedDescription ?: @"Download failed";
+	qbwOnDownload(cstr(self.tabID), cstr(name), cstr(@""), cstr(errText));
 }
 
 // The page has something of its own to show: from here on it is drawn as any
@@ -589,21 +661,27 @@ void QBWCreate(const char *tabID, const char *url, const char *userScript, const
 	});
 }
 
-void QBWShow(const char *tabID, double x, double y, double w, double h, double vw, double vh) {
-	NSString *tid = str(tabID);
+void QBWShow(const char *tabID, const char *paneID, double x, double y, double w, double h, double vw, double vh) {
+	NSString *tid = str(tabID), *pid = str(paneID);
 	dispatch_async(dispatch_get_main_queue(), ^{
 		NSWindow *host = gHost;
 		QBWEntry *e = entryFor(tid);
 		if (!host || !e) return;
-		// Show the one tab and hide the rest in the same pass, so switching
-		// tabs never shows two pages or none.
-		for (QBWEntry *other in gEntries.allValues) {
-			if (other != e && !other.popWindow) setOnShow(other, NO);
-		}
 		if (e.popWindow || w < 1 || h < 1) return;
+		e.paneID = pid;
 		e.place = placeFor(host, x, y, w, h, vw, vh);
 		e.onShow = YES;
+		// Show the new page first, then hide any previous page belonging to
+		// the same pane in the same main-thread pass so switching tabs never
+		// flashes both or leaves the old page over the new one.
 		settle(e);
+		if (pid.length) {
+			for (QBWEntry *other in gEntries.allValues) {
+				if (other != e && !other.popWindow && other.onShow && [other.paneID isEqualToString:pid]) {
+					setOnShow(other, NO);
+				}
+			}
+		}
 	});
 }
 
@@ -671,6 +749,10 @@ void QBWDestroy(const char *tabID) {
 		[gEntries removeObjectForKey:tid];
 		[e stopObserving];
 		[e refuseMediaAsks];
+		if (@available(macOS 11.3, *)) {
+			[e.downloads removeAllObjects];
+			e.downloads = nil;
+		}
 		NSWindow *pop = e.popWindow;
 		e.popWindow = nil;
 		e.popDelegate = nil;

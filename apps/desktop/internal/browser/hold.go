@@ -169,10 +169,18 @@ func (u hold) over(state AgentState, now time.Time) bool {
 func (m *Manager) SetAgentLook(look func(agent string) AgentState) { m.holds.look = look }
 
 func (m *Manager) holdPage(tabID string, held bool) {
+	if held {
+		surface, err := m.ensurePage(tabID)
+		if err != nil {
+			return
+		}
+		surface.HoldPage(tabID, true)
+		return
+	}
 	m.mu.Lock()
-	surface := m.surface
+	surface, created := m.surface, m.created[tabID]
 	m.mu.Unlock()
-	if surface != nil {
-		surface.HoldPage(tabID, held)
+	if surface != nil && created {
+		surface.HoldPage(tabID, false)
 	}
 }

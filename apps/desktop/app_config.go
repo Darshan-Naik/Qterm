@@ -76,16 +76,22 @@ func (a *App) SaveSnippets(snippets []config.Snippet) error {
 }
 
 func (a *App) SaveLayout(key string, layout config.SplitNode) error {
-	return a.store.Update(func(cfg *config.AppConfig) {
+	var removed config.SplitNode
+	err := a.store.Update(func(cfg *config.AppConfig) {
 		if cfg.Layouts == nil {
 			cfg.Layouts = config.LayoutStore{}
 		}
 		if layout.Type == "" {
+			removed = cfg.Layouts[key]
 			delete(cfg.Layouts, key)
 			return
 		}
 		cfg.Layouts[key] = layout
 	})
+	if err == nil && layout.Type == "" {
+		a.closeBrowserTabsRemovedWithLayout(removed)
+	}
+	return err
 }
 
 func (a *App) GetLayout(key string) config.SplitNode {

@@ -10,7 +10,7 @@
 void QBWSetHost(void *nsWindow);
 // userScript runs beside the page's own scripts, ownScript out of their sight.
 void QBWCreate(const char *tabID, const char *url, const char *userScript, const char *ownScript, const char *userAgent);
-void QBWShow(const char *tabID, double x, double y, double w, double h, double vw, double vh);
+void QBWShow(const char *tabID, const char *paneID, double x, double y, double w, double h, double vw, double vh);
 void QBWHide(const char *tabID);
 void QBWHideAll(void);
 // Keeps a page visible to itself, and drawn, wherever it is.

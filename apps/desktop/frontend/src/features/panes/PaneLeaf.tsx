@@ -149,7 +149,7 @@ export function PaneLeaf({
               resetKey={id}
               fallback={(error, retry) => <CrashNote title="This tab couldn't be shown" error={error} onRetry={retry} />}
             >
-              <PanelTabBody tabId={id} shown={id === sessionId} />
+              <PanelTabBody paneId={paneId} tabId={id} shown={id === sessionId} />
             </ErrorBoundary>
           </div>
         ))}
@@ -165,7 +165,7 @@ export function PaneLeaf({
               </Suspense>
             ) : isPanelTab(sessionId) ? (
               <div className="size-full" onMouseDown={focusThisTab}>
-                <PanelTabBody key={sessionId} tabId={sessionId} undocked={undocked} />
+                <PanelTabBody key={sessionId} paneId={paneId} tabId={sessionId} undocked={undocked} />
               </div>
             ) : workspaceTab ? (
               // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.

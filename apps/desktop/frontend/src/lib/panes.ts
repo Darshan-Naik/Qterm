@@ -49,15 +49,19 @@ async function closeTabs(change: TreeChange, preferredPaneId?: string | null): P
   // Only waited for when there is something to ask, so a plain close is immediate.
   if (files.some(isUnsaved) && !(await settleFiles(files))) return false;
   for (const file of files) documents.closed(file);
-  for (const id of closing) {
-    const tab = parsePanelTab(id);
-    if (tab?.kind === "browser" && tab.tabId) void BrowserClose(tab.tabId).catch(() => {});
-  }
   // The panes may have changed while it was asked.
   const tree = uiStore.get().splitTree;
   if (!tree) return true;
   const next = change(tree);
+  const keptAfter = new Set(collectSessionIds(next));
+  const closingAfter = collectSessionIds(tree).filter((id) => !keptAfter.has(id));
+  // Update the tree before closing native browser pages so browser:tab-closed
+  // sees the tab already gone and never loops.
   applyTreeUpdate(next, preferredPaneId);
+  for (const id of closingAfter) {
+    const tab = parsePanelTab(id);
+    if (tab?.kind === "browser" && tab.tabId) void BrowserClose(tab.tabId).catch(() => {});
+  }
   await persistLayout(currentScope(), next);
   return true;
 }
@@ -131,6 +135,17 @@ export async function detachTab(...tabIds: string[]) {
   const next = without(splitTree, ids);
   applyTreeUpdate(next);
   await persistLayout(currentScope(), next);
+}
+
+/** Drops workspace tabs showing a browser page that was already closed in Go. */
+export async function detachBrowserTab(browserTabId: string) {
+  const { splitTree } = uiStore.get();
+  if (!splitTree || !browserTabId) return;
+  const matching = collectSessionIds(splitTree).filter((id) => {
+    const parsed = parsePanelTab(id);
+    return parsed?.kind === "browser" && parsed.tabId === browserTabId;
+  });
+  if (matching.length) await detachTab(...matching);
 }
 
 /** The open tabs that belong to a project: its sessions, files, diffs, reviews and pull requests. */

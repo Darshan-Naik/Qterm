@@ -13,7 +13,7 @@ import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { openPullRequest } from "@/features/pull-request/openPullRequest";
 import { openTabFromWindow } from "@/features/panels/moveTab";
 import { disposeSession } from "@/features/terminal/terminalEntries";
-import { forgetProject } from "@/lib/panes";
+import { detachBrowserTab, forgetProject } from "@/lib/panes";
 import { pruneTabStates } from "@/lib/panelTabs";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { scheduleHasTab, tabProjectId, orchestratorHasTab } from "@/lib/workspaceTabs";
@@ -34,7 +34,7 @@ import {
 } from "@/store/ui";
 import { inBotSpace } from "@/lib/botSpace";
 import { sessionCheckout, tabCheckout } from "@/lib/checkout";
-import { ListSchedules, ListProjects, ListSessions, OpenPanelWindows, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
+import { FsReveal, ListSchedules, ListProjects, ListSessions, OpenPanelWindows, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -240,6 +240,38 @@ export function subscribeAppEvents(): () => void {
       const tabId = String(payload?.tabId || "").trim();
       if (!projectId || !tabId) return;
       void import("@/features/browser").then(({ showAgentPage }) => showAgentPage(projectId, tabId));
+    }),
+
+    on("browser:tab-closed", (tabId?: string) => {
+      const closedId = String(tabId || "").trim();
+      if (closedId) void detachBrowserTab(closedId);
+    }),
+
+    on("browser:download", (payload?: { filename?: string; path?: string; error?: string }) => {
+      const name = String(payload?.filename || "").trim() || "file";
+      const err = String(payload?.error || "").trim();
+      const path = String(payload?.path || "").trim();
+      if (err) {
+        toast.error(`Couldn't download ${name}`);
+        return;
+      }
+      toast.success(
+        `Downloaded ${name}`,
+        path
+          ? {
+              action: {
+                label: "Show in Finder",
+                onClick: () => {
+                  void FsReveal("", path)
+                    .then((res) => {
+                      if (res && !res.ok) toast.error(res.error || "Could not show file in Finder");
+                    })
+                    .catch(() => toast.error("Could not show file in Finder"));
+                },
+              },
+            }
+          : undefined
+      );
     }),
 
     on("appext:changed", () => {

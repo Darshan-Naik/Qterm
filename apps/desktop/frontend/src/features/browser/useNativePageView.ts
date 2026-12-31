@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { BrowserHideView, BrowserShowView } from "../../../wailsjs/go/main/App";
 import { isOccluded, subscribeOcclusion } from "./occlusion";
 import { viewportRect } from "@/lib/viewportRect";
@@ -8,6 +8,45 @@ const FREEZE_SNAPSHOT_TIMEOUT_MS = 180;
 
 const waitFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const waitMs = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+type PendingHide = { tabId: string; cancelled: boolean };
+
+// Coordinates same-pane browser tab switches across unmount/mount within a
+// single React commit: when the outgoing tab unmounts, its hide waits one
+// microtask so the incoming live browser tab in the same pane can call
+// BrowserShowView first (which shows the new page and hides the old one in one
+// native main-thread pass). If no live browser tab replaces it, the microtask
+// hides the outgoing page immediately before paint.
+const pendingHideByPane = new Map<string, PendingHide>();
+
+function cancelPendingHide(paneId: string) {
+  if (!paneId) return;
+  const pending = pendingHideByPane.get(paneId);
+  if (pending) {
+    pending.cancelled = true;
+    pendingHideByPane.delete(paneId);
+  }
+}
+
+function schedulePaneHide(paneId: string, tabId: string) {
+  if (!paneId) {
+    BrowserHideView(tabId).catch(() => {});
+    return;
+  }
+  const prev = pendingHideByPane.get(paneId);
+  if (prev) {
+    prev.cancelled = true;
+    pendingHideByPane.delete(paneId);
+    if (prev.tabId !== tabId) BrowserHideView(prev.tabId).catch(() => {});
+  }
+  const entry: PendingHide = { tabId, cancelled: false };
+  pendingHideByPane.set(paneId, entry);
+  queueMicrotask(() => {
+    if (entry.cancelled) return;
+    if (pendingHideByPane.get(paneId) === entry) pendingHideByPane.delete(paneId);
+    BrowserHideView(tabId).catch(() => {});
+  });
+}
 
 /**
  * Keep a tab's native page laid exactly over `host`.
@@ -23,18 +62,21 @@ export function useNativePageView(
   host: React.RefObject<HTMLElement | null>,
   tabId: string | null,
   enabled: boolean,
-  frozen = false
+  frozen = false,
+  paneId = ""
 ) {
   const tabRef = useRef(tabId);
   const enabledRef = useRef(enabled);
   const frozenRef = useRef(frozen);
+  const paneRef = useRef(paneId);
   const lastRef = useRef("");
-  const scheduleRef = useRef<() => void>(() => {});
+  const measureRef = useRef<() => void>(() => {});
   tabRef.current = tabId;
   enabledRef.current = enabled;
   frozenRef.current = frozen;
+  paneRef.current = paneId;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
     let raf = 0;
@@ -65,6 +107,7 @@ export function useNativePageView(
     const measure = () => {
       raf = 0;
       const id = tabRef.current;
+      const pid = paneRef.current;
       const rect = el.getBoundingClientRect();
       const hostReady =
         !!id &&
@@ -99,17 +142,22 @@ export function useNativePageView(
       const h = Math.round(shown.height);
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const key = `${id}:${x},${y},${w},${h}:${vw}x${vh}`;
+      const key = `${pid}:${id}:${x},${y},${w},${h}:${vw}x${vh}`;
       if (key === lastRef.current) return;
+      const prevTab = shownTab;
       lastRef.current = key;
       shownTab = id;
-      BrowserShowView(id, x, y, w, h, vw, vh).catch(() => {});
+      cancelPendingHide(pid);
+      BrowserShowView(id, pid, x, y, w, h, vw, vh).catch(() => {});
+      if (prevTab && prevTab !== id && !pid) {
+        BrowserHideView(prevTab).catch(() => {});
+      }
     };
 
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(measure);
     };
-    scheduleRef.current = schedule;
+    measureRef.current = measure;
 
     // Run every frame while something animates or a drag resizes the
     // layout, then settle back to change-driven updates.
@@ -155,7 +203,7 @@ export function useNativePageView(
     document.addEventListener("scroll", schedule, true);
     // A layout change nothing above reports is rare; a slow tick catches it.
     const safety = window.setInterval(schedule, 1000);
-    schedule();
+    measure();
 
     return () => {
       hideGen += 1;
@@ -169,14 +217,17 @@ export function useNativePageView(
       document.removeEventListener("transitionrun", onTransition, true);
       document.removeEventListener("scroll", schedule, true);
       window.clearInterval(safety);
-      scheduleRef.current = () => {};
+      measureRef.current = () => {};
       lastRef.current = "";
-      hideNow();
+      if (shownTab) {
+        schedulePaneHide(paneRef.current, shownTab);
+        shownTab = null;
+      }
     };
   }, [host]);
 
-  // A new tab, visibility, or freeze change re-measures in the next frame.
-  useEffect(() => {
-    scheduleRef.current();
-  }, [tabId, enabled, frozen]);
+  // A new tab, visibility, freeze, or pane change re-measures immediately.
+  useLayoutEffect(() => {
+    measureRef.current();
+  }, [tabId, enabled, frozen, paneId]);
 }

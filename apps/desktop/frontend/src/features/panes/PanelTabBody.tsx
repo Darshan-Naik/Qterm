@@ -23,10 +23,12 @@ const BrowserPanel = lazy(() =>
  * window of its own. `shown` is false while another tab of its pane is in front.
  */
 export function PanelTabBody({
+  paneId,
   tabId,
   shown = true,
   undocked = false,
 }: {
+  paneId?: string;
   tabId: string;
   shown?: boolean;
   undocked?: boolean;
@@ -49,12 +51,24 @@ export function PanelTabBody({
   }
   return (
     <Suspense fallback={<div className="size-full bg-panel" />}>
-      <Panel tabId={tabId} tab={tab} shown={shown} undocked={undocked} />
+      <Panel paneId={paneId} tabId={tabId} tab={tab} shown={shown} undocked={undocked} />
     </Suspense>
   );
 }
 
-function Panel({ tabId, tab, shown, undocked }: { tabId: string; tab: PanelTab; shown: boolean; undocked: boolean }) {
+function Panel({
+  paneId,
+  tabId,
+  tab,
+  shown,
+  undocked,
+}: {
+  paneId?: string;
+  tabId: string;
+  tab: PanelTab;
+  shown: boolean;
+  undocked: boolean;
+}) {
   const isFront = () => uiStore.get().focusedSessionId === tabId;
   const onOpenWindow = undocked ? undefined : () => void undockTab(tabId);
   switch (tab.kind) {
@@ -87,6 +101,7 @@ function Panel({ tabId, tab, shown, undocked }: { tabId: string; tab: PanelTab; 
       return (
         <BrowserPanel
           embedded
+          paneId={paneId}
           projectId={tab.projectId}
           tabId={tab.tabId}
           panelTabId={tabId}

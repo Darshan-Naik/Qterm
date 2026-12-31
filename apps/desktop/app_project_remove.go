@@ -15,6 +15,7 @@ func (a *App) removeProjectWork(id string, remove func() error) error {
 		return remove()
 	}
 	cfg := a.store.Get()
+	removedLayout := cfg.Layouts[id]
 	for _, t := range cfg.Orchestrators {
 		if t.ProjectID == id {
 			_ = a.deleteOrchestrator(t.ID)
@@ -44,6 +45,7 @@ func (a *App) removeProjectWork(id string, remove func() error) error {
 		for _, tab := range a.browser.List([]string{id}) {
 			_ = a.BrowserClose(tab.ID)
 		}
+		a.closeBrowserTabsRemovedWithLayout(removedLayout)
 		a.browser.RemoveNotes(id)
 	}
 	a.emit("sessions:changed")

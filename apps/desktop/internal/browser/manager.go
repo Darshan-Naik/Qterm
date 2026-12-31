@@ -66,11 +66,18 @@ const (
 	defaultPageHeight = 800
 )
 
+type pageInit struct {
+	done chan struct{}
+	err  error
+}
+
 // Manager tracks tabs, their logs and notes, and history.
 type Manager struct {
 	mu       sync.Mutex
 	tabs     map[string]*Tab
 	order    []string
+	created  map[string]bool
+	creating map[string]*pageInit
 	marks    map[string][]AnnotationView
 	notes    []Note
 	logs     map[string]*tabLogs
@@ -84,12 +91,18 @@ type Manager struct {
 	agentNews func(tabID string)
 	// told is what each agent was last told of a tab's visibility, by tab.
 	told map[string]map[string]pageVisibility
+	// Open tab persistence across restarts.
+	tabsWriteMu sync.Mutex
+	tabsPath    string
+	tabsSaveT   *time.Timer
 }
 
 // NewManager creates an empty tab registry.
 func NewManager(hist *History, external OpenExternalFunc) *Manager {
 	m := &Manager{
 		tabs:     make(map[string]*Tab),
+		created:  make(map[string]bool),
+		creating: make(map[string]*pageInit),
 		marks:    make(map[string][]AnnotationView),
 		logs:     make(map[string]*tabLogs),
 		loads:    make(map[string]chan struct{}),
@@ -158,18 +171,17 @@ func (m *Manager) Open(projectID, input string, focus bool) (Tab, error) {
 	if surface == nil {
 		tab.InApp = false
 		tab.Loading = false
-	} else if tab.Loading {
-		m.loads[tab.ID] = make(chan struct{})
 	}
 	m.tabs[tab.ID] = tab
 	m.order = append(m.order, tab.ID)
+	m.scheduleTabsSaveLocked()
 	out := *tab
 	m.mu.Unlock()
 
 	if surface != nil {
-		if err := surface.EnsurePage(out.ID, out.URL, ""); err != nil {
+		if _, err := m.ensurePage(out.ID); err != nil {
 			m.forget(out.ID)
-			return Tab{}, fmt.Errorf("Couldn't open that page: %w", err)
+			return Tab{}, err
 		}
 	} else if m.external != nil && u != BlankURL {
 		if err := m.external(u); err != nil {
@@ -196,16 +208,24 @@ func (m *Manager) Navigate(tabID, input string) (Tab, error) {
 	tab.UpdatedAt = time.Now().UnixMilli()
 	tab.Error, tab.FailedURL = "", ""
 	surface := m.surface
+	wasCreated := m.created[tabID] || m.creating[tabID] != nil
 	if surface != nil {
 		tab.Loading = true
 		m.resetLoadLocked(tabID)
 	}
+	m.scheduleTabsSaveLocked()
 	out := *tab
 	m.mu.Unlock()
 
 	if surface != nil {
-		if err := surface.NavigatePage(tabID, u); err != nil {
-			return Tab{}, fmt.Errorf("Couldn't open that page: %w", err)
+		surf, err := m.ensurePage(tabID)
+		if err != nil {
+			return Tab{}, err
+		}
+		if wasCreated {
+			if err := surf.NavigatePage(tabID, u); err != nil {
+				return Tab{}, fmt.Errorf("Couldn't open that page: %w", err)
+			}
 		}
 	} else if m.external != nil {
 		if err := m.external(u); err != nil {
@@ -223,8 +243,7 @@ func (m *Manager) Command(tabID string, cmd NavCommand) (Tab, error) {
 		m.mu.Unlock()
 		return Tab{}, errNoTab(tabID)
 	}
-	surface := m.surface
-	if surface == nil {
+	if m.surface == nil {
 		m.mu.Unlock()
 		return Tab{}, fmt.Errorf("The built-in browser is not available.")
 	}
@@ -246,6 +265,10 @@ func (m *Manager) Command(tabID string, cmd NavCommand) (Tab, error) {
 	}
 	out := *tab
 	m.mu.Unlock()
+	surface, err := m.ensurePage(tabID)
+	if err != nil {
+		return Tab{}, err
+	}
 	return out, surface.Command(tabID, cmd)
 }
 
@@ -323,6 +346,9 @@ func (m *Manager) ApplyState(tabID string, st PageState) (Tab, bool) {
 		math.Abs(before.Progress-tab.Progress) >= 0.1
 	if changed {
 		tab.UpdatedAt = time.Now().UnixMilli()
+		if before.URL != tab.URL || before.Title != tab.Title {
+			m.scheduleTabsSaveLocked()
+		}
 	}
 	return *tab, changed
 }
@@ -354,10 +380,11 @@ func (m *Manager) Close(tabID string) error {
 	m.mu.Lock()
 	surface := m.surface
 	m.mu.Unlock()
-	if !m.forget(tabID) {
+	existed, hadPage := m.forget(tabID)
+	if !existed {
 		return errNoTab(tabID)
 	}
-	if surface != nil {
+	if surface != nil && hadPage {
 		_ = surface.ClosePage(tabID)
 	}
 	return nil
@@ -365,18 +392,21 @@ func (m *Manager) Close(tabID string) error {
 
 // Forget drops a tab whose view is already gone.
 func (m *Manager) Forget(tabID string) bool {
-	return m.forget(tabID)
+	existed, _ := m.forget(tabID)
+	return existed
 }
 
-func (m *Manager) forget(tabID string) bool {
+func (m *Manager) forget(tabID string) (existed, hadPage bool) {
 	m.presence.gone(tabID)
 	m.holds.drop(tabID)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	tab, ok := m.tabs[tabID]
 	if !ok {
-		return false
+		return false, false
 	}
+	hadPage = m.created[tabID]
+	delete(m.created, tabID)
 	delete(m.tabs, tabID)
 	delete(m.marks, tabID)
 	delete(m.logs, tabID)
@@ -412,7 +442,8 @@ func (m *Manager) forget(tabID string) bool {
 			pick.Focused = true
 		}
 	}
-	return true
+	m.scheduleTabsSaveLocked()
+	return true, hadPage
 }
 
 // List returns tabs, optionally filtered by project ids.
@@ -469,6 +500,7 @@ func (m *Manager) Focus(tabID string) error {
 			t.Focused = t.ID == tabID
 		}
 	}
+	m.scheduleTabsSaveLocked()
 	return nil
 }
 
@@ -487,12 +519,18 @@ func (m *Manager) SetDevice(tabID, spec string) (*Device, error) {
 	}
 	tab.Device = device
 	tab.UpdatedAt = time.Now().UnixMilli()
-	surface := m.surface
-	if surface != nil {
+	hasSurface := m.surface != nil
+	wasCreated := m.created[tabID] || m.creating[tabID] != nil
+	if hasSurface && wasCreated {
 		m.resetLoadLocked(tabID)
 	}
+	m.scheduleTabsSaveLocked()
 	m.mu.Unlock()
-	if surface != nil {
+	if hasSurface && wasCreated {
+		surface, err := m.ensurePage(tabID)
+		if err != nil {
+			return nil, err
+		}
 		ua, width, height := "", defaultPageWidth, defaultPageHeight
 		if device != nil {
 			ua, width, height = device.UserAgent, device.Width, device.Height
@@ -518,10 +556,14 @@ func (m *Manager) SetZoom(tabID string, zoom float64) (float64, error) {
 		return 0, errNoTab(tabID)
 	}
 	tab.Zoom = zoom
-	surface := m.surface
+	hasSurface := m.surface != nil
+	wasCreated := m.created[tabID] || m.creating[tabID] != nil
+	m.scheduleTabsSaveLocked()
 	m.mu.Unlock()
-	if surface != nil {
-		_ = surface.SetZoom(tabID, zoom)
+	if hasSurface && wasCreated {
+		if surface, err := m.ensurePage(tabID); err == nil {
+			_ = surface.SetZoom(tabID, zoom)
+		}
 	}
 	return zoom, nil
 }
@@ -534,15 +576,22 @@ func (m *Manager) PopOut(tabID string) error {
 		m.mu.Unlock()
 		return errNoTab(tabID)
 	}
-	surface := m.surface
-	if surface == nil {
+	if m.surface == nil {
 		m.mu.Unlock()
 		return fmt.Errorf("The built-in browser is not available.")
 	}
-	tab.PoppedOut = true
 	title := tab.Title
 	if title == "" {
 		title = tab.URL
+	}
+	m.mu.Unlock()
+	surface, err := m.ensurePage(tabID)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	if t, ok := m.tabs[tabID]; ok {
+		t.PoppedOut = true
 	}
 	m.mu.Unlock()
 	return surface.PopOut(tabID, title)
@@ -594,16 +643,106 @@ func (m *Manager) DeleteHistory(rawURL string) bool {
 	return m.hist.Delete(rawURL)
 }
 
-func (m *Manager) surfaceFor(tabID string) (Surface, error) {
+// EnsurePage creates the native page for a tab if it has not been created yet,
+// applying its saved zoom and device settings. Concurrent callers wait for the
+// single creation to complete.
+func (m *Manager) EnsurePage(tabID string) error {
+	_, err := m.ensurePage(tabID)
+	return err
+}
+
+// IsPageCreated reports whether the native page for tabID has been created.
+func (m *Manager) IsPageCreated(tabID string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.tabs[tabID]; !ok {
-		return nil, errNoTab(tabID)
+	return m.created[tabID]
+}
+
+// ensurePage is the single place that lazily creates a tab's native page on
+// first show or first tool/command use.
+func (m *Manager) ensurePage(tabID string) (Surface, error) {
+	for {
+		m.mu.Lock()
+		tab, ok := m.tabs[tabID]
+		if !ok {
+			m.mu.Unlock()
+			return nil, errNoTab(tabID)
+		}
+		surface := m.surface
+		if surface == nil {
+			m.mu.Unlock()
+			return nil, fmt.Errorf("The built-in browser is not available.")
+		}
+		if m.created[tabID] {
+			m.mu.Unlock()
+			return surface, nil
+		}
+		if init := m.creating[tabID]; init != nil {
+			m.mu.Unlock()
+			<-init.done
+			if init.err != nil {
+				return nil, fmt.Errorf("Couldn't open that page: %w", init.err)
+			}
+			continue
+		}
+		init := &pageInit{done: make(chan struct{})}
+		m.creating[tabID] = init
+		u := tab.URL
+		zoom := tab.Zoom
+		dev := tab.Device
+		ua := ""
+		if dev != nil {
+			ua = dev.UserAgent
+		}
+		if u != BlankURL {
+			tab.Loading = true
+			if m.loads[tabID] == nil {
+				m.loads[tabID] = make(chan struct{})
+			}
+		}
+		m.mu.Unlock()
+
+		err := surface.EnsurePage(tabID, u, ua)
+		if err == nil {
+			if zoom > 0 && zoom != 1 {
+				_ = surface.SetZoom(tabID, zoom)
+			}
+			if dev != nil {
+				surface.SizePage(tabID, dev.Width, dev.Height)
+			}
+		}
+
+		m.mu.Lock()
+		delete(m.creating, tabID)
+		init.err = err
+		_, stillOpen := m.tabs[tabID]
+		if err == nil && stillOpen {
+			m.created[tabID] = true
+		} else if err != nil && stillOpen {
+			if t := m.tabs[tabID]; t != nil {
+				t.Loading = false
+			}
+			if ch := m.loads[tabID]; ch != nil {
+				close(ch)
+				delete(m.loads, tabID)
+			}
+		}
+		close(init.done)
+		m.mu.Unlock()
+
+		if err != nil {
+			return nil, fmt.Errorf("Couldn't open that page: %w", err)
+		}
+		if !stillOpen {
+			_ = surface.ClosePage(tabID)
+			return nil, errNoTab(tabID)
+		}
+		return surface, nil
 	}
-	if m.surface == nil {
-		return nil, fmt.Errorf("The built-in browser is not available.")
-	}
-	return m.surface, nil
+}
+
+func (m *Manager) surfaceFor(tabID string) (Surface, error) {
+	return m.ensurePage(tabID)
 }
 
 // eval runs agent tooling in the isolated world, so a page's globals don't

@@ -46,6 +46,7 @@ import type { BrowserNote, BrowserNoteElement } from "./types";
 type BrowserPanelProps = {
   embedded?: boolean;
   undocked?: boolean;
+  paneId?: string;
   projectId: string;
   tabId?: string;
   panelTabId?: string;
@@ -57,6 +58,7 @@ type BrowserPanelProps = {
 export function BrowserPanel({
   embedded = false,
   undocked = false,
+  paneId,
   projectId,
   tabId: propTabId,
   panelTabId: workspaceTabId,
@@ -428,6 +430,7 @@ export function BrowserPanel({
       ) : null}
       <BrowserPageHost
         tab={active}
+        paneId={paneId}
         undocked={undocked}
         shown={shown}
         frozen={sketching}

@@ -671,11 +671,12 @@ export function BrowserSetZoom(tabID: string, zoom: number): $CancellablePromise
 
 /**
  * BrowserShowView lays a tab's page over the panel rectangle (x, y, w, h in
- * the app page's CSS pixels; vw, vh its viewport) and hides the other tabs.
+ * the app page's CSS pixels; vw, vh its viewport) and hides any other tab
+ * currently shown in the same pane.
  * The panel calls it at most once per frame, and only when something moved.
  */
-export function BrowserShowView(tabID: string, x: number, y: number, w: number, h: number, vw: number, vh: number): $CancellablePromise<void> {
-    return $Call.ByID(1386518403, tabID, x, y, w, h, vw, vh);
+export function BrowserShowView(tabID: string, paneID: string, x: number, y: number, w: number, h: number, vw: number, vh: number): $CancellablePromise<void> {
+    return $Call.ByID(1386518403, tabID, paneID, x, y, w, h, vw, vh);
 }
 
 /**

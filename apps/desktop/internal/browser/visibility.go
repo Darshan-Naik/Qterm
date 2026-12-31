@@ -44,10 +44,10 @@ type pageVisibility struct {
 	HiddenMs int64  `json:"hiddenMs"`
 }
 
-// askVisibility asks the page. ok is false when it can't answer: it is still
-// loading, or stopped on a dialog.
+// askVisibility asks the page. ok is false when it can't answer: it has not
+// been created yet, is still loading, or is stopped on a dialog.
 func (m *Manager) askVisibility(tabID string) (v pageVisibility, ok bool) {
-	if t, open := m.Get(tabID); !open || t.Loading || !t.InApp {
+	if t, open := m.Get(tabID); !open || t.Loading || !t.InApp || !m.IsPageCreated(tabID) {
 		return v, false
 	}
 	raw, err := m.eval(tabID, visibilityJS, visibilityAsk)

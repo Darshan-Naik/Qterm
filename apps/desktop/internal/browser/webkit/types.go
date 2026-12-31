@@ -56,5 +56,6 @@ type Handler interface {
 	MediaRequest(tabID, origin string, camera, microphone bool, settle func(allow bool))
 	WindowClosed(tabID string)
 	LoadFailed(tabID, url, errText string)
+	DownloadFinished(tabID, filename, path, errText string)
 	AllowNavigation(tabID, url string, mainFrame bool) int
 }

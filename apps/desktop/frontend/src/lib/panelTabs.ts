@@ -213,6 +213,6 @@ export function replaceTabId(node: SplitNode, from: string, to: string): SplitNo
 export function livePanelTabs(tabIds: readonly string[], projectIds: ReadonlySet<string>): string[] {
   return tabIds.filter((id) => {
     const tab = parsePanelTab(id);
-    return !!tab && (!tab.projectId || tab.kind === "browser" || projectIds.has(tab.projectId));
+    return !!tab && (!tab.projectId || projectIds.has(tab.projectId));
   });
 }

@@ -239,15 +239,20 @@ func (m *Manager) AgentUsing(tabID string, by Visitor) {
 func (m *Manager) AgentLeft(agent string) { m.presence.left(agent) }
 
 func (m *Manager) drawAgent(tabID string, view *AgentView) {
+	if view != nil {
+		if _, err := m.ensurePage(tabID); err != nil {
+			return
+		}
+	}
 	m.mu.Lock()
-	surface, news := m.surface, m.agentNews
+	surface, news, created := m.surface, m.agentNews, m.created[tabID]
 	if t := m.tabs[tabID]; t == nil || t.Agent == (view != nil) {
 		news = nil
 	} else {
 		t.Agent = view != nil
 	}
 	m.mu.Unlock()
-	if surface != nil {
+	if surface != nil && (view != nil || created) {
 		surface.ShowAgent(tabID, view)
 	}
 	if news != nil {

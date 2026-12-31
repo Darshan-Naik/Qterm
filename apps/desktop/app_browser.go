@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"qterm/internal/browser"
 	"qterm/internal/browser/webkit"
 	"qterm/internal/config"
+	"qterm/internal/project"
 )
 
 func (a *App) startBrowser() {
@@ -33,6 +35,7 @@ func (a *App) startBrowser() {
 	hist := browser.NewHistory(a.store.DataDir())
 	a.browserHist = hist
 	a.browser = browser.NewManager(hist, a.openSystemURL)
+	a.browser.EnablePersistence(a.store.DataDir())
 	a.browser.SetAgentLook(a.browserAgentState)
 	a.browser.OnAgent(a.emitTab)
 	a.browserExt = browser.NewExtensionManager(a.store.DataDir())
@@ -42,6 +45,95 @@ func (a *App) startBrowser() {
 		a.startBrowserPermissions()
 		a.browser.SetSurface(&nativeSurface{app: a})
 		go a.browserExt.Init()
+	}
+	_ = a.browser.Restore()
+	a.pruneOrphanBrowserTabs()
+}
+
+const browserPanelTabPrefix = "qterm-browser:"
+
+func parseBrowserPanelTabID(raw string) (string, bool) {
+	if !strings.HasPrefix(raw, browserPanelTabPrefix) {
+		return "", false
+	}
+	q, err := url.ParseQuery(strings.TrimPrefix(raw, browserPanelTabPrefix))
+	if err != nil {
+		return "", false
+	}
+	id := strings.TrimSpace(q.Get("tabId"))
+	return id, id != ""
+}
+
+func collectBrowserTabIDsFromLayout(node config.SplitNode, out map[string]bool) {
+	if node.Type == "leaf" {
+		if id, ok := parseBrowserPanelTabID(node.SessionID); ok {
+			out[id] = true
+		}
+		for _, t := range node.Tabs {
+			if id, ok := parseBrowserPanelTabID(t); ok {
+				out[id] = true
+			}
+		}
+		return
+	}
+	for _, child := range node.Children {
+		collectBrowserTabIDsFromLayout(child, out)
+	}
+}
+
+func collectBrowserTabIDsFromLayouts(layouts config.LayoutStore) map[string]bool {
+	out := make(map[string]bool)
+	for _, layout := range layouts {
+		collectBrowserTabIDsFromLayout(layout, out)
+	}
+	return out
+}
+
+func (a *App) pruneOrphanBrowserTabs() {
+	if a.browser == nil || a.store == nil {
+		return
+	}
+	cfg := a.store.Get()
+	validProjects := map[string]bool{project.HomeID: true}
+	for _, p := range cfg.Projects {
+		if p.ID != "" {
+			validProjects[p.ID] = true
+		}
+	}
+	referenced := collectBrowserTabIDsFromLayouts(cfg.Layouts)
+	a.relaunchMu.Lock()
+	restartRaw := a.relaunched.Tabs
+	a.relaunchMu.Unlock()
+	if len(restartRaw) > 0 {
+		var kept struct {
+			SplitTree *config.SplitNode `json:"splitTree"`
+		}
+		if json.Unmarshal(restartRaw, &kept) == nil && kept.SplitTree != nil {
+			collectBrowserTabIDsFromLayout(*kept.SplitTree, referenced)
+		}
+	}
+	a.browser.Prune(func(t browser.Tab) bool {
+		if !validProjects[normProjectID(t.ProjectID)] {
+			return false
+		}
+		return referenced[t.ID]
+	})
+}
+
+func (a *App) closeBrowserTabsRemovedWithLayout(removed config.SplitNode) {
+	if a.browser == nil || a.store == nil || removed.Type == "" {
+		return
+	}
+	candidates := make(map[string]bool)
+	collectBrowserTabIDsFromLayout(removed, candidates)
+	if len(candidates) == 0 {
+		return
+	}
+	stillShown := collectBrowserTabIDsFromLayouts(a.store.Get().Layouts)
+	for id := range candidates {
+		if !stillShown[id] {
+			_ = a.BrowserClose(id)
+		}
 	}
 }
 
@@ -125,6 +217,7 @@ func (a *App) BrowserClose(tabID string) error {
 	}
 	a.browserTabGone(tabID)
 	a.emit("browser:changed", nil)
+	a.emit("browser:tab-closed", tabID)
 	return nil
 }
 
@@ -154,14 +247,18 @@ func (a *App) BrowserFocus(tabID string) error {
 }
 
 // BrowserShowView lays a tab's page over the panel rectangle (x, y, w, h in
-// the app page's CSS pixels; vw, vh its viewport) and hides the other tabs.
+// the app page's CSS pixels; vw, vh its viewport) and hides any other tab
+// currently shown in the same pane.
 // The panel calls it at most once per frame, and only when something moved.
-func (a *App) BrowserShowView(tabID string, x, y, w, h, vw, vh float64) {
+func (a *App) BrowserShowView(tabID, paneID string, x, y, w, h, vw, vh float64) {
 	if a.browser == nil || !a.browser.HasSurface() {
 		return
 	}
+	if err := a.browser.EnsurePage(tabID); err != nil {
+		return
+	}
 	a.ensureBrowserHost()
-	webkit.Show(tabID, webkit.Rect{X: x, Y: y, W: w, H: h, ViewportW: vw, ViewportH: vh})
+	webkit.Show(tabID, paneID, webkit.Rect{X: x, Y: y, W: w, H: h, ViewportW: vw, ViewportH: vh})
 }
 
 // BrowserHideView hides one tab's page (the panel closed, or something
@@ -251,11 +348,8 @@ func (a *App) BrowserOpenDevTools(tabID string) error {
 	if err != nil {
 		return err
 	}
-	if !m.HasSurface() {
-		return &browserError{msg: "The built-in browser is not available."}
-	}
-	if _, ok := m.Get(tabID); !ok {
-		return &browserError{msg: "Browser tab not found."}
+	if err := m.EnsurePage(tabID); err != nil {
+		return err
 	}
 	webkit.OpenDevTools(tabID)
 	return nil
@@ -294,11 +388,8 @@ func (a *App) BrowserSnapshotDataURL(tabID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !m.HasSurface() {
-		return "", &browserError{msg: "The built-in browser is not available."}
-	}
-	if _, ok := m.Get(tabID); !ok {
-		return "", &browserError{msg: "Browser tab not found."}
+	if err := m.EnsurePage(tabID); err != nil {
+		return "", err
 	}
 	tmp, err := os.CreateTemp("", "qterm-browser-snap-*.png")
 	if err != nil {
@@ -519,7 +610,7 @@ func (a *App) BrowserClearSiteData(tabID string) error {
 			return true;
 		`
 		for _, tab := range m.List(nil) {
-			if !hostMatches(extractBrowserHost(tab.URL), host) {
+			if !m.IsPageCreated(tab.ID) || !hostMatches(extractBrowserHost(tab.URL), host) {
 				continue
 			}
 			_, _ = webkit.Eval(tab.ID, clearJS, true, 2*time.Second)
