@@ -14,7 +14,7 @@ export function WindowToggleMaximise(): void;
 export function WindowIsFullscreen(): Promise<boolean>;
 export function WindowName(): Promise<string>;
 export function OnFileDrop(
-  callback: (x: number, y: number, paths: string[]) => void,
+  callback: (x: number, y: number, paths: string[], onlyFolders: boolean) => void,
   useDropTarget?: boolean,
 ): () => void;
 export function OnFileDropOff(): void;

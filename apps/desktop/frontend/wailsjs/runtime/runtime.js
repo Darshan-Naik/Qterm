@@ -72,7 +72,7 @@ export function WindowName() {
 
 /**
  * v2-compatible file drop subscription.
- * Go emits app:file-drop { x, y, paths } from WindowFilesDropped.
+ * Go emits app:file-drop { x, y, paths, folders } from WindowFilesDropped.
  */
 export function OnFileDrop(callback, _useDropTarget) {
   return Events.On(FILE_DROP_EVENT, (ev) => {
@@ -80,7 +80,7 @@ export function OnFileDrop(callback, _useDropTarget) {
     const x = Number(data?.x ?? 0);
     const y = Number(data?.y ?? 0);
     const paths = Array.isArray(data?.paths) ? data.paths : [];
-    callback(x, y, paths);
+    callback(x, y, paths, data?.folders === true);
   });
 }
 

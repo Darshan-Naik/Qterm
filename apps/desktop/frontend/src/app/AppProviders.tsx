@@ -17,6 +17,7 @@ import { ExtensionMenuHost } from "@/features/extensions/ExtensionMenuHost";
 import { markThemeRead, useThemeFollow, useThemeSync } from "@/features/themes";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
+import { FolderDropOverlay } from "./FolderDropOverlay";
 import { MotionProvider } from "./MotionProvider";
 import { isThemeMode, uiStore, useUI } from "@/store/ui";
 import { GetConfig } from "../../wailsjs/go/main/App";
@@ -153,6 +154,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <ConnectNudgeListener />
         <UpdateListener />
         <MissingAgentPrompt />
+        <FolderDropOverlay />
         <AgentVersionPrompt />
         <McpSignInListener />
         <PluginAutoUpdateListener />

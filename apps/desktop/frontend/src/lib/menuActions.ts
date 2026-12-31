@@ -11,9 +11,10 @@ import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { closeProjectPanes, closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
-import { listLeaves, removeSessionFromTree, uiStore } from "@/store/ui";
+import { addProjects } from "@/lib/addProjects";
+import { errorMessage } from "@/lib/errorMessage";
+import { listLeaves, removeSessionFromTree, uiStore, type ProjectInfo } from "@/store/ui";
 import {
-  AddProject,
   OpenInFinder,
   PickFolder,
   RemoveProject,
@@ -100,17 +101,14 @@ export async function removeActiveProject() {
   await removeProjectById(project.id);
 }
 
-/** Project — pick a folder and add it to the sidebar. */
-export async function addProjectFolder() {
+/** Project — pick a folder to add, and go to it. Null when none was. */
+export async function addProjectFolder(): Promise<ProjectInfo | null> {
   try {
     const path = await PickFolder();
-    if (!path) return;
-    const p = await AddProject(path, "");
-    uiStore.set({
-      projects: [...uiStore.get().projects, p],
-    });
+    return path ? ((await addProjects([path]))?.last ?? null) : null;
   } catch (e) {
-    toast.error(String((e as { message?: string })?.message || e || "Could not add project"));
+    toast.error(errorMessage(e, "Could not add project"));
+    return null;
   }
 }
 

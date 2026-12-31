@@ -29,6 +29,7 @@ import {
 import { packReviewNotes, unpackReviewNotes } from "@/features/review/noteText";
 import { newNoteId, type ReviewNote } from "@/features/review/reviewNotes";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
+import { TAKES_FILES } from "@/lib/fileDrop";
 import { sessionCheckout } from "@/lib/checkout";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
@@ -586,6 +587,7 @@ export function ChatComposer({
   const box = (
     <div
       data-chat="composer"
+      {...TAKES_FILES}
       className={cn(
         "relative flex cursor-text flex-col border border-border/70 bg-composer transition-colors focus-within:border-border",
         compact ? "gap-1 rounded-xl px-3 py-1.5" : "gap-2 rounded-2xl px-4 pb-2.5 pt-3.5",

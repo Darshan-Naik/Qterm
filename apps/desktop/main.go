@@ -163,25 +163,7 @@ func main() {
 		}
 		host.flushPendingOpens()
 	})
-	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
-		if e == nil {
-			return
-		}
-		ctx := e.Context()
-		if ctx == nil {
-			return
-		}
-		paths := ctx.DroppedFiles()
-		x, y := 0, 0
-		if details := ctx.DropTargetDetails(); details != nil {
-			x, y = details.X, details.Y
-		}
-		host.emit("app:file-drop", map[string]any{
-			"x":     x,
-			"y":     y,
-			"paths": paths,
-		})
-	})
+	host.watchFileDrops(mainWindow)
 
 	if err := app.Run(); err != nil {
 		println("Error:", err.Error())

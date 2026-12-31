@@ -32,6 +32,7 @@ import { ManagedBar } from "@/features/managed";
 import type { SessionManagerInfo } from "@/features/chat/types";
 import { TERMINAL_DROP_ATTR, useProjectDropsHere } from "@/features/sidebar/projectDrag";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
+import { TAKES_FILES } from "@/lib/fileDrop";
 import { triggerAppFind } from "@/lib/findController";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { isLayoutSliding, onLayoutSlideEnd } from "@/lib/layoutSlide";
@@ -255,6 +256,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     <div
       data-session-id={sessionId}
       {...(manager?.readOnly ? null : { [TERMINAL_DROP_ATTR]: sessionId })}
+      {...TAKES_FILES}
       className="relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel"
       onMouseDown={ensureFocus}
       onDragOver={handleDragOver}
