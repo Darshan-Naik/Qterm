@@ -7,6 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { revealTool } from "./revealTool";
@@ -124,14 +125,14 @@ export function AgentToolRow({
     <div className="px-4 py-3.5">
       <div className="flex items-start gap-2.5">
         {expandable ? (
-          <button
-            type="button"
-            className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+          <IconButton
+            size="sm"
+            label={expanded ? "Collapse" : "Expand"}
+            className="mt-0.5 shrink-0"
             onClick={onToggleExpand}
-            aria-label={expanded ? "Collapse" : "Expand"}
           >
-            <ChevronRight className={cn("size-4 transition-transform", expanded && "rotate-90")} />
-          </button>
+            <ChevronRight className={cn("transition-transform", expanded && "rotate-90")} />
+          </IconButton>
         ) : (
           <span className="size-6 shrink-0" />
         )}
@@ -198,25 +199,13 @@ export function AgentToolRow({
           ) : null}
 
           {latestVersion && canUpdate && onUpdate && !tool.system && !managed ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-7 rounded-md px-2.5 text-xs"
-              disabled={busy}
-              onClick={onUpdate}
-            >
+            <Button size="sm" variant="secondary" disabled={busy} onClick={onUpdate}>
               Update
             </Button>
           ) : null}
 
           {canInstall && tool.available && !installed && onInstall ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-7 rounded-md px-2.5 text-xs"
-              disabled={busy}
-              onClick={onInstall}
-            >
+            <Button size="sm" variant="secondary" disabled={busy} onClick={onInstall}>
               Install
             </Button>
           ) : null}
@@ -229,16 +218,9 @@ export function AgentToolRow({
           {showMenu ? (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-7 text-muted-foreground"
-                  disabled={busy}
-                  aria-label={`${tool.name} actions`}
-                >
-                  <MoreHorizontal className="size-4" />
-                </Button>
+                <IconButton size="md" label={`${tool.name} actions`} disabled={busy}>
+                  <MoreHorizontal />
+                </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[9.5rem]">
                 {changeable && onEdit ? (

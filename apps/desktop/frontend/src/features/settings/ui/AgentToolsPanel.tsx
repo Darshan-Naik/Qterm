@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Blocks, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { confirm } from "@/lib/confirm";
@@ -398,220 +401,211 @@ export function AgentToolsPanel({
     }
   };
 
-  const emptyState = (title: string, body: string, action?: { label: string; onClick: () => void }) => (
-    <div className="flex flex-col items-start gap-3 px-5 py-10">
-      <div>
-        <div className="text-sm font-medium">{title}</div>
-        <p className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">{body}</p>
-      </div>
-      {action ? (
-        <Button variant="secondary" onClick={action.onClick}>
-          {action.label}
-        </Button>
-      ) : null}
-    </div>
-  );
+  const tabOptions = [
+    ...(view.hasPlugins ? [{ value: "plugins" as const, label: `Plugins (${view.plugins.length})` }] : []),
+    ...(view.hasSkills ? [{ value: "skills" as const, label: `Skills (${view.skillRows.length})` }] : []),
+    ...(view.hasMCP ? [{ value: "mcp" as const, label: `MCP (${view.mcpRows.length})` }] : []),
+    ...(view.hasMarketplace ? [{ value: "marketplace" as const, label: `Marketplace (${view.catalogCount})` }] : []),
+  ];
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent showClose size="xl" aria-describedby={undefined}>
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="shrink-0 space-y-4 border-b border-border/50 px-5 pb-4 pt-5">
-              <DialogHeader className="border-0 p-0 pr-8">
-                <DialogTitle className="flex items-center gap-3">
-                  Tools
-                  <ProviderPicker
-                    className="font-normal"
-                    providers={providers}
-                    value={cliID}
-                    defaultId={defaultAdapterId}
-                    onChange={onPick}
-                    manage={false}
-                  />
-                </DialogTitle>
-              </DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3">
+              Tools
+              <ProviderPicker
+                className="font-normal"
+                providers={providers}
+                value={cliID}
+                defaultId={defaultAdapterId}
+                onChange={onPick}
+                manage={false}
+              />
+            </DialogTitle>
+          </DialogHeader>
 
-              {loading && !caps ? (
-                <div className="text-xs text-muted-foreground">Loading…</div>
-              ) : !caps?.list ? (
-                <div className="text-xs text-muted-foreground">{cliName} has no tools to manage here.</div>
-              ) : (
-                <>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {view.hasPlugins ? (
-                      <TabChip active={tab === "plugins"} onClick={() => setTab("plugins")}>
-                        Plugins
-                        <Count>{view.plugins.length}</Count>
-                      </TabChip>
-                    ) : null}
-                    {view.hasSkills ? (
-                      <TabChip active={tab === "skills"} onClick={() => setTab("skills")}>
-                        Skills
-                        <Count>{view.skillRows.length}</Count>
-                      </TabChip>
-                    ) : null}
-                    {view.hasMCP ? (
-                      <TabChip active={tab === "mcp"} onClick={() => setTab("mcp")}>
-                        MCP
-                        <Count>{view.mcpRows.length}</Count>
-                      </TabChip>
-                    ) : null}
-                    {view.hasMarketplace ? (
-                      <TabChip active={tab === "marketplace"} onClick={() => setTab("marketplace")}>
-                        Marketplace
-                        <Count>{view.catalogCount}</Count>
-                      </TabChip>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="ml-auto cursor-pointer text-xs text-muted-foreground hover:text-foreground"
-                      disabled={loading || busy}
-                      onClick={() => void refresh()}
-                    >
-                      Refresh
-                    </button>
-                  </div>
+          <div className="shrink-0 space-y-3 border-b border-border/60 px-5 py-3">
+            {loading && !caps ? (
+              <p className="text-xs text-muted-foreground">Loading…</p>
+            ) : !caps?.list ? (
+              <p className="text-xs text-muted-foreground">{cliName} has no tools to manage here.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {tabOptions.length > 0 ? (
+                    <Segmented<AgentToolsTab>
+                      label="Tool category"
+                      size="md"
+                      value={tab}
+                      options={tabOptions}
+                      onChange={setTab}
+                    />
+                  ) : null}
+                  <IconButton
+                    size="lg"
+                    label="Refresh"
+                    className="ml-auto"
+                    disabled={loading || busy}
+                    onClick={() => void refresh()}
+                  >
+                    <RefreshCw className={cn(loading && "animate-spin")} />
+                  </IconButton>
+                </div>
 
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={
                       tab === "marketplace"
-                        ? "Search catalog…"
+                        ? "Search catalog"
                         : tab === "plugins"
-                          ? "Search plugins…"
-                          : "Search…"
+                          ? "Search plugins"
+                          : "Search"
                     }
+                    aria-label="Search tools"
+                    className="pl-8"
                     disabled={busy}
                   />
-                </>
-              )}
-            </div>
-
-            {caps?.list ? (
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {tab === "plugins" ? (
-                  view.plugins.length === 0 ? (
-                    loading ? (
-                      <div className="px-5 py-10 text-xs text-muted-foreground">Loading…</div>
-                    ) : (
-                      emptyState(
-                        "No plugins yet",
-                        "Install from Marketplace to get started.",
-                        view.hasMarketplace
-                          ? { label: "Open marketplace", onClick: () => setTab("marketplace") }
-                          : undefined,
-                      )
-                    )
-                  ) : (
-                    <div className="divide-y divide-border/40">
-                      <PluginUpdateStatus
-                        infos={pluginUpdates.data}
-                        checking={recheckingPlugins || pluginUpdates.isFetching}
-                        failed={pluginUpdates.isError}
-                        updatingAll={updatingAllPlugins}
-                        onRecheck={() => void recheckPlugins()}
-                        onUpdateAll={caps.update ? () => void updateAllPlugins() : undefined}
-                      />
-                      {view.plugins.map((tool) => (
-                        <AgentToolRow
-                          key={`${tool.kind}:${tool.id}`}
-                          latestVersion={latestFor(pluginUpdates.data, tool.id)}
-                          tool={tool}
-                          canEnable={!!caps.enable}
-                          canUninstall={!!caps.uninstall}
-                          canUpdate={!!caps.update}
-                          busy={busy}
-                          expanded={!!expanded[tool.id]}
-                          onToggleExpand={() => toggleExpand(tool.id)}
-                          onToggle={(enabled) => void toggle(tool, enabled)}
-                          onUpdate={() => void update(tool)}
-                          onUninstall={() => void uninstall(tool)}
-                        />
-                      ))}
-                    </div>
-                  )
-                ) : null}
-
-                {tab === "skills" ? (
-                  view.skillRows.length === 0 ? (
-                    emptyState("No skills", "Plugin skills and standalone skills appear here.")
-                  ) : (
-                    <div className="divide-y divide-border/40">
-                      {view.skillRows.map((tool) => (
-                        <AgentToolRow
-                          key={`${tool.kind}:${tool.id}`}
-                          tool={tool}
-                          canUninstall={!tool.managedBy && !!caps.uninstall}
-                          canUpdate={!tool.managedBy && !!caps.update}
-                          busy={busy}
-                          onUpdate={() => void update(tool)}
-                          onUninstall={() => void uninstall(tool)}
-                        />
-                      ))}
-                    </div>
-                  )
-                ) : null}
-
-                {tab === "mcp" ? (
-                  <AgentToolsMcpTab
-                    caps={caps}
-                    rows={view.mcpRows}
-                    busy={busy}
-                    onAdd={() =>
-                      openServerEditor({
-                        name: "",
-                        scope: newServerScope,
-                        config: { type: "stdio", command: "", args: [], env: {} },
-                      })
-                    }
-                    onBrowse={() => setDirectoryOpen(true)}
-                    onInstallPackage={() => void installMcpb()}
-                    onEdit={openServerEditor}
-                    onRemove={(tool) => void uninstall(tool)}
-                  >
-                    {reportsLive ? (
-                      <AgentToolsLiveServers
-                        servers={liveServers}
-                        checkedAt={liveStatus?.checkedAt ?? undefined}
-                        error={liveStatus?.error}
-                        loading={liveLoading}
-                        reconnecting={reconnecting}
-                        onCheck={() => void refreshLiveMcp(true)}
-                        onReconnect={matchingChatSessionId ? (name) => void reconnectLiveServer(name) : undefined}
-                      />
-                    ) : null}
-                  </AgentToolsMcpTab>
-                ) : null}
-
-                {tab === "marketplace" ? (
-                  <AgentToolsMarketplaceTab
-                    caps={caps}
-                    loading={loading}
-                    busy={busy}
-                    sections={view.marketplaceSections}
-                    installedIDs={view.installedIDs}
-                    searching={query.trim() !== ""}
-                    showAddMarketplace={showAddMarketplace}
-                    marketplaceSource={marketplaceSource}
-                    showQuickInstall={showQuickInstall}
-                    quickSource={quickSource}
-                    onToggleAddMarketplace={() => setShowAddMarketplace((v) => !v)}
-                    onMarketplaceSourceChange={setMarketplaceSource}
-                    onAddMarketplace={() => void addMarketplace()}
-                    onToggleQuickInstall={() => setShowQuickInstall((v) => !v)}
-                    onQuickSourceChange={setQuickSource}
-                    onInstallPlugin={(source) => void installPlugin(source)}
-                    onUpdate={(tool) => void update(tool)}
-                    onUpdateAll={caps.update ? () => void updateAllMarketplaces() : undefined}
-                    updatingAll={updatingMarketplaces}
-                    onUninstall={(tool) => void uninstall(tool)}
-                  />
-                ) : null}
-              </div>
-            ) : null}
+                </div>
+              </>
+            )}
           </div>
+
+          {caps?.list ? (
+            <DialogBody className="p-0">
+              {tab === "plugins" ? (
+                view.plugins.length === 0 ? (
+                  loading ? (
+                    <p className="px-5 py-10 text-xs text-muted-foreground">Loading…</p>
+                  ) : (
+                    <EmptyState
+                      look="compact"
+                      icon={Blocks}
+                      title="No plugins yet"
+                      description="Install from Marketplace to get started."
+                      actions={
+                        view.hasMarketplace
+                          ? [{ id: "marketplace", label: "Open marketplace", onClick: () => setTab("marketplace") }]
+                          : undefined
+                      }
+                    />
+                  )
+                ) : (
+                  <div className="divide-y divide-border/40">
+                    <PluginUpdateStatus
+                      infos={pluginUpdates.data}
+                      checking={recheckingPlugins || pluginUpdates.isFetching}
+                      failed={pluginUpdates.isError}
+                      updatingAll={updatingAllPlugins}
+                      onRecheck={() => void recheckPlugins()}
+                      onUpdateAll={caps.update ? () => void updateAllPlugins() : undefined}
+                    />
+                    {view.plugins.map((tool) => (
+                      <AgentToolRow
+                        key={`${tool.kind}:${tool.id}`}
+                        latestVersion={latestFor(pluginUpdates.data, tool.id)}
+                        tool={tool}
+                        canEnable={!!caps.enable}
+                        canUninstall={!!caps.uninstall}
+                        canUpdate={!!caps.update}
+                        busy={busy}
+                        expanded={!!expanded[tool.id]}
+                        onToggleExpand={() => toggleExpand(tool.id)}
+                        onToggle={(enabled) => void toggle(tool, enabled)}
+                        onUpdate={() => void update(tool)}
+                        onUninstall={() => void uninstall(tool)}
+                      />
+                    ))}
+                  </div>
+                )
+              ) : null}
+
+              {tab === "skills" ? (
+                view.skillRows.length === 0 ? (
+                  <EmptyState
+                    look="compact"
+                    icon={Blocks}
+                    title="No skills"
+                    description="Plugin skills and standalone skills appear here."
+                  />
+                ) : (
+                  <div className="divide-y divide-border/40">
+                    {view.skillRows.map((tool) => (
+                      <AgentToolRow
+                        key={`${tool.kind}:${tool.id}`}
+                        tool={tool}
+                        canUninstall={!tool.managedBy && !!caps.uninstall}
+                        canUpdate={!tool.managedBy && !!caps.update}
+                        busy={busy}
+                        onUpdate={() => void update(tool)}
+                        onUninstall={() => void uninstall(tool)}
+                      />
+                    ))}
+                  </div>
+                )
+              ) : null}
+
+              {tab === "mcp" ? (
+                <AgentToolsMcpTab
+                  caps={caps}
+                  rows={view.mcpRows}
+                  busy={busy}
+                  onAdd={() =>
+                    openServerEditor({
+                      name: "",
+                      scope: newServerScope,
+                      config: { type: "stdio", command: "", args: [], env: {} },
+                    })
+                  }
+                  onBrowse={() => setDirectoryOpen(true)}
+                  onInstallPackage={() => void installMcpb()}
+                  onEdit={openServerEditor}
+                  onRemove={(tool) => void uninstall(tool)}
+                >
+                  {reportsLive ? (
+                    <AgentToolsLiveServers
+                      servers={liveServers}
+                      checkedAt={liveStatus?.checkedAt ?? undefined}
+                      error={liveStatus?.error}
+                      loading={liveLoading}
+                      reconnecting={reconnecting}
+                      onCheck={() => void refreshLiveMcp(true)}
+                      onReconnect={matchingChatSessionId ? (name) => void reconnectLiveServer(name) : undefined}
+                    />
+                  ) : null}
+                </AgentToolsMcpTab>
+              ) : null}
+
+              {tab === "marketplace" ? (
+                <AgentToolsMarketplaceTab
+                  caps={caps}
+                  loading={loading}
+                  busy={busy}
+                  sections={view.marketplaceSections}
+                  installedIDs={view.installedIDs}
+                  searching={query.trim() !== ""}
+                  showAddMarketplace={showAddMarketplace}
+                  marketplaceSource={marketplaceSource}
+                  showQuickInstall={showQuickInstall}
+                  quickSource={quickSource}
+                  onToggleAddMarketplace={() => setShowAddMarketplace((v) => !v)}
+                  onMarketplaceSourceChange={setMarketplaceSource}
+                  onAddMarketplace={() => void addMarketplace()}
+                  onToggleQuickInstall={() => setShowQuickInstall((v) => !v)}
+                  onQuickSourceChange={setQuickSource}
+                  onInstallPlugin={(source) => void installPlugin(source)}
+                  onUpdate={(tool) => void update(tool)}
+                  onUpdateAll={caps.update ? () => void updateAllMarketplaces() : undefined}
+                  updatingAll={updatingMarketplaces}
+                  onUninstall={(tool) => void uninstall(tool)}
+                />
+              ) : null}
+            </DialogBody>
+          ) : null}
         </DialogContent>
       </Dialog>
 
@@ -637,31 +631,4 @@ export function AgentToolsPanel({
       />
     </>
   );
-}
-
-function TabChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
-        active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Count({ children }: { children: React.ReactNode }) {
-  return <span className="text-meta opacity-60">{children}</span>;
 }

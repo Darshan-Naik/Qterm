@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { SaveMcpServer } from "./api";
@@ -121,9 +122,10 @@ export function McpServerDialog({
   };
 
   const needsProject = scope !== "user" && !projectPath;
+  const nonTextDirty = !!draft && (type !== (draft.config?.type || "stdio") || scope !== (scopes.includes(draft.scope) ? draft.scope : "user"));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} dirty={nonTextDirty} onOpenChange={onOpenChange}>
       <DialogContent
         showClose
         size="lg"
@@ -134,7 +136,7 @@ export function McpServerDialog({
           <DialogDescription>
             {draft?.title
               ? `${draft.title}${draft.description ? `. ${draft.description}` : ""}`
-              : "Review the command or URL, then save to this CLI."}
+              : "Review the command or URL, then save."}
           </DialogDescription>
         </DialogHeader>
 
@@ -157,9 +159,11 @@ export function McpServerDialog({
             </label>
 
             <div className="grid grid-cols-2 gap-3.5">
-              <label className="block min-w-0 space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <span className="block text-xs font-medium text-muted-foreground">Type</span>
-                <PillSelect
+                <Segmented<McpServerType>
+                  label="Type"
+                  size="md"
                   className="w-full"
                   value={type}
                   options={[
@@ -167,9 +171,9 @@ export function McpServerDialog({
                     { value: "http", label: "http" },
                     { value: "sse", label: "sse" },
                   ]}
-                  onChange={(v) => setType(v as McpServerType)}
+                  onChange={setType}
                 />
-              </label>
+              </div>
               <label className="block min-w-0 space-y-1.5">
                 <span className="block text-xs font-medium text-muted-foreground">Scope</span>
                 <PillSelect

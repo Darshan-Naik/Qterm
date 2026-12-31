@@ -7,6 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
@@ -154,37 +155,30 @@ export function AgentToolsMarketplaceTab({
             return (
               <div
                 key={section.name}
-                className="overflow-hidden rounded-lg border border-border/50"
+                className="overflow-hidden rounded-lg border border-border/60 bg-card/40"
               >
                 <div className="flex items-center gap-1 border-b border-border/40 bg-secondary/20 px-2 py-1.5">
                   <button
                     type="button"
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left hover:bg-secondary/60"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover focus-ring"
                     aria-expanded={openSection}
                     onClick={() => toggle(section.name)}
                   >
                     <ChevronRight
                       className={cn(
-                        "size-4 shrink-0 text-muted-foreground transition-transform",
+                        "size-3.5 shrink-0 text-muted-foreground transition-transform",
                         openSection && "rotate-90",
                       )}
                     />
                     <span className="truncate text-sm font-medium">{section.name}</span>
-                    <span className="text-meta opacity-60">{section.items.length}</span>
+                    <span className="text-meta text-muted-foreground">{section.items.length}</span>
                   </button>
                   {section.meta && (caps.update || caps.uninstall || section.meta.path) ? (
                     <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="size-7 text-muted-foreground"
-                          disabled={busy}
-                          aria-label={`${section.name} actions`}
-                        >
-                          <MoreHorizontal className="size-4" />
-                        </Button>
+                        <IconButton size="md" label={`${section.name} actions`} disabled={busy}>
+                          <MoreHorizontal />
+                        </IconButton>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="min-w-[9.5rem]">
                         {caps.update ? (

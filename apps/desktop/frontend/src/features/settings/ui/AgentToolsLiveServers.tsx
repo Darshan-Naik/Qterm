@@ -36,19 +36,19 @@ export function AgentToolsLiveServers({
   onReconnect,
 }: AgentToolsLiveServersProps) {
   return (
-    <div className="border-t border-border/50 px-5 py-4">
+    <div className="border-t border-border/60 px-5 py-4">
       <div className="mb-2.5 flex items-center gap-2">
-        <span className="text-meta font-medium uppercase tracking-wide text-muted-foreground">Live status</span>
+        <span className="text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">Live status</span>
         {checkedAt && !loading ? (
-          <span className="text-meta text-muted-foreground/75">{formatTime(checkedAt)}</span>
+          <span className="text-meta text-muted-foreground">{formatTime(checkedAt)}</span>
         ) : null}
         <button
           type="button"
-          className="ml-auto inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring disabled:opacity-50"
           disabled={loading}
           onClick={onCheck}
         >
-          <RefreshCw className={cn("size-3", loading && "animate-spin")} />
+          <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
           {loading ? "Checking…" : "Check again"}
         </button>
       </div>
@@ -64,7 +64,7 @@ export function AgentToolsLiveServers({
           {loading ? "Checking servers…" : "No servers running."}
         </p>
       ) : (
-        <div className="divide-y divide-border/40 overflow-hidden rounded-lg border border-border/50">
+        <div className="divide-y divide-border/40 overflow-hidden rounded-lg border border-border/60 bg-card/40">
           {servers.map((server) => {
             const status = server.live?.status || server.status;
             const look = LOOKS[status] ?? UNKNOWN;
@@ -92,11 +92,10 @@ export function AgentToolsLiveServers({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-6 px-2 text-meta"
                       disabled={reconnecting === name}
                       onClick={() => onReconnect(name)}
                     >
-                      {reconnecting === name ? "…" : "Reconnect"}
+                      {reconnecting === name ? "Reconnecting…" : "Reconnect"}
                     </Button>
                   ) : null}
                 </div>

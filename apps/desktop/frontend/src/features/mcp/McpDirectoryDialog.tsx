@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
+import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { SearchMcpDirectory } from "./api";
 import type { DirectoryEntry } from "./types";
 
@@ -86,79 +88,81 @@ export function McpDirectoryDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showClose size="lg" aria-describedby={undefined}>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 space-y-3 border-b border-border/50 px-5 pb-4 pt-5">
-            <DialogHeader className="border-0 p-0 pr-8">
-              <DialogTitle>MCP directory</DialogTitle>
-              <DialogDescription>
-                Search the public registry, then review the server config before saving.
-              </DialogDescription>
-            </DialogHeader>
+        <DialogHeader>
+          <DialogTitle>MCP directory</DialogTitle>
+          <DialogDescription>Search the public registry and review the config before saving.</DialogDescription>
+        </DialogHeader>
+        <div className="shrink-0 border-b border-border/60 px-5 py-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search servers…"
-              className="h-9"
+              placeholder="Search servers"
+              aria-label="Search servers"
+              className="pl-8"
               autoFocus
             />
           </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {loading && entries.length === 0 ? (
-              <div className="px-5 py-10 text-xs text-muted-foreground">Searching…</div>
-            ) : entries.length === 0 ? (
-              <div className="px-5 py-10 text-sm text-muted-foreground">
-                {searched
-                  ? query.trim()
-                    ? "No servers match that search."
-                    : "No servers returned. Try a search term."
-                  : "Searching…"}
-              </div>
-            ) : (
-              <div className="divide-y divide-border/40">
-                {entries.map((entry) => (
-                  <div
-                    key={entry.id || entry.name}
-                    className="flex items-start gap-3 px-5 py-3.5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">
-                        {entry.title || entry.name}
-                      </div>
-                      {entry.description ? (
-                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
-                          {entry.description}
-                        </p>
-                      ) : null}
-                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-meta text-muted-foreground/80">
-                        {entry.name ? <span className="font-mono">{entry.name}</span> : null}
-                        {entry.config?.type ? <span>{entry.config.type}</span> : null}
-                        {(entry.required?.length || 0) > 0 ? (
-                          <span>Needs {entry.required!.join(", ")}</span>
-                        ) : null}
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className={cn("h-8 shrink-0 rounded-lg text-sm")}
-                      disabled={!entry.config}
-                      onClick={() => {
-                        if (!entry.config) {
-                          toast.error("This entry has no installable config");
-                          return;
-                        }
-                        onAdd(entry);
-                      }}
-                    >
-                      Add
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
+        <DialogBody className="p-0">
+          {loading && entries.length === 0 ? (
+            <p className="px-5 py-10 text-xs text-muted-foreground">Searching…</p>
+          ) : entries.length === 0 ? (
+            searched ? (
+              <EmptyState
+                look="compact"
+                icon={Search}
+                title={query.trim() ? "No servers match" : "No servers returned"}
+                description={query.trim() ? "Try another name." : "Try a search term."}
+              />
+            ) : (
+              <p className="px-5 py-10 text-xs text-muted-foreground">Searching…</p>
+            )
+          ) : (
+            <div className="divide-y divide-border/40">
+              {entries.map((entry) => (
+                <div
+                  key={entry.id || entry.name}
+                  className="flex items-start gap-3 px-5 py-3.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">
+                      {entry.title || entry.name}
+                    </div>
+                    {entry.description ? (
+                      <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
+                        {entry.description}
+                      </p>
+                    ) : null}
+                    <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-meta text-muted-foreground">
+                      {entry.name ? <span className="font-mono">{entry.name}</span> : null}
+                      {entry.config?.type ? <span>{entry.config.type}</span> : null}
+                      {(entry.required?.length || 0) > 0 ? (
+                        <span>Needs {entry.required!.join(", ")}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="shrink-0"
+                    disabled={!entry.config}
+                    onClick={() => {
+                      if (!entry.config) {
+                        toast.error("This entry has no installable config");
+                        return;
+                      }
+                      onAdd(entry);
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
