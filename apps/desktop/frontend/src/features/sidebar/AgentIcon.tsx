@@ -19,7 +19,7 @@ const PROVIDER_ICONS: Record<string, string> = {
 };
 
 /** Logos drawn in white only, which a light theme would hide. */
-const WHITE_ICONS = new Set(["gemini"]);
+const WHITE_ICONS = new Set(["codex", "cursor", "gemini"]);
 
 export const agentLabel = providerLabel;
 export const normalizeAgentId = normalizeProviderId;
