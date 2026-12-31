@@ -5,6 +5,7 @@ import { languageOf } from "@/features/files/fileKinds";
 import { useUI } from "@/store/ui";
 import { MAX_HIGHLIGHT_CHARS, diffChars, diffSides, mergeSides, splitColorized } from "./diffHighlight";
 import type { DiffLine } from "./parseDiff";
+import { changedWordsByRow, markWords } from "./wordDiff";
 
 // Monaco loads only when a diff first needs colouring.
 const loadMonaco = () => import("@/lib/monaco/setup");
@@ -48,7 +49,8 @@ export function coloursOf(lines: readonly DiffLine[], theme: string): Map<number
 }
 
 /**
- * Colours one file's diff rows in the app's current theme and remembers them.
+ * Colours one file's diff rows in the app's current theme, marks the words that
+ * changed in them, and remembers both.
  * Null when it isn't worth it, or `wanted` turned false while it waited its turn.
  */
 export function colourRows(
@@ -58,26 +60,30 @@ export function colourRows(
   wanted: () => boolean
 ): Promise<Map<number, string> | null> {
   const language = languageOf(path);
-  if (lines.length === 0 || language === "plaintext" || diffChars(lines) > MAX_HIGHLIGHT_CHARS) {
-    return Promise.resolve(null);
-  }
+  if (lines.length === 0 || diffChars(lines) > MAX_HIGHLIGHT_CHARS) return Promise.resolve(null);
   const { oldSide, newSide } = diffSides(lines);
   return queued(async () => {
     const ready = coloursOf(lines, theme);
     if (ready || !wanted()) return ready ?? null;
+    const words = changedWordsByRow(lines);
+    // Prose has no syntax, only words that changed.
+    if (language === "plaintext") return keep(lines, theme, markWords(lines, words, new Map()));
     // Token colours come from the editor theme, which is global: make sure
     // it is the app's even if no editor has been opened yet.
     const { syncMonacoTheme } = await loadMonaco();
     syncMonacoTheme();
     const oldRows = await colorize(oldSide.map((i) => lines[i].text), language);
     const newRows = await colorize(newSide.map((i) => lines[i].text), language);
-    if (!oldRows || !newRows) return null;
-    const html = mergeSides(lines, oldSide, newSide, oldRows, newRows);
-    const byTheme = done.get(lines) ?? new Map<string, Map<number, string>>();
-    byTheme.set(theme, html);
-    done.set(lines, byTheme);
-    return html;
+    const html = oldRows && newRows ? mergeSides(lines, oldSide, newSide, oldRows, newRows) : new Map<number, string>();
+    return keep(lines, theme, markWords(lines, words, html));
   });
+}
+
+function keep(lines: readonly DiffLine[], theme: string, html: Map<number, string>): Map<number, string> {
+  const byTheme = done.get(lines) ?? new Map<string, Map<number, string>>();
+  byTheme.set(theme, html);
+  done.set(lines, byTheme);
+  return html;
 }
 
 type Highlight = { lines: readonly DiffLine[]; theme: string; html: Map<number, string> };

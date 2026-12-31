@@ -1085,6 +1085,52 @@ html[data-transparent] #root {
   color: var(--primary-foreground);
 }
 
+/* A diff's rows and the words that changed in them (features/diff). A changed
+   word is in the plain text colour, not its token's: on the stronger tint a dim
+   token (a comment, a regex) can't be read. */
+.diff-row-add {
+  background-color: var(--diff-add-bg);
+}
+.diff-row-del {
+  background-color: var(--diff-del-bg);
+}
+.diff-row-add .diff-code,
+.diff-row-del .diff-code {
+  filter: var(--diff-token-filter);
+}
+.diff-word-add,
+.diff-word-del {
+  border-radius: 2px;
+  background-color: var(--diff-add-word);
+  color: var(--foreground);
+}
+.diff-word-del {
+  background-color: var(--diff-del-word);
+}
+/* The same diffs in the editor: where a note can be added, and lines that have one. */
+.diff-note-add {
+  cursor: pointer;
+}
+.diff-note-add::before {
+  content: "+";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin: 2px auto 0;
+  border-radius: 4px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: 600 12px/1 var(--font-sans);
+}
+.diff-noted-line {
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+.diff-noted-mark {
+  border-left: 2px solid var(--primary);
+}
+
 /* A rendered markdown document (components/markdown). Sizes follow the text size it is given. */
 .markdown-view {
   color: var(--foreground);

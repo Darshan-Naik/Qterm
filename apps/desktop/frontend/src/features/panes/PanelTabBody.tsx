@@ -51,7 +51,7 @@ function Panel({ tabId, tab, shown, undocked }: { tabId: string; tab: PanelTab; 
     case "file":
       return <FilePanel tabId={tabId} tab={tab} />;
     case "diff":
-      return <DiffPanel {...tab} isFront={isFront} onOpenWindow={onOpenWindow} />;
+      return <DiffPanel {...tab} shown={shown} isFront={isFront} onOpenWindow={onOpenWindow} />;
     case "review":
       return (
         <ChangesReviewPanel

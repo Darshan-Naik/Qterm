@@ -1,12 +1,12 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { AppWindow, Columns2, FileSymlink, Rows2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { AppWindow, Columns2, FileSymlink } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { diffScopeLabel } from "@/lib/panelTabs";
 import { useUI } from "@/store/ui";
 import { openFileViewer } from "@/features/files/open";
 import { addReviewNote, useReviewNotes } from "@/features/review/reviewNotes";
 import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
+import { ViewerToolbar } from "./ViewerToolbar";
 // Monaco is heavy; it loads the first time a diff is opened.
 const DiffView = lazy(() => import("./DiffView").then((m) => ({ default: m.DiffView })));
 
@@ -19,6 +19,7 @@ export function DiffPanel({
   commit,
   oldPath,
   base,
+  shown,
   isFront,
   onOpenWindow,
 }: {
@@ -29,6 +30,8 @@ export function DiffPanel({
   commit?: string;
   oldPath?: string;
   base?: string;
+  /** False while another tab is in front of it. */
+  shown?: boolean;
   /** Whether ⌘F is for this diff: other tabs may be open beside it. */
   isFront?: () => boolean;
   /** Moves it to a window of its own; absent where it already is. */
@@ -45,63 +48,43 @@ export function DiffPanel({
   const [sideBySide, setSideBySide] = useState(
     () => typeof window === "undefined" || window.innerWidth >= 900,
   );
-  const name = path.split("/").pop() || path;
+  const [deleted, setDeleted] = useState(false);
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{name}</p>
-          <p className="truncate text-meta text-muted-foreground">
-            {diffScopeLabel({ staged, commit, base })}
-            {" · "}
-            {path}
-          </p>
-        </div>
-        <WithTooltip label="Open file">
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground"
-            aria-label="Open file"
-            onClick={() =>
-              openFileViewer({
-                projectId,
-                repoPath: effectivePath || undefined,
-                path,
-              })
-            }
+      <ViewerToolbar
+        projectId={projectId}
+        repoPath={repoPath}
+        effectivePath={effectivePath}
+        path={path}
+        showHistory
+      >
+        <span className="rounded bg-muted px-1.5 py-0.5 text-micro font-medium text-muted-foreground">
+          {diffScopeLabel({ staged, commit, base })}
+        </span>
+        {!deleted ? (
+          <IconButton
+            size="md"
+            label="Open file"
+            onClick={() => openFileViewer({ projectId, repoPath: effectivePath || undefined, path })}
           >
-            <FileSymlink className="size-3.5" />
-          </Button>
-        </WithTooltip>
-        <WithTooltip label={sideBySide ? "Switch to inline diff" : "Switch to side-by-side diff"}>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-7 gap-1.5 px-2 text-meta text-muted-foreground"
-            onClick={() => setSideBySide((v) => !v)}
-          >
-            {sideBySide ? <Rows2 className="size-3.5" /> : <Columns2 className="size-3.5" />}
-            <span>{sideBySide ? "Inline" : "Split"}</span>
-          </Button>
-        </WithTooltip>
-        {onOpenWindow ? (
-          <WithTooltip label="Open in window">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 text-muted-foreground"
-              aria-label="Open diff in window"
-              onClick={onOpenWindow}
-            >
-              <AppWindow className="size-3.5" />
-            </Button>
-          </WithTooltip>
+            <FileSymlink />
+          </IconButton>
         ) : null}
-      </div>
+        <IconButton
+          size="md"
+          label={sideBySide ? "One column" : "Side by side"}
+          aria-pressed={sideBySide}
+          active={sideBySide}
+          onClick={() => setSideBySide((v) => !v)}
+        >
+          <Columns2 />
+        </IconButton>
+        {onOpenWindow ? (
+          <IconButton size="md" label="Open in window" onClick={onOpenWindow}>
+            <AppWindow />
+          </IconButton>
+        ) : null}
+      </ViewerToolbar>
       <div className="min-h-0 flex-1">
         {effectivePath ? (
           <Suspense fallback={null}>
@@ -115,6 +98,8 @@ export function DiffPanel({
               oldPath={oldPath}
               base={base}
               sideBySide={sideBySide}
+              shown={shown}
+              onDeleted={setDeleted}
               notedRanges={notedRanges}
               isFront={isFront}
               onAddNote={(note) => {

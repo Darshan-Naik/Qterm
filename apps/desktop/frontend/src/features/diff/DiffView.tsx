@@ -1,36 +1,23 @@
 import "@/lib/monaco/setup";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { DiffEditor } from "@monaco-editor/react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CircleAlert, FileDiff } from "lucide-react";
 import { Uri, type editor } from "monaco-editor";
-import { useLiveFolder } from "@/hooks/useLiveFolder";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
+import { EmptyState } from "@/components/ui/empty-state";
 import { languageOf } from "@/features/files/fileKinds";
+import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { registerFindHandler } from "@/lib/findController";
 import { useMonacoTheme } from "@/lib/monaco/setup";
 import { useGitFileVersions } from "@/queries";
-import { ReviewNoteBox } from "@/features/review/ReviewNoteBox";
-import { MAX_QUOTED_LINES, noteLines, type ReviewNoteSide } from "@/features/review/reviewNotes";
 import { useUI } from "@/store/ui";
+import { DeletedFileView } from "./DeletedFileView";
+import { TextDiff } from "./TextDiff";
+import { useDiffNotes, type DiffNote, type DiffNotedRange } from "./useDiffNotes";
 
 type FileVersions = {
   original: string | null;
   modified: string | null;
   binary: boolean;
-};
-
-export type DiffNoteDraftInput = {
-  line: number;
-  endLine?: number;
-  side: ReviewNoteSide;
-  text: string;
-  codeSnippet?: string;
-};
-
-export type DiffNotedRange = {
-  line: number;
-  endLine?: number;
-  side: ReviewNoteSide;
 };
 
 function asVersions(raw: unknown): FileVersions {
@@ -44,67 +31,11 @@ function asVersions(raw: unknown): FileVersions {
 
 /** A working-tree diff is re-read on this beat while open. */
 const POLL_MS = 4_000;
-// Monaco enum numeric values: MouseTargetType.GUTTER_GLYPH_MARGIN = 2,
-// ContentWidgetPositionPreference.ABOVE = 1, BELOW = 2.
-const GUTTER_GLYPH_MARGIN = 2;
-const WIDGET_ABOVE = 1;
-const WIDGET_BELOW = 2;
-const NOTE_WIDGET_ID = "qterm.diff-review-note-draft";
-const NOTE_STYLE_ID = "qterm-diff-note-styles";
-
 let diffInstanceSeq = 0;
-
-function ensureDiffNoteStyles() {
-  if (typeof document === "undefined") return;
-  if (document.getElementById(NOTE_STYLE_ID)) return;
-  const style = document.createElement("style");
-  style.id = NOTE_STYLE_ID;
-  style.textContent = `
-.qterm-diff-note-glyph {
-  cursor: pointer;
-  position: relative;
-}
-.qterm-diff-note-glyph::before {
-  content: "+";
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  margin: 2px auto 0;
-  border-radius: 4px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  font-family: var(--font-sans);
-}
-.qterm-diff-noted-line {
-  background: color-mix(in oklab, var(--primary) 10%, transparent);
-}
-.qterm-diff-noted-mark {
-  border-left: 2px solid var(--primary);
-}
-`;
-  document.head.appendChild(style);
-}
 
 type ScrollPos = { top: number; left: number };
 
-type NoteAnchor = {
-  side: ReviewNoteSide;
-  line: number;
-  endLine?: number;
-  codeSnippet?: string;
-};
-
-type NoteDraft = {
-  anchor: NoteAnchor;
-  pane: editor.ICodeEditor;
-  node: HTMLDivElement;
-};
-
+/** A diff in Monaco. Without a `commit` it follows the files while `shown`. */
 export function DiffView({
   projectPath,
   path,
@@ -113,8 +44,10 @@ export function DiffView({
   oldPath,
   base,
   sideBySide = true,
+  shown: inSight = true,
   onAddNote,
   notedRanges,
+  onDeleted,
   isFront,
 }: {
   projectPath: string;
@@ -124,34 +57,29 @@ export function DiffView({
   oldPath?: string;
   base?: string;
   sideBySide?: boolean;
-  onAddNote?: (note: DiffNoteDraftInput) => void;
+  /** False while another tab is in front of it. */
+  shown?: boolean;
+  onAddNote?: (note: DiffNote) => void;
   notedRanges?: readonly DiffNotedRange[];
+  /** Hears whether the change deleted the file: there is nothing to open then. */
+  onDeleted?: (deleted: boolean) => void;
   /** Whether ⌘F is for this diff: others may be open beside it. */
   isFront?: () => boolean;
 }) {
   const monacoTheme = useMonacoTheme();
   const prefFontSize = useUI((s) => s.fontSize);
   const editorFontSize = Math.min(18, Math.max(11, Math.round(prefFontSize || 13)));
-  const editorLineHeight = Math.round(editorFontSize * 1.55);
 
   const q = useGitFileVersions({ path: projectPath, file: path, staged, commit, oldPath, base }, true);
   const { refetch } = q;
-  const live = !commit;
   const [shown, setShown] = useState<FileVersions | null>(() => (q.data ? asVersions(q.data) : null));
   const editorRef = useRef<editor.IStandaloneDiffEditor | null>(null);
+  const deletedRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const pendingScroll = useRef<ScrollPos | null>(null);
-  const [mounted, setMounted] = useState(false);
-  const [draft, setDraft] = useState<NoteDraft | null>(null);
+  const notes = useDiffNotes({ noted: notedRanges, onAdd: onAddNote });
 
   const isFrontRef = useRef(isFront);
   isFrontRef.current = isFront;
-  const onAddNoteRef = useRef(onAddNote);
-  onAddNoteRef.current = onAddNote;
-
-  const notedMarksRef = useRef<{
-    original: editor.IEditorDecorationsCollection;
-    modified: editor.IEditorDecorationsCollection;
-  } | null>(null);
 
   // Unique virtual model URIs carrying the file's real extension so Monaco's
   // TS/JS worker parses .ts/.tsx/.js/.jsx syntax cleanly without colliding
@@ -177,102 +105,15 @@ export function DiffView({
     };
   }, [oldPath, path]);
 
-  useEffect(() => {
-    if (onAddNote) ensureDiffNoteStyles();
-  }, [onAddNote]);
-
-  // Clear open note composer when switching diff targets.
-  useEffect(() => {
-    setDraft(null);
-  }, [projectPath, path, staged, commit, oldPath, base]);
-
-  // Anchor the inline note composer to the clicked line via Monaco's content widget.
-  useEffect(() => {
-    if (!draft) return;
-    const targetLine = draft.anchor.endLine ?? draft.anchor.line;
-    const widget: editor.IContentWidget = {
-      getId: () => NOTE_WIDGET_ID,
-      getDomNode: () => draft.node,
-      getPosition: () => ({
-        position: { lineNumber: targetLine, column: 1 },
-        preference: [WIDGET_BELOW, WIDGET_ABOVE],
-      }),
-    };
-    try {
-      draft.pane.addContentWidget(widget);
-    } catch {
-      return;
-    }
-    return () => {
-      try {
-        draft.pane.removeContentWidget(widget);
-      } catch {
-        // Editor already disposed.
-      }
-    };
-  }, [draft]);
-
-  // Highlight lines that carry unsent review notes.
-  useEffect(() => {
-    const marks = notedMarksRef.current;
-    if (!mounted || !marks) return;
-    const toDecorations = (side: ReviewNoteSide) =>
-      (notedRanges ?? [])
-        .filter((r) => r.side === side)
-        .map((r) => ({
-          range: {
-            startLineNumber: r.line,
-            startColumn: 1,
-            endLineNumber: r.endLine ?? r.line,
-            endColumn: 1,
-          },
-          options: {
-            isWholeLine: true,
-            className: "qterm-diff-noted-line",
-            linesDecorationsClassName: "qterm-diff-noted-mark",
-          },
-        }));
-    try {
-      marks.original.set(toDecorations("original"));
-      marks.modified.set(toDecorations("modified"));
-    } catch {
-      // Editor already disposed.
-    }
-  }, [mounted, notedRanges, shown]);
-
-  const comparable =
-    !!shown && !shown.binary && (shown.original ?? "") !== (shown.modified ?? "");
-
-  // The editor's texts are let go of here, whenever it leaves the page. They
-  // come off the widget first (Monaco throws when one it still shows is
-  // disposed), which has to happen before the wrapper's own clean-up: a
-  // layout effect is undone ahead of that one.
-  useLayoutEffect(() => {
-    if (!comparable) return;
-    return () => {
-      const ed = editorRef.current;
-      editorRef.current = null;
-      notedMarksRef.current = null;
-      setMounted(false);
-      if (!ed) return;
-      try {
-        const model = ed.getModel();
-        ed.setModel(null);
-        model?.original?.dispose();
-        model?.modified?.dispose();
-      } catch {
-        // Already torn down.
-      }
-    };
-  }, [comparable]);
+  const deleted = !!shown && !shown.binary && shown.modified === null && shown.original !== null;
+  useEffect(() => onDeleted?.(deleted), [deleted, onDeleted]);
 
   useEffect(() => {
     return registerFindHandler("editor", () => {
       const diff = editorRef.current;
-      if (!diff) return false;
-      const orig = diff.getOriginalEditor();
-      const mod = diff.getModifiedEditor();
-      const target = orig.hasTextFocus() ? orig : mod;
+      const old = diff?.getOriginalEditor();
+      const target = old?.hasTextFocus() ? old : (diff?.getModifiedEditor() ?? deletedRef.current);
+      if (!target) return false;
       target.focus();
       void target.getAction("actions.find")?.run();
       return true;
@@ -280,7 +121,13 @@ export function DiffView({
   }, []);
 
   // A commit can't change; anything else follows the working tree.
+  const live = !commit && inSight;
   useLiveFolder(projectPath, () => void refetch(), { enabled: live, pollMs: POLL_MS });
+  const wasLive = useRef(live);
+  useEffect(() => {
+    if (live && !wasLive.current) void refetch();
+    wasLive.current = live;
+  }, [live, refetch]);
 
   // Swap in new text only when it changed, remembering where the reader was:
   // Monaco resets the scroll when a read-only model's value is replaced.
@@ -313,147 +160,72 @@ export function DiffView({
     return () => cancelAnimationFrame(raf);
   }, [shown]);
 
-  const wireNoteGutter = (pane: editor.ICodeEditor, side: ReviewNoteSide) => {
-    const hover = pane.createDecorationsCollection();
-    let lastLine: number | null = null;
-    const showAt = (lineNumber: number | null) => {
-      const next = onAddNoteRef.current ? lineNumber : null;
-      if (next === lastLine) return;
-      lastLine = next;
-      hover.set(
-        next === null
-          ? []
-          : [
-              {
-                range: {
-                  startLineNumber: next,
-                  startColumn: 1,
-                  endLineNumber: next,
-                  endColumn: 1,
-                },
-                options: { glyphMarginClassName: "qterm-diff-note-glyph" },
-              },
-            ],
-      );
-    };
-    pane.onMouseMove((event) => showAt(event.target.position?.lineNumber ?? null));
-    pane.onMouseLeave(() => showAt(null));
-    pane.onMouseDown((event) => {
-      const model = pane.getModel();
-      const line = event.target.position?.lineNumber;
-      if (!onAddNoteRef.current || !model || !line || event.target.type !== GUTTER_GLYPH_MARGIN) {
-        return;
-      }
-      let startLine = line;
-      let endLine = line;
-      const selection = pane.getSelection();
-      if (selection && !selection.isEmpty()) {
-        const last =
-          selection.endColumn === 1 && selection.endLineNumber > selection.startLineNumber
-            ? selection.endLineNumber - 1
-            : selection.endLineNumber;
-        if (line >= selection.startLineNumber && line <= last) {
-          startLine = selection.startLineNumber;
-          endLine = last;
-        }
-      }
-      const snippetEnd = Math.min(endLine, startLine + MAX_QUOTED_LINES - 1);
-      const codeSnippet = model.getValueInRange({
-        startLineNumber: startLine,
-        startColumn: 1,
-        endLineNumber: snippetEnd,
-        endColumn: model.getLineMaxColumn(snippetEnd),
-      });
-      setDraft({
-        anchor: {
-          side,
-          line: startLine,
-          endLine: endLine > startLine ? endLine : undefined,
-          codeSnippet,
-        },
-        pane,
-        node: document.createElement("div"),
-      });
-    });
+  if (!shown) {
+    if (q.error) return <EmptyState icon={CircleAlert} title="Couldn’t load the diff" description={String(q.error)} />;
+    return <DelayedLoading label="Loading the diff…" />;
+  }
+  if (shown.binary) return <EmptyState icon={FileDiff} title="Binary file" />;
+
+  const options: editor.IStandaloneEditorConstructionOptions = {
+    readOnly: true,
+    automaticLayout: true,
+    glyphMargin: !!onAddNote,
+    fontFamily: "SF Mono, JetBrains Mono, Menlo, monospace",
+    fontSize: editorFontSize,
+    lineHeight: Math.round(editorFontSize * 1.55),
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    renderWhitespace: "selection",
   };
 
-  if (!shown) {
-    if (q.error) {
-      return (
-        <div className="flex h-full items-center justify-center px-4 text-center text-xs text-destructive">
-          {String(q.error)}
-        </div>
-      );
-    }
+  if (deleted) {
     return (
-      <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        Loading diff…
-      </div>
+      <>
+        <DeletedFileView
+          text={shown.original ?? ""}
+          language={languageOf(path)}
+          theme={monacoTheme}
+          modelPath={originalModelPath}
+          options={options}
+          onMount={(pane) => {
+            deletedRef.current = pane;
+            pane.onDidDispose(() => {
+              if (deletedRef.current === pane) deletedRef.current = null;
+            });
+            notes.attach(pane, "original");
+          }}
+        />
+        {notes.box}
+      </>
     );
   }
 
-  if (!comparable) {
-    return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-        {shown.binary ? "Binary file" : "No changes in the text"}
-      </div>
-    );
+  if ((shown.original ?? "") === (shown.modified ?? "")) {
+    return <EmptyState icon={FileDiff} title="No changes in the text" />;
   }
 
   return (
     <>
-      <DiffEditor
-        height="100%"
+      <TextDiff
+        editorRef={editorRef}
         language={languageOf(path)}
         theme={monacoTheme}
         original={shown.original ?? ""}
         modified={shown.modified ?? ""}
         originalModelPath={originalModelPath}
         modifiedModelPath={modifiedModelPath}
-        keepCurrentOriginalModel
-        keepCurrentModifiedModel
-        onMount={(ed) => {
-          editorRef.current = ed;
-          const orig = ed.getOriginalEditor();
-          const mod = ed.getModifiedEditor();
-          notedMarksRef.current = {
-            original: orig.createDecorationsCollection(),
-            modified: mod.createDecorationsCollection(),
-          };
-          wireNoteGutter(orig, "original");
-          wireNoteGutter(mod, "modified");
-          setMounted(true);
-        }}
         options={{
-          readOnly: true,
+          ...options,
           renderSideBySide: sideBySide,
-          automaticLayout: true,
-          glyphMargin: Boolean(onAddNote),
-          fontFamily: "SF Mono, JetBrains Mono, Menlo, monospace",
-          fontSize: editorFontSize,
-          lineHeight: editorLineHeight,
-          minimap: { enabled: false },
-          scrollBeyondLastLine: false,
-          renderWhitespace: "selection",
           // A change of indent is a change.
           ignoreTrimWhitespace: false,
         }}
+        onMount={(diff) => {
+          notes.attach(diff.getOriginalEditor(), "original");
+          notes.attach(diff.getModifiedEditor(), "modified");
+        }}
       />
-      {draft && onAddNote
-        ? createPortal(
-            <ReviewNoteBox
-              label={noteLines(draft.anchor)}
-              className="w-80 max-w-[78vw]"
-              onSave={(text) => {
-                onAddNote({ ...draft.anchor, text });
-                setDraft(null);
-              }}
-              onCancel={() => setDraft(null)}
-            />,
-            draft.node,
-          )
-        : null}
+      {notes.box}
     </>
   );
 }
