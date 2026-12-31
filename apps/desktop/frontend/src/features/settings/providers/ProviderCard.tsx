@@ -19,7 +19,7 @@ import type { AgentCLI } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { openSettings } from "@/store/ui";
 import { BrowserOpenURL } from "../../../../wailsjs/runtime/runtime";
-import { providerAbilities } from "./providerList";
+import { isHere, providerAbilities } from "./providerList";
 import { ProviderSignInLog } from "./ProviderSignInLog";
 import type { ProviderActions } from "./useProviderActions";
 
@@ -138,7 +138,7 @@ export function ProviderCard({
                 </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[11rem]">
-                <DropdownMenuItem disabled={!cli.installed} onSelect={onOpenTools}>
+                <DropdownMenuItem disabled={!isHere(cli)} onSelect={onOpenTools}>
                   <Wrench className="size-3.5 opacity-70" />
                   Tools
                 </DropdownMenuItem>
