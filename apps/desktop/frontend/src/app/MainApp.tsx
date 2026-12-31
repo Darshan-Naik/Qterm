@@ -4,6 +4,7 @@ import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppHotkeys } from "./useAppHotkeys";
+import { useWarmUp } from "./warmUp";
 
 const Onboarding = lazy(() => import("@/features/onboarding").then((m) => ({ default: m.Onboarding })));
 const SettingsMode = lazy(() => import("@/features/settings").then((m) => ({ default: m.SettingsMode })));
@@ -17,6 +18,7 @@ export function MainApp() {
   useTrafficInsetVar();
   useAppBootstrap();
   useAppHotkeys();
+  useWarmUp(uiReady);
 
   return (
     <AppProviders>

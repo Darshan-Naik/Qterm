@@ -9,7 +9,7 @@
  */
 
 import { IS_MAC } from "@/lib/platform";
-import { Terminal, type ILinkHandler, type ITheme } from "@xterm/xterm";
+import { Terminal, type ILinkHandler, type ITerminalOptions, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -17,6 +17,7 @@ import { Call } from "@wailsio/runtime";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from "../../../wailsjs/go/main/App";
 import { isAppShortcut } from "@/app/appShortcuts";
+import type { WarmUpPiece } from "@/app/warmUpSchedule";
 import { keywordExpandPayload, snippetsFor } from "@/lib/snippets";
 import { subscribeRootAttrs } from "@/lib/rootAttrs";
 import { uiStore } from "@/store/ui";
@@ -270,6 +271,57 @@ function sessionCwd(sessionId: string): string {
   return session.cwd || projects.find((p) => p.id === session.projectId)?.path || "";
 }
 
+function terminalLook(fontSize: number): ITerminalOptions {
+  return {
+    fontFamily: terminalFont,
+    fontSize,
+    fontWeight: "400",
+    lineHeight: 1.35,
+    theme: terminalThemeFromCss(),
+    // Drives custom scrollbar width (defaults to 14px, which looks bulky).
+    overviewRuler: { width: 4 },
+  };
+}
+
+/**
+ * A terminal nobody sees, made, drawn on the GPU and dropped, in pieces, so the
+ * first real one doesn't pay for all that is only done once. It has no session
+ * and no shell, and nothing of it stays in the page.
+ */
+export function terminalWarmUp(fontSize: number): { pieces: WarmUpPiece[]; dispose: () => void } {
+  let term: Terminal | null = null;
+  const host = document.createElement("div");
+  host.inert = true;
+  const dispose = () => {
+    term?.dispose();
+    term = null;
+    host.remove();
+  };
+  return {
+    pieces: [
+      () => {
+        // A real one has paid for it already.
+        if (entries.size > 0) return;
+        parkingHolder().appendChild(host);
+        term = new Terminal({ ...terminalLook(fontSize), allowProposedApi: true, cols: 100, rows: 30 });
+        term.open(host);
+      },
+      async () => {
+        const mod = term && (await import("@xterm/addon-webgl"));
+        if (!mod || !term) return;
+        try {
+          term.loadAddon(new mod.WebglAddon());
+          term.write("$ \x1b[1;32mready\x1b[0m");
+        } catch {
+          // No WebGL2 here: there is nothing of it to warm.
+        }
+      },
+      dispose,
+    ],
+    dispose,
+  };
+}
+
 export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number }): Entry {
   ensureListeners();
   let entry = entries.get(sessionId);
@@ -295,19 +347,13 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   };
 
   const term = new Terminal({
+    ...terminalLook(opts.fontSize),
     cursorBlink: true,
-    fontFamily: terminalFont,
-    fontSize: opts.fontSize,
-    fontWeight: "400",
-    lineHeight: 1.35,
-    theme: terminalThemeFromCss(),
     allowProposedApi: true,
     scrollback: 5000,
     macOptionIsMeta: true,
     // OSC 8 hyperlinks (Claude/file URLs). window.open is a no-op in Wails.
     linkHandler,
-    // Drives custom scrollbar width (defaults to 14px — looks bulky).
-    overviewRuler: { width: 4 },
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
