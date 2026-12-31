@@ -48,6 +48,8 @@ const GROUP_BY_LABELS: Record<SidebarGroupBy, string> = {
   recent: "Recent",
 };
 
+import { glideSidebar } from "./glideSidebar";
+
 const CLOSED_OVERLAYS = {
   paletteOpen: false,
   quickOpen: false,
@@ -129,7 +131,7 @@ export function useAppMenuEntries(): AppMenuEntry[] {
           label: GROUP_BY_LABELS[value],
           checked: groupBy === value,
           keepOpen: true,
-          onSelect: () => setSidebarGroupBy(value),
+          onSelect: () => glideSidebar(() => setSidebarGroupBy(value)),
         })),
       },
       {

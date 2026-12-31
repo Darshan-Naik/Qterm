@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import type { Schedule } from "@/features/schedules";
 import { ListPutAwayBots } from "@/features/bot-overlay";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
 import { useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
+import { fold } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { invalidateBots, useSchedules, useBotJobs, useBots } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -80,17 +82,21 @@ export function BotsSection() {
             Bots
           </div>
           <div className="flex max-h-[32vh] min-w-0 flex-col gap-0.5 overflow-y-auto">
-            {shown.map(({ bot, schedules, childMatch }) => (
-              <BotRow
-                key={bot.id}
-                bot={bot}
-                schedules={schedules}
-                putAway={putAwayIds.has(bot.id)}
-                forceOpen={childMatch}
-                onEdit={(target) => setEditor({ mode: "edit", bot: target })}
-                onBubbleChange={loadPutAway}
-              />
-            ))}
+            {/* A bot made or deleted folds in and out; a search swaps at once. */}
+            <AnimatePresence initial={false}>
+              {shown.map(({ bot, schedules, childMatch }) => (
+                <motion.div key={bot.id} {...(query ? {} : fold)} className="shrink-0 overflow-hidden">
+                  <BotRow
+                    bot={bot}
+                    schedules={schedules}
+                    putAway={putAwayIds.has(bot.id)}
+                    forceOpen={childMatch}
+                    onEdit={(target) => setEditor({ mode: "edit", bot: target })}
+                    onBubbleChange={loadPutAway}
+                  />
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
         </>
       ) : null}

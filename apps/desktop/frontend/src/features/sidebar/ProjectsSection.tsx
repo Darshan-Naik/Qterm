@@ -13,6 +13,7 @@ import { confirm } from "@/lib/confirm";
 import { addProjectFolder } from "@/lib/menuActions";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
+import { useTransitionedList, vtKey } from "@/lib/viewTransition";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useSidebarSchedules } from "@/features/schedules";
@@ -91,6 +92,12 @@ export function ProjectsSection() {
       })
       .filter((bucket) => bucket.projects.length > 0);
   }, [buckets, query, sidebarSessions, orchestrators, schedules, contentIds]);
+  // Projects added, removed, moved or regrouped glide; a search swaps at once.
+  const order = useMemo(
+    () => listed.map((b) => `${b.key}:${b.projects.map((p) => p.id).join(",")}`).join("|"),
+    [listed]
+  );
+  const shownBuckets = useTransitionedList(listed, order, !query);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 
@@ -126,10 +133,11 @@ export function ProjectsSection() {
     <div className="mt-1.5 min-w-0">
       <div
         className={cn(
-          "sticky top-0 z-20 -mx-2 flex items-center bg-sidebar px-2",
+          "sticky top-0 z-20 -ml-2 flex items-center bg-sidebar pl-2",
           SIDEBAR_PROJECTS_STICKY_H,
           SIDEBAR_STICKY_SEAL
         )}
+        {...vtKey("projects-heading")}
       >
         <div className="min-w-0 flex-1 px-2 text-tiny font-medium uppercase leading-none tracking-wider text-muted-foreground/70">
           Projects
@@ -156,10 +164,13 @@ export function ProjectsSection() {
         </button>
       ) : null}
 
-      {listed.map((bucket) => (
+      {shownBuckets.map((bucket) => (
         <div key={bucket.key || "ungrouped"} className="mb-1 min-w-0">
           {bucket.label && bucket.group ? (
-            <div className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2">
+            <div
+              className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2"
+              {...vtKey(`group-${bucket.key}`)}
+            >
               <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
                 {bucket.label}
               </span>

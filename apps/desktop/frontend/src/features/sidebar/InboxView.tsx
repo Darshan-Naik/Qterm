@@ -13,10 +13,11 @@ import {
   useOrchestratorsData,
   type OrchestratorItem,
 } from "@/features/orchestrators";
-import { transitionIn, scopeOf } from "@/lib/viewTransition";
+import { vtKey } from "@/lib/viewTransition";
 import { ExtensionRunsRow } from "./ExtensionRunsRow";
 import { flattenSessionTree } from "./flattenSessionTree";
 import { toggleFolded, useFoldedSet } from "./foldState";
+import { glideSidebar } from "./glideSidebar";
 import {
   buildInboxEntries,
   entryActivity,
@@ -53,6 +54,8 @@ import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from
 const MENU_RECHECK_MS = 300;
 
 type Entry = InboxEntry<OrchestratorItem, Schedule>;
+
+const onToggleFold = (id: string) => glideSidebar(() => toggleFolded(id));
 
 function basename(path: string): string {
   const n = (path || "").replace(/\/+$/, "");
@@ -191,7 +194,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
       const before = shownRef.current;
       shownRef.current = signature;
       // What moves glides to its new place instead of jumping there.
-      void transitionIn(scopeOf(listRef.current), () => setArranged(next));
+      glideSidebar(() => setArranged(next));
       // The session you are in moved: keep its row in view.
       const focused = focusedRef.current;
       const holder = entriesRef.current.find((e) => entryHolds(e, focused));
@@ -225,7 +228,11 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
         const line = lineFor(entry.projectId);
         return [
           <div key={entry.key} className="min-w-0">
-            {line ? <SessionProjectLine line={line} className="px-3 pt-0.5" /> : null}
+            {line ? (
+              <div {...vtKey(`line-${entry.key}`)}>
+                <SessionProjectLine line={line} className="px-3 pt-0.5" />
+              </div>
+            ) : null}
             <OrchestratorRow
               orchestrator={entry.orchestrator}
               accent={project ? projectAccent(project.color) : undefined}
@@ -248,8 +255,17 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
         const line = lineFor(entry.projectId);
         return [
           <div key={entry.key} className="min-w-0">
-            {line ? <SessionProjectLine line={line} className="px-3 pt-0.5" /> : null}
-            <ExtensionRunsRow extensionId={entry.extensionId} sessions={entry.sessions} openIds={openIds} />
+            {line ? (
+              <div {...vtKey(`line-${entry.key}`)}>
+                <SessionProjectLine line={line} className="px-3 pt-0.5" />
+              </div>
+            ) : null}
+            <ExtensionRunsRow
+              extensionId={entry.extensionId}
+              sessions={entry.sessions}
+              openIds={openIds}
+              vtId={entry.key}
+            />
           </div>,
         ];
       }
@@ -262,7 +278,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
           trail={row.trail}
           foldable={row.childCount}
           folded={row.folded}
-          onToggleFold={toggleFolded}
+          onToggleFold={onToggleFold}
           // Nested rows name their project only when it differs from the top row's.
           projectLine={
             row.depth === 0 || row.session.projectId !== entry.projectId
@@ -300,7 +316,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
             label={section.label}
             count={section.entries.length}
             folded={isFolded}
-            onToggle={() => void transitionIn(scopeOf(listRef.current), () => toggleFolded(foldKey))}
+            onToggle={() => glideSidebar(() => toggleFolded(foldKey))}
           />
           <div className="flex min-w-0 flex-col gap-1 py-0.5">{visible.flatMap(renderEntry)}</div>
         </div>

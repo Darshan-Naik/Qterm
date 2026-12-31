@@ -1,6 +1,8 @@
+import { useRef } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { BotsSection } from "@/features/bots";
 import { OrchestratorDialogs } from "@/features/orchestrators";
+import { ViewTransitionScope } from "@/lib/viewTransition";
 import { useUI } from "@/store/ui";
 import { AppMenuContextItems } from "./AppMenuContextItems";
 import { InboxView } from "./InboxView";
@@ -17,6 +19,7 @@ export function SessionsSidebarBody() {
   const groupBy = useUI((s) => s.sidebarGroupBy);
   const layout = useUI((s) => s.sidebarLayout);
   const currentProjectId = useCurrentRailProject();
+  const scopeRef = useRef<HTMLDivElement>(null);
 
   return (
       <div
@@ -25,7 +28,12 @@ export function SessionsSidebarBody() {
       >
         <ContextMenu>
           <ContextMenuTrigger asChild>
-            <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-6">
+            <div
+              ref={scopeRef}
+              data-vt-scope=""
+              className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-6 pl-2 [scrollbar-gutter:stable]"
+            >
+              <ViewTransitionScope.Provider value={scopeRef}>
               {query && searchingConversations ? (
                 <div className="px-2.5 py-1 text-meta text-muted-foreground/70">Searching conversations…</div>
               ) : query && anyHit === false ? (
@@ -42,6 +50,7 @@ export function SessionsSidebarBody() {
                   {groupBy === "project" ? <ProjectsSection /> : <InboxView groupBy={groupBy} />}
                 </>
               )}
+              </ViewTransitionScope.Provider>
             </div>
           </ContextMenuTrigger>
           <ContextMenuContent className="min-w-[13rem]">

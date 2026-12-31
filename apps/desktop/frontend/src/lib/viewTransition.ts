@@ -11,8 +11,9 @@ import { isSessionDragActive, subscribeSessionDrag } from "./sessionDrag";
  * doesn't animate, so only the list's rows move and the rest (terminals
  * included) stays live.
  *
- * Rows opt in with `data-vt-key` (session and project rows already carry
- * `data-session-row` / `data-project-row`). Names are given out only for the
+ * Rows opt in with `data-vt-key` (session rows already carry
+ * `data-session-row`). Everything in a list needs one: what has none is part of
+ * the still page and jumps while the rest glides. Names are given out only for the
  * length of a transition and only to rows on screen, so a long or virtualized
  * list costs nothing at rest and little while one runs. Motion below full,
  * an unsupported webview, a drag or a hidden window apply the change at once.
@@ -33,8 +34,14 @@ type DocumentWithTransitions = Document & {
 };
 
 export const VT_KEY_ATTR = "data-vt-key";
-const ROW_SELECTOR = `[${VT_KEY_ATTR}], [data-session-row], [data-project-row]`;
+const ROW_SELECTOR = `[${VT_KEY_ATTR}], [data-session-row]`;
 const SCOPE_ATTR = "data-vt-scope";
+/**
+ * What a list scrolls under (its header, a dock below it). A document-level
+ * transition draws rows over the page rather than clipped to their list, so
+ * these are drawn over the rows in turn.
+ */
+const COVER_ATTR = "data-vt-cover";
 /** On <html> while a document-level list transition runs: its page layer holds still. */
 const DOC_CLASS = "vt-list";
 
@@ -83,9 +90,7 @@ function rowKey(row: HTMLElement): string | null {
   const key = row.getAttribute(VT_KEY_ATTR);
   if (key) return key;
   const session = row.dataset.sessionRow;
-  if (session) return `s-${session}`;
-  const project = row.dataset.projectRow;
-  return project ? `p-${project}` : null;
+  return session ? `s-${session}` : null;
 }
 
 function nameFor(key: string): string {
@@ -106,10 +111,17 @@ function nameRows(scope: HTMLElement): void {
     seen.add(key);
     row.style.viewTransitionName = nameFor(key);
   }
+  for (const cover of covers()) {
+    cover.style.viewTransitionName = nameFor(`cover-${cover.getAttribute(COVER_ATTR)}`);
+  }
+}
+
+function covers(): Iterable<HTMLElement> {
+  return ELEMENT_TRANSITIONS ? [] : document.querySelectorAll<HTMLElement>(`[${COVER_ATTR}]`);
 }
 
 function unnameRows(scope: HTMLElement): void {
-  for (const row of scope.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
+  for (const row of [...scope.querySelectorAll<HTMLElement>(ROW_SELECTOR), ...covers()]) {
     if (row.style.viewTransitionName) row.style.viewTransitionName = "";
   }
 }

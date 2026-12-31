@@ -3,8 +3,10 @@ import { ChevronRight } from "lucide-react";
 import { CHEVRON_TURN } from "@/lib/motion";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
+import { vtKey } from "@/lib/viewTransition";
 import type { SessionInfo } from "@/store/ui";
 import { ExtensionIcon, useAppExtensions } from "@/features/extensions";
+import { glideSidebar } from "./glideSidebar";
 import { SessionTree } from "./SessionTree";
 import type { SessionNode } from "./groupProjectSessions";
 
@@ -17,10 +19,13 @@ export function ExtensionRunsRow({
   extensionId,
   sessions,
   openIds,
+  vtId,
 }: {
   extensionId: string;
   sessions: SessionInfo[];
   openIds: ReadonlySet<string>;
+  /** Tells this row from the same extension's in another project. */
+  vtId: string;
 }) {
   const extensions = useAppExtensions();
   const ext = extensions.find((e) => e.id === extensionId);
@@ -40,7 +45,8 @@ export function ExtensionRunsRow({
           "group/ext flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
           NAV_ROW_FOCUS
         )}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => glideSidebar(() => setOpen((v) => !v))}
+        {...vtKey(`ext-${vtId}`)}
       >
         <ChevronRight className={cn("size-3 shrink-0", CHEVRON_TURN, open && "rotate-90")} />
         <ExtensionIcon extensionId={extensionId} className="size-3.5" />

@@ -56,7 +56,7 @@ export function AppSidebar() {
             aria-label="Projects and sessions"
             data-sidebar-root=""
           >
-            <div className="relative z-30 shrink-0 bg-sidebar px-2 pb-1.5 pt-2">
+            <div className="relative z-30 shrink-0 bg-sidebar px-2 pb-1.5 pt-2" data-vt-cover="sidebar-header">
               <SidebarHeader />
             </div>
 

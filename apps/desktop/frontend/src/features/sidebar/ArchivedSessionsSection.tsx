@@ -102,7 +102,7 @@ export function ArchivedSessionsSection() {
   const shown = !!query || open;
 
   return (
-    <div className="shrink-0 border-t border-border/60 bg-sidebar px-2 py-1">
+    <div className="relative z-30 shrink-0 border-t border-border/60 bg-sidebar px-2 py-1" data-vt-cover="archive">
       <div className="group/archive relative flex items-center">
         <button
           type="button"

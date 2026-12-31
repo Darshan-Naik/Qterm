@@ -1,8 +1,9 @@
 import { useMemo } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ChevronRight } from "lucide-react";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ScheduleRow, type Schedule } from "@/features/schedules";
+import { CHEVRON_TURN, fold } from "@/lib/motion";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
@@ -131,26 +132,35 @@ export function BotRow({
             title={children}
             className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
           >
-            <ChevronRight className={cn("size-3.5 transition-transform duration-200", open && "rotate-90")} />
+            <ChevronRight className={cn("size-3.5", CHEVRON_TURN, open && "rotate-90")} />
           </button>
         ) : null}
       </div>
 
-      {children ? (
-        <Collapsible open={open}>
-          <CollapsibleContent>
-            {schedules.map((schedule) => (
-              <ScheduleRow key={schedule.id} schedule={schedule} color={bot.color} className={CHILD_INDENT} />
-            ))}
-            {runs.map((run) => (
-              <BotRunRow key={run.sessionId} run={run} className={CHILD_INDENT} />
-            ))}
-            {workers.map((job) => (
-              <BotWorkerRow key={job.id} botName={bot.name} job={job} className={CHILD_INDENT} />
-            ))}
-          </CollapsibleContent>
-        </Collapsible>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {children && open ? (
+          <motion.div key="children" {...fold} className="overflow-hidden">
+            {/* Each comes and goes on its own too, so the ones around it slide. */}
+            <AnimatePresence initial={false}>
+              {schedules.map((schedule) => (
+                <motion.div key={`schedule:${schedule.id}`} {...fold} className="overflow-hidden">
+                  <ScheduleRow schedule={schedule} color={bot.color} className={CHILD_INDENT} />
+                </motion.div>
+              ))}
+              {runs.map((run) => (
+                <motion.div key={`run:${run.sessionId}`} {...fold} className="overflow-hidden">
+                  <BotRunRow run={run} className={CHILD_INDENT} />
+                </motion.div>
+              ))}
+              {workers.map((job) => (
+                <motion.div key={`job:${job.id}`} {...fold} className="overflow-hidden">
+                  <BotWorkerRow botName={bot.name} job={job} className={CHILD_INDENT} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

@@ -40,7 +40,8 @@ import { isWorkingState } from "@/lib/workingStates";
 import { focusSession } from "@/lib/sessions";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
-import { scopeOf, transitionIn } from "@/lib/viewTransition";
+import { vtKey } from "@/lib/viewTransition";
+import { glideSidebar } from "@/features/sidebar/glideSidebar";
 import { useBots } from "@/queries";
 import { useUI } from "@/store/ui";
 import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
@@ -200,6 +201,7 @@ export function OrchestratorRow({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const toggle = () => glideSidebar(() => setExpanded((v) => !v));
   const { data: bots } = useBots();
   const kept = Boolean(orchestrator.keptBy);
   const keeper = orchestrator.keptBy
@@ -273,6 +275,7 @@ export function OrchestratorRow({
                 ? "bg-primary/10 font-medium text-foreground"
                 : "text-foreground/80 hover:bg-hover hover:text-foreground"
             )}
+            {...vtKey(`team-${orchestrator.id}`)}
           >
             <button
               type="button"
@@ -282,8 +285,7 @@ export function OrchestratorRow({
               className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
               onClick={(e) => {
                 e.stopPropagation();
-                const scope = scopeOf(e.currentTarget);
-                void transitionIn(scope, () => setExpanded((v) => !v));
+                toggle();
               }}
             >
               <ChevronRight
@@ -296,7 +298,7 @@ export function OrchestratorRow({
               className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-xs", NAV_ROW_FOCUS)}
               onClick={() => {
                 if (orchestrator.leadSessionId) void focusSession(orchestrator.leadSessionId);
-                else setExpanded((v) => !v);
+                else toggle();
               }}
             >
               <Network
@@ -429,7 +431,7 @@ export function OrchestratorRow({
       </ContextMenu>
 
       {orchestrator.openGate ? (
-        <div className="ml-4 mt-1 min-w-0 pr-1">
+        <div className="ml-4 mt-1 min-w-0 pr-1" {...vtKey(`gate-${orchestrator.id}`)}>
           <OrchestratorGateBar
             key={orchestrator.openGate.id}
             gate={orchestrator.openGate}

@@ -1,6 +1,5 @@
 import { memo, useMemo } from "react";
 import { ChevronRight, Home, MessageSquareText, Plus } from "lucide-react";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { GitDirtyDot } from "@/features/git";
 import { asWorktrees } from "@/features/git/types";
 import { OrchestratorRow, useOrchestratorsData } from "@/features/orchestrators";
@@ -13,11 +12,13 @@ import { projectAccent } from "@/lib/projectColors";
 import { createAgentChat, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { cn } from "@/lib/utils";
+import { vtKey } from "@/lib/viewTransition";
 import { useGitStatus, useGitWorktrees } from "@/queries";
 import { toggleProjectCollapsed, useUI } from "@/store/ui";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { ExtensionRunsRow } from "./ExtensionRunsRow";
 import { groupExtensionRuns } from "./extensionRuns";
+import { glideSidebar } from "./glideSidebar";
 import { collectNodeIds, groupProjectSessions, sessionsUnder } from "./groupProjectSessions";
 import { useOpenTabs } from "./openTabs";
 import { ProjectChildren } from "./ProjectChildren";
@@ -78,15 +79,10 @@ export const ProjectRow = memo(function ProjectRow({
   // delegated work is followed.
   const focusedId = useUI((s) => (s.collapsedProjects[id] ? s.focusedSessionId : null));
   const under = useMemo(() => sessionsUnder(sessions, focusedId), [sessions, focusedId]);
-  // Peek stays outside the collapsible so open/pinned never animate away on collapse.
+  // What a folded project still lists: open and pinned ones never fold away.
   const peekSessions = useMemo(
     () => sessions.filter((s) => openSessionIds.has(s.id) || s.pinned || under.has(s.id)),
     [sessions, openSessionIds, under]
-  );
-  const peekIds = useMemo(() => new Set(peekSessions.map((s) => s.id)), [peekSessions]);
-  const extraSessions = useMemo(
-    () => sessions.filter((s) => !peekIds.has(s.id)),
-    [sessions, peekIds]
   );
 
   const query = useSidebarQuery();
@@ -148,10 +144,6 @@ export const ProjectRow = memo(function ProjectRow({
     [filtering, titledSessions, sessions, path, linkedWorktrees]
   );
   const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
-  const extraTree = useMemo(
-    () => groupProjectSessions(extraSessions, path, linkedWorktrees),
-    [extraSessions, path, linkedWorktrees]
-  );
 
   const accent = projectAccent(color);
   const active = useUI((s) => {
@@ -202,7 +194,7 @@ export const ProjectRow = memo(function ProjectRow({
     extensionRuns.length;
 
   const fold = () => {
-    if (!filtering && !pinnedOpen) toggleProjectCollapsed(id);
+    if (!filtering && !pinnedOpen) glideSidebar(() => toggleProjectCollapsed(id));
   };
   // The one in front folds; another is gone to, and opens.
   const onPick = () => {
@@ -219,10 +211,11 @@ export const ProjectRow = memo(function ProjectRow({
     <div className={cn("min-w-0", expanded && "pb-1")}>
       <div
         className={cn(
-          "sticky z-10 -mx-2 bg-sidebar px-2",
+          "sticky z-10 -ml-2 bg-sidebar pl-2",
           pinnedOpen ? "top-0" : SIDEBAR_PROJECT_STICKY_TOP,
           SIDEBAR_STICKY_SEAL
         )}
+        {...vtKey(`p-${id}`)}
       >
         <div
           className={cn(
@@ -291,7 +284,7 @@ export const ProjectRow = memo(function ProjectRow({
             </span>
             <ChevronRight
               className={cn(
-                "absolute size-3.5 opacity-0 transition-[transform,opacity] group-hover:opacity-100",
+                "absolute size-3.5 opacity-0 transition-[rotate,opacity] duration-(--motion-quick) ease-snappy group-hover:opacity-100",
                 expanded && "rotate-90",
                 pinnedOpen && "hidden"
               )}
@@ -345,62 +338,50 @@ export const ProjectRow = memo(function ProjectRow({
         </div>
       </div>
 
-      {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
-      {showChildren && !expanded && peekSessions.length > 0 && (
-        <ProjectChildren
-          projectId={id}
-          projectPath={path}
-          tree={peekTree}
-          openIds={openSessionIds}
-          color={accent}
-        />
-      )}
-
       {showChildren && expanded && !isHome && totalPlainOrOrchestrator === 0 ? (
-        <div className="pl-4">
+        <div className="pl-4" {...vtKey(`empty-${id}`)}>
           <div className="px-2.5 py-1 text-meta text-muted-foreground/70">No sessions yet</div>
         </div>
       ) : null}
 
-      {showChildren && (expanded ? totalPlainOrOrchestrator > 0 : extraSessions.length > 0) && (
-        <Collapsible open={expanded}>
-          <CollapsibleContent>
-            <ProjectChildren
-              projectId={id}
-              projectPath={path}
-              tree={expanded ? tree : extraTree}
-              openIds={openSessionIds}
-              color={accent}
-              orchestrators={
-                expanded && shownOrchestrators.length + shownSchedules.length + extensionRuns.length > 0 ? (
-                  <div className="mt-0.5 min-w-0 space-y-0.5">
-                    {shownOrchestrators.map((orchestrator) => (
-                      <OrchestratorRow
-                        key={orchestrator.id}
-                        orchestrator={orchestrator}
-                        accent={accent}
-                        roles={roles}
-                        clis={orchestratorClis}
-                      />
-                    ))}
-                    {shownSchedules.map((schedule) => (
-                      <ScheduleRow key={schedule.id} schedule={schedule} color={accent} />
-                    ))}
-                    {extensionRuns.map(([extensionId, runs]) => (
-                      <ExtensionRunsRow
-                        key={extensionId}
-                        extensionId={extensionId}
-                        sessions={runs}
-                        openIds={openSessionIds}
-                      />
-                    ))}
-                  </div>
-                ) : null
-              }
-            />
-          </CollapsibleContent>
-        </Collapsible>
-      )}
+      {/* One list whether folded or not: folded it is cut to the open and pinned
+          ones, so those stay the rows they were and glide up. */}
+      {showChildren && (expanded ? totalPlainOrOrchestrator > 0 : peekSessions.length > 0) ? (
+        <ProjectChildren
+          projectId={id}
+          projectPath={path}
+          tree={expanded ? tree : peekTree}
+          openIds={openSessionIds}
+          color={accent}
+          orchestrators={
+            expanded && shownOrchestrators.length + shownSchedules.length + extensionRuns.length > 0 ? (
+              <div className="mt-0.5 min-w-0 space-y-0.5">
+                {shownOrchestrators.map((orchestrator) => (
+                  <OrchestratorRow
+                    key={orchestrator.id}
+                    orchestrator={orchestrator}
+                    accent={accent}
+                    roles={roles}
+                    clis={orchestratorClis}
+                  />
+                ))}
+                {shownSchedules.map((schedule) => (
+                  <ScheduleRow key={schedule.id} schedule={schedule} color={accent} />
+                ))}
+                {extensionRuns.map(([extensionId, runs]) => (
+                  <ExtensionRunsRow
+                    key={extensionId}
+                    extensionId={extensionId}
+                    sessions={runs}
+                    openIds={openSessionIds}
+                    vtId={`${id}-${extensionId}`}
+                  />
+                ))}
+              </div>
+            ) : null
+          }
+        />
+      ) : null}
 
       {showChildren && conversationOnly.length > 0 ? (
         <div className="pl-4">

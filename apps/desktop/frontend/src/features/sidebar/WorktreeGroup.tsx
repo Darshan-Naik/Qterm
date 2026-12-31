@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { ChevronRight, GitBranch, Plus, Terminal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,12 +18,14 @@ import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { removeWorktree as deleteWorktree } from "@/lib/removeWorktree";
 import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import { vtKey } from "@/lib/viewTransition";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { collectNodeIds, type WorktreeBucket } from "./groupProjectSessions";
 import { toggleFolded, useIsFolded, worktreeFoldKey } from "./foldState";
 import { ROLLUP_LABEL, animForStatus, rollupStatus } from "./sidebarStatus";
+import { glideSidebar } from "./glideSidebar";
 import { NewSessionWithSubmenu } from "./NewSessionWithSubmenu";
 import { SessionTree } from "./SessionTree";
 import {
@@ -109,6 +110,7 @@ export function WorktreeGroup({
               "group/wt relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors",
               active ? "bg-muted/40" : "hover:bg-hover"
             )}
+            {...vtKey(`wt-${worktree.cwd}`)}
           >
             <button
               type="button"
@@ -120,7 +122,7 @@ export function WorktreeGroup({
               data-nav-row=""
               className={cn("flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 pr-1 text-left", NAV_ROW_FOCUS)}
               onClick={() => {
-                if (hasSessions) toggleFolded(foldKey);
+                if (hasSessions) glideSidebar(() => toggleFolded(foldKey));
                 if (!projectId) return;
                 if (!worktree.linked) void setActiveScope(projectId);
                 else if (hasSessions) void pickWorktree(projectId, worktree.cwd);
@@ -130,7 +132,7 @@ export function WorktreeGroup({
               <span className="relative flex size-[18px] shrink-0 items-center justify-center">
                 <span
                   className={cn(
-                    "flex items-center justify-center transition-opacity duration-200",
+                    "flex items-center justify-center transition-opacity",
                     hasSessions && "group-hover/wt:opacity-0"
                   )}
                 >
@@ -144,7 +146,7 @@ export function WorktreeGroup({
                   <ChevronRight
                     aria-hidden
                     className={cn(
-                      "absolute size-3.5 text-muted-foreground opacity-0 transition-[transform,opacity] duration-200 group-hover/wt:opacity-100",
+                      "absolute size-3.5 text-muted-foreground opacity-0 transition-[rotate,opacity] duration-(--motion-quick) ease-snappy group-hover/wt:opacity-100",
                       !folded && "rotate-90"
                     )}
                   />
@@ -212,14 +214,10 @@ export function WorktreeGroup({
         ) : null}
       </ContextMenu>
 
-      {hasSessions ? (
-        <Collapsible open={!folded}>
-          <CollapsibleContent>
-            <div className="pl-4">
-              <SessionTree roots={worktree.roots} openIds={openIds} />
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+      {hasSessions && !folded ? (
+        <div className="pl-4">
+          <SessionTree roots={worktree.roots} openIds={openIds} />
+        </div>
       ) : null}
     </div>
   );

@@ -1,13 +1,18 @@
-import { memo, useCallback, useMemo, useRef } from "react";
-import { scopeOf, transitionIn } from "@/lib/viewTransition";
+import { memo, useMemo } from "react";
+import { useTransitionedList } from "@/lib/viewTransition";
 import type { SessionNode } from "./groupProjectSessions";
 import { flattenSessionTree } from "./flattenSessionTree";
 import { toggleFolded, useFoldedSet } from "./foldState";
+import { glideSidebar } from "./glideSidebar";
 import { SessionRow } from "./SessionRow";
+import { useSidebarQuery } from "./SidebarFilter";
+
+const onToggleFold = (id: string) => glideSidebar(() => toggleFolded(id));
 
 /**
  * A forest of sessions as one flat column, so nesting guides from row to row
- * meet across the gap. Folded parents hide their sub-sessions.
+ * meet across the gap. Folded parents hide their sub-sessions. Rows coming,
+ * going and moving glide; search results swap at once, on every key.
  */
 export const SessionTree = memo(function SessionTree({
   roots,
@@ -17,16 +22,13 @@ export const SessionTree = memo(function SessionTree({
   openIds: ReadonlySet<string>;
 }) {
   const folded = useFoldedSet();
-  const rows = useMemo(() => flattenSessionTree(roots, folded), [roots, folded]);
-  const ref = useRef<HTMLDivElement>(null);
-  // Sub-sessions fold in a glide: the rows below move rather than jump.
-  const onToggleFold = useCallback(
-    (id: string) => void transitionIn(scopeOf(ref.current), () => toggleFolded(id)),
-    []
-  );
+  const searching = useSidebarQuery().length > 0;
+  const next = useMemo(() => flattenSessionTree(roots, folded), [roots, folded]);
+  const signature = useMemo(() => next.map((row) => `${row.session.id}:${row.depth}`).join("|"), [next]);
+  const rows = useTransitionedList(next, signature, !searching);
   if (rows.length === 0) return null;
   return (
-    <div ref={ref} className="flex flex-col gap-1 py-0.5">
+    <div className="flex flex-col gap-1 py-0.5">
       {rows.map((row) => (
         <SessionRow
           key={row.session.id}

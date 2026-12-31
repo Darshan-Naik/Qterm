@@ -142,7 +142,7 @@ export const ChatToolCard = memo(function ChatToolCard({
         {hasDetails ? (
           <ChevronRight
             className={cn(
-              "pointer-events-none size-3 shrink-0 opacity-0 transition-[transform,opacity] group-hover/step:opacity-100",
+              "pointer-events-none size-3 shrink-0 opacity-0 transition-[rotate,opacity] group-hover/step:opacity-100",
               open && "rotate-90 opacity-100"
             )}
           />

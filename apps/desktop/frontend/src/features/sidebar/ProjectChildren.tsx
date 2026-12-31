@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { vtKey } from "@/lib/viewTransition";
 import type { ProjectSessionTree } from "./groupProjectSessions";
 import { SessionTree } from "./SessionTree";
 import { WorktreeGroup } from "./WorktreeGroup";
@@ -34,6 +35,7 @@ export function ProjectChildren({
             aria-hidden
             className="pointer-events-none absolute inset-y-0 border-l"
             style={{ left: TREE_SPINE_LEFT, borderColor: treeLineColor(color) }}
+            {...vtKey(`spine-${projectId}`)}
           />
         ) : null}
         {orchestrators}

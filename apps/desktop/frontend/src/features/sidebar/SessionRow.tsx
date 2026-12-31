@@ -164,7 +164,7 @@ export const SessionRow = memo(function SessionRow({
   return (
     <div
       className={cn(
-        "group/row sidebar-row-in relative flex min-h-8 w-full min-w-0 items-center rounded-md",
+        "group/row relative flex min-h-8 w-full min-w-0 items-center rounded-md",
         rowLook({ active: focused, open: openInPane, selected, menuOpen, status }),
         dragging && "opacity-50"
       )}
