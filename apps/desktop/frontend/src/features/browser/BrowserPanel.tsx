@@ -46,11 +46,21 @@ import type { BrowserNote, BrowserNoteElement } from "./types";
 type BrowserPanelProps = {
   embedded?: boolean;
   undocked?: boolean;
+  projectId?: string;
+  shown?: boolean;
+  onClose?: () => void;
 };
 
 /** The built-in browser: tabs, toolbar, annotation studio, and the page laid over its body. */
-export function BrowserPanel({ embedded = false, undocked = false }: BrowserPanelProps) {
-  const projectId = useUI((s) => s.browserPanel?.projectId);
+export function BrowserPanel({
+  embedded = false,
+  undocked = false,
+  projectId: propProjectId,
+  shown = true,
+  onClose,
+}: BrowserPanelProps) {
+  const storeProjectId = useUI((s) => s.browserPanel?.projectId);
+  const projectId = propProjectId ?? storeProjectId;
   const projects = useUI((s) => s.projects);
   const tabs = useBrowserTabs(projectId);
   const active = activeTabOf(tabs);
@@ -294,7 +304,8 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
   };
 
   const closeBrowser = () => {
-    if (undocked) void redockPanel("browser");
+    if (onClose) onClose();
+    else if (undocked) void redockPanel("browser");
     else closeBrowserPanel();
   };
 
@@ -409,6 +420,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
       <BrowserPageHost
         tab={active}
         undocked={undocked}
+        shown={shown}
         frozen={sketching}
         overlay={
           sketching ? (

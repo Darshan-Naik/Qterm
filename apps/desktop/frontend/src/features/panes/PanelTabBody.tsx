@@ -1,7 +1,9 @@
 import { lazy, Suspense } from "react";
 import { FilePanel } from "@/features/files/FilePanel";
 import { undockTab } from "@/features/panels/moveTab";
+import { closeWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { parsePanelTab, type PanelTab } from "@/lib/panelTabs";
+import { isUnbound } from "@/lib/sessions";
 import { uiStore, useUI } from "@/store/ui";
 
 // Each loads the first time one is shown, so the workspace paints without them.
@@ -11,6 +13,9 @@ const ChangesReviewPanel = lazy(() =>
 );
 const PullRequestPanel = lazy(() =>
   import("@/features/pull-request/PullRequestPanel").then((m) => ({ default: m.PullRequestPanel }))
+);
+const BrowserPanel = lazy(() =>
+  import("@/features/browser/BrowserPanel").then((m) => ({ default: m.BrowserPanel }))
 );
 
 /**
@@ -28,7 +33,12 @@ export function PanelTabBody({
 }) {
   const tab = parsePanelTab(tabId);
   const projectGone = useUI(
-    (s) => !!tab?.projectId && s.uiReady && !tab.repoPath && !s.projects.some((p) => p.id === tab.projectId)
+    (s) =>
+      !!tab?.projectId &&
+      !isUnbound(tab.projectId) &&
+      s.uiReady &&
+      !tab.repoPath &&
+      !s.projects.some((p) => p.id === tab.projectId)
   );
   if (!tab || (projectGone && tab.kind !== "file")) {
     return (
@@ -71,6 +81,16 @@ function Panel({ tabId, tab, shown, undocked }: { tabId: string; tab: PanelTab; 
           shown={shown}
           isFront={isFront}
           onOpenWindow={onOpenWindow}
+        />
+      );
+    case "browser":
+      return (
+        <BrowserPanel
+          embedded
+          projectId={tab.projectId}
+          shown={shown}
+          undocked={undocked}
+          onClose={() => closeWorkspaceTab(tabId)}
         />
       );
   }

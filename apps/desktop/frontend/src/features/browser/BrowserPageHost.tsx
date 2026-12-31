@@ -12,6 +12,7 @@ import type { BrowserTab } from "./types";
 type BrowserPageHostProps = {
   tab: BrowserTab | null;
   undocked: boolean;
+  shown?: boolean;
   frozen?: boolean;
   overlay?: ReactNode;
   onOpen: (url: string) => void;
@@ -23,7 +24,7 @@ type BrowserPageHostProps = {
  * A cached snapshot sits underneath so opening menus, dialogs, or drawing
  * overlays never reveals a blank surface.
  */
-export function BrowserPageHost({ tab, undocked, frozen = false, overlay, onOpen }: BrowserPageHostProps) {
+export function BrowserPageHost({ tab, undocked, shown = true, frozen = false, overlay, onOpen }: BrowserPageHostProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const appMode = useUI((s) => s.appMode);
   const blank = !tab || (tab.url === "about:blank" && !tab.loading);
@@ -32,7 +33,7 @@ export function BrowserPageHost({ tab, undocked, frozen = false, overlay, onOpen
   const tabId = live ? tab.id : null;
   const snapshotUrl = useTabSnapshot(tabId);
 
-  useNativePageView(hostRef, tabId, live && appMode === "workspace", frozen);
+  useNativePageView(hostRef, tabId, live && shown && appMode === "workspace", frozen);
 
   // Warm the snapshot shortly after each page load settles so menus open over
   // the real page with zero flicker.
@@ -42,12 +43,12 @@ export function BrowserPageHost({ tab, undocked, frozen = false, overlay, onOpen
       clearTabSnapshot(tab.id);
       return;
     }
-    if (!live || tab.loading || frozen || appMode !== "workspace") return;
+    if (!live || !shown || tab.loading || frozen || appMode !== "workspace") return;
     const timer = window.setTimeout(() => {
       void captureTabSnapshot(tab.id, { force: true });
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [tab?.id, tab?.url, tab?.loading, tab?.zoom, tab?.device?.id, blank, live, frozen, appMode]);
+  }, [tab?.id, tab?.url, tab?.loading, tab?.zoom, tab?.device?.id, blank, live, shown, frozen, appMode]);
 
   const device = tab?.device ?? null;
   return (

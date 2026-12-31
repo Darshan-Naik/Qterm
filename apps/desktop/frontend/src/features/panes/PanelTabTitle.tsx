@@ -1,4 +1,4 @@
-import { FileDiff, GitPullRequest } from "lucide-react";
+import { FileDiff, GitPullRequest, Globe } from "lucide-react";
 import { FileIcon } from "@/features/files/FileIcon";
 import { panelTabDetail, panelTabTitle, type PanelTab } from "@/lib/panelTabs";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ import { useUI } from "@/store/ui";
 export function PanelTabTitle({ tabId, tab }: { tabId: string; tab: PanelTab }) {
   const preview = useUI((s) => !!s.tabStates[tabId]?.preview);
   const root = useUI((s) => s.projects.find((p) => p.id === tab.projectId)?.path);
-  const Icon = tab.kind === "pull-request" ? GitPullRequest : FileDiff;
+  const Icon = tab.kind === "pull-request" ? GitPullRequest : tab.kind === "browser" ? Globe : FileDiff;
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs leading-4" title={panelTabDetail(tab)}>
       {tab.kind === "file" ? (

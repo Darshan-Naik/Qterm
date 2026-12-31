@@ -36,10 +36,16 @@ export type PullRequestTab = {
   number?: number;
 };
 
-export type PanelTab = FileTab | DiffTab | ReviewTab | PullRequestTab;
+export type BrowserTab = {
+  kind: "browser";
+  projectId: string;
+  repoPath?: undefined;
+};
+
+export type PanelTab = FileTab | DiffTab | ReviewTab | PullRequestTab | BrowserTab;
 export type PanelTabKind = PanelTab["kind"];
 
-const KINDS: readonly PanelTabKind[] = ["file", "diff", "review", "pull-request"];
+const KINDS: readonly PanelTabKind[] = ["file", "diff", "review", "pull-request", "browser"];
 const prefixOf = (kind: PanelTabKind) => `qterm-${kind}:`;
 
 export function panelTabId(tab: PanelTab): string {
@@ -91,6 +97,8 @@ function parse(tabId: string): PanelTab | null {
       if (!repoPath) return null;
       return { kind, projectId, repoPath, number: number > 0 ? number : undefined };
     }
+    case "browser":
+      return projectId ? { kind, projectId } : null;
   }
 }
 
@@ -133,6 +141,8 @@ export function panelTabTitle(tab: PanelTab, projectPath?: string): string {
     }
     case "pull-request":
       return tab.number ? `PR #${tab.number}` : "Pull requests";
+    case "browser":
+      return "Browser";
   }
 }
 
@@ -147,6 +157,8 @@ export function panelTabDetail(tab: PanelTab): string {
       return tab.repoPath ?? "Review changes";
     case "pull-request":
       return tab.number ? `Pull request #${tab.number}` : "Pull requests";
+    case "browser":
+      return "Browser";
   }
 }
 
@@ -199,6 +211,6 @@ export function replaceTabId(node: SplitNode, from: string, to: string): SplitNo
 export function livePanelTabs(tabIds: readonly string[], projectIds: ReadonlySet<string>): string[] {
   return tabIds.filter((id) => {
     const tab = parsePanelTab(id);
-    return !!tab && (!tab.projectId || projectIds.has(tab.projectId));
+    return !!tab && (!tab.projectId || tab.kind === "browser" || projectIds.has(tab.projectId));
   });
 }
