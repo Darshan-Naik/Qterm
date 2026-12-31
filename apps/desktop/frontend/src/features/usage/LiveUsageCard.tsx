@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
 import { formatCompact, formatUsd } from "./format";
@@ -16,22 +17,21 @@ export function LiveUsageCard({ report, syncing, onRefresh }: LiveUsageCardProps
   const { limits, totals } = report;
   const windows = limits?.windows ?? [];
   return (
-    <section className="space-y-2 rounded-md border border-border/50 bg-background/40 p-2.5">
+    <section className="space-y-2 rounded-md border border-border/60 bg-card/40 p-2.5">
       <header className="flex items-center gap-2">
         <AgentIcon agent={report.adapterId} className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate text-sm font-medium">{report.name || report.adapterId}</span>
         {limits?.note ? (
           <span className="min-w-0 truncate text-meta text-muted-foreground">{limits.note}</span>
         ) : null}
-        <button
-          type="button"
-          onClick={onRefresh}
+        <IconButton
+          label={`Refresh ${report.name || report.adapterId}`}
+          className="ml-auto"
           disabled={syncing}
-          aria-label={`Refresh ${report.name} usage`}
-          className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:cursor-default disabled:opacity-50"
+          onClick={onRefresh}
         >
-          <RefreshCw className={cn("size-3", syncing && "animate-spin")} />
-        </button>
+          <RefreshCw className={cn(syncing && "animate-spin")} />
+        </IconButton>
       </header>
       {windows.length > 0 ? (
         windows.map((w) => <UsageWindowRow key={w.label} window={w} />)

@@ -21,7 +21,7 @@ export function DailyChart({ daily }: { daily: UsageDayStat[] }) {
       <div className="relative">
         {active ? (
           <div
-            className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-meta shadow-md"
+            className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-meta shadow-menu"
             style={{
               left: `${Math.min(92, Math.max(8, ((hover! + 0.5) / n) * 100))}%`,
             }}

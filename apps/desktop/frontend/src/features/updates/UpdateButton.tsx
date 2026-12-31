@@ -38,7 +38,7 @@ export function UpdateButton() {
         size="sm"
         disabled={busy}
         onClick={() => void onClick()}
-        className="h-6 shrink-0 gap-1 px-2 text-meta tabular-nums titlebar-no-drag [&_svg]:size-3"
+        className="tabular-nums titlebar-no-drag"
       >
         {busy ? <Loader2 className="animate-spin" /> : <ArrowUpCircle />}
         {label}

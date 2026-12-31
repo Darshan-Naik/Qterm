@@ -1,4 +1,6 @@
 import { AlertTriangle, ArrowUp, Check, Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 import { updatablePlugins } from "./pluginUpdateModel";
 import type { PluginUpdate } from "./types";
@@ -39,26 +41,14 @@ export function PluginUpdateStatus({ infos, checking, failed, updatingAll, onRec
       <Icon className={cn("size-3.5 shrink-0", checking && "animate-spin")} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {hasUpdates && onUpdateAll ? (
-        <button
-          type="button"
-          onClick={onUpdateAll}
-          disabled={updatingAll}
-          className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 font-medium hover:bg-primary/10 disabled:opacity-60"
-        >
-          {updatingAll ? <Loader2 className="size-3 animate-spin" /> : null}
+        <Button size="sm" variant="ghost" disabled={updatingAll} onClick={onUpdateAll}>
+          {updatingAll ? <Loader2 className="animate-spin" /> : null}
           {updatingAll ? "Updating…" : "Update all"}
-        </button>
+        </Button>
       ) : null}
-      <button
-        type="button"
-        onClick={onRecheck}
-        disabled={checking || updatingAll}
-        title="Check again"
-        aria-label="Check for plugin updates again"
-        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40"
-      >
-        <RefreshCw className="size-3" />
-      </button>
+      <IconButton label="Check again" disabled={checking || updatingAll} onClick={onRecheck}>
+        <RefreshCw />
+      </IconButton>
     </div>
   );
 }

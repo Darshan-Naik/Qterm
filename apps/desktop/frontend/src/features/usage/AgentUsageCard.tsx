@@ -53,7 +53,7 @@ export function AgentUsageCard({
             >
               {formatCompact(totalTokens)}
             </span>
-            <span className="text-micro uppercase tracking-wider text-muted-foreground">
+            <span className="text-meta uppercase tracking-wider text-muted-foreground">
               tokens
             </span>
           </div>
@@ -61,7 +61,7 @@ export function AgentUsageCard({
             <span className="text-lg font-semibold leading-tight tabular-nums">
               {formatUsd(totals?.costUsd)}
             </span>
-            <span className="text-micro uppercase tracking-wider text-muted-foreground">
+            <span className="text-meta uppercase tracking-wider text-muted-foreground">
               est. spent
             </span>
           </div>
@@ -82,7 +82,7 @@ export function AgentUsageCard({
 
         {daily.length > 0 ? (
           <div className="space-y-2">
-            <span className="block text-micro font-medium uppercase tracking-wider text-muted-foreground">
+            <span className="block text-meta font-medium uppercase tracking-wider text-muted-foreground">
               Last {daily.length} day{daily.length === 1 ? "" : "s"}
             </span>
             <DailyChart daily={daily} />

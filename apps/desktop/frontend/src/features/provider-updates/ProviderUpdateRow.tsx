@@ -1,6 +1,7 @@
 import { Copy, Download, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { runAgentInstaller } from "@/features/agent-installs";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { formatTime } from "@/lib/formatTime";
@@ -87,11 +88,10 @@ export function ProviderUpdateRow({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 gap-1.5 text-xs"
               title={p.installCommand}
               onClick={() => void runAgentInstaller(p.adapterId)}
             >
-              <Download className="size-3" />
+              <Download />
               Install
             </Button>
           ) : null}
@@ -99,15 +99,14 @@ export function ProviderUpdateRow({
             <Button
               size="sm"
               variant={p.status === "required-update" ? "default" : "outline"}
-              className="h-7 gap-1.5 text-xs"
               disabled={running}
               title={p.updateCommand}
               onClick={() => void runProviderUpdate(p.adapterId)}
             >
               {running ? (
-                <Loader2 className="size-3 animate-spin" />
+                <Loader2 className="animate-spin" />
               ) : (
-                <Download className="size-3" />
+                <Download />
               )}
               {p.run.status === "queued"
                 ? "Queued"
@@ -120,27 +119,21 @@ export function ProviderUpdateRow({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 gap-1.5 text-xs"
               title={p.updateCommand}
               onClick={() => copy(p.updateCommand!)}
             >
-              <Copy className="size-3" />
+              <Copy />
               Copy command
             </Button>
           ) : null}
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground"
+          <IconButton
+            size="md"
+            label={`Check ${p.displayName}`}
             disabled={p.checking || running}
-            title={`Check ${p.displayName}`}
-            aria-label={`Check ${p.displayName} for updates`}
             onClick={() => void checkProviders(p.adapterId)}
           >
-            <RefreshCw
-              className={cn("size-3.5", p.checking && "animate-spin")}
-            />
-          </Button>
+            <RefreshCw className={cn(p.checking && "animate-spin")} />
+          </IconButton>
         </div>
       </div>
 

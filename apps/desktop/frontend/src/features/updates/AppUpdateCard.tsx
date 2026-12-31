@@ -19,8 +19,6 @@ type AppUpdateCardProps = {
   onInstall: () => void;
 };
 
-const ACTION = "h-7 gap-1.5 text-xs [&_svg]:size-3.5";
-
 /** Settings › Updates: the app's version, its update, and the one thing to do about it. */
 export function AppUpdateCard({ update, checkError, installing, onCheck, onDownload, onInstall }: AppUpdateCardProps) {
   const status = update?.status ?? "idle";
@@ -76,12 +74,12 @@ export function AppUpdateCard({ update, checkError, installing, onCheck, onDownl
         </div>
 
         {status === "ready" || restarting ? (
-          <Button size="sm" className={ACTION} disabled={restarting || !update?.canInstall} onClick={onInstall}>
+          <Button size="sm" disabled={restarting || !update?.canInstall} onClick={onInstall}>
             {restarting ? <Loader2 className="animate-spin" /> : <ArrowUpCircle />}
             {restarting ? "Restarting…" : "Restart to update"}
           </Button>
         ) : (status === "available" || (status === "error" && update?.errorPhase === "download")) && update?.canInstall ? (
-          <Button size="sm" variant="outline" className={ACTION} onClick={onDownload}>
+          <Button size="sm" variant="outline" onClick={onDownload}>
             <Download />
             {status === "error" ? "Try again" : "Download"}
           </Button>
@@ -89,7 +87,7 @@ export function AppUpdateCard({ update, checkError, installing, onCheck, onDownl
           <Button
             size="sm"
             variant="outline"
-            className={ACTION}
+           
             disabled={update?.checking || status === "downloading"}
             onClick={onCheck}
           >

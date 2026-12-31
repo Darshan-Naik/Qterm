@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, Loader2, RefreshCw } from "lucide-react";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogBody, DialogContent,
@@ -9,6 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
@@ -66,20 +67,11 @@ export function UsageModal() {
           <div className="flex items-center gap-2">
             <BarChart3 className="size-4 text-muted-foreground" />
             <DialogTitle>Usage</DialogTitle>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="ml-auto size-7"
-              disabled={syncing}
-              title="Refresh all"
-              aria-label="Refresh all usage"
-              onClick={() => refresh()}
-            >
-              <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
-            </Button>
+            <IconButton label="Refresh all" disabled={syncing} onClick={() => refresh()}>
+              <RefreshCw className={cn(syncing && "animate-spin")} />
+            </IconButton>
           </div>
-          <DialogDescription className="mt-1">
+          <DialogDescription>
             Token usage and live limits per agent.
           </DialogDescription>
         </DialogHeader>
@@ -117,9 +109,12 @@ export function UsageModal() {
               Loading usage…
             </div>
           ) : (
-            <div className="rounded-md border border-dashed border-border/60 px-3 py-10 text-center text-sm text-muted-foreground">
-              No usage recorded yet. Run an agent session and it will show up here.
-            </div>
+            <EmptyState
+              look="compact"
+              icon={BarChart3}
+              title="No usage recorded yet"
+              description="Run an agent session and it will show up here."
+            />
           )}
         </DialogBody>
 

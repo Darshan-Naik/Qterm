@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { UsageLimits } from "./types";
 import { UsageWindowRow } from "./UsageWindowRow";
@@ -16,22 +17,16 @@ export function LimitGauges({ limits, refreshing, onRefresh }: LimitGaugesProps)
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-micro font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="text-meta font-medium uppercase tracking-wider text-muted-foreground">
           Usage limits
           {source && source.toLowerCase() !== "live" ? (
             <span className="font-normal normal-case tracking-normal"> · {source}</span>
           ) : null}
         </span>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshing}
-          title="Refresh usage limits"
-          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring disabled:opacity-50"
-        >
-          <RefreshCw className={cn("size-3", refreshing && "animate-spin")} />
+        <Button size="sm" variant="ghost" disabled={refreshing} onClick={onRefresh} title="Refresh usage limits">
+          <RefreshCw className={cn(refreshing && "animate-spin")} />
           Refresh
-        </button>
+        </Button>
       </div>
       {limits.note ? <p className="text-xs leading-relaxed text-muted-foreground">{limits.note}</p> : null}
       {limits.windows.map((w) => (
