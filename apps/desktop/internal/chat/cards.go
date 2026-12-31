@@ -43,8 +43,7 @@ func (m *Manager) UpsertShellCard(sessionID, id, command, language, status strin
 	if i, ok := c.index[id]; ok {
 		c.items[i] = it
 	} else {
-		c.index[id] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 	}
 	m.markDirty(sessionID, it)
 	m.mu.Unlock()
@@ -73,8 +72,7 @@ func (m *Manager) UpsertMermaidCard(sessionID, id, source string) {
 	if i, ok := c.index[id]; ok {
 		c.items[i] = it
 	} else {
-		c.index[id] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 	}
 	m.markDirty(sessionID, it)
 	m.mu.Unlock()
@@ -98,8 +96,7 @@ func (m *Manager) ensureThinkingLocked(c *chat) {
 	}
 	c.thinkID = "think-" + shortID()
 	it := Item{Kind: "thinking", ID: c.thinkID, Text: "Thinking…", Status: "running", Streaming: true}
-	c.index[c.thinkID] = len(c.items)
-	c.items = append(c.items, it)
+	c.push(it)
 	m.markDirty(c.sessionID, it)
 }
 
@@ -151,8 +148,7 @@ func (m *Manager) upsertToolLocked(c *chat, name, summary, status string) {
 		}
 		c.items[i] = it
 	} else {
-		c.index[id] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 	}
 	m.markDirty(c.sessionID, it)
 	if status != "running" {
@@ -195,8 +191,7 @@ func (m *Manager) upsertPermissionLocked(c *chat, tool, summary string) {
 	if i, ok := c.index[id]; ok {
 		c.items[i] = it
 	} else {
-		c.index[id] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 	}
 	m.markDirty(c.sessionID, it)
 }
@@ -217,8 +212,7 @@ func (m *Manager) upsertPlanLocked(c *chat, steps []PlanStep) {
 	if i, ok := c.index[id]; ok {
 		c.items[i] = it
 	} else {
-		c.index[id] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 	}
 	m.markDirty(c.sessionID, it)
 }
@@ -233,8 +227,7 @@ func (m *Manager) upsertRecoveryLocked(c *chat, title, detail string) Item {
 		Status:  "pending",
 		Actions: DefaultRecoveryActions(),
 	}
-	c.index[id] = len(c.items)
-	c.items = append(c.items, it)
+	c.push(it)
 	m.markDirty(c.sessionID, it)
 	return it
 }
@@ -261,8 +254,7 @@ func (m *Manager) upsertNextStepLocked(c *chat, summary string) {
 	c.nextStep = step
 	id := "next-" + shortID()
 	it := Item{Kind: "nextstep", ID: id, Name: "Next", Text: step, Status: "pending"}
-	c.index[id] = len(c.items)
-	c.items = append(c.items, it)
+	c.push(it)
 	m.markDirty(c.sessionID, it)
 }
 

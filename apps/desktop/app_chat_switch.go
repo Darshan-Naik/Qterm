@@ -111,6 +111,10 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 	from := agentName(current)
 	earlier := slices.Clone(meta.EarlierConversations)
 	toModel := a.modelLabel(adapterID, model)
+	was := config.EarlierConversation{
+		AdapterID: current, ResumeID: meta.AgentSessionID, Cwd: a.chatCwd(meta),
+		FromModel: a.modelLabel(current, a.chat.Model(sessionID)), ToModel: toModel,
+	}
 	switch {
 	case unused:
 		// An agent moved away from before it was sent anything has no part in
@@ -118,11 +122,10 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 		from = waiting.FromAgent
 		if n := len(earlier); n > 0 {
 			earlier[n-1].ToModel = toModel
+			was = earlier[n-1]
 		}
 	case brief != "" && meta.AgentSessionID != "":
-		earlier = append(earlier, config.EarlierConversation{
-			AdapterID: current, ResumeID: meta.AgentSessionID, Cwd: a.chatCwd(meta), ToModel: toModel,
-		})
+		earlier = append(earlier, was)
 	}
 
 	if err := a.store.Update(func(cfg *config.AppConfig) {
@@ -172,7 +175,7 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 		boosts = a.chat.Boosts(sessionID)
 	}
 	a.chat.SwitchAgent(sessionID, chat.AgentSwitch{
-		To:        chat.Handoff{AgentID: adapterID, AgentName: agentName(adapterID), Model: toModel},
+		To:        handedBy(chat.Handoff{AgentID: adapterID, AgentName: agentName(adapterID)}, was),
 		Model:     model,
 		Effort:    effort,
 		Levels:    a.levelsOf(adapterID, model),

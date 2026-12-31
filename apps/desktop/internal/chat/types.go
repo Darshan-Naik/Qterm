@@ -39,6 +39,9 @@ type Item struct {
 	Language   string `json:"language,omitempty"` // shell | mermaid | …
 	Code       string `json:"code,omitempty"`
 	ImageCount int    `json:"imageCount,omitempty"`
+	// User and assistant items: when it was said, epoch milliseconds. 0 where the
+	// agent's record doesn't say.
+	At int64 `json:"at,omitempty"`
 	// User items: a small data URL per attached image that has one, and
 	// the path of each one's full-size copy ("" where none was kept).
 	Thumbnails []string          `json:"thumbnails,omitempty"`
@@ -126,6 +129,15 @@ type QueuedMessage struct {
 	ID         string `json:"id"`
 	Text       string `json:"text"`
 	ImageCount int    `json:"imageCount,omitempty"`
+	// Parts are the texts it was grouped from: they go together, as one prompt.
+	Parts []string `json:"parts,omitempty"`
+}
+
+// NewestItem is the item that came last to a timeline, and when (epoch
+// milliseconds).
+type NewestItem struct {
+	ID string `json:"id"`
+	At int64  `json:"at"`
 }
 
 // Image is an attachment the agent looks at: an image, or a PDF it reads
@@ -313,6 +325,10 @@ type State struct {
 	BackgroundTasks []BackgroundTask `json:"backgroundTasks,omitempty"`
 	Queued          []QueuedMessage  `json:"queued,omitempty"`
 	CanUndoRewind   bool             `json:"canUndoRewind,omitempty"`
+	// TurnStartedAt is when the turn under way began, epoch milliseconds, and
+	// Newest what came last: a chat opened mid-turn goes on counting from them.
+	TurnStartedAt int64       `json:"turnStartedAt,omitempty"`
+	Newest        *NewestItem `json:"newest,omitempty"`
 	// Steers: a message sent mid-turn joins that turn rather than waiting
 	// for it to end. False until the agent is running.
 	Steers bool `json:"steers,omitempty"`
@@ -339,7 +355,9 @@ type Event struct {
 	State   *State `json:"state,omitempty"`
 	Item    *Item  `json:"item,omitempty"`
 	Working *bool  `json:"working,omitempty"`
-	Error   string `json:"error,omitempty"`
+	// TurnStartedAt goes with working, when it is true.
+	TurnStartedAt int64  `json:"turnStartedAt,omitempty"`
+	Error         string `json:"error,omitempty"`
 }
 
 // Permission modes (agent-agnostic labels).

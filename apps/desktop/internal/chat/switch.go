@@ -74,8 +74,7 @@ func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	}
 	if sw.HandsOver {
 		it := HandoffNotice("handoff:"+shortID(), sw.To)
-		c.index[it.ID] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 	}
 	turn, fire := m.turnChangeLocked(c, was)
 	st := m.snapshotLocked(c)

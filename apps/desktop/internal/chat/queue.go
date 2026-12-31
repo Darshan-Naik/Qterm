@@ -14,6 +14,8 @@ type queuedPrompt struct {
 	id     string
 	text   string
 	images []Image
+	// The messages it was grouped from, in order. Nil for one on its own.
+	parts []queuedPrompt
 }
 
 func (c *chat) queuedView() []QueuedMessage {
@@ -23,6 +25,9 @@ func (c *chat) queuedView() []QueuedMessage {
 	out := make([]QueuedMessage, len(c.queue))
 	for i, q := range c.queue {
 		out[i] = QueuedMessage{ID: q.id, Text: q.text, ImageCount: len(q.images)}
+		for _, part := range q.parts {
+			out[i].Parts = append(out[i].Parts, part.text)
+		}
 	}
 	return out
 }

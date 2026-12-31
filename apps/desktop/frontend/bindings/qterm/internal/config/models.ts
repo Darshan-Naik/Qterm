@@ -594,8 +594,10 @@ export interface EarlierConversation {
     "cwd"?: string;
 
     /**
-     * ToModel is the model it was handed to, for the divider after it.
+     * FromModel is the model it was held with, and ToModel the one it was handed
+     * to, for the divider after it.
      */
+    "fromModel"?: string;
     "toModel"?: string;
 }
 

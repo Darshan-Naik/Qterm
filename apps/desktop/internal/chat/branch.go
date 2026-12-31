@@ -103,8 +103,7 @@ func (m *Manager) AppendSideUser(sessionID, prompt string) (string, State) {
 	c := m.ensureSide(sessionID)
 	id := shortID()
 	item := Item{Kind: "user", ID: id, Text: prompt}
-	c.index[id] = len(c.items)
-	c.items = append(c.items, item)
+	item = c.push(item)
 	c.working = true
 	c.lastPrompt = prompt
 	c.canRetry = false
@@ -132,8 +131,7 @@ func (m *Manager) UpsertSideItem(sessionID string, item Item) {
 	if i, ok := c.index[item.ID]; ok {
 		c.items[i] = item
 	} else {
-		c.index[item.ID] = len(c.items)
-		c.items = append(c.items, item)
+		item = c.push(item)
 	}
 	m.markDirty(c.sessionID, item)
 	m.mu.Unlock()

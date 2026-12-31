@@ -16,15 +16,27 @@ type Handoff struct {
 	AgentID   string `json:"agentId"`
 	AgentName string `json:"agentName"`
 	Model     string `json:"model,omitempty"`
+	// Who it was handed over by, where that is known.
+	FromID    string `json:"fromId,omitempty"`
+	FromName  string `json:"fromName,omitempty"`
+	FromModel string `json:"fromModel,omitempty"`
 }
 
 // HandoffNotice is that divider.
 func HandoffNotice(id string, to Handoff) Item {
-	text := "Handed off to " + to.AgentName
-	if to.Model != "" {
-		text += " · " + to.Model
+	text := "Handed off"
+	if to.FromName != "" {
+		text += " from " + withModel(to.FromName, to.FromModel)
 	}
+	text += " to " + withModel(to.AgentName, to.Model)
 	return Item{Kind: "notice", ID: id, Tone: "info", Text: text, Handoff: &to}
+}
+
+func withModel(name, model string) string {
+	if model == "" {
+		return name
+	}
+	return name + " · " + model
 }
 
 // Part is what one agent has on record of a conversation.

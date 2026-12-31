@@ -61,8 +61,7 @@ func (m *Manager) putItemLocked(c *chat, it Item) {
 	if i, ok := c.index[it.ID]; ok {
 		c.items[i] = it
 	} else {
-		c.index[it.ID] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 	}
 	m.markDirty(c.sessionID, it)
 }

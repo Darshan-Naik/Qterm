@@ -98,8 +98,7 @@ func (m *Manager) Rewind(sessionID string) error {
 	c.planID = ""
 	c.turnStart = time.Time{}
 	notice := Item{Kind: "notice", ID: "rewind-" + shortID(), Text: "Rewound to before the last message."}
-	c.index[notice.ID] = len(c.items)
-	c.items = append(c.items, notice)
+	c.push(notice)
 	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
@@ -150,8 +149,7 @@ func (m *Manager) SetNextStep(sessionID, step string) {
 	if step != "" {
 		id := "next-" + shortID()
 		it := Item{Kind: "nextstep", ID: id, Name: "Next", Text: step, Status: "pending"}
-		c.index[id] = len(c.items)
-		c.items = append(c.items, it)
+		c.push(it)
 		m.markDirty(sessionID, it)
 	}
 	st := m.snapshotLocked(c)
@@ -171,8 +169,7 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 	if c.side {
 		c.err = msg
 		errItem := Item{Kind: "error", ID: "err-" + userID, Text: msg}
-		c.index[errItem.ID] = len(c.items)
-		c.items = append(c.items, errItem)
+		c.push(errItem)
 		m.markDirty(sessionID, errItem)
 	} else {
 		// One card says what failed and offers retry; no banner or extra row.

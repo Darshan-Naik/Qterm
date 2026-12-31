@@ -738,6 +738,14 @@ export function ChatDefaults(): $CancellablePromise<{ [_ in string]?: config$0.C
 }
 
 /**
+ * ChatGroupQueued has a queued message go with the one before it as one prompt,
+ * or takes one made of several apart again.
+ */
+export function ChatGroupQueued(sessionID: string, id: string, grouped: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1204472235, sessionID, id, grouped);
+}
+
+/**
  * ChatInterrupt stops the agent's turn at the user's request. What is
  * queued waits until the user sends again.
  */
@@ -835,6 +843,13 @@ export function ChatReadTask(sessionID: string, taskID: string, kind: string): $
  */
 export function ChatRemoveQueued(sessionID: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(2564096358, sessionID, id);
+}
+
+/**
+ * ChatReorderQueue puts the queued messages in the order given.
+ */
+export function ChatReorderQueue(sessionID: string, ids: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1873352925, sessionID, ids);
 }
 
 /**

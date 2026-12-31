@@ -63,6 +63,31 @@ func (a *App) ChatSendQueuedNow(sessionID, id string) error {
 	return shownInChat(err)
 }
 
+// ChatReorderQueue puts the queued messages in the order given.
+func (a *App) ChatReorderQueue(sessionID string, ids []string) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardChatUser(sessionID); err != nil {
+		return err
+	}
+	a.chat.ReorderQueue(sessionID, ids)
+	return nil
+}
+
+// ChatGroupQueued has a queued message go with the one before it as one prompt,
+// or takes one made of several apart again.
+func (a *App) ChatGroupQueued(sessionID, id string, grouped bool) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardChatUser(sessionID); err != nil {
+		return err
+	}
+	a.chat.GroupQueued(sessionID, id, grouped)
+	return nil
+}
+
 // ChatRemoveQueued drops a queued message unsent.
 func (a *App) ChatRemoveQueued(sessionID, id string) error {
 	if a.chat == nil {

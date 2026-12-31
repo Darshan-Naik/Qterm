@@ -100,7 +100,14 @@ func (m *Manager) isProviderBackedLocked(sessionID string) bool {
 // turnChangeLocked returns the event to fire (outside the lock) when the
 // main timeline's working flag flipped.
 func (m *Manager) turnChangeLocked(c *chat, was bool) (TurnEvent, bool) {
-	if c.side || c.working == was {
+	if c.working == was {
+		return TurnEvent{}, false
+	}
+	c.workingSince = 0
+	if c.working {
+		c.workingSince = time.Now().UnixMilli()
+	}
+	if c.side {
 		return TurnEvent{}, false
 	}
 	ev := TurnEvent{SessionID: c.sessionID, Working: c.working}
@@ -175,18 +182,23 @@ type chat struct {
 	err         string
 	activity    string
 	turnStart   time.Time
-	lastPrompt  string
-	canRetry    bool
-	thinkID     string
-	toolID      string
-	permID      string
-	planID      string
-	contextUsed int
-	contextMax  int
-	nextStep    string
-	side        bool // true when this timeline is a side (lookup) chat
-	bgTasks     []BackgroundTask
-	approvals   []Approval
+	// When it last went to work, epoch milliseconds, and the item that came last
+	// with when: what the clocks beside the working line count from. Unlike
+	// turnStart, also for a turn the agent began by itself.
+	workingSince int64
+	newest       *NewestItem
+	lastPrompt   string
+	canRetry     bool
+	thinkID      string
+	toolID       string
+	permID       string
+	planID       string
+	contextUsed  int
+	contextMax   int
+	nextStep     string
+	side         bool // true when this timeline is a side (lookup) chat
+	bgTasks      []BackgroundTask
+	approvals    []Approval
 	// Calls the user said no to, by item id: their updates don't know it.
 	declined   map[string]bool
 	lastImages []Image
@@ -312,9 +324,14 @@ func (m *Manager) metaLocked(c *chat) State {
 		BackgroundTasks: append([]BackgroundTask(nil), c.bgTasks...),
 		Approvals:       append([]Approval(nil), c.approvals...),
 		Queued:          c.queuedView(),
+		TurnStartedAt:   c.workingSince,
+		Newest:          c.newest,
 		CanUndoRewind:   c.canUndoRewind,
 		Steers:          c.steers,
 		MidTurn:         c.midTurn,
+	}
+	if !c.working {
+		st.TurnStartedAt = 0
 	}
 	// The choices shown are those of whoever answers the next message.
 	if n := c.next; n != nil {
@@ -323,6 +340,19 @@ func (m *Manager) metaLocked(c *chat) State {
 		st.Steers, st.MidTurn = false, nil
 	}
 	return st
+}
+
+// push adds an item to the end of the timeline and returns it as kept: what is
+// said there and then is from now, unless its record says when.
+func (c *chat) push(it Item) Item {
+	now := time.Now().UnixMilli()
+	if it.At == 0 && (it.Kind == "user" || it.Kind == "assistant") {
+		it.At = now
+	}
+	c.index[it.ID] = len(c.items)
+	c.items = append(c.items, it)
+	c.newest = &NewestItem{ID: it.ID, At: now}
+	return it
 }
 
 func sideKey(sessionID string) string {
@@ -368,8 +398,7 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	was := c.working
 	id := shortID()
 	item.ID = id
-	c.index[id] = len(c.items)
-	c.items = append(c.items, item)
+	item = c.push(item)
 	c.working = true
 	c.canRetry = false
 	c.lastPrompt = prompt
@@ -388,9 +417,9 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	}
 	turn, fire := m.turnChangeLocked(c, was)
 	working := true
-	seq := m.nextSeqLocked()
+	seq, since := m.nextSeqLocked(), c.workingSince
 	m.mu.Unlock()
-	m.emitEvent(Event{Type: "working", SessionID: sessionID, Seq: seq, Working: &working})
+	m.emitEvent(Event{Type: "working", SessionID: sessionID, Seq: seq, Working: &working, TurnStartedAt: since})
 	m.scheduleFlush()
 	m.fireTurn(turn, fire)
 
@@ -414,8 +443,7 @@ func (m *Manager) steer(sessionID string, item Item, d Delivery) error {
 	item.ID = id
 	item.Steered = true
 	item.Pending = true
-	c.index[id] = len(c.items)
-	c.items = append(c.items, item)
+	item = c.push(item)
 	c.steering = append(c.steering, steeredPrompt{uuid: d.UUID, itemID: id, text: prompt, images: d.Images})
 	c.lastPrompt = prompt
 	c.lastImages = d.Images
@@ -482,8 +510,7 @@ func (m *Manager) putChoiceNoticeLocked(c *chat, prefix, text string) {
 		ID:   prefix + shortID(),
 		Text: text,
 	}
-	c.index[notice.ID] = len(c.items)
-	c.items = append(c.items, notice)
+	c.push(notice)
 	m.markDirty(c.sessionID, notice)
 }
 
@@ -864,10 +891,12 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 	_, shown := c.index[item.ID]
 	m.noteFailureLocked(c, item, !shown)
 	if i, ok := c.index[item.ID]; ok {
+		if item.At == 0 {
+			item.At = c.items[i].At
+		}
 		c.items[i] = item
 	} else {
-		c.index[item.ID] = len(c.items)
-		c.items = append(c.items, item)
+		item = c.push(item)
 		if item.Kind == "tool" && item.AgentID == "" && !c.side && c.working && m.onStep != nil {
 			// Not inline: the observer may talk back to this agent.
 			go m.onStep(sessionID, item.Name)
@@ -913,11 +942,11 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 		c.canRetry = false
 	}
 	turn, fire := m.turnChangeLocked(c, was)
-	side := c.side
+	side, since := c.side, c.workingSince
 	seq := m.nextSeqLocked()
 	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitEvent(Event{Type: emitType, SessionID: emitSID, Seq: seq, Working: &working})
+	m.emitEvent(Event{Type: emitType, SessionID: emitSID, Seq: seq, Working: &working, TurnStartedAt: since})
 	if !side {
 		m.emitMeta(sessionID, st)
 	}
@@ -966,8 +995,7 @@ func (m *Manager) AppendAssistant(sessionID, itemID, text string) {
 		m.markDirty(c.sessionID, it)
 	} else {
 		it := Item{Kind: "assistant", ID: itemID, Text: text, Streaming: true}
-		c.index[itemID] = len(c.items)
-		c.items = append(c.items, it)
+		it = c.push(it)
 		m.markDirty(c.sessionID, it)
 	}
 	m.finishThinkingLocked(c)

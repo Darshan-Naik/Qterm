@@ -267,8 +267,10 @@ type EarlierConversation struct {
 	ResumeID  string `json:"resumeId"`
 	// Cwd is where it was held: the session may have moved since.
 	Cwd string `json:"cwd,omitempty"`
-	// ToModel is the model it was handed to, for the divider after it.
-	ToModel string `json:"toModel,omitempty"`
+	// FromModel is the model it was held with, and ToModel the one it was handed
+	// to, for the divider after it.
+	FromModel string `json:"fromModel,omitempty"`
+	ToModel   string `json:"toModel,omitempty"`
 }
 
 type SessionMeta struct {

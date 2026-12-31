@@ -110,11 +110,18 @@ func joinRecords(recs []config.EarlierConversation, parts [][]chat.Item) []chat.
 		}
 		to := chat.Handoff{AgentID: rec.AdapterID, AgentName: agentName(rec.AdapterID)}
 		if i > 0 {
-			to.Model = recs[i-1].ToModel
+			to = handedBy(to, recs[i-1])
 		}
 		joined[i] = chat.Part{Key: key, Agent: to, Items: parts[i]}
 	}
 	return chat.JoinParts(joined)
+}
+
+// handedBy is a hand-over with who it came from.
+func handedBy(to chat.Handoff, from config.EarlierConversation) chat.Handoff {
+	to.Model = from.ToModel
+	to.FromID, to.FromName, to.FromModel = from.AdapterID, agentName(from.AdapterID), from.FromModel
+	return to
 }
 
 // keepEarlierConversations records what came before a session's conversation,

@@ -28,8 +28,7 @@ func (m *Manager) SideSend(sessionID, prompt string) error {
 	c := m.ensureSide(sessionID)
 	id := shortID()
 	item := Item{Kind: "user", ID: id, Text: prompt}
-	c.index[id] = len(c.items)
-	c.items = append(c.items, item)
+	item = c.push(item)
 	c.working = true
 	c.lastPrompt = prompt
 	c.canRetry = false
@@ -89,8 +88,7 @@ func (m *Manager) ProposeSideChange(sessionID, summary, prompt string) (Item, er
 	// Always land on the main timeline, even if a side lookup turn is open.
 	m.mu.Lock()
 	c := m.get(sessionID)
-	c.index[id] = len(c.items)
-	c.items = append(c.items, it)
+	c.push(it)
 	m.markDirty(sessionID, it)
 	m.mu.Unlock()
 	m.scheduleFlush()
