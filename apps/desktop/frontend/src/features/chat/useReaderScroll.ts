@@ -86,6 +86,7 @@ export function useReaderScroll({
   const hiddenRef = useRef(false);
   const sizeRef = useRef({ w: 0, h: 0 });
   const lastTopRef = useRef(0);
+  const lastHeightRef = useRef(0);
   const byReader = useReaderInput(scrollRef);
   const lastIdRef = useRef<string | undefined>(undefined);
   lastIdRef.current = items[items.length - 1]?.id;
@@ -163,6 +164,7 @@ export function useReaderScroll({
       const delta = row.getBoundingClientRect().top - el.getBoundingClientRect().top - spot.offset;
       if (Math.abs(delta) >= 1) el.scrollTop += delta;
       lastTopRef.current = el.scrollTop;
+      lastHeightRef.current = el.scrollHeight;
       return true;
     },
     [scrollRef]
@@ -244,6 +246,7 @@ export function useReaderScroll({
         // Content that shrank (an approval card gone) takes the view up with
         // it. That isn't the reader moving.
         lastTopRef.current = el.scrollTop;
+        lastHeightRef.current = el.scrollHeight;
       } else if (hiddenRef.current || resized) {
         const spot = readerSpots.get(sessionRef.current);
         if (spot && !restore(spot)) {
@@ -271,11 +274,13 @@ export function useReaderScroll({
       before: lastTopRef.current,
       fromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
       byReader: byReader(),
+      resized: el.scrollHeight !== lastHeightRef.current,
     };
     const follow = keepsFollowing(at, followRef.current) && performance.now() >= foldUntilRef.current;
     // The page moved itself and its size is as it was, so nothing else puts it back.
     if (follow && at.fromBottom > 1 && !at.byReader) el.scrollTop = el.scrollHeight;
     lastTopRef.current = el.scrollTop;
+    lastHeightRef.current = el.scrollHeight;
     if (follow !== followRef.current) setFollow(follow);
     if (follow) return;
     keepSpot();

@@ -7,6 +7,8 @@ type ScrollMove = {
   fromBottom: number;
   /** There was a wheel, touch, key or drag behind it. */
   byReader: boolean;
+  /** The conversation is not as tall as it was at the last look. */
+  resized: boolean;
 };
 
 /**
@@ -14,12 +16,15 @@ type ScrollMove = {
  *
  * Any move up by the reader ends it, however small: within a margin, a slow
  * scroll up was pulled back by every new line. The page also moves by itself,
- * a few pixels as one line takes another's place, and that doesn't count; a
- * jump further than that is one of ours to a message, and does. Coming back
- * near the bottom resumes it.
+ * by any amount, as rows turn out taller or shorter than they were taken for,
+ * and that doesn't count. A long move up with nothing resized is the reader's
+ * too: not every way to scroll says so (the system's scroll bar, for one).
+ * Our own jumps to a message let go by themselves. Coming back near the bottom
+ * resumes it.
  */
 export function keepsFollowing(at: ScrollMove, following: boolean): boolean {
   const movedUp = at.top < at.before - 1;
-  if (movedUp && at.fromBottom > 1 && (at.byReader || at.fromBottom >= FOLLOW_THRESHOLD_PX)) return false;
+  const readers = at.byReader || (!at.resized && at.fromBottom >= FOLLOW_THRESHOLD_PX);
+  if (movedUp && at.fromBottom > 1 && readers) return false;
   return following || (!movedUp && at.fromBottom < FOLLOW_THRESHOLD_PX);
 }

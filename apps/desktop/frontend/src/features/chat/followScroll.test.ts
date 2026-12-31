@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { keepsFollowing } from "./followScroll.ts";
 
-const move = (top: number, before: number, fromBottom: number, byReader = false) => ({ top, before, fromBottom, byReader });
+const move = (top: number, before: number, fromBottom: number, byReader = false, resized = false) => ({
+  top,
+  before,
+  fromBottom,
+  byReader,
+  resized,
+});
 
 describe("following a chat", () => {
   it("lets go at the reader's smallest move up", () => {
@@ -11,7 +17,11 @@ describe("following a chat", () => {
   it("holds on when a line swapped for another nudges the page", () => {
     assert.equal(keepsFollowing(move(798, 821, 23), true), true);
   });
-  it("lets go when something jumps to an earlier message", () => {
+  it("holds on when rows turned out shorter and the list moved itself", () => {
+    assert.equal(keepsFollowing(move(500, 640, 95, false, true), true), true);
+    assert.equal(keepsFollowing(move(500, 640, 95, true, true), true), false);
+  });
+  it("lets go of a long move up while nothing changed", () => {
     assert.equal(keepsFollowing(move(200, 1000, 800), true), false);
   });
   it("holds on when the page grew under it", () => {

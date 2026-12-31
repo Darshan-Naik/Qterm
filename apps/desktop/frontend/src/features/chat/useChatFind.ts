@@ -46,7 +46,12 @@ function findRanges(root: HTMLElement, query: string): Range[] {
  * While open the root is watched for changes (a reply streaming in), and the
  * view only moves when the user asks for a match, not per streamed word.
  */
-export function useChatFind(rootRef: RefObject<HTMLElement | null>, open: boolean) {
+export function useChatFind(
+  rootRef: RefObject<HTMLElement | null>,
+  open: boolean,
+  /** Called before the view goes to a match. */
+  onGo?: () => void
+) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const [count, setCount] = useState(0);
@@ -120,14 +125,16 @@ export function useChatFind(rootRef: RefObject<HTMLElement | null>, open: boolea
     if (pending.within) {
       const place = pending.within();
       if (!place) return;
+      onGo?.();
       at = rangesRef.current.findIndex((r) => place.contains(r.startContainer));
       // Styling broke the words up: the place itself is what there is to show.
       if (at < 0) place.scrollIntoView({ block: "start" });
       else setIndex(at);
     } else if (at < 0) return;
+    else onGo?.();
     pendingRef.current = null;
     rangesRef.current[at]?.startContainer.parentElement?.scrollIntoView({ block: "center" });
-  }, [open, jump, current, count, mutations]);
+  }, [open, jump, current, count, mutations, onGo]);
 
   useEffect(() => {
     if (open) return;

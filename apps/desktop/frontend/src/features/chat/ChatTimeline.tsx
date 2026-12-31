@@ -132,8 +132,6 @@ export function ChatTimeline({
     timelineRef.current = null;
   }, [sessionId]);
 
-  const find = useChatFind(scrollRef, findOpen);
-
   const lastItem = state.items[state.items.length - 1];
 
   // What is drawn here: not what shows elsewhere, and in a bot's own chat not
@@ -225,7 +223,8 @@ export function ChatTimeline({
 
   const followRef = useRef(pinnedToBottom);
   followRef.current = pinnedToBottom;
-  const holdAtNewLine = useCallback(() => setFollow(false), [setFollow]);
+  const letGo = useCallback(() => setFollow(false), [setFollow]);
+  const find = useChatFind(scrollRef, findOpen, letGo);
   const scrollToUnreadItem = useCallback(
     (id: string) => {
       scrollToEntry(findEntryIndex(id));
@@ -239,7 +238,7 @@ export function ChatTimeline({
     working: state.working,
     scrollRef,
     followRef,
-    onHoldAtLine: holdAtNewLine,
+    onHoldAtLine: letGo,
     scrollToItem: scrollToUnreadItem,
   });
   const [unreadBelow, setUnreadBelow] = useState(false);
@@ -350,6 +349,7 @@ export function ChatTimeline({
   };
   useEffect(() => {
     if (!revealId) return;
+    letGo();
     const idx = findEntryIndex(revealId);
     if (idx >= 0) virtualizer.scrollToIndex(idx, { align: "center" });
     // After the group it is in has opened.
@@ -361,7 +361,7 @@ export function ChatTimeline({
       setRevealId(null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [revealId, findEntryIndex, virtualizer]);
+  }, [revealId, findEntryIndex, virtualizer, letGo]);
 
   // A failed turn already shows as a card; the banner is for errors nothing else shows.
   const tailError = useMemo(() => {
