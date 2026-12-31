@@ -73,7 +73,7 @@ export function useAppMenuEntries(): AppMenuEntry[] {
       {
         kind: "item",
         id: "add-project",
-        label: "Add project…",
+        label: "Add project",
         icon: FolderPlus,
         onSelect: () => void addProjectFolder(),
       },
@@ -82,18 +82,18 @@ export function useAppMenuEntries(): AppMenuEntry[] {
             {
               kind: "item" as const,
               id: "new-group",
-              label: "New project group…",
+              label: "New project group",
               icon: Layers,
               onSelect: () => window.dispatchEvent(new CustomEvent("qterm:new-project-group")),
             },
           ]
         : []),
       { kind: "separator", id: "sep-new" },
-      { kind: "item", id: "new-bot", label: "New bot…", icon: Bot, onSelect: () => dispatchNewBot() },
+      { kind: "item", id: "new-bot", label: "New bot", icon: Bot, onSelect: () => dispatchNewBot() },
       {
         kind: "item",
         id: "new-schedule",
-        label: "New schedule…",
+        label: "New schedule",
         icon: Clock,
         onSelect: () => openNewSchedule(""),
       },
@@ -115,7 +115,7 @@ export function useAppMenuEntries(): AppMenuEntry[] {
       {
         kind: "item",
         id: "palette",
-        label: "Command palette…",
+        label: "Command palette",
         icon: Command,
         onSelect: () => uiStore.set({ ...CLOSED_OVERLAYS, paletteOpen: true }),
       },
@@ -151,7 +151,7 @@ export function useAppMenuEntries(): AppMenuEntry[] {
       {
         kind: "item",
         id: "settings",
-        label: "Settings…",
+        label: "Settings",
         icon: Settings,
         onSelect: () => openSettings(),
       },

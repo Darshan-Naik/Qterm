@@ -33,7 +33,7 @@ export function SidebarSearch({ inputRef, onFold }: SidebarSearchProps) {
         data-sidebar-search=""
         placeholder="Search sessions"
         aria-label="Search sessions and projects"
-        className="h-9 w-full rounded-md bg-transparent pl-8 pr-8 text-sm text-sidebar-foreground outline-none transition-colors placeholder:text-muted-foreground/70 hover:bg-hover focus:bg-muted/40 focus:placeholder:text-muted-foreground"
+        className="h-8 w-full rounded-md bg-transparent pl-8 pr-8 text-sm text-sidebar-foreground outline-none transition-colors placeholder:text-muted-foreground/70 hover:bg-hover focus:bg-muted/40 focus:placeholder:text-muted-foreground"
       />
       {raw ? (
         <button

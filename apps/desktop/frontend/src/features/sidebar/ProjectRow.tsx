@@ -297,10 +297,12 @@ export const ProjectRow = memo(function ProjectRow({
             data-nav-row=""
             title={isHome ? undefined : path}
             className={cn(
-              "relative flex min-w-0 flex-1 cursor-pointer items-center py-1 pr-1 text-left text-read leading-tight",
+              "relative flex min-w-0 flex-1 cursor-pointer items-center py-1 text-left text-read leading-tight",
               NAV_ROW_FOCUS,
               active ? "font-medium text-foreground" : "text-foreground/80",
-              "group-hover:[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]"
+              pinnedOpen
+                ? "pr-7"
+                : "pr-1 group-hover:[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]"
             )}
             onClick={onPick}
           >
