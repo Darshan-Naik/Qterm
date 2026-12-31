@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { invalidateQuery, useQuery } from "qortex-query-react";
+import { Button } from "@/components/ui/button";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { BotFace } from "@/features/bots/BotFace";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { useAgentAdapters } from "@/hooks/useAgentAdapters";
+import { errorMessage } from "@/lib/errorMessage";
 import { useBots } from "@/queries";
 import { MemoryOverview } from "../../../../wailsjs/go/main/App";
 import { SettingsGroup } from "../ui/SettingsGroup";
@@ -16,12 +19,11 @@ const REFRESH_MS = 60_000;
 
 /** Settings › Memory: the one file each agent and bot reads whenever it starts. */
 export function MemoryPage() {
-  const files =
-    useQuery(KEY, {
-      fetcher: async () => (await MemoryOverview()) ?? [],
-      refetchOnSubscribe: "always",
-      persist: true,
-    }).data ?? [];
+  const { data: files, error } = useQuery(KEY, {
+    fetcher: async () => (await MemoryOverview()) ?? [],
+    refetchOnSubscribe: "always",
+    persist: true,
+  });
   const inUse = useAgentAdapters();
   const bots = useBots().data ?? [];
   const [editing, setEditing] = useState<MemoryOf | null>(null);
@@ -32,7 +34,7 @@ export function MemoryPage() {
   }, []);
 
   // Only the agents a picker would offer.
-  const agents = files.flatMap((file) => {
+  const agents = (files ?? []).flatMap((file) => {
     const agent = inUse.find((a) => a.id === file.adapterId);
     return agent ? [{ ...file, name: agent.name }] : [];
   });
@@ -40,7 +42,16 @@ export function MemoryPage() {
   return (
     <>
       <SettingsGroup title="Agents">
-        {agents.length === 0 ? (
+        {!files && error ? (
+          <div className="flex items-center justify-between gap-3 px-5 py-3.5 text-xs">
+            <p className="text-destructive">{errorMessage(error, "Couldn’t read the memory files.")}</p>
+            <Button variant="outline" size="sm" onClick={() => invalidateQuery(KEY)}>
+              Retry
+            </Button>
+          </div>
+        ) : !files ? (
+          <DelayedLoading label="Reading what the agents keep…" className="min-h-16" />
+        ) : agents.length === 0 ? (
           <p className="px-5 py-6 text-center text-xs text-muted-foreground">None of the agents in use has a memory file.</p>
         ) : (
           agents.map((file) => (

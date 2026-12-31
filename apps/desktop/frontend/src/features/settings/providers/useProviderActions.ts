@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
-import type { AgentCLI } from "@/lib/providers";
+import { providerLabel, type AgentCLI } from "@/lib/providers";
 import { invalidateAgentCLIs } from "@/queries";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
 import {
+  DefaultAdapterID,
   GetScrollback,
   InstallAgentCLI,
   RunAgentSignIn,
@@ -86,7 +87,13 @@ export function useProviderActions(onChanged: () => void) {
     busyId,
     signIns,
     setEnabled: (cli: AgentCLI, enabled: boolean) =>
-      run(cli, "Couldn't update the provider", () => SetProviderEnabled(cli.id, enabled)),
+      run(cli, "Couldn't update the provider", async () => {
+        const before = await DefaultAdapterID();
+        await SetProviderEnabled(cli.id, enabled);
+        const after = await DefaultAdapterID();
+        // Turned off, the default passes to another agent.
+        if (!enabled && after && after !== before) toast.message(`${providerLabel(after)} is now the default`);
+      }),
     makeDefault: (cli: AgentCLI) =>
       run(cli, "Couldn't change the default", () => SaveDefaultAdapterID(cli.id)),
     connect: (cli: AgentCLI) =>
