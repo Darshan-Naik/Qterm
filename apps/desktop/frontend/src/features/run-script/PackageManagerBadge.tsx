@@ -13,7 +13,7 @@ export function PackageManagerBadge({
 }) {
   const overridden = !!detected && detected !== effective;
   return (
-    <WithTooltip label={overridden ? `Switch package manager (detected ${detected})` : "Switch package manager"}>
+    <WithTooltip label={overridden ? `Switch package manager · detected ${detected}` : "Switch package manager"}>
       <button
         type="button"
         onPointerDown={(e) => e.stopPropagation()}

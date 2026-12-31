@@ -42,7 +42,7 @@ export function groupScripts(
     { id: "running", label: "Running", names: take(names.filter((n) => running.has(n))) },
     { id: "pinned", label: "Pinned", names: take(pinned) },
     { id: "recent", label: "Recent", names: take(recent) },
-    { id: "all", label: "Scripts", names: [...left] },
+    { id: "all", label: "All scripts", names: [...left] },
   ];
   return groups.filter((g) => g.names.length > 0);
 }

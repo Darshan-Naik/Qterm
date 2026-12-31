@@ -4,9 +4,11 @@ import { useQueryWhen } from "@/queries/useQueryWhen";
 
 const SCRIPTS_STALE_MS = 5_000;
 
+export const scriptsKey = (projectId: string, dir: string) => ["project-scripts", projectId, dir];
+
 /** What the project can run, ready-made commands included. Refreshed when the menu opens. */
 export function useProjectScripts(projectId: string, dir: string, open: boolean) {
-  const result = useQueryWhen(["project-scripts", projectId, dir], {
+  const result = useQueryWhen(scriptsKey(projectId, dir), {
     fetcher: () => ProjectScripts(projectId, dir),
     enabled: !!projectId && !!dir,
     staleTime: SCRIPTS_STALE_MS,

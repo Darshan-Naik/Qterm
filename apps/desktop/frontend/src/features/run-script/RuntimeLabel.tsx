@@ -5,7 +5,13 @@ import type { Runtime } from "./scripts";
 /** The toolchain the project's scripts run under ("Java 8"), or that it's missing. */
 export function RuntimeLabel({ runtime }: { runtime: Runtime }) {
   return (
-    <WithTooltip label={runtime.missing ? `${runtime.label} is not installed` : runtime.detail}>
+    <WithTooltip
+      label={
+        runtime.missing
+          ? `Needs ${runtime.label}, which isn't installed. Using the shell's.`
+          : `Runs under ${[runtime.label, runtime.detail].filter(Boolean).join(" · ")}`
+      }
+    >
       <span
         className={cn(
           "truncate text-micro font-medium",
