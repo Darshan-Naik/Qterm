@@ -39,21 +39,21 @@ export function minimapEntries(
 }
 
 /**
- * The last entry whose message starts at or above `line`, by halving. One that
- * isn't on the page (above the mounted tail) counts as above it.
+ * The last entry whose message starts at or above `line`, by halving. Callers
+ * report `-Infinity` / `+Infinity` for entries virtualized off screen above or
+ * below the mounted window.
  */
 export function entryBeingRead(
   entries: readonly { id: string }[],
   line: number,
-  topOf: (id: string) => number | undefined
+  topOf: (id: string) => number
 ): string | null {
   let low = 0;
   let high = entries.length - 1;
   let best: string | null = null;
   while (low <= high) {
     const middle = (low + high) >> 1;
-    const top = topOf(entries[middle].id);
-    if (top !== undefined && top > line) high = middle - 1;
+    if (topOf(entries[middle].id) > line) high = middle - 1;
     else {
       best = entries[middle].id;
       low = middle + 1;

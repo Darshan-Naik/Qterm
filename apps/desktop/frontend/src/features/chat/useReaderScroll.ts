@@ -10,7 +10,7 @@ export const ENTRY_ATTR = "data-chat-entry";
  * Where a reader who scrolled up was: the first row in view and how far it sat from
  * the top, and the last item there was when they left the end.
  */
-type ReaderSpot = { anchor: string; offset: number; mountTail: number; leftAt?: string };
+type ReaderSpot = { anchor: string; offset: number; leftAt?: string };
 
 /** Longer than a fold takes to open or shut. */
 const FOLD_SETTLE_MS = 500;
@@ -39,11 +39,6 @@ export function findEntry(scroller: HTMLElement, anchor: string): HTMLElement | 
   return scroller.querySelector<HTMLElement>(`[${ENTRY_ATTR}="${CSS.escape(anchor)}"]`);
 }
 
-/** The item id a timeline key starts from ("steps-<id>" or the id itself). */
-function anchorItemId(anchor: string): string {
-  return anchor.startsWith("steps-") ? anchor.slice(6) : anchor;
-}
-
 /**
  * The reader's place in a chat. At the bottom it follows new output; scrolled
  * up, it is remembered per session (the first row in view, not a pixel offset,
@@ -58,9 +53,7 @@ export function useReaderScroll({
   contentRef,
   items,
   loaded,
-  mountTail,
-  setMountTail,
-  defaultMountTail,
+  scrollToAnchor,
   entriesVersion,
   listShown,
 }: {
@@ -69,9 +62,8 @@ export function useReaderScroll({
   contentRef: RefObject<HTMLDivElement | null>;
   items: ChatItem[];
   loaded: boolean;
-  mountTail: number;
-  setMountTail: (n: number) => void;
-  defaultMountTail: number;
+  /** Brings a virtualized anchor row into view so its exact offset can be restored. */
+  scrollToAnchor: (anchor: string) => boolean;
   /** Changes whenever the rendered rows do, to retry a restore waiting on them. */
   entriesVersion: unknown;
   /** Whether `contentRef` is on the page (not the loading or empty state). */
@@ -80,10 +72,17 @@ export function useReaderScroll({
   const [pinnedToBottom, setPinnedState] = useState(() => !readerSpots.has(sessionId));
   const followRef = useRef(pinnedToBottom);
   const sessionRef = useRef(sessionId);
-  const mountTailRef = useRef(mountTail);
-  mountTailRef.current = mountTail;
   // A spot waiting for its row to be on the page.
   const pendingRef = useRef<ReaderSpot | null>(null);
+  const triedAnchorRef = useRef<string | null>(null);
+  const restoreFrameRef = useRef(0);
+  const cancelRestoreFrame = useCallback(() => {
+    if (restoreFrameRef.current) {
+      cancelAnimationFrame(restoreFrameRef.current);
+      restoreFrameRef.current = 0;
+    }
+  }, []);
+  useEffect(() => cancelRestoreFrame, [cancelRestoreFrame]);
   const hiddenRef = useRef(false);
   const sizeRef = useRef({ w: 0, h: 0 });
   const lastTopRef = useRef(0);
@@ -100,16 +99,21 @@ export function useReaderScroll({
   const foldTimerRef = useRef(0);
   useEffect(() => () => window.clearTimeout(foldTimerRef.current), []);
 
-  const setFollow = useCallback((follow: boolean) => {
-    if (follow !== followRef.current) setLeftAt(follow ? undefined : lastIdRef.current);
-    followRef.current = follow;
-    setPinnedState(follow);
-    if (follow) {
-      setAway(false);
-      readerSpots.delete(sessionRef.current);
-      pendingRef.current = null;
-    }
-  }, []);
+  const setFollow = useCallback(
+    (follow: boolean) => {
+      if (follow !== followRef.current) setLeftAt(follow ? undefined : lastIdRef.current);
+      followRef.current = follow;
+      setPinnedState(follow);
+      if (follow) {
+        setAway(false);
+        readerSpots.delete(sessionRef.current);
+        pendingRef.current = null;
+        triedAnchorRef.current = null;
+        cancelRestoreFrame();
+      }
+    },
+    [cancelRestoreFrame]
+  );
 
   // Asked on every scroll and whenever the conversation grows, so nothing arrives
   // below the fold unannounced.
@@ -123,15 +127,12 @@ export function useReaderScroll({
   const keepSpot = useCallback(() => {
     const entry = scrollRef.current && firstVisibleEntry(scrollRef.current);
     if (!entry) return;
-    // Find mounts everything; the restore mounts back as far as it needs instead.
-    const mounted = Number.isFinite(mountTailRef.current) ? mountTailRef.current : defaultMountTail;
     const before = readerSpots.get(sessionRef.current);
     readerSpots.set(sessionRef.current, {
       ...entry,
-      mountTail: mounted,
       leftAt: before ? before.leftAt : lastIdRef.current,
     });
-  }, [scrollRef, defaultMountTail]);
+  }, [scrollRef]);
 
   // Opening a fold at the end mustn't push what was opened out of view, as following
   // the end would. They read on from there, and what arrives meanwhile is counted.
@@ -161,9 +162,31 @@ export function useReaderScroll({
       if (!row) return false;
       const delta = row.getBoundingClientRect().top - el.getBoundingClientRect().top - spot.offset;
       if (Math.abs(delta) >= 1) el.scrollTop += delta;
+      lastTopRef.current = el.scrollTop;
       return true;
     },
     [scrollRef]
+  );
+
+  // Brings a virtualized anchor into view, waits a frame for measurement, then finishes its pixel offset.
+  const bringIntoView = useCallback(
+    (spot: ReaderSpot): boolean => {
+      if (triedAnchorRef.current === spot.anchor || !scrollToAnchor(spot.anchor)) return false;
+      pendingRef.current = spot;
+      triedAnchorRef.current = spot.anchor;
+      cancelRestoreFrame();
+      restoreFrameRef.current = requestAnimationFrame(() => {
+        restoreFrameRef.current = 0;
+        const cur = pendingRef.current;
+        if (!cur) return;
+        restore(cur);
+        pendingRef.current = null;
+        triedAnchorRef.current = null;
+        syncAway();
+      });
+      return true;
+    },
+    [scrollToAnchor, cancelRestoreFrame, restore, syncAway]
   );
 
   // Switching sessions: follow, or go back to where the reader was.
@@ -171,11 +194,12 @@ export function useReaderScroll({
     sessionRef.current = sessionId;
     const spot = readerSpots.get(sessionId) ?? null;
     pendingRef.current = spot;
+    triedAnchorRef.current = null;
+    cancelRestoreFrame();
     followRef.current = !spot;
     setPinnedState(!spot);
     setLeftAt(spot?.leftAt);
     setAway(!!spot);
-    setMountTail(spot ? Math.max(spot.mountTail, defaultMountTail) : defaultMountTail);
     if (!spot) {
       const el = scrollRef.current;
       if (el) el.scrollTop = el.scrollHeight;
@@ -184,25 +208,23 @@ export function useReaderScroll({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
-  // A spot whose row wasn't rendered yet (history still loading, or above the
-  // mounted tail) is retried as rows arrive.
+  // A spot whose row wasn't rendered yet (history still loading, or outside the
+  // virtualized window) is brought into view and settled once mounted.
   useLayoutEffect(() => {
     const spot = pendingRef.current;
     // Until this session's history is in, the rows on the page may be the last one's.
     if (!spot || !loaded) return;
     if (restore(spot)) {
       pendingRef.current = null;
+      triedAnchorRef.current = null;
+      syncAway();
       return;
     }
-    const at = items.findIndex((it) => it.id === anchorItemId(spot.anchor));
-    const need = at >= 0 ? items.length - at + defaultMountTail / 2 : 0;
-    if (need > mountTailRef.current) {
-      setMountTail(need);
-      return;
-    }
+    if (bringIntoView(spot)) return;
     // Gone (rewound, say) or not shown: leave the reader where they are.
     pendingRef.current = null;
-  }, [entriesVersion, items, loaded, restore, setMountTail, defaultMountTail]);
+    triedAnchorRef.current = null;
+  }, [entriesVersion, loaded, restore, bringIntoView, syncAway]);
 
   // Shown again or resized: a follower stays at the bottom, a reader is put
   // back on their row. A hidden panel's scroll position isn't the reader's doing.
@@ -224,7 +246,10 @@ export function useReaderScroll({
         lastTopRef.current = el.scrollTop;
       } else if (hiddenRef.current || resized) {
         const spot = readerSpots.get(sessionRef.current);
-        if (spot) restore(spot);
+        if (spot && !restore(spot)) {
+          triedAnchorRef.current = null;
+          bringIntoView(spot);
+        }
       }
       hiddenRef.current = false;
       // Grown while the reader isn't following: the end may have left the view without a scroll.
@@ -234,7 +259,7 @@ export function useReaderScroll({
     if (content) observer.observe(content);
     return () => observer.disconnect();
     // The list replaces the loading and empty states, so it is observed once shown.
-  }, [scrollRef, contentRef, restore, listShown, syncAway]);
+  }, [scrollRef, contentRef, restore, bringIntoView, listShown, syncAway]);
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;

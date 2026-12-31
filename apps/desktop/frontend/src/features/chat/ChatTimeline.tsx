@@ -13,7 +13,7 @@ import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
 import { FindBar } from "@/components/ui/find-bar";
 import { ChatItemView } from "./ChatItemView";
-import { ChatMinimap } from "./ChatMinimap";
+import { ChatMinimap, userMessageElement } from "./ChatMinimap";
 import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { ChatTurnFooter } from "./ChatTurnFooter";
@@ -39,12 +39,11 @@ import { withoutBookkeeping } from "./turnCalls";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
 import { useChatJump } from "./useChatJump";
-import { ENTRY_ATTR, useReaderScroll } from "./useReaderScroll";
+import { ENTRY_ATTR, findEntry, useReaderScroll } from "./useReaderScroll";
 import { useWaitingCalls } from "./useWaitingCalls";
 import type { ChatApproval, ChatBackgroundTask, ChatCommand, ChatItem, ChatModelOption, ChatState } from "./types";
 
 const NO_APPROVALS: ChatApproval[] = [];
-const NOOP_MOUNT = () => {};
 
 /** What the user asked, for the minimap; null for a message an agent or the app sent. */
 function askedIn(item: ChatItem): string | null {
@@ -153,13 +152,18 @@ export function ChatTimeline({
   }, [items]);
   const entries = timeline.entries;
 
+  const entryCount = entries.length;
+  const allIndices = useMemo(
+    () => (findOpen ? Array.from({ length: entryCount }, (_, i) => i) : null),
+    [findOpen, entryCount]
+  );
   const rangeExtractor = useCallback(
-    (range: Range) => (findOpen ? entries.map((_, i) => i) : defaultRangeExtractor(range)),
-    [findOpen, entries]
+    (range: Range) => (allIndices ? allIndices : defaultRangeExtractor(range)),
+    [allIndices]
   );
 
   const virtualizer = useVirtualizer({
-    count: entries.length,
+    count: entryCount,
     getScrollElement: () => scrollRef.current,
     getItemKey: (i) => entries[i].key,
     estimateSize: (i) => (entries[i].kind === "steps" ? 44 : 96),
@@ -178,6 +182,32 @@ export function ChatTimeline({
     [entries]
   );
 
+  const scrollToAnchor = useCallback(
+    (anchor: string) => {
+      const idx = entries.findIndex((entry) => entry.key === anchor);
+      if (idx < 0) return false;
+      virtualizer.scrollToIndex(idx, { align: "start" });
+      return true;
+    },
+    [entries, virtualizer]
+  );
+
+  // Dynamic measurement can shift offsets after a jump across unmeasured rows,
+  // so settle onto the mounted row on the next frame.
+  const scrollToEntry = useCallback(
+    (idx: number, align: "start" | "center" = "start") => {
+      if (idx < 0 || idx >= entries.length) return;
+      virtualizer.scrollToIndex(idx, { align });
+      const key = entries[idx].key;
+      requestAnimationFrame(() => {
+        const row = scrollRef.current ? findEntry(scrollRef.current, key) : null;
+        if (row) row.scrollIntoView({ block: align });
+        else virtualizer.scrollToIndex(idx, { align });
+      });
+    },
+    [entries, virtualizer]
+  );
+
   const listShown = state.items.length > 0 || (loaded && !!state.error);
   // For one render after a switch the state is still the last session's.
   const ready = loaded && state.sessionId === sessionId;
@@ -188,9 +218,7 @@ export function ChatTimeline({
     contentRef: listRef,
     items,
     loaded: ready,
-    mountTail: Number.POSITIVE_INFINITY,
-    setMountTail: NOOP_MOUNT,
-    defaultMountTail: Number.POSITIVE_INFINITY,
+    scrollToAnchor,
     entriesVersion: entries,
     listShown,
   });
@@ -239,7 +267,7 @@ export function ChatTimeline({
     const idx = reading.newFrom ? findEntryIndex(reading.newFrom) : -1;
     if (idx >= 0) {
       setFollow(false);
-      virtualizer.scrollToIndex(idx, { align: "start", behavior: still ? "auto" : "smooth" });
+      scrollToEntry(idx, "start");
     } else {
       setFollow(true);
       bottomRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "end" });
@@ -354,9 +382,29 @@ export function ChatTimeline({
       const idx = findEntryIndex(id);
       if (idx < 0) return;
       setFollow(false);
-      virtualizer.scrollToIndex(idx, { align: "start", behavior: "smooth" });
+      scrollToEntry(idx, "start");
     },
-    [findEntryIndex, setFollow, virtualizer]
+    [findEntryIndex, setFollow, scrollToEntry]
+  );
+
+  // Locate each user message for the minimap, reporting +/-Infinity when virtualized off screen.
+  const minimapTopOf = useCallback(
+    (id: string): number => {
+      const scroller = scrollRef.current;
+      if (!scroller) return Number.POSITIVE_INFINITY;
+      const el = userMessageElement(scroller, id);
+      if (el) return el.getBoundingClientRect().top;
+      const vItems = virtualizer.getVirtualItems();
+      const idx = findEntryIndex(id);
+      if (vItems.length === 0 || idx < 0) return Number.POSITIVE_INFINITY;
+      if (idx < vItems[0].index) return Number.NEGATIVE_INFINITY;
+      if (idx > vItems[vItems.length - 1].index) return Number.POSITIVE_INFINITY;
+      const item = vItems.find((v) => v.index === idx);
+      return item
+        ? scroller.getBoundingClientRect().top + item.start - scroller.scrollTop
+        : Number.POSITIVE_INFINITY;
+    },
+    [virtualizer, findEntryIndex]
   );
 
   const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
@@ -549,7 +597,7 @@ export function ChatTimeline({
             onClose={closeFind}
           />
         ) : null}
-        <ChatMinimap entries={minimapEntries} scrollRef={scrollRef} onJump={jumpToMessage} />
+        <ChatMinimap entries={minimapEntries} scrollRef={scrollRef} topOf={minimapTopOf} onJump={jumpToMessage} />
 
         {sinceLeft && state.items.length > 0 ? (
           <SinceLeftPill since={sinceLeft} raised={underDoodle} onGo={goToNew} />

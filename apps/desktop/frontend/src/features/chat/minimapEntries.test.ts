@@ -24,8 +24,28 @@ test("the user's messages, each with how it ended", () => {
 
 test("the one being read is the last that starts above the line", () => {
   const entries = ["a", "b", "c", "d"].map((id) => ({ id }));
-  const tops: Record<string, number> = { b: -400, c: 50, d: 900 };
+  const tops: Record<string, number> = { a: Number.NEGATIVE_INFINITY, b: -400, c: 50, d: 900 };
   assert.equal(entryBeingRead(entries, 96, (id) => tops[id]), "c");
   assert.equal(entryBeingRead(entries, -500, (id) => tops[id]), "a");
   assert.equal(entryBeingRead([], 96, () => 0), null);
+});
+
+test("unmounted entries below the viewport do not pull the active tick to the end", () => {
+  const entries = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id }));
+  // Scrolled to the top: only a and b are mounted; c..f are virtualized below.
+  const atTop: Record<string, number> = { a: 24, b: 500 };
+  assert.equal(entryBeingRead(entries, 96, (id) => atTop[id] ?? Number.POSITIVE_INFINITY), "a");
+  // Scrolled to the middle: a is virtualized above, e..f are virtualized below.
+  const mid: Record<string, number> = { a: Number.NEGATIVE_INFINITY, b: -120, c: 40, d: 600 };
+  assert.equal(entryBeingRead(entries, 96, (id) => mid[id] ?? Number.POSITIVE_INFINITY), "c");
+  // Inside a long reply where no user messages are mounted, +/-Infinity locates the turn.
+  const virtual: Record<string, number> = {
+    a: Number.NEGATIVE_INFINITY,
+    b: Number.NEGATIVE_INFINITY,
+    c: Number.POSITIVE_INFINITY,
+    d: Number.POSITIVE_INFINITY,
+    e: Number.POSITIVE_INFINITY,
+    f: Number.POSITIVE_INFINITY,
+  };
+  assert.equal(entryBeingRead(entries, 96, (id) => virtual[id]), "b");
 });

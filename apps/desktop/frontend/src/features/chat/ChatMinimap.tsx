@@ -21,11 +21,14 @@ export const userMessageElement = (scroller: HTMLElement, id: string): HTMLEleme
 export const ChatMinimap = memo(function ChatMinimap({
   entries,
   scrollRef,
+  topOf,
   onJump,
 }: {
   entries: ChatMinimapEntry[];
   scrollRef: RefObject<HTMLDivElement | null>;
-  /** Scrolls to a message, mounting it first if it is out of the mounted tail. */
+  /** Top edge of a message in viewport coordinates (or +/-Infinity when virtualized off screen). */
+  topOf: (id: string) => number;
+  /** Scrolls to a message, mounting it first if it is out of the mounted window. */
   onJump: (id: string) => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -49,9 +52,7 @@ export const ChatMinimap = memo(function ChatMinimap({
         return;
       }
       const line = scroller.getBoundingClientRect().top + READING_LINE_PX;
-      setActiveId(
-        entryBeingRead(entries, line, (id) => userMessageElement(scroller, id)?.getBoundingClientRect().top)
-      );
+      setActiveId(entryBeingRead(entries, line, topOf));
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -62,7 +63,7 @@ export const ChatMinimap = memo(function ChatMinimap({
       scroller.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [entries, scrollRef, shown]);
+  }, [entries, scrollRef, topOf, shown]);
 
   const dropHint = useCallback(() => {
     window.clearTimeout(hintTimer.current);
