@@ -1,4 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { PaletteHints, type PaletteHint } from "./PaletteHints";
@@ -23,6 +32,12 @@ export function PaletteShell({
   placeholder,
   status,
   action,
+  icon,
+  subHeader,
+  size = "md",
+  initialQuery = "",
+  keepQuery = false,
+  inputRef: externalInputRef,
   itemCount,
   onSubmit,
   hints,
@@ -38,6 +53,18 @@ export function PaletteShell({
   status?: ReactNode;
   /** A control after it. */
   action?: ReactNode;
+  /** Leading icon in the search row; Search by default. */
+  icon?: ReactNode;
+  /** Optional toolbar between the search row and the list. */
+  subHeader?: ReactNode;
+  /** Dialog width. */
+  size?: "md" | "lg";
+  /** Query the input resets to on open when `keepQuery` is false. */
+  initialQuery?: string;
+  /** Keep the prior query on reopen and select it so typing replaces it. */
+  keepQuery?: boolean;
+  /** Ref to the search input, for trailing controls that return focus to it. */
+  inputRef?: RefObject<HTMLInputElement | null>;
   itemCount: number;
   onSubmit: (index: number) => void;
   hints?: readonly PaletteHint[];
@@ -46,16 +73,37 @@ export function PaletteShell({
   const [picked, setActiveIndex] = useState(0);
   // Fewer rows than there were when it was picked.
   const activeIndex = Math.max(0, Math.min(picked, itemCount - 1));
+  const ownInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? ownInputRef;
   const listRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
   const listId = useId();
   const optionId = (index: number) => `${listId}-${index}`;
   const reset = useRef(onQueryChange);
   reset.current = onQueryChange;
 
-  // Before it is painted, so it never shows what was typed last time.
+  // Before it is painted, so it never flashes what was typed last time.
   useLayoutEffect(() => {
-    if (open) reset.current("");
-  }, [open]);
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
+    setActiveIndex(0);
+    if (!keepQuery) reset.current(initialQuery);
+    const focusInput = () => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      if (keepQuery) {
+        el.select();
+      } else if (initialQuery) {
+        const len = initialQuery.length;
+        el.setSelectionRange(len, len);
+      }
+    };
+    focusInput();
+    const raf = window.requestAnimationFrame(focusInput);
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, initialQuery, keepQuery, inputRef]);
   useLayoutEffect(() => setActiveIndex(0), [open, query]);
 
   useEffect(() => {
@@ -76,15 +124,16 @@ export function PaletteShell({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent position="top" showClose={false} aria-describedby={undefined}>
+      <DialogContent position="top" size={size} showClose={false} guarded={false} aria-describedby={undefined}>
         <DialogTitle className="sr-only">{label}</DialogTitle>
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border/60 pl-3.5 pr-3">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border/60 pl-3.5 pr-2.5">
+          {icon ?? <Search className="size-4 shrink-0 text-muted-foreground" />}
           <input
+            ref={inputRef}
             autoFocus
             role="combobox"
             aria-label={label}
-            aria-expanded
+            aria-expanded={open}
             aria-controls={listId}
             aria-activedescendant={itemCount > 0 ? optionId(activeIndex) : undefined}
             value={query}
@@ -100,6 +149,7 @@ export function PaletteShell({
           ) : null}
           {action}
         </div>
+        {subHeader}
         <div
           ref={listRef}
           id={listId}

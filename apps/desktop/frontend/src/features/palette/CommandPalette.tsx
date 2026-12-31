@@ -1,22 +1,21 @@
-import { useCallback, useMemo, useState } from "react";
-import { Command } from "cmdk";
-import { Search } from "lucide-react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Kbd } from "@/components/ui/kbd";
-import { SearchCommand } from "@/components/ui/search-command";
+import { PaletteEmpty, PaletteSectionLabel, PaletteShell, type PaletteHint } from "@/components/palette";
 import { GitWorktreePicker } from "@/features/git";
 import { errorMessage } from "@/lib/errorMessage";
-import { fuzzyRank } from "@/lib/fuzzy";
+import { fuzzySearch, type FuzzyHit } from "@/lib/fuzzy";
 import { uiStore, useUI } from "@/store/ui";
-import {
-  COMMAND_KEYS,
-  type PaletteCommand,
-  type WorktreePickTarget,
-} from "./paletteTypes";
+import { CommandRow } from "./CommandRow";
+import { COMMAND_KEYS, type PaletteCommand, type WorktreePickTarget } from "./paletteTypes";
 import { usePaletteCommands } from "./usePaletteCommands";
 
 export type { PaletteCommand } from "./paletteTypes";
+
+const COMMAND_HINTS: readonly PaletteHint[] = [
+  { keys: "↑↓", label: "Navigate" },
+  { keys: "↵", label: "Run" },
+  { keys: "Esc", label: "Close" },
+];
 
 function CommandPaletteDialog({
   onPickWorktree,
@@ -25,18 +24,38 @@ function CommandPaletteDialog({
 }) {
   const [q, setQ] = useState("");
   const commands = usePaletteCommands(onPickWorktree);
-
   const visible = useMemo(() => commands.filter((c) => c.available !== false), [commands]);
+  const isFiltered = q.trim().length > 0;
 
-  const filtered = useMemo(() => {
-    const query = q.trim();
-    if (!query) {
-      return [...visible].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+  // Unfiltered commands group under quiet headings; typing ranks across every group.
+  const hits: FuzzyHit<PaletteCommand>[] = useMemo(() => {
+    if (!isFiltered) {
+      const pinned = visible.filter((c) => c.pinned);
+      const unpinned = visible.filter((c) => !c.pinned);
+      return [...pinned, ...unpinned].map((item) => ({ item, score: 0, indexes: [] }));
     }
-    return fuzzyRank(query, visible, { keys: COMMAND_KEYS });
-  }, [visible, q]);
+    return fuzzySearch(q, visible, { keys: COMMAND_KEYS });
+  }, [visible, q, isFiltered]);
 
-  const runCommand = (cmd: PaletteCommand) => {
+  const sections = useMemo(() => {
+    if (isFiltered) return null;
+    const grouped: { label: string; rows: { hit: FuzzyHit<PaletteCommand>; index: number }[] }[] = [];
+    const byLabel = new Map<string, { hit: FuzzyHit<PaletteCommand>; index: number }[]>();
+    hits.forEach((hit, index) => {
+      const label = hit.item.pinned ? "Pinned" : hit.item.group;
+      let bucket = byLabel.get(label);
+      if (!bucket) {
+        bucket = [];
+        byLabel.set(label, bucket);
+        grouped.push({ label, rows: bucket });
+      }
+      bucket.push({ hit, index });
+    });
+    return grouped;
+  }, [hits, isFiltered]);
+
+  const runCommand = (cmd: PaletteCommand | undefined) => {
+    if (!cmd) return;
     uiStore.set({ paletteOpen: false });
     queueMicrotask(() => {
       void Promise.resolve(cmd.run()).catch((err) => {
@@ -46,75 +65,62 @@ function CommandPaletteDialog({
   };
 
   return (
-    <Dialog
+    <PaletteShell
       open
+      size="lg"
       onOpenChange={(v) =>
         uiStore.set({
           paletteOpen: v,
           ...(v ? { quickOpen: false, projectPickerOpen: false } : {}),
         })
       }
+      label="Command palette"
+      query={q}
+      onQueryChange={setQ}
+      placeholder="Type a command: settings, theme, zen mode, new session"
+      status={hits.length}
+      itemCount={hits.length}
+      hints={COMMAND_HINTS}
+      onSubmit={(index) => runCommand(hits[index]?.item)}
     >
-      <DialogContent
-        position="top"
-        size="lg"
-        showClose={false}
-        aria-describedby={undefined}
-      >
-        <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <SearchCommand
-          className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
-          label="Command palette"
-        >
-          <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-3">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <Command.Input
-              value={q}
-              onValueChange={setQ}
-              placeholder="Type a command"
-              className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+      {({ activeIndex, setActiveIndex, optionId }) =>
+        hits.length === 0 ? (
+          <PaletteEmpty>No matching commands</PaletteEmpty>
+        ) : sections ? (
+          sections.map((section) => (
+            <Fragment key={section.label}>
+              <PaletteSectionLabel>{section.label}</PaletteSectionLabel>
+              {section.rows.map(({ hit, index }) => (
+                <CommandRow
+                  key={hit.item.id}
+                  id={optionId(index)}
+                  command={hit.item}
+                  index={index}
+                  active={index === activeIndex}
+                  showGroup={false}
+                  onHover={setActiveIndex}
+                  onRun={() => runCommand(hit.item)}
+                />
+              ))}
+            </Fragment>
+          ))
+        ) : (
+          hits.map((hit, index) => (
+            <CommandRow
+              key={hit.item.id}
+              id={optionId(index)}
+              command={hit.item}
+              labelIndexes={hit.indexes[0]}
+              index={index}
+              active={index === activeIndex}
+              showGroup
+              onHover={setActiveIndex}
+              onRun={() => runCommand(hit.item)}
             />
-            <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">
-              {filtered.length}
-            </span>
-          </div>
-          <div className="mx-3 h-px shrink-0 bg-secondary" />
-          <Command.List className="min-h-0 max-h-[50vh] flex-1 overflow-auto p-1.5">
-            {filtered.length === 0 ? (
-              <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-                No matching commands
-              </div>
-            ) : (
-              filtered.map((cmd) => {
-                const Icon = cmd.icon;
-                return (
-                  <Command.Item
-                    key={cmd.id}
-                    value={cmd.id}
-                    onSelect={() => runCommand(cmd)}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground/90 aria-selected:bg-accent aria-selected:text-accent-foreground"
-                  >
-                    <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate tracking-tight">{cmd.label}</span>
-                    {cmd.detail ? (
-                      <span className="max-w-[160px] shrink-0 truncate text-meta text-muted-foreground">
-                        {cmd.detail}
-                      </span>
-                    ) : null}
-                    <span className="shrink-0 text-meta uppercase tracking-wider text-muted-foreground/70">
-                      {cmd.group}
-                    </span>
-                    {cmd.hotkey ? (
-                      <Kbd className="h-4 shrink-0 px-1 text-micro">{cmd.hotkey}</Kbd>
-                    ) : null}
-                  </Command.Item>
-                );
-              })
-            )}
-          </Command.List>
-        </SearchCommand>
-      </DialogContent>
-    </Dialog>
+          ))
+        )
+      }
+    </PaletteShell>
   );
 }
 

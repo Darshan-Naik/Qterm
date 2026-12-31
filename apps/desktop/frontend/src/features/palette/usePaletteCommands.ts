@@ -256,7 +256,7 @@ export function usePaletteCommands(
         hotkey: key("openSettings"),
         keywords: ["preferences", "config", "options"],
         pinned: true,
-        run: () => openSettings("appearance"),
+        run: () => openSettings(),
       },
       {
         id: "settings-shortcuts",

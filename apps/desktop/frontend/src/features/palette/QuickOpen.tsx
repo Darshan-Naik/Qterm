@@ -1,18 +1,16 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Command } from "cmdk";
-import { Braces, ChevronDown, ChevronRight, Search, TerminalSquare, TextSearch } from "lucide-react";
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Braces, ChevronDown, ChevronRight, TerminalSquare, TextSearch } from "lucide-react";
+import { PaletteEmpty, PaletteSectionLabel, PaletteShell, type PaletteHint } from "@/components/palette";
 import { ProjectDot } from "@/components/project";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { MatchText } from "@/components/ui/match-text";
-import { SearchCommand } from "@/components/ui/search-command";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { checkoutInFront, pickedCheckout, splitCheckoutId } from "@/lib/checkout";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { createPathIndex, fuzzySearch, type FuzzyKey, type PathHit } from "@/lib/fuzzy";
 import { buildSearchTree, flattenSearchTree, type SearchViewMode } from "@/lib/textSearchTree";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
-import { FileIcon, openAbsoluteFile, openFileViewer, type ProjectSymbol } from "@/features/files";
+import { FileIcon, openAbsoluteFile, openFileViewer, type ProjectSymbol, type SearchMatch } from "@/features/files";
 import { cn } from "@/lib/utils";
 import { SearchScrollback } from "../../../wailsjs/go/main/App";
 import { parseGlobs, splitLineSuffix } from "./fuzzy";
@@ -35,11 +33,33 @@ type QuickOpenFileEntry =
   | { kind: "project"; path: string; displayPath: string }
   | { kind: "plan"; path: string; displayPath: string };
 
+type QuickOpenRow =
+  | { kind: "symbol"; key: string; section?: string; symbol: ProjectSymbol; indexes?: readonly number[] }
+  | { kind: "tree-node"; key: string; nodeKind: "folder" | "file"; path: string; label: string; depth: number; count: number; collapsed: boolean }
+  | { kind: "text-match"; key: string; match: SearchMatch; depth?: number; hidePath?: boolean }
+  | { kind: "literal"; key: string; section: string; path: string }
+  | { kind: "file"; key: string; section?: string; hit: PathHit<QuickOpenFileEntry> }
+  | { kind: "terminal"; key: string; section?: string; item: TerminalItem };
+
 const MAX_FILES = 50;
 const MAX_FILES_EMPTY = 30;
 const MAX_PLANS_EMPTY = 6;
 const MAX_SYMBOLS = 80;
 const MAX_TERMINALS_WITH_QUERY = 8;
+
+const FILE_HINTS: readonly PaletteHint[] = [
+  { keys: "↑↓", label: "Navigate" },
+  { keys: "↵", label: "Open" },
+  { keys: "#", label: "Symbols" },
+  { keys: "?", label: "Text" },
+  { keys: "Esc", label: "Close" },
+];
+
+const SUBMODE_HINTS: readonly PaletteHint[] = [
+  { keys: "↑↓", label: "Navigate" },
+  { keys: "↵", label: "Open" },
+  { keys: "Esc", label: "Close" },
+];
 
 function shortenHomePath(path: string): string {
   return path.replace(/^\/(?:Users|home)\/[^/]+\//, "~/");
@@ -67,21 +87,11 @@ function looksLikePath(raw: string): boolean {
   return raw.startsWith("/") || raw.startsWith("~/") || raw.startsWith("./") || raw === "~";
 }
 
-const groupClass = cn(
-  "relative mt-1 first:mt-0",
-  "[&_[cmdk-group-heading]]:pointer-events-none",
-  "[&_[cmdk-group-heading]]:px-2.5",
-  "[&_[cmdk-group-heading]]:pb-1",
-  "[&_[cmdk-group-heading]]:pt-2",
-  "[&_[cmdk-group-heading]]:text-meta",
-  "[&_[cmdk-group-heading]]:font-medium",
-  "[&_[cmdk-group-heading]]:uppercase",
-  "[&_[cmdk-group-heading]]:tracking-[0.08em]",
-  "[&_[cmdk-group-heading]]:text-muted-foreground/70",
-);
-const itemClass =
-  "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm aria-selected:bg-accent";
-const emptyClass = "px-2 py-6 text-center text-sm text-muted-foreground";
+const rowClass = (active: boolean) =>
+  cn(
+    "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+    active ? "bg-accent text-accent-foreground" : "text-foreground/90 hover:bg-hover",
+  );
 
 /**
  * Cmd-P: files by fuzzy name (add `:line` to open at a line, or type `/`, `~/`,
@@ -140,13 +150,6 @@ export function QuickOpen() {
       return next;
     });
   };
-
-  // The kept query is selected on open, so typing replaces it.
-  useEffect(() => {
-    if (!open) return;
-    const raf = requestAnimationFrame(() => inputRef.current?.select());
-    return () => cancelAnimationFrame(raf);
-  }, [open]);
 
   // Terminal output is searched in file mode, next to the files.
   useEffect(() => {
@@ -286,6 +289,68 @@ export function QuickOpen() {
     return fuzzySearch(deferredBody, symbols, { keys: SYMBOL_KEYS, limit: MAX_SYMBOLS });
   }, [symbolMode, deferredBody, symbols]);
 
+  const rows = useMemo<QuickOpenRow[]>(() => {
+    if (symbolMode) {
+      return symbolHits.map(({ item: symbol, indexes }, i) => ({
+        kind: "symbol",
+        key: `s:${symbol.path}:${symbol.line}:${symbol.name}:${i}`,
+        section: i === 0 ? "Symbols" : undefined,
+        symbol,
+        indexes: indexes[0],
+      }));
+    }
+    if (textMode) {
+      if (text.tooShort) return [];
+      if (viewMode === "tree") {
+        return treeRows.map((row, i) =>
+          row.kind === "folder" || row.kind === "file"
+            ? {
+                kind: "tree-node",
+                key: `tr:${row.kind}:${row.path}`,
+                nodeKind: row.kind,
+                path: row.path,
+                label: row.label,
+                depth: row.depth,
+                count: row.count,
+                collapsed: row.collapsed,
+              }
+            : {
+                kind: "text-match",
+                key: `tm:${row.path}:${row.line}:${row.match.column}:${i}`,
+                match: row.match,
+                depth: row.depth,
+                hidePath: true,
+              },
+        );
+      }
+      return text.matches.map((match) => ({
+        kind: "text-match",
+        key: `m:${match.path}:${match.line}:${match.column}`,
+        match,
+      }));
+    }
+
+    const fileHeading = placeName ? `Files in ${placeName}` : "Files";
+    const fileRows: QuickOpenRow[] = fileHits.map((hit, i) => ({
+      kind: "file",
+      key: `${hit.item.kind}:${hit.item.path}`,
+      section: i === 0 ? fileHeading : undefined,
+      hit,
+    }));
+    const terminalRows: QuickOpenRow[] = terminals.map((item, i) => ({
+      kind: "terminal",
+      key: `t:${item.id}`,
+      section: i === 0 ? "Terminals" : undefined,
+      item,
+    }));
+    const literalRows: QuickOpenRow[] = literalPath
+      ? [{ kind: "literal", key: `literal:${literalPath}`, section: "Open path", path: literalPath }]
+      : [];
+
+    // Typing is mostly for files; with nothing typed, terminals come first.
+    return trimmedFileQuery ? [...literalRows, ...fileRows, ...terminalRows] : [...terminalRows, ...fileRows];
+  }, [symbolMode, symbolHits, textMode, text.tooShort, text.matches, viewMode, treeRows, placeName, fileHits, terminals, literalPath, trimmedFileQuery]);
+
   const close = () => uiStore.set({ quickOpen: false });
 
   const openFile = (path: string, line?: number) => {
@@ -318,6 +383,32 @@ export function QuickOpen() {
     openAbsoluteFile(raw, line);
   };
 
+  const selectRow = (row: QuickOpenRow | undefined) => {
+    if (!row) return;
+    switch (row.kind) {
+      case "symbol":
+        openFile(row.symbol.path, Number(row.symbol.line) || 1);
+        break;
+      case "tree-node":
+        toggleCollapsed(row.path);
+        break;
+      case "text-match":
+        openFile(row.match.path, row.match.line);
+        break;
+      case "literal":
+        openLiteralPath(row.path, fileLine);
+        break;
+      case "file":
+        if (row.hit.item.kind === "plan") openPlan(row.hit.item.path, fileLine);
+        else openFile(row.hit.item.path, fileLine);
+        break;
+      case "terminal":
+        close();
+        void focusSession(row.item.id);
+        break;
+    }
+  };
+
   const toggleTextMode = () => {
     setQ(textMode ? body : `?${body}`);
     inputRef.current?.focus();
@@ -343,223 +434,49 @@ export function QuickOpen() {
         ? `${fileHits.length}/${fileEntries.length}`
         : filesLoading && files.length === 0
           ? "Indexing…"
-          : "";
+          : undefined;
 
-  let list: ReactNode;
-  if (symbolMode) {
-    list =
-      symbolHits.length === 0 ? (
-        <div className={emptyClass}>{symbolsLoading ? "Indexing symbols…" : "No symbols"}</div>
-      ) : (
-        <Command.Group heading="Symbols" className={groupClass}>
-          {symbolHits.map(({ item: symbol, indexes }, i) => (
-            <Command.Item
-              key={`${symbol.path}:${symbol.line}:${symbol.name}:${i}`}
-              value={`s:${symbol.path}:${symbol.line}:${symbol.name}:${i}`}
-              onSelect={() => openFile(symbol.path, Number(symbol.line) || 1)}
-              className={itemClass}
-            >
-              <Braces className="size-4 shrink-0 opacity-50" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">
-                  <MatchText text={symbol.name || ""} indexes={indexes[0]} />
-                </span>
-                <span className="mt-0.5 block truncate text-meta text-muted-foreground">
-                  {symbol.kind} · {symbol.path}:{symbol.line}
-                </span>
-              </span>
-            </Command.Item>
-          ))}
-        </Command.Group>
-      );
-  } else if (textMode) {
-    list = text.tooShort ? (
-      <div className={emptyClass}>Type at least 2 characters</div>
-    ) : text.matches.length === 0 ? (
-      <div className={emptyClass}>{text.loading ? "Searching…" : "No matches"}</div>
-    ) : viewMode === "tree" ? (
-      treeRows.map((row, i) => {
-        if (row.kind === "folder" || row.kind === "file") {
-          return (
-            <Command.Item
-              key={`${row.kind}:${row.path}`}
-              value={`tr:${row.kind}:${row.path}`}
-              onSelect={() => toggleCollapsed(row.path)}
-              style={{ paddingLeft: 10 + row.depth * 14 }}
-              className={cn(itemClass, "gap-1.5 py-1 text-xs")}
-            >
-              {row.collapsed ? (
-                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-              )}
-              {row.kind === "file" ? <FileIcon path={row.path} /> : null}
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate",
-                  row.kind === "folder" ? "font-medium text-muted-foreground" : "font-medium text-foreground",
-                )}
-              >
-                {row.label}
-              </span>
-              <span className="shrink-0 rounded-sm bg-muted/60 px-1.5 py-0.5 text-micro tabular-nums text-muted-foreground">
-                {row.count}
-              </span>
-            </Command.Item>
-          );
-        }
-        return (
-          <Command.Item
-            key={`${row.path}:${row.line}:${row.match.column}:${i}`}
-            value={`tm:${row.path}:${row.line}:${row.match.column}:${i}`}
-            onSelect={() => openFile(row.path, row.line)}
-            style={{ paddingLeft: 10 + row.depth * 14 }}
-            className={cn(itemClass, "gap-2 py-1")}
-          >
-            <TextResultRow match={row.match} query={body} caseSensitive={caseSensitive} hidePath />
-          </Command.Item>
-        );
-      })
-    ) : (
-      text.matches.map((m) => (
-        <Command.Item
-          key={`${m.path}:${m.line}:${m.column}`}
-          value={`m:${m.path}:${m.line}:${m.column}`}
-          onSelect={() => openFile(m.path, m.line)}
-          className={itemClass}
-        >
-          <TextResultRow match={m} query={body} caseSensitive={caseSensitive} />
-        </Command.Item>
-      ))
-    );
-  } else {
-    const literalItem = literalPath ? (
-      <Command.Group key="literal" heading="Open path" className={groupClass}>
-        <Command.Item
-          key={`literal:${literalPath}`}
-          value={`literal:${literalPath}`}
-          onSelect={() => openLiteralPath(literalPath, fileLine)}
-          className={itemClass}
-        >
-          <FileResultRow path={literalPath} tag="Open path" />
-        </Command.Item>
-      </Command.Group>
-    ) : null;
-
-    const filesGroup =
-      fileHits.length > 0 ? (
-        <Command.Group key="files" heading={placeName ? `Files in ${placeName}` : "Files"} className={groupClass}>
-          {fileHits.map((hit) => {
-            const isPlan = hit.item.kind === "plan";
-            return (
-              <Command.Item
-                key={`${hit.item.kind}:${hit.item.path}`}
-                value={`${isPlan ? "p" : "f"}:${hit.item.path}`}
-                onSelect={() =>
-                  isPlan ? openPlan(hit.item.path, fileLine) : openFile(hit.item.path, fileLine)
-                }
-                className={itemClass}
-              >
-                <FileResultRow
-                  path={hit.item.displayPath}
-                  baseIndexes={hit.baseIndexes}
-                  dirIndexes={hit.dirIndexes}
-                  indexes={hit.indexes}
-                />
-                {isPlan ? (
-                  <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-micro font-medium text-primary">
-                    Plan
-                  </span>
-                ) : null}
-              </Command.Item>
-            );
-          })}
-        </Command.Group>
-      ) : null;
-
-    const terminalsGroup =
-      terminals.length > 0 ? (
-        <Command.Group key="terminals" heading="Terminals" className={groupClass}>
-          {terminals.map((item) => (
-            <Command.Item
-              key={item.id}
-              value={`t:${item.id}`}
-              onSelect={() => {
-                close();
-                void focusSession(item.id);
-              }}
-              className={cn(itemClass, focusedSessionId === item.id && "text-foreground")}
-            >
-              {item.agent ? <AgentIcon agent={item.agent} /> : <TerminalSquare className="size-4 shrink-0 opacity-50" />}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">
-                  <MatchText text={item.label} indexes={item.indexes} />
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    {item.projectColor ? <ProjectDot color={item.projectColor} className="mr-1.5 align-middle" /> : null}
-                    {item.projectLabel}
-                  </span>
-                </span>
-                {item.snippet ? (
-                  <span className="mt-0.5 block truncate text-meta text-muted-foreground">{item.snippet}</span>
-                ) : null}
-              </span>
-            </Command.Item>
-          ))}
-        </Command.Group>
-      ) : null;
-
-    if (!literalItem && !filesGroup && !terminalsGroup) {
-      list = (
-        <div className={emptyClass}>
-          {filesLoading && files.length === 0 ? "Indexing files…" : "No matches"}
-        </div>
-      );
-    } else {
-      // Typing is mostly for files; with nothing typed, terminals come first.
-      list = trimmedFileQuery ? [literalItem, filesGroup, terminalsGroup] : [terminalsGroup, filesGroup];
-    }
-  }
+  const emptyMessage = symbolMode
+    ? symbolsLoading
+      ? "Indexing symbols…"
+      : "No matching symbols"
+    : textMode
+      ? text.tooShort
+        ? "Type at least 2 characters"
+        : text.loading
+          ? "Searching…"
+          : "No matches"
+      : filesLoading && files.length === 0
+        ? "Indexing files…"
+        : "No matches";
 
   return (
-    <Dialog
+    <PaletteShell
       open={open}
+      size="lg"
+      keepQuery
+      inputRef={inputRef}
       onOpenChange={(v) => uiStore.set({ quickOpen: v, paletteOpen: v ? false : uiStore.get().paletteOpen })}
-    >
-      <DialogContent
-        position="top"
-        size="lg"
-        showClose={false}
-        aria-describedby={undefined}
-      >
-        <DialogTitle className="sr-only">Quick open</DialogTitle>
-        <SearchCommand className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Quick open">
-          <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-2.5">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <Command.Input
-              ref={inputRef}
-              value={q}
-              onValueChange={setQ}
-              placeholder={placeholder}
-              className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            />
-            {status ? <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">{status}</span> : null}
-            <WithTooltip label={textMode ? "Search file names" : "Search text in files"}>
-              <button
-                type="button"
-                aria-label={textMode ? "Search file names" : "Search text in files"}
-                aria-pressed={textMode}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={toggleTextMode}
-                className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground",
-                  textMode && "bg-primary/15 text-foreground",
-                )}
-              >
-                <TextSearch className="size-4" />
-              </button>
-            </WithTooltip>
-          </div>
-          {textMode ? (
+      label={symbolMode ? "Go to symbol" : textMode ? "Search text in files" : "Quick open"}
+      query={q}
+      onQueryChange={setQ}
+      placeholder={placeholder}
+      status={status}
+      action={
+        <IconButton
+          size="md"
+          label={textMode ? "Search file names" : "Search text in files"}
+          aria-pressed={textMode}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggleTextMode}
+          className={cn(textMode && "bg-primary/15 text-foreground")}
+        >
+          <TextSearch />
+        </IconButton>
+      }
+      subHeader={
+        textMode ? (
+          <div className="border-b border-border/60">
             <TextSearchToolbar
               caseSensitive={caseSensitive}
               wholeWord={wholeWord}
@@ -572,11 +489,172 @@ export function QuickOpen() {
               onInclude={setInclude}
               onExclude={setExclude}
             />
-          ) : null}
-          <div className="mx-3 h-px shrink-0 bg-secondary" />
-          <Command.List className="min-h-0 flex-1 overflow-auto p-2">{list}</Command.List>
-        </SearchCommand>
-      </DialogContent>
-    </Dialog>
+          </div>
+        ) : null
+      }
+      itemCount={rows.length}
+      hints={fileMode ? FILE_HINTS : SUBMODE_HINTS}
+      onSubmit={(index) => selectRow(rows[index])}
+    >
+      {({ activeIndex, setActiveIndex, optionId }) =>
+        rows.length === 0 ? (
+          <PaletteEmpty>{emptyMessage}</PaletteEmpty>
+        ) : (
+          rows.map((row, index) => {
+            const active = index === activeIndex;
+            const section = "section" in row ? row.section : undefined;
+            return (
+              <Fragment key={row.key}>
+                {section ? <PaletteSectionLabel>{section}</PaletteSectionLabel> : null}
+                {row.kind === "symbol" ? (
+                  <button
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={-1}
+                    data-palette-index={index}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => selectRow(row)}
+                    className={rowClass(active)}
+                  >
+                    <Braces className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">
+                        <MatchText text={row.symbol.name || ""} indexes={row.indexes} />
+                      </span>
+                      <span className="mt-0.5 block truncate text-meta text-muted-foreground">
+                        {row.symbol.kind} · {row.symbol.path}:{row.symbol.line}
+                      </span>
+                    </span>
+                  </button>
+                ) : row.kind === "tree-node" ? (
+                  <button
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={-1}
+                    data-palette-index={index}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => selectRow(row)}
+                    style={{ paddingLeft: 10 + row.depth * 14 }}
+                    className={cn(rowClass(active), "gap-1.5 py-1 text-xs")}
+                  >
+                    {row.collapsed ? (
+                      <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                    {row.nodeKind === "file" ? <FileIcon path={row.path} /> : null}
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate font-medium",
+                        row.nodeKind === "folder" ? "text-muted-foreground" : "text-foreground",
+                      )}
+                    >
+                      {row.label}
+                    </span>
+                    <span className="shrink-0 rounded-sm bg-muted/60 px-1.5 py-0.5 text-micro tabular-nums text-muted-foreground">
+                      {row.count}
+                    </span>
+                  </button>
+                ) : row.kind === "text-match" ? (
+                  <button
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={-1}
+                    data-palette-index={index}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => selectRow(row)}
+                    style={row.depth !== undefined ? { paddingLeft: 10 + row.depth * 14 } : undefined}
+                    className={cn(rowClass(active), row.hidePath && "gap-2 py-1")}
+                  >
+                    <TextResultRow
+                      match={row.match}
+                      query={body}
+                      caseSensitive={caseSensitive}
+                      hidePath={row.hidePath}
+                    />
+                  </button>
+                ) : row.kind === "literal" ? (
+                  <button
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={-1}
+                    data-palette-index={index}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => selectRow(row)}
+                    className={rowClass(active)}
+                  >
+                    <FileResultRow path={row.path} tag="Open path" />
+                  </button>
+                ) : row.kind === "file" ? (
+                  <button
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={-1}
+                    data-palette-index={index}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => selectRow(row)}
+                    className={rowClass(active)}
+                  >
+                    <FileResultRow
+                      path={row.hit.item.displayPath}
+                      baseIndexes={row.hit.baseIndexes}
+                      dirIndexes={row.hit.dirIndexes}
+                      indexes={row.hit.indexes}
+                    />
+                    {row.hit.item.kind === "plan" ? (
+                      <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-micro font-medium text-primary">
+                        Plan
+                      </span>
+                    ) : null}
+                  </button>
+                ) : (
+                  <button
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={-1}
+                    data-palette-index={index}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => selectRow(row)}
+                    className={cn(rowClass(active), focusedSessionId === row.item.id && "text-foreground")}
+                  >
+                    {row.item.agent ? (
+                      <AgentIcon agent={row.item.agent} />
+                    ) : (
+                      <TerminalSquare className="size-4 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">
+                        <MatchText text={row.item.label} indexes={row.item.indexes} />
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {row.item.projectColor ? (
+                            <ProjectDot color={row.item.projectColor} className="mr-1.5 align-middle" />
+                          ) : null}
+                          {row.item.projectLabel}
+                        </span>
+                      </span>
+                      {row.item.snippet ? (
+                        <span className="mt-0.5 block truncate text-meta text-muted-foreground">{row.item.snippet}</span>
+                      ) : null}
+                    </span>
+                  </button>
+                )}
+              </Fragment>
+            );
+          })
+        )
+      }
+    </PaletteShell>
   );
 }

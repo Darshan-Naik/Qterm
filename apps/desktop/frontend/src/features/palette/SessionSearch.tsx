@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
-import { Command } from "cmdk";
+import { useMemo, useState } from "react";
 import { TextSearch } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { SearchCommand } from "@/components/ui/search-command";
+import { PaletteEmpty, PaletteSectionLabel, PaletteShell, type PaletteHint } from "@/components/palette";
 import { formatAge } from "@/features/sidebar/sidebarStatus";
 import { listedSessions } from "@/lib/listedSession";
 import { unarchiveSession } from "@/lib/sessionArchive";
 import { focusSession } from "@/lib/sessions";
+import { cn } from "@/lib/utils";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
 import type { Hit } from "../../../bindings/qterm/internal/sessionsearch/models";
 import { SessionSearchRow } from "./SessionSearchRow";
 import { useSessionSearch } from "./useSessionSearch";
 
 const MAX_RECENT = 12;
+
+const SESSION_SEARCH_HINTS: readonly PaletteHint[] = [
+  { keys: "↑↓", label: "Navigate" },
+  { keys: "↵", label: "Open" },
+  { keys: "Esc", label: "Close" },
+];
 
 /**
  * Search in what was said in every session, archived ones too: sessions named
@@ -29,9 +34,6 @@ export function SessionSearch() {
   const [q, setQ] = useState("");
   const query = q.trim();
   const hits = useSessionSearch(query, open);
-  useEffect(() => {
-    if (!open) setQ("");
-  }, [open]);
 
   const agentOf = (s: SessionInfo) => sessionAgents[s.id] || s.adapterId || s.agentCli || "";
   const workedAt = (s: SessionInfo) => activityAt[s.id] || (s.createdAt ? Date.parse(s.createdAt) : 0);
@@ -54,7 +56,9 @@ export function SessionSearch() {
 
   const setOpen = (next: boolean) => uiStore.set({ sessionSearchOpen: next });
 
-  const select = ({ session, hit }: (typeof rows)[number]) => {
+  const select = (row: (typeof rows)[number] | undefined) => {
+    if (!row) return;
+    const { session, hit } = row;
     setOpen(false);
     // A terminal has no conversation on the page to find the words in.
     const jump = hit?.jumpTo && session.view === "chat";
@@ -64,44 +68,43 @@ export function SessionSearch() {
 
   const now = Date.now();
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent
-        position="top"
-        size="lg"
-        showClose={false}
-        aria-describedby={undefined}
-      >
-        <DialogTitle className="sr-only">Search in sessions</DialogTitle>
-        <SearchCommand
-          className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
-          label="Search in sessions"
-        >
-          <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-3">
-            <TextSearch className="size-4 shrink-0 text-muted-foreground" />
-            <Command.Input
-              autoFocus
-              value={q}
-              onValueChange={setQ}
-              placeholder={'Search in sessions, or "an exact phrase"'}
-              className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            />
-            {query ? (
-              <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">{rows.length}</span>
-            ) : null}
-          </div>
-          <div className="mx-3 h-px shrink-0 bg-secondary" />
-          <Command.List className="min-h-0 max-h-[50vh] flex-1 overflow-auto p-2">
-            {rows.length === 0 ? (
-              <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                {query ? "No matching sessions" : "No sessions yet"}
-              </div>
-            ) : (
-              rows.map((row) => (
-                <Command.Item
+    <PaletteShell
+      open={open}
+      size="lg"
+      onOpenChange={setOpen}
+      label="Search in sessions"
+      icon={<TextSearch className="size-4 shrink-0 text-muted-foreground" />}
+      query={q}
+      onQueryChange={setQ}
+      placeholder={'Search in sessions, or "an exact phrase"'}
+      status={query ? rows.length : undefined}
+      itemCount={rows.length}
+      hints={SESSION_SEARCH_HINTS}
+      onSubmit={(index) => select(rows[index])}
+    >
+      {({ activeIndex, setActiveIndex, optionId }) =>
+        rows.length === 0 ? (
+          <PaletteEmpty>{query ? "No matching sessions" : "No sessions yet"}</PaletteEmpty>
+        ) : (
+          <>
+            {query ? null : <PaletteSectionLabel>Recent</PaletteSectionLabel>}
+            {rows.map((row, index) => {
+              const active = index === activeIndex;
+              return (
+                <button
                   key={row.session.id}
-                  value={`session:${row.session.id}`}
-                  onSelect={() => select(row)}
-                  className="flex cursor-pointer items-center rounded-md px-2.5 py-1.5 text-sm aria-selected:bg-accent"
+                  id={optionId(index)}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  tabIndex={-1}
+                  data-palette-index={index}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => select(row)}
+                  className={cn(
+                    "flex w-full cursor-pointer items-center rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                    active ? "bg-accent text-accent-foreground" : "text-foreground/90 hover:bg-hover",
+                  )}
                 >
                   <SessionSearchRow
                     session={row.session}
@@ -111,12 +114,12 @@ export function SessionSearch() {
                     age={formatAge(workedAt(row.session), now)}
                     archived={!live.has(row.session.id)}
                   />
-                </Command.Item>
-              ))
-            )}
-          </Command.List>
-        </SearchCommand>
-      </DialogContent>
-    </Dialog>
+                </button>
+              );
+            })}
+          </>
+        )
+      }
+    </PaletteShell>
   );
 }
