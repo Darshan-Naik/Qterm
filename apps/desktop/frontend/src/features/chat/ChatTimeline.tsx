@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState , type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { ChatStopTask } from "../../../wailsjs/go/main/App";
 import { BotNewLine } from "@/features/bots/BotNewLine";
 import { BotUnreadJumpPill } from "@/features/bots/BotUnreadJumpPill";
@@ -12,7 +13,7 @@ import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
 import { FindBar } from "@/components/ui/find-bar";
 import { ChatItemView } from "./ChatItemView";
-import { ChatMinimap, userMessageElement } from "./ChatMinimap";
+import { ChatMinimap } from "./ChatMinimap";
 import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { ChatTurnFooter } from "./ChatTurnFooter";
@@ -42,12 +43,8 @@ import { ENTRY_ATTR, useReaderScroll } from "./useReaderScroll";
 import { useWaitingCalls } from "./useWaitingCalls";
 import type { ChatApproval, ChatBackgroundTask, ChatCommand, ChatItem, ChatModelOption, ChatState } from "./types";
 
-/** Keep the live tail mounted; grow upward on demand for long chats. */
-const CHAT_MOUNT_TAIL = 80;
-// Rows this close to the end are always laid out; older ones skip layout and
-// paint while off screen.
-const ALWAYS_LAID_OUT = 6;
 const NO_APPROVALS: ChatApproval[] = [];
+const NOOP_MOUNT = () => {};
 
 /** What the user asked, for the minimap; null for a message an agent or the app sent. */
 function askedIn(item: ChatItem): string | null {
@@ -124,8 +121,6 @@ export function ChatTimeline({
   const findOpen = useUI((s) => s.terminalFindOpen && s.focusedSessionId === sessionId);
   const findFocusToken = useUI((s) => s.terminalFindFocusToken);
   const onFix = useChatFixes(sessionId, paneId);
-  const [mountTail, setMountTail] = useState(CHAT_MOUNT_TAIL);
-  const [pendingJump, setPendingJump] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -135,10 +130,6 @@ export function ChatTimeline({
     timelineRef.current = null;
   }, [sessionId]);
 
-  // Find searches what is mounted, so the whole conversation is mounted while it's open.
-  useEffect(() => {
-    if (findOpen) setMountTail(Number.POSITIVE_INFINITY);
-  }, [findOpen]);
   const find = useChatFind(scrollRef, findOpen);
 
   const lastItem = state.items[state.items.length - 1];
@@ -149,20 +140,40 @@ export function ChatTimeline({
     const shown = withoutBookkeeping(botChat ? hideQuietBotTurns(state.items) : state.items);
     return hiddenItemId ? shown.filter((i) => i.id !== hiddenItemId) : shown;
   }, [botChat, state.items, hiddenItemId]);
-  const hiddenCount = Math.max(0, items.length - mountTail);
-  const visibleItems = useMemo(
-    () => (hiddenCount > 0 ? items.slice(hiddenCount) : items),
-    [items, hiddenCount]
-  );
 
   // Rebuilt per update, reusing every entry that didn't change, so memoised
   // rows above a streaming reply skip rendering.
   const timeline = useMemo(() => {
-    const next = buildTimeline(visibleItems, isPlanLikeItem, timelineRef.current);
+    const next = buildTimeline(items, isPlanLikeItem, timelineRef.current);
     timelineRef.current = next;
     return next;
-  }, [visibleItems]);
+  }, [items]);
   const entries = timeline.entries;
+
+  const rangeExtractor = useCallback(
+    (range: Range) => (findOpen ? entries.map((_, i) => i) : defaultRangeExtractor(range)),
+    [findOpen, entries]
+  );
+
+  const virtualizer = useVirtualizer({
+    count: entries.length,
+    getScrollElement: () => scrollRef.current,
+    getItemKey: (i) => entries[i].key,
+    estimateSize: (i) => (entries[i].kind === "steps" ? 44 : 96),
+    overscan: 8,
+    gap: 8,
+    rangeExtractor,
+  });
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
+    item.start < (instance.scrollOffset ?? 0);
+
+  const findEntryIndex = useCallback(
+    (id: string) =>
+      entries.findIndex((entry) =>
+        entry.kind === "steps" ? entry.items.some((it) => it.id === id) : entry.item.id === id
+      ),
+    [entries]
+  );
 
   const listShown = state.items.length > 0 || (loaded && !!state.error);
   // For one render after a switch the state is still the last session's.
@@ -174,9 +185,9 @@ export function ChatTimeline({
     contentRef: listRef,
     items,
     loaded: ready,
-    mountTail,
-    setMountTail,
-    defaultMountTail: CHAT_MOUNT_TAIL,
+    mountTail: Number.POSITIVE_INFINITY,
+    setMountTail: NOOP_MOUNT,
+    defaultMountTail: Number.POSITIVE_INFINITY,
     entriesVersion: entries,
     listShown,
   });
@@ -208,15 +219,6 @@ export function ChatTimeline({
     setUnreadBelow(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
   }, [reading.unread]);
 
-  // Mount back far enough to include the New line when unread replies sit above the tail.
-  useEffect(() => {
-    if (!reading.newFrom) return;
-    const at = items.findIndex((it) => it.id === reading.newFrom);
-    if (at < 0) return;
-    const need = items.length - at + CHAT_MOUNT_TAIL / 2;
-    if (need > mountTail) setMountTail(need);
-  }, [reading.newFrom, items, mountTail]);
-
   // Returning to this bot's tab opens at its first unread reply.
   const wasFocused = useRef(focused);
   useEffect(() => {
@@ -230,12 +232,11 @@ export function ChatTimeline({
   }, [items, reading.unread, reading.newFrom, syncUnreadBelow]);
 
   const jumpToUnread = () => {
-    const el = scrollRef.current;
-    if (!el) return;
     const still = document.documentElement.dataset.motion === "off";
-    const line = el.querySelector("[data-new-line]");
-    if (line) {
-      line.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    const idx = reading.newFrom ? findEntryIndex(reading.newFrom) : -1;
+    if (idx >= 0) {
+      setFollow(false);
+      virtualizer.scrollToIndex(idx, { align: "start", behavior: still ? "auto" : "smooth" });
     } else {
       setFollow(true);
       bottomRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "end" });
@@ -251,7 +252,7 @@ export function ChatTimeline({
 
   const repeatedWarnings = useMemo(() => (botChat ? repeatedWarningIds(items) : null), [botChat, items]);
 
-  useChatJump({ sessionId, items, ready, whole: hiddenCount === 0, scrollRef, search: find.search, setFollow });
+  useChatJump({ sessionId, items, ready, whole: true, scrollRef, search: find.search, setFollow });
 
   // A message just sent is followed to the bottom; one that was already there
   // (history loading, a session shown again) leaves the reader's place alone.
@@ -305,6 +306,8 @@ export function ChatTimeline({
   };
   useEffect(() => {
     if (!revealId) return;
+    const idx = findEntryIndex(revealId);
+    if (idx >= 0) virtualizer.scrollToIndex(idx, { align: "center" });
     // After the group it is in has opened.
     const frame = requestAnimationFrame(() => {
       const id = CSS.escape(revealId);
@@ -314,7 +317,7 @@ export function ChatTimeline({
       setRevealId(null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [revealId]);
+  }, [revealId, findEntryIndex, virtualizer]);
 
   // A failed turn already shows as a card; the banner is for errors nothing else shows.
   const tailError = useMemo(() => {
@@ -345,32 +348,13 @@ export function ChatTimeline({
 
   const jumpToMessage = useCallback(
     (id: string) => {
-      const scroller = scrollRef.current;
-      const el = scroller ? userMessageElement(scroller, id) : null;
-      if (el) {
-        setFollow(false);
-        el.scrollIntoView({ block: "start", behavior: "smooth" });
-        return;
-      }
-      // Out of the mounted tail: mount from it, then jump once it's laid out.
-      const at = items.findIndex((i) => i.id === id);
-      if (at < 0) return;
-      setMountTail(Math.max(mountTail, items.length - at + CHAT_MOUNT_TAIL / 2));
-      setPendingJump(id);
-    },
-    [items, mountTail, setFollow]
-  );
-
-  useEffect(() => {
-    if (!pendingJump) return;
-    const scroller = scrollRef.current;
-    const el = scroller ? userMessageElement(scroller, pendingJump) : null;
-    setPendingJump(null);
-    if (el) {
+      const idx = findEntryIndex(id);
+      if (idx < 0) return;
       setFollow(false);
-      el.scrollIntoView({ block: "start" });
-    }
-  }, [pendingJump, entries, setFollow]);
+      virtualizer.scrollToIndex(idx, { align: "start", behavior: "smooth" });
+    },
+    [findEntryIndex, setFollow, virtualizer]
+  );
 
   const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
   const onOpenDiff = useCallback((path: string) => openChatDiff(projectId, cwd, path), [projectId, cwd]);
@@ -471,55 +455,56 @@ export function ChatTimeline({
                 underDoodle ? "pb-14" : "pb-6"
               )}
             >
-              {hiddenCount > 0 ? (
-                <button
-                  type="button"
-                  className="w-full rounded-lg border border-border/60 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-                  onClick={() => setMountTail((n) => n + CHAT_MOUNT_TAIL)}
-                >
-                  Show {Math.min(CHAT_MOUNT_TAIL, hiddenCount)} earlier
-                  {hiddenCount > CHAT_MOUNT_TAIL ? ` (${hiddenCount} hidden)` : ""}
-                </button>
-              ) : null}
-
-              {entries.map((entry, i) => {
-                // Older rows cost no layout or paint off screen. Disabled while find is
-                // open so CSS highlights and scrollIntoView reach every message.
-                const lazy =
-                  !findOpen && i < entries.length - ALWAYS_LAID_OUT
-                    ? "-mx-6 px-6 [contain-intrinsic-size:auto_80px] [content-visibility:auto]"
-                    : undefined;
-                if (entry.kind === "steps") {
-                  const lastStepId = entry.items[entry.items.length - 1]?.id;
-                  const summary = lastStepId ? turnSummaries.get(lastStepId) : undefined;
+              <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+                {virtualizer.getVirtualItems().map((vi) => {
+                  const entry = entries[vi.index];
+                  if (!entry) return null;
+                  if (entry.kind === "steps") {
+                    const lastStepId = entry.items[entry.items.length - 1]?.id;
+                    const summary = lastStepId ? turnSummaries.get(lastStepId) : undefined;
+                    return (
+                      <div
+                        key={vi.key}
+                        data-index={vi.index}
+                        ref={virtualizer.measureElement}
+                        className="absolute left-0 top-0 w-full"
+                        style={{ transform: `translateY(${vi.start}px)` }}
+                        {...{ [ENTRY_ATTR]: entry.key }}
+                      >
+                        <ChatStepGroup
+                          items={entry.items}
+                          sub={entry.sub}
+                          reveal={!!revealId && entry.items.some((it) => it.id === revealId)}
+                        />
+                        {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
+                      </div>
+                    );
+                  }
+                  const item = entry.item;
+                  const summary = turnSummaries.get(item.id);
                   return (
-                    <div key={entry.key} className={lazy} {...{ [ENTRY_ATTR]: entry.key }}>
-                      <ChatStepGroup
-                        items={entry.items}
-                        sub={entry.sub}
-                        reveal={!!revealId && entry.items.some((it) => it.id === revealId)}
+                    <div
+                      key={vi.key}
+                      data-index={vi.index}
+                      ref={virtualizer.measureElement}
+                      className="absolute left-0 top-0 w-full"
+                      style={{ transform: `translateY(${vi.start}px)` }}
+                      {...{ [ENTRY_ATTR]: entry.key }}
+                    >
+                      {item.id === reading.newFrom ? <BotNewLine /> : null}
+                      <ChatItemView
+                        item={item}
+                        botReply={botChat}
+                        warned={repeatedWarnings?.has(item.id)}
+                        onPermission={onPermission}
+                        onRecovery={onRecovery}
+                        onForm={onForm}
                       />
                       {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
                     </div>
                   );
-                }
-                const item = entry.item;
-                const summary = turnSummaries.get(item.id);
-                return (
-                  <div key={entry.key} className={lazy} {...{ [ENTRY_ATTR]: entry.key }}>
-                    {item.id === reading.newFrom ? <BotNewLine /> : null}
-                    <ChatItemView
-                      item={item}
-                      botReply={botChat}
-                      warned={repeatedWarnings?.has(item.id)}
-                      onPermission={onPermission}
-                      onRecovery={onRecovery}
-                      onForm={onForm}
-                    />
-                    {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
-                  </div>
-                );
-              })}
+                })}
+              </div>
 
               {nextStep ? (
                 <ChatNextStepCard item={nextStep} shortcut onPick={onPickNextStep} onDismiss={onDismissNextStep} />
