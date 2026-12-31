@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -13,9 +14,10 @@ import {
 import { toast } from "sonner";
 import { CancelOrchestrator, PauseOrchestrator, ResumeOrchestrator, SetOrchestratorApprovalMode } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { confirm } from "@/lib/confirm";
+import { fade } from "@/lib/motion";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession } from "@/lib/sessions";
 import { orchestratorTabId } from "@/lib/workspaceTabs";
@@ -23,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { adapterLabel } from "./adapterLabels";
 import { CoordinationTimeline } from "./CoordinationTimeline";
+import { messageKindColor, messageKindLabel, previewMessageBody } from "./graphGeometry";
 import { OrchestratorBriefPopover } from "./OrchestratorBriefPopover";
 import { OrchestratorElapsed } from "./OrchestratorElapsed";
 import { OrchestratorGateBar } from "./OrchestratorGateBar";
@@ -33,7 +36,12 @@ import { OrchestratorViewPaneToggle } from "./OrchestratorViewPaneToggle";
 import { STATUS_COLOR, resolveMemberNodeStatus, type TeamCanvasMember } from "./TeamNode";
 import { OrchestratorPaneGrip } from "./OrchestratorPaneGrip";
 import { OrchestratorPanes } from "./OrchestratorPanes";
-import { swapPanes, type OrchestratorViewLayout } from "./paneLayout";
+import {
+  effectiveOrchestratorLayout,
+  swapPanes,
+  type NarrowLogOverride,
+  type OrchestratorViewLayout,
+} from "./paneLayout";
 import { loadOrchestratorViewLayout, saveOrchestratorViewLayout } from "./orchestratorViewLayout";
 import { useOrchestratorMessages } from "./useOrchestratorMessages";
 import { refreshOrchestrators, orchestratorEnded, useOrchestratorsData, type OrchestratorItem } from "./useOrchestrators";
@@ -48,6 +56,12 @@ function orchestratorStatusLabel(status: string, hasGate: boolean): { text: stri
   if (status === "cancelled") return { text: "Cancelled", tone: "text-muted-foreground" };
   if (status === "archived") return { text: "Archived", tone: "text-muted-foreground" };
   return { text: "Active", tone: "text-status-running" };
+}
+
+function memberDisplayName(member: TeamCanvasMember): string {
+  if (member.name?.trim()) return member.name.trim();
+  if (member.role === "lead") return "Lead";
+  return member.role ? member.role.charAt(0).toUpperCase() + member.role.slice(1) : "Member";
 }
 
 /** Graph, coordination log and a member's live chat side by side: each hides, resizes and trades places. */
@@ -66,6 +80,34 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
   );
   const selectedAnim = useUI((s) => (selectedSessionId ? s.paneAnimations[selectedSessionId] : undefined));
 
+  // Measure the view so the coordination log auto-folds away transiently on
+  // narrow viewports without overwriting the user's saved layout preference.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [viewWidth, setViewWidth] = useState(0);
+  const [narrowLogOverride, setNarrowLogOverride] = useState<NarrowLogOverride>(null);
+
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const sync = () => {
+      const next = Math.round(el.getBoundingClientRect().width);
+      setViewWidth((cur) => (cur === next ? cur : next));
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const { layout: viewLayout, narrowForLog } = useMemo(
+    () => effectiveOrchestratorLayout(layout, viewWidth, narrowLogOverride),
+    [layout, viewWidth, narrowLogOverride]
+  );
+
+  useEffect(() => {
+    if (!narrowForLog) setNarrowLogOverride(null);
+  }, [narrowForLog]);
+
   useEffect(() => {
     setSelectedSessionId((cur) =>
       cur && members.some((m) => m.sessionId === cur) ? cur : orchestrator.leadSessionId || members[0]?.sessionId || null
@@ -80,6 +122,22 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
       return next;
     });
   }, []);
+
+  const toggleLog = useCallback(() => {
+    if (narrowForLog) {
+      setNarrowLogOverride(viewLayout.log ? "hide" : "show");
+      return;
+    }
+    patchLayout({ log: !layout.log });
+  }, [narrowForLog, viewLayout.log, layout.log, patchLayout]);
+
+  const showLog = useCallback(() => {
+    if (narrowForLog) {
+      setNarrowLogOverride("show");
+      return;
+    }
+    patchLayout({ log: true });
+  }, [narrowForLog, patchLayout]);
 
   // Picking someone brings their chat back when it was hidden.
   const showMember = useCallback(
@@ -103,6 +161,21 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
     void CancelOrchestrator(orchestrator.id).then(() => refreshOrchestrators()).catch(fail("Could not cancel orchestrator"));
   };
 
+  const memberNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of members) map.set(m.sessionId, memberDisplayName(m));
+    return map;
+  }, [members]);
+
+  const latestMessage = messages.length > 0 ? messages[messages.length - 1] : null;
+  const tickerFrom = latestMessage
+    ? latestMessage.fromName || (latestMessage.fromSessionId ? memberNames.get(latestMessage.fromSessionId) : null) || "You"
+    : null;
+  const tickerTo = latestMessage
+    ? latestMessage.toName || (latestMessage.toSessionId ? memberNames.get(latestMessage.toSessionId) : null)
+    : null;
+  const tickerPreview = latestMessage ? previewMessageBody(latestMessage.body, 80) : "";
+
   const selected = selectedSessionId ? members.find((m) => m.sessionId === selectedSessionId) : undefined;
   const selectedStatus = selected
     ? resolveMemberNodeStatus(selected.state, selectedAnim)
@@ -114,21 +187,62 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
   const missing = orchestrator.missingSkills || [];
 
   const graphPane = (
-    <div className="relative min-h-0 flex-1">
-      <TeamGraph
-        orchestratorId={orchestrator.id}
-        leadSessionId={orchestrator.leadSessionId}
-        accent={accent}
-        members={members}
-        messages={messages}
-        roles={roles}
-        clis={clis}
-        selectedSessionId={selectedSessionId}
-        onSelectSession={showMember}
-        onJumpToSession={openInTab}
-        onSendRelay={(from, relay, body) => send(from, body, relay)}
-      />
-      <OrchestratorPaneGrip pane="graph" className="absolute left-2.5 top-1 z-10" />
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Coordination ticker: when the log pane is hidden or folded on a narrow
+          viewport, stream the latest handoff quietly at the top of the graph;
+          clicking opens the full log. */}
+      {!viewLayout.log && latestMessage ? (
+        <div className="shrink-0 border-b border-border/40 bg-card/30 px-3 py-1">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.button
+              key={latestMessage.id}
+              type="button"
+              {...fade}
+              onClick={showLog}
+              title="Show coordination messages"
+              className="flex w-full min-w-0 items-center gap-1.5 rounded text-left text-meta transition-colors hover:text-foreground focus-ring"
+            >
+              <span
+                className="size-1.5 shrink-0 rounded-full"
+                style={{ background: messageKindColor(latestMessage.kind) }}
+                aria-hidden
+              />
+              <span className="shrink-0 font-medium text-foreground/90">{tickerFrom}</span>
+              {tickerTo ? (
+                <>
+                  <span className="shrink-0 text-muted-foreground">→</span>
+                  <span className="shrink-0 font-medium text-foreground/90">{tickerTo}</span>
+                </>
+              ) : null}
+              <span className="shrink-0 text-muted-foreground">·</span>
+              <span className="shrink-0 font-mono text-micro uppercase tracking-wider text-muted-foreground">
+                {messageKindLabel(latestMessage.kind)}
+              </span>
+              {tickerPreview ? (
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {tickerPreview}
+                </span>
+              ) : null}
+            </motion.button>
+          </AnimatePresence>
+        </div>
+      ) : null}
+      <div className="relative min-h-0 flex-1">
+        <TeamGraph
+          orchestratorId={orchestrator.id}
+          leadSessionId={orchestrator.leadSessionId}
+          accent={accent}
+          members={members}
+          messages={messages}
+          roles={roles}
+          clis={clis}
+          selectedSessionId={selectedSessionId}
+          onSelectSession={showMember}
+          onJumpToSession={openInTab}
+          onSendRelay={(from, relay, body) => send(from, body, relay)}
+        />
+        <OrchestratorPaneGrip pane="graph" className="absolute left-2.5 top-1 z-10" />
+      </div>
     </div>
   );
 
@@ -147,7 +261,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             <div className="flex-1" />
             <button
               type="button"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-meta text-muted-foreground hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
               onClick={() => openInTab(selected.sessionId)}
             >
               Open in tab
@@ -195,14 +309,16 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
   );
 
   return (
-    <div className="flex size-full min-h-0 flex-col bg-panel">
-      <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border/70 px-4">
+    <div ref={rootRef} className="@container/orchestrator flex size-full min-h-0 flex-col bg-panel">
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border/60 px-3.5">
         <Network className="size-4 shrink-0" style={accent ? { color: accent } : undefined} />
         <span className="min-w-0 truncate text-sm font-semibold tracking-tight">{orchestrator.title}</span>
         <span className={cn("shrink-0 text-xs font-medium", status.tone)}>{status.text}</span>
-        <OrchestratorElapsed startedAt={orchestrator.createdAt} endedAt={orchestrator.endedAt} />
-        <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
-          {activeMembers.length} on the team
+        <span className="hidden shrink-0 items-center gap-2 @min-[560px]/orchestrator:inline-flex">
+          <OrchestratorElapsed startedAt={orchestrator.createdAt} endedAt={orchestrator.endedAt} />
+          <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
+            {activeMembers.length} on the team
+          </span>
         </span>
         <div className="flex-1" />
         <OrchestratorBriefPopover orchestrator={orchestrator} roles={roles} clis={clis} />
@@ -211,15 +327,16 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+            title={gated ? "Gated at handoffs" : "Autonomous"}
+            className="text-muted-foreground hover:text-foreground"
             onClick={() =>
               void SetOrchestratorApprovalMode(orchestrator.id, gated ? "autonomous" : "gated")
                 .then(() => refreshOrchestrators())
                 .catch(fail("Could not change approval"))
             }
           >
-            <ShieldCheck className="size-3.5" />
-            {gated ? "Gated" : "Autonomous"}
+            <ShieldCheck />
+            <span className="@max-[520px]/orchestrator:hidden">{gated ? "Gated" : "Autonomous"}</span>
           </Button>
         ) : null}
         {active ? (
@@ -227,77 +344,71 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+            title={paused ? "Resume orchestrator" : "Pause orchestrator"}
+            className="text-muted-foreground hover:text-foreground"
             onClick={() =>
               void (paused ? ResumeOrchestrator(orchestrator.id) : PauseOrchestrator(orchestrator.id))
                 .then(() => refreshOrchestrators())
                 .catch(fail(paused ? "Could not resume" : "Could not pause"))
             }
           >
-            {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-            {paused ? "Resume" : "Pause"}
+            {paused ? <Play /> : <Pause />}
+            <span className="@max-[520px]/orchestrator:hidden">{paused ? "Resume" : "Pause"}</span>
           </Button>
         ) : null}
         {active ? (
-          <WithTooltip label="Cancel orchestrator">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label="Cancel orchestrator"
-              className="size-7 text-muted-foreground hover:text-destructive"
-              onClick={() => void onCancel()}
-            >
-              <CircleStop className="size-3.5" />
-            </Button>
-          </WithTooltip>
+          <IconButton
+            label="Cancel orchestrator"
+            size="md"
+            tone="danger"
+            onClick={() => void onCancel()}
+          >
+            <CircleStop />
+          </IconButton>
         ) : null}
-        <div className="mx-1 h-4 w-px bg-border/70" />
+        <div className="mx-0.5 h-4 w-px bg-border/60" />
         <OrchestratorViewPaneToggle
           label="Graph"
-          on={layout.graph}
+          on={viewLayout.graph}
           icon={<Network className="size-3.5" />}
           onClick={() => patchLayout({ graph: !layout.graph })}
         />
         <OrchestratorViewPaneToggle
           label="Chat"
-          on={layout.chat}
+          on={viewLayout.chat}
           icon={<MessageSquare className="size-3.5" />}
           onClick={() => patchLayout({ chat: !layout.chat })}
         />
         <OrchestratorViewPaneToggle
           label="Log"
-          on={layout.log}
+          on={viewLayout.log}
           icon={<ScrollText className="size-3.5" />}
-          onClick={() => patchLayout({ log: !layout.log })}
+          onClick={toggleLog}
         />
-        <WithTooltip label="Swap graph and chat">
-          <button
-            type="button"
-            disabled={!layout.graph || !layout.chat}
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-40"
-            onClick={() => patchLayout({ order: swapPanes(layout.order, "graph", "chat") })}
-          >
-            <ArrowLeftRight className="size-3.5" />
-          </button>
-        </WithTooltip>
+        <IconButton
+          label="Swap graph and chat"
+          size="md"
+          disabled={!viewLayout.graph || !viewLayout.chat}
+          onClick={() => patchLayout({ order: swapPanes(layout.order, "graph", "chat") })}
+        >
+          <ArrowLeftRight />
+        </IconButton>
       </header>
 
       {orchestrator.openGate ? (
-        <div className="shrink-0 border-b border-border/60 px-4 py-2">
-          <OrchestratorGateBar
-            key={orchestrator.openGate.id}
-            gate={orchestrator.openGate}
-            memberLabel={members.find((m) => m.sessionId === orchestrator.openGate?.sessionId)?.name || undefined}
-            onResolved={() => void refreshOrchestrators()}
-          />
-        </div>
+        <OrchestratorGateBar
+          key={orchestrator.openGate.id}
+          layout="bar"
+          gate={orchestrator.openGate}
+          memberLabel={members.find((m) => m.sessionId === orchestrator.openGate?.sessionId)?.name || undefined}
+          onResolved={() => void refreshOrchestrators()}
+        />
       ) : null}
 
       <OrchestratorMissingSkillsStrip missing={missing} onSelect={showMember} />
 
       <OrchestratorPanes
-        layout={layout}
+        layout={viewLayout}
         onLayout={patchLayout}
         panes={{ graph: graphPane, chat: chatPane, log: logPane }}
       />

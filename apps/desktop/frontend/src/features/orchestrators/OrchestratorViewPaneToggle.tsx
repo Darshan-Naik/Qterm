@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
 /** Shows or hides one pane of the team view. */
@@ -15,18 +15,14 @@ export function OrchestratorViewPaneToggle({
   onClick: () => void;
 }) {
   return (
-    <WithTooltip label={on ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}>
-      <button
-        type="button"
-        aria-pressed={on}
-        className={cn(
-          "inline-flex size-7 items-center justify-center rounded-md transition-colors",
-          on ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
-        )}
-        onClick={onClick}
-      >
-        {icon}
-      </button>
-    </WithTooltip>
+    <IconButton
+      label={on ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+      size="md"
+      aria-pressed={on}
+      className={cn(on && "bg-accent text-foreground")}
+      onClick={onClick}
+    >
+      {icon}
+    </IconButton>
   );
 }

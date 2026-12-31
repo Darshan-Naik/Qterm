@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_ORCHESTRATOR_LAYOUT,
+  NARROW_FOLD_WIDTH,
+  effectiveOrchestratorLayout,
   readOrchestratorLayout,
   resizePanes,
   swapPanes,
@@ -33,5 +35,28 @@ describe("orchestrator view layout", () => {
       chat: 60,
       log: 24,
     });
+  });
+
+  it("auto-folds the coordination log below the narrow threshold without changing saved layout", () => {
+    const narrow = effectiveOrchestratorLayout(DEFAULT_ORCHESTRATOR_LAYOUT, NARROW_FOLD_WIDTH - 40, null);
+    assert.equal(narrow.narrowForLog, true);
+    assert.equal(narrow.layout.log, false);
+    assert.equal(narrow.layout.graph, true);
+    assert.equal(narrow.layout.chat, true);
+
+    // Explicit user override shows it while narrow, and hides again on "hide".
+    assert.equal(effectiveOrchestratorLayout(DEFAULT_ORCHESTRATOR_LAYOUT, 520, "show").layout.log, true);
+    assert.equal(effectiveOrchestratorLayout(DEFAULT_ORCHESTRATOR_LAYOUT, 520, "hide").layout.log, false);
+
+    // Wide enough restores the saved preference.
+    const wide = effectiveOrchestratorLayout(DEFAULT_ORCHESTRATOR_LAYOUT, NARROW_FOLD_WIDTH, null);
+    assert.equal(wide.narrowForLog, false);
+    assert.equal(wide.layout.log, true);
+
+    // Never auto-folds when the log is the only pane shown.
+    const logOnly = { ...DEFAULT_ORCHESTRATOR_LAYOUT, graph: false, chat: false, log: true };
+    const narrowLogOnly = effectiveOrchestratorLayout(logOnly, 400, null);
+    assert.equal(narrowLogOnly.narrowForLog, false);
+    assert.equal(narrowLogOnly.layout.log, true);
   });
 });

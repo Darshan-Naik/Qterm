@@ -10,7 +10,7 @@ import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
 import type { TeamCanvasMember } from "./TeamNode";
 
 const selectClass =
-  "h-7 w-full rounded-md border border-input/90 bg-background/80 px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25";
+  "h-7 w-full rounded-md border border-input bg-background/80 px-2 text-xs text-foreground outline-none focus-ring";
 
 function displayName(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): string {
   if (member.name?.trim()) return member.name.trim();

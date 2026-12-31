@@ -35,10 +35,11 @@ export function OrchestratorBriefPopover({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+          title="Orchestrator brief"
+          className="text-muted-foreground hover:text-foreground"
         >
-          <FileText className="size-3.5" />
-          Brief
+          <FileText />
+          <span className="@max-[520px]/orchestrator:hidden">Brief</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[26rem] space-y-3 p-3">

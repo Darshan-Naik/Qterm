@@ -21,6 +21,27 @@ export const DEFAULT_ORCHESTRATOR_LAYOUT: OrchestratorViewLayout = {
 /** The narrowest a pane goes, in px. */
 export const MIN_ORCHESTRATOR_PANE = 240;
 
+/** Below this width, the coordination log folds away transiently so the graph and chat stay readable. */
+export const NARROW_FOLD_WIDTH = 560;
+
+export type NarrowLogOverride = "show" | "hide" | null;
+
+/**
+ * The layout to render at the container's current width. Below `NARROW_FOLD_WIDTH`,
+ * the coordination log auto-folds away without overwriting the saved preference
+ * unless the user explicitly asks to show it while narrow.
+ */
+export function effectiveOrchestratorLayout(
+  layout: OrchestratorViewLayout,
+  width: number,
+  narrowLogOverride: NarrowLogOverride
+): { layout: OrchestratorViewLayout; narrowForLog: boolean } {
+  const narrowForLog = width > 0 && width < NARROW_FOLD_WIDTH && (layout.graph || layout.chat);
+  if (!narrowForLog) return { layout, narrowForLog: false };
+  const log = narrowLogOverride === "show";
+  return { layout: log === layout.log ? layout : { ...layout, log }, narrowForLog: true };
+}
+
 const isPane = (id: unknown): id is OrchestratorPaneId => id === "graph" || id === "chat" || id === "log";
 
 /** A saved layout made whole. One from before panes could be moved says only `chatFirst`. */
