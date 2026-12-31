@@ -209,12 +209,10 @@ export type UIState = {
   terminalDrawerOpen: boolean;
   /** Bottom terminal panel height in px. */
   terminalDrawerHeight: number;
-  /** Active terminal session id inside the bottom terminal panel. */
-  terminalDrawerActiveId: string | null;
-  /** Secondary terminal session id shown side-by-side in the bottom terminal panel. */
-  terminalDrawerSplitId?: string | null;
-  /** Open terminal tab ids inside the bottom terminal panel, keyed by scope. */
-  terminalDrawerTabsByScope: Record<string, string[]>;
+  /** The bottom terminal panel's group last worked in. */
+  terminalDrawerPaneId: string | null;
+  /** The bottom terminal panel's groups and their open tabs, by scope: null with every tab closed, unset before the first is. */
+  terminalDrawerLayouts: Record<string, SplitNode | null>;
   /** ⌘⇧A agent session history palette */
   agentSessionsOpen: boolean;
   /** Search in what was said in every session */

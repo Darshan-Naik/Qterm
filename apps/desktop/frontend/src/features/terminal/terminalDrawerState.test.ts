@@ -2,19 +2,21 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   clampTerminalDrawerHeight,
+  drawerLayout,
+  drawerLeaf,
   drawerTerminalsForScope,
+  frontDrawerPane,
+  groupsFromSplit,
   isPanelTerminal,
-  moveDrawerTab,
-  openDrawerTabIds,
-  removeDrawerTab,
-  resolveActiveDrawerTabId,
+  isTerminalDrawerPaneId,
   resolveTerminalDrawerScope,
   shouldAutoCloseTerminalDrawer,
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,
   TERMINAL_PANEL_CREATED_BY,
 } from "../../lib/terminalDrawerState.ts";
-import type { SessionInfo } from "../../store/types.ts";
+import { collectSessionIds, listLeaves, splitPane } from "../../store/splits.ts";
+import type { SessionInfo, SplitNode } from "../../store/types.ts";
 
 function makeSession(overrides: Partial<SessionInfo> & { id: string }): SessionInfo {
   return {
@@ -26,15 +28,6 @@ function makeSession(overrides: Partial<SessionInfo> & { id: string }): SessionI
 }
 
 describe("terminalDrawerState", () => {
-  it("puts a dragged tab down beside another", () => {
-    const tabs = ["a", "b", "c"];
-    assert.deepEqual(moveDrawerTab(tabs, "a", "c", "after"), ["b", "c", "a"]);
-    assert.deepEqual(moveDrawerTab(tabs, "c", "a", "before"), ["c", "a", "b"]);
-    assert.equal(moveDrawerTab(tabs, "a", "b", "before"), tabs);
-    assert.equal(moveDrawerTab(tabs, "a", "a", "after"), tabs);
-    assert.equal(moveDrawerTab(tabs, "gone", "a", "after"), tabs);
-  });
-
   it("clamps drawer height to min, max, and viewport limits", () => {
     assert.equal(clampTerminalDrawerHeight(50), TERMINAL_DRAWER_MIN_HEIGHT);
     assert.equal(clampTerminalDrawerHeight(9999), TERMINAL_DRAWER_MAX_HEIGHT);
@@ -118,46 +111,52 @@ describe("terminalDrawerState", () => {
     );
   });
 
-  it("seeds tabs when untouched and respects explicit closed tabs while pruning dead ids", () => {
-    const sessions = [
-      makeSession({ id: "t1", projectId: "p1", createdBy: TERMINAL_PANEL_CREATED_BY }),
-      makeSession({ id: "t2", projectId: "p1", createdBy: TERMINAL_PANEL_CREATED_BY }),
-      makeSession({ id: "sidebar-t", projectId: "p1" }),
-    ];
-    assert.deepEqual(
-      openDrawerTabIds({ sessions, sessionAgents: {}, terminalDrawerTabsByScope: {} }, "p1"),
-      ["t1", "t2"]
-    );
-    assert.deepEqual(
-      openDrawerTabIds(
-        { sessions, sessionAgents: {}, terminalDrawerTabsByScope: { p1: ["t2", "dead"] } },
-        "p1"
-      ),
-      ["t2"]
-    );
-    assert.deepEqual(
-      openDrawerTabIds(
-        { sessions, sessionAgents: {}, terminalDrawerTabsByScope: { p1: [] } },
-        "p1"
-      ),
-      []
-    );
+  const shells = ["t1", "t2", "t3"].map((id) =>
+    makeSession({ id, projectId: "p1", createdBy: TERMINAL_PANEL_CREATED_BY })
+  );
+  const layoutWith = (terminalDrawerLayouts: Record<string, SplitNode | null>) =>
+    drawerLayout({ sessions: shells, sessionAgents: {}, terminalDrawerLayouts }, "p1");
+
+  it("starts with every shell in one group, the newest in front", () => {
+    const layout = layoutWith({});
+    assert.deepEqual(collectSessionIds(layout), ["t1", "t2", "t3"]);
+    assert.equal(layout?.type === "leaf" && layout.sessionId, "t3");
+    assert.equal(isTerminalDrawerPaneId(layout?.id), true);
+    // The same group every time it is asked, so the keyboard stays in it.
+    assert.equal(layoutWith({})?.id, layout?.id);
+    assert.equal(drawerLayout({ sessions: [], sessionAgents: {}, terminalDrawerLayouts: {} }, "p1"), null);
   });
 
-  it("selects neighbor tab on close and falls back cleanly when active tab is gone", () => {
-    assert.deepEqual(removeDrawerTab(["t1", "t2", "t3"], "t2", "t2"), {
-      tabs: ["t1", "t3"],
-      activeId: "t3",
-    });
-    assert.deepEqual(removeDrawerTab(["t1", "t2"], "t2", "t2"), {
-      tabs: ["t1"],
-      activeId: "t1",
-    });
-    assert.deepEqual(removeDrawerTab(["t1"], "t1", "t1"), {
-      tabs: [],
-      activeId: null,
-    });
-    assert.equal(resolveActiveDrawerTabId(["t1", "t2"], "missing"), "t2");
-    assert.equal(resolveActiveDrawerTabId([], "t1"), null);
+  it("keeps closed tabs closed, and gives the room of a group whose shells are gone away", () => {
+    assert.equal(layoutWith({ p1: null }), null);
+    const a = drawerLeaf("t1");
+    const gone = drawerLeaf("dead");
+    assert.deepEqual(layoutWith({ p1: splitPane(a, a.id, "vertical", "dead", "after", gone) }), a);
+  });
+
+  it("goes on in the group last worked in, else the first", () => {
+    const a = drawerLeaf("t1");
+    const b = drawerLeaf("t2");
+    const layout = splitPane(a, a.id, "horizontal", "t2", "after", b);
+    assert.equal(frontDrawerPane(layout, b.id)?.id, b.id);
+    assert.equal(frontDrawerPane(layout, "elsewhere")?.id, a.id);
+    assert.equal(frontDrawerPane(null, b.id), null);
+  });
+
+  it("reads one row of tabs with a split beside it as two groups", () => {
+    const before = {
+      terminalDrawerActiveId: "t1",
+      terminalDrawerSplitId: "t2",
+      terminalDrawerTabsByScope: { p1: ["t1", "t2", "t3"], p2: ["x", "y"], p3: [] },
+    };
+    const { terminalDrawerLayouts: layouts, terminalDrawerPaneId } = groupsFromSplit(before, 0.3);
+    assert.deepEqual(listLeaves(layouts.p1).map((p) => [p.sessionId, p.tabs]), [
+      ["t1", ["t1", "t3"]],
+      ["t2", ["t2"]],
+    ]);
+    assert.equal(layouts.p1?.type === "split" && layouts.p1.size, 0.3);
+    assert.equal(terminalDrawerPaneId, listLeaves(layouts.p1)[0].id);
+    assert.deepEqual(listLeaves(layouts.p2).map((p) => [p.sessionId, p.tabs]), [["y", ["x", "y"]]]);
+    assert.equal(layouts.p3, null);
   });
 });

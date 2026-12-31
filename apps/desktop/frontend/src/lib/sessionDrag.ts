@@ -1,15 +1,14 @@
 import { viewportRect } from "@/lib/viewportRect";
 import { scopeKey } from "@/lib/sessions";
 import {
+  dropTabBeside,
+  dropTabOnPane,
   findLeafBySession,
   leaf,
   leafTabs,
   listLeaves,
-  moveTabInPane,
-  openTabInPane,
-  removeSessionFromTree,
-  splitPane,
   uiStore,
+  type DropEdge,
   type SplitNode,
 } from "@/store/ui";
 import { toast } from "sonner";
@@ -27,7 +26,7 @@ import { compareSessions, moveSessionId } from "@/features/sidebar/groupProjectS
 
 export const SESSION_DRAG_MIME = "application/x-qterm-session";
 
-export type DropEdge = "left" | "right" | "top" | "bottom" | "center";
+export type { DropEdge };
 
 /**
  * Same-window drag state. WKWebView often never fires HTML5 `drop` (only
@@ -313,22 +312,15 @@ export async function dropTabOnTab(
   const state = uiStore.get();
   const scope = dragScope(tabId);
   if (scope === null) return;
-  let tree = state.splitTree;
+  const pane = listLeaves(state.splitTree).find((l) => l.id === targetPaneId);
+  if (!state.splitTree || !pane || !leafTabs(pane).includes(targetTabId)) return;
+  const tree = dropTabBeside(state.splitTree, tabId, targetTabId, place);
   if (!tree) return;
-  const existing = findLeafBySession(tree, tabId);
-  if (existing && existing.id !== targetPaneId) {
-    const stripped = removeSessionFromTree(tree, tabId);
-    if (!stripped) return;
-    tree = stripped;
-  }
-  const liveTarget = listLeaves(tree).find((l) => l.id === targetPaneId);
-  if (!liveTarget) return;
-  tree = moveTabInPane(tree, liveTarget.id, tabId, targetTabId, place);
   const nextPreview = state.previewSessionId === tabId ? null : state.previewSessionId;
   uiStore.set({
     splitTree: tree,
     previewSessionId: nextPreview,
-    focusedPaneId: liveTarget.id,
+    focusedPaneId: targetPaneId,
     focusedSessionId: tabId,
   });
   void SetFocusedSession(tabId);
@@ -354,13 +346,12 @@ export async function dropSessionOnPane(
   const layoutScope = state.activeScope || scope;
   const nextPreview = state.previewSessionId === sessionId ? null : state.previewSessionId;
 
-  let tree = state.splitTree;
-  if (!tree) {
+  if (!state.splitTree) {
     await dropSessionOnOpenWorkspace(sessionId);
     return;
   }
 
-  const target = listLeaves(tree).find((l) => l.id === targetPaneId);
+  const target = listLeaves(state.splitTree).find((l) => l.id === targetPaneId);
   if (!target) return;
 
   if (edge === "center" && canMergeSessions(sessionId, target.sessionId)) {
@@ -368,64 +359,12 @@ export async function dropSessionOnPane(
     return;
   }
 
-  if (edge === "center") {
-    const existingLeaf = findLeafBySession(tree, sessionId);
-    if (existingLeaf && existingLeaf.id !== targetPaneId) {
-      const stripped = removeSessionFromTree(tree, sessionId);
-      if (stripped) tree = stripped;
-    }
-    const liveTarget = listLeaves(tree).find((l) => l.id === targetPaneId) ?? listLeaves(tree)[0];
-    if (!liveTarget) {
-      await dropSessionOnOpenWorkspace(sessionId);
-      return;
-    }
-    tree = openTabInPane(tree, liveTarget.id, sessionId);
-    uiStore.set({
-      splitTree: tree,
-      previewSessionId: nextPreview,
-      focusedPaneId: liveTarget.id,
-      focusedSessionId: sessionId,
-    });
-    void SetFocusedSession(sessionId);
-    await persist(layoutScope, tree);
-    return;
-  }
-
-  // The only tab of the pane it was dropped on has nothing to split from.
-  if (leafTabs(target).length === 1 && target.sessionId === sessionId) {
-    uiStore.set({
-      previewSessionId: nextPreview,
-      focusedPaneId: targetPaneId,
-      focusedSessionId: sessionId,
-    });
-    void SetFocusedSession(sessionId);
-    return;
-  }
-
-  const prevLeaf = findLeafBySession(tree, sessionId);
-  if (prevLeaf) {
-    const stripped = removeSessionFromTree(tree, sessionId);
-    if (!stripped) {
-      await dropSessionOnOpenWorkspace(sessionId);
-      return;
-    }
-    tree = stripped;
-  }
-
-  if (!listLeaves(tree).some((l) => l.id === targetPaneId)) {
-    await dropSessionOnOpenWorkspace(sessionId);
-    return;
-  }
-
-  const direction = edge === "left" || edge === "right" ? "horizontal" : "vertical";
-  const place = edge === "left" || edge === "top" ? "before" : "after";
-  tree = splitPane(tree, targetPaneId, direction, sessionId, place);
-  const shown = findLeafBySession(tree, sessionId);
-
+  const tree = dropTabOnPane(state.splitTree, targetPaneId, sessionId, edge);
+  if (!tree) return;
   uiStore.set({
     splitTree: tree,
     previewSessionId: nextPreview,
-    focusedPaneId: shown?.id ?? targetPaneId,
+    focusedPaneId: findLeafBySession(tree, sessionId)?.id ?? targetPaneId,
     focusedSessionId: sessionId,
   });
   void SetFocusedSession(sessionId);

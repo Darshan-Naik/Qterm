@@ -1,7 +1,7 @@
 import { createStore } from "qortex-store-react";
-import { readDeviceNumber } from "@/lib/deviceStore";
+import { readDeviceNumber, readDeviceRecord } from "@/lib/deviceStore";
 import { createUseStore } from "./createUseStore";
-import type { SettingsPage, UIState } from "./types";
+import type { SettingsPage, SplitNode, UIState } from "./types";
 import {
   DEFAULT_SCOPE,
   FONT_SIZE_DEFAULT,
@@ -66,8 +66,10 @@ import { NO_SELECTION } from "@/lib/selectionRules";
 import { SIDEBARS_AT_FIRST } from "@/lib/sidebarRoom";
 import {
   isPanelTerminal,
+  isTerminalDrawerPaneId,
   TERMINAL_DRAWER_DEFAULT_HEIGHT,
   TERMINAL_DRAWER_HEIGHT_KEY,
+  TERMINAL_DRAWER_LAYOUTS_KEY,
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,
 } from "@/lib/terminalDrawerState";
@@ -106,9 +108,8 @@ export const uiStore = createStore<UIState>({
   terminalFindFocusToken: 0,
   terminalDrawerOpen: false,
   terminalDrawerHeight: loadTerminalDrawerHeight(),
-  terminalDrawerActiveId: null,
-  terminalDrawerSplitId: null,
-  terminalDrawerTabsByScope: {},
+  terminalDrawerPaneId: null,
+  terminalDrawerLayouts: readDeviceRecord<SplitNode | null>(TERMINAL_DRAWER_LAYOUTS_KEY),
   agentSessionsOpen: false,
   sessionSearchOpen: false,
   chatJump: null,
@@ -164,6 +165,9 @@ export const useUI = createUseStore(uiStore);
 
 // Noted as it happens, however it does: a click, a key, back and forward.
 uiStore.subscribe((s, prev) => {
+  if (s.focusedPaneId !== prev.focusedPaneId && isTerminalDrawerPaneId(s.focusedPaneId)) {
+    uiStore.set({ terminalDrawerPaneId: s.focusedPaneId });
+  }
   const id = s.focusedSessionId;
   if (!id || id === prev.focusedSessionId || id === s.lastSessionId || isPanelTab(id)) return;
   // The bottom panel's shells aren't what a file or a diff was opened from.

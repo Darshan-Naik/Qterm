@@ -7,6 +7,8 @@ import {
   pruneLayoutSessions,
 } from "../store/splits.ts";
 import type { SplitNode, TabState, UIState } from "../store/types.ts";
+import { readDeviceNumber } from "./deviceStore.ts";
+import { groupsFromSplit, type DrawerBeforeGroups } from "./terminalDrawerState.ts";
 import { panelTabId, pruneTabStates, type DiffTab, type PanelTab, type ReviewTab } from "./panelTabs.ts";
 
 // The open tabs and panels, carried across the restart that installs an
@@ -23,10 +25,12 @@ const KEPT = [
   "gitPanel",
   "filesPanel",
   "terminalDrawerOpen",
-  "terminalDrawerActiveId",
-  "terminalDrawerSplitId",
-  "terminalDrawerTabsByScope",
+  "terminalDrawerPaneId",
+  "terminalDrawerLayouts",
 ] as const;
+
+/** Where the panel's divider was while it had only the one. */
+const OLD_SPLIT_RATIO_KEY = "qterm.terminalDrawerSplitRatio";
 
 export type RestartTabs = Pick<UIState, (typeof KEPT)[number]>;
 
@@ -71,7 +75,7 @@ function withOlderTabs(tree: SplitNode | null, paneId: string | undefined, kept:
  * nothing to put back.
  */
 export function restoredTabs(raw: string, live: ReadonlySet<string>): Partial<RestartTabs> | null {
-  let kept: Partial<RestartTabs> & KeptBeforePanelTabs;
+  let kept: Partial<RestartTabs> & KeptBeforePanelTabs & DrawerBeforeGroups;
   try {
     kept = JSON.parse(raw) as typeof kept;
   } catch {
@@ -87,11 +91,16 @@ export function restoredTabs(raw: string, live: ReadonlySet<string>): Partial<Re
   const tree = older.tree;
   const pane = listLeaves(tree).find((p) => p.id === focused?.id) ?? findFirstLeaf(tree);
   const shown = collectSessionIds(tree);
-  const drawer: Record<string, string[]> = {};
-  for (const [scope, ids] of Object.entries(kept.terminalDrawerTabsByScope ?? {})) {
-    const left = ids.filter((id) => live.has(id));
-    if (left.length) drawer[scope] = left;
+  const groups = kept.terminalDrawerLayouts
+    ? { terminalDrawerLayouts: kept.terminalDrawerLayouts, terminalDrawerPaneId: kept.terminalDrawerPaneId ?? null }
+    : groupsFromSplit(kept, readDeviceNumber(OLD_SPLIT_RATIO_KEY, 0.5, 0.15, 0.85));
+  const layouts: UIState["terminalDrawerLayouts"] = {};
+  for (const [scope, layout] of Object.entries(groups.terminalDrawerLayouts)) {
+    const left = pruneLayoutSessions(layout, live);
+    // With every tab closed, they stay closed; with every shell gone, the scope starts over.
+    if (left || layout === null) layouts[scope] = left;
   }
+  const inFront = Object.values(layouts).flatMap(listLeaves).find((p) => p.id === groups.terminalDrawerPaneId);
   return {
     splitTree: tree,
     focusedPaneId: pane?.id ?? null,
@@ -101,9 +110,8 @@ export function restoredTabs(raw: string, live: ReadonlySet<string>): Partial<Re
     sidebarView: kept.sidebarView ?? "sessions",
     gitPanel: kept.gitPanel ?? null,
     filesPanel: kept.filesPanel ?? null,
-    terminalDrawerOpen: !!kept.terminalDrawerOpen && has(kept.terminalDrawerActiveId),
-    terminalDrawerActiveId: has(kept.terminalDrawerActiveId) ? kept.terminalDrawerActiveId : null,
-    terminalDrawerSplitId: has(kept.terminalDrawerSplitId) ? kept.terminalDrawerSplitId : null,
-    terminalDrawerTabsByScope: drawer,
+    terminalDrawerOpen: !!kept.terminalDrawerOpen && !!inFront,
+    terminalDrawerPaneId: inFront?.id ?? null,
+    terminalDrawerLayouts: layouts,
   };
 }

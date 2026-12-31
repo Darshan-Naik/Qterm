@@ -5,7 +5,7 @@ import { errorMessage } from "@/lib/errorMessage";
 import { listedSessions } from "@/lib/listedSession";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
-import { closeTerminalDrawerTab, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
+import { closeTerminalDrawerTab, isTerminalDrawerPaneId } from "@/lib/terminalPanel";
 import { projectsInOrder, sessionsInOrder, stepThrough } from "@/features/sidebar/projectBuckets";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
@@ -89,7 +89,7 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
 
 export async function closeFocused() {
   const { focusedPaneId, focusedSessionId, splitTree } = uiStore.get();
-  if (focusedPaneId === TERMINAL_DRAWER_PANE_ID && focusedSessionId) {
+  if (isTerminalDrawerPaneId(focusedPaneId) && focusedSessionId) {
     closeTerminalDrawerTab(focusedSessionId);
     return;
   }

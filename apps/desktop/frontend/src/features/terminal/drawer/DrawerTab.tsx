@@ -25,11 +25,11 @@ import { TerminalNameField } from "./TerminalNameField";
 /** One open terminal in the bottom panel's strip. Closing its tab leaves it running, in the list. */
 export function DrawerTab({
   terminal,
+  paneId,
   scope,
   index,
   count,
   front,
-  split,
   lit,
   color,
   renaming,
@@ -38,13 +38,12 @@ export function DrawerTab({
   onDragStart,
 }: {
   terminal: SessionInfo;
+  paneId: string;
   scope: string;
   index: number;
   count: number;
-  /** The one the panel shows. */
+  /** The one its group shows. */
   front: boolean;
-  /** The one beside it. */
-  split: boolean;
   /** It has the keyboard. */
   lit: boolean;
   color?: string;
@@ -60,11 +59,11 @@ export function DrawerTab({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <TabFrame
-          front={front || split}
+          front={front}
           lit={lit}
           first={index === 0}
           color={color}
-          accentId={front ? "terminal-drawer-tab" : undefined}
+          accentId={`terminal-drawer-tab-${paneId}`}
           data-truncate-title={name}
           data-terminal-tab={id}
           draggable={!renaming}
@@ -109,7 +108,7 @@ export function DrawerTab({
           <ChevronsRight className="size-3.5" />
           Close to the right
         </ContextMenuItem>
-        <ContextMenuItem onClick={() => closeAllTerminalDrawerTabs(scope)}>
+        <ContextMenuItem onClick={() => closeAllTerminalDrawerTabs(id)}>
           <Layers className="size-3.5" />
           Close all
         </ContextMenuItem>

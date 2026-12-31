@@ -1,16 +1,10 @@
 import { useCallback } from "react";
 import { currentScope } from "@/lib/sessions";
-import { leafTabs, setSplitSize, uiStore, type SplitNode } from "@/store/ui";
+import { leafTabs, resizeSplit, uiStore, type SplitNode } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { SaveLayout } from "../../../wailsjs/go/main/App";
 import { PaneLeaf } from "./PaneLeaf";
 import { Splitter } from "./Splitter";
-
-function liveSplitSize(tree: SplitNode, id: string): number | null {
-  if (tree.type === "leaf") return null;
-  if (tree.id === id) return tree.size;
-  return liveSplitSize(tree.children[0], id) ?? liveSplitSize(tree.children[1], id);
-}
 
 export function SplitNodeView({ node }: { node: SplitNode }) {
   const onResize = useCallback(
@@ -18,9 +12,7 @@ export function SplitNodeView({ node }: { node: SplitNode }) {
       if (node.type !== "split") return;
       const tree = uiStore.get().splitTree;
       if (!tree) return;
-      const current = liveSplitSize(tree, node.id) ?? node.size;
-      const nextSize = Math.min(0.85, Math.max(0.15, current + delta));
-      uiStore.set({ splitTree: setSplitSize(tree, node.id, nextSize) });
+      uiStore.set({ splitTree: resizeSplit(tree, node.id, delta) });
     },
     [node]
   );

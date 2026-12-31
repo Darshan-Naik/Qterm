@@ -1,25 +1,18 @@
 import { DEFAULT_SCOPE } from "../store/defaults.ts";
-import type { SessionInfo, UIState } from "../store/types";
+import { findLeafBySession, leaf, listLeaves, pruneLayoutSessions } from "../store/splits.ts";
+import type { SessionInfo, SplitLeaf, SplitNode, UIState } from "../store/types";
 
-export const TERMINAL_DRAWER_PANE_ID = "__terminal_drawer__";
-export const TERMINAL_DRAWER_SPLIT_PANE_ID = "__terminal_drawer_split__";
+/** The panel's groups are panes of a tree like the workspace's, told apart from its by this. */
+const DRAWER_PANE = "__terminal_drawer__";
 export const TERMINAL_PANEL_CREATED_BY = "terminal-panel";
 export const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
 export const TERMINAL_DRAWER_DEFAULT_HEIGHT = 280;
 export const TERMINAL_DRAWER_MIN_HEIGHT = 140;
 export const TERMINAL_DRAWER_MAX_HEIGHT = 720;
-export const TERMINAL_DRAWER_SPLIT_RATIO_KEY = "qterm.terminalDrawerSplitRatio";
-export const TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO = 0.5;
-export const TERMINAL_DRAWER_SPLIT_MIN_RATIO = 0.2;
-export const TERMINAL_DRAWER_SPLIT_MAX_RATIO = 0.8;
+export const TERMINAL_DRAWER_LAYOUTS_KEY = "qterm.terminalDrawerLayouts";
 
 export function isTerminalDrawerPaneId(paneId: string | null | undefined): boolean {
-  return paneId === TERMINAL_DRAWER_PANE_ID || paneId === TERMINAL_DRAWER_SPLIT_PANE_ID;
-}
-
-export function clampTerminalDrawerSplitRatio(ratio: number): number {
-  if (!Number.isFinite(ratio)) return TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO;
-  return Math.max(TERMINAL_DRAWER_SPLIT_MIN_RATIO, Math.min(TERMINAL_DRAWER_SPLIT_MAX_RATIO, ratio));
+  return !!paneId?.startsWith(DRAWER_PANE);
 }
 
 /** What the bars and a workspace still worth looking at take of the window. */
@@ -103,64 +96,66 @@ export function drawerTerminalsForScope(
   return s.sessions.filter((x) => isDrawerTerminal(s.sessionAgents, x, scope));
 }
 
+/** A group of the panel showing `sessionId`. */
+export function drawerLeaf(sessionId: string, tabs?: string[], id: string = crypto.randomUUID()): SplitLeaf {
+  return { ...leaf(sessionId, tabs), id: `${DRAWER_PANE}${id}` };
+}
+
 /**
- * Live open tab ids for a scope. When the scope has not been seeded yet, all
- * existing shells in that scope are shown as tabs; once edited (e.g. closing a
- * tab), the explicit list is preserved and pruned against live shells.
+ * A scope's groups with their open tabs, without shells that are gone. Until
+ * something is opened, closed or moved in it, every shell is a tab of one group.
  */
-export function openDrawerTabIds(
-  s: Pick<UIState, "sessions" | "sessionAgents" | "terminalDrawerTabsByScope">,
+export function drawerLayout(
+  s: Pick<UIState, "sessions" | "sessionAgents" | "terminalDrawerLayouts">,
   scope: string
-): string[] {
-  const shells = drawerTerminalsForScope(s, scope);
-  const liveIds = new Set(shells.map((x) => x.id));
-  const stored = s.terminalDrawerTabsByScope[scope];
-  if (stored === undefined) {
-    return shells.map((x) => x.id);
+): SplitNode | null {
+  const shells = drawerTerminalsForScope(s, scope).map((x) => x.id);
+  const kept = s.terminalDrawerLayouts[scope];
+  if (kept !== undefined) return pruneLayoutSessions(kept, new Set(shells));
+  return shells.length > 0 ? drawerLeaf(shells[shells.length - 1], shells, scope) : null;
+}
+
+/** The group worked in: what opens a terminal opens it there. */
+export function frontDrawerPane(layout: SplitNode | null, paneId: string | null): SplitLeaf | null {
+  const panes = listLeaves(layout);
+  return panes.find((pane) => pane.id === paneId) ?? panes[0] ?? null;
+}
+
+/** What the panel kept while it was one row of tabs with one split: which tabs, the one shown, the one beside it. */
+export type DrawerBeforeGroups = {
+  terminalDrawerActiveId?: string | null;
+  terminalDrawerSplitId?: string | null;
+  terminalDrawerTabsByScope?: Record<string, string[]>;
+};
+
+/** That as groups. `size` is the share of the left side. */
+export function groupsFromSplit(before: DrawerBeforeGroups, size: number): Pick<UIState, "terminalDrawerLayouts" | "terminalDrawerPaneId"> {
+  const active = before.terminalDrawerActiveId ?? null;
+  const beside = before.terminalDrawerSplitId ?? null;
+  const layouts: UIState["terminalDrawerLayouts"] = {};
+  let paneId: string | null = null;
+  for (const [scope, tabs] of Object.entries(before.terminalDrawerTabsByScope ?? {})) {
+    const inFront = !!active && tabs.includes(active);
+    const right = inFront && beside && beside !== active && tabs.includes(beside) ? beside : null;
+    const left = tabs.filter((id) => id !== right);
+    if (left.length === 0) {
+      layouts[scope] = null;
+      continue;
+    }
+    const main = drawerLeaf(inFront ? active : left[left.length - 1], left);
+    if (inFront) paneId = main.id;
+    layouts[scope] = right
+      ? { type: "split", id: crypto.randomUUID(), direction: "horizontal", size, children: [main, drawerLeaf(right)] }
+      : main;
   }
-  return stored.filter((id) => liveIds.has(id));
+  return { terminalDrawerLayouts: layouts, terminalDrawerPaneId: paneId };
 }
 
-/** Resolve the active tab id for a scope, falling back to the last open tab. */
-export function resolveActiveDrawerTabId(
-  openTabs: string[],
-  activeId: string | null
-): string | null {
-  if (activeId && openTabs.includes(activeId)) return activeId;
-  return openTabs[openTabs.length - 1] ?? null;
-}
-
-/** Remove one tab from a scope's open tab list and pick its replacement active id. */
-export function removeDrawerTab(
-  openTabs: string[],
-  closingId: string,
-  currentActiveId: string | null
-): { tabs: string[]; activeId: string | null } {
-  const idx = openTabs.indexOf(closingId);
-  const tabs = openTabs.filter((id) => id !== closingId);
-  if (currentActiveId !== closingId) {
-    return { tabs, activeId: resolveActiveDrawerTabId(tabs, currentActiveId) };
+/** The group a terminal is a tab of, in any scope. */
+export function drawerPaneOf(layouts: UIState["terminalDrawerLayouts"], sessionId: string): SplitLeaf | null {
+  for (const layout of Object.values(layouts)) {
+    const pane = findLeafBySession(layout, sessionId);
+    if (pane) return pane;
   }
-  if (tabs.length === 0) return { tabs, activeId: null };
-  const nextIdx = idx >= 0 ? Math.min(idx, tabs.length - 1) : tabs.length - 1;
-  return { tabs, activeId: tabs[nextIdx] ?? null };
-}
-
-/** The tabs with one put down beside another. The same list when nothing moves. */
-export function moveDrawerTab(tabs: string[], id: string, target: string, place: "before" | "after"): string[] {
-  if (id === target || !tabs.includes(id) || !tabs.includes(target)) return tabs;
-  const next = tabs.filter((x) => x !== id);
-  next.splice(next.indexOf(target) + (place === "after" ? 1 : 0), 0, id);
-  return next.every((x, i) => x === tabs[i]) ? tabs : next;
-}
-
-/** Resolve the live secondary split terminal id for the current drawer scope, or null. */
-export function resolveDrawerSplitId(opts: {
-  activeId: string | null;
-  splitId: string | null | undefined;
-  scopeTerminalIds: string[];
-}): string | null {
-  const { activeId, splitId, scopeTerminalIds } = opts;
-  if (!activeId || !splitId || splitId === activeId) return null;
-  return scopeTerminalIds.includes(splitId) ? splitId : null;
+  return null;
 }

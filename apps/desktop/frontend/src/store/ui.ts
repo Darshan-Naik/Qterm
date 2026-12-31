@@ -121,6 +121,9 @@ export {
   removeTabsToRightInPane,
   removeUnpinnedTabsInPane,
   replaceLeafSession,
-  setSplitSize,
+  resizeSplit,
   splitPane,
+  dropTabBeside,
+  dropTabOnPane,
+  type DropEdge,
 } from "./splits";

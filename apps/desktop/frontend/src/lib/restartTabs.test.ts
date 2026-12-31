@@ -18,6 +18,17 @@ const tree: SplitNode = {
   ],
 } as SplitNode;
 
+const panel: SplitNode = {
+  type: "split",
+  id: "ds",
+  direction: "vertical",
+  size: 0.4,
+  children: [
+    { type: "leaf", id: "d1", sessionId: "t1", tabs: ["t1"] },
+    { type: "leaf", id: "d2", sessionId: "t2", tabs: ["t2"] },
+  ],
+};
+
 const state = {
   splitTree: tree,
   focusedPaneId: "p2",
@@ -28,9 +39,8 @@ const state = {
   gitPanel: null,
   filesPanel: { projectId: "p" },
   terminalDrawerOpen: true,
-  terminalDrawerActiveId: "t1",
-  terminalDrawerSplitId: "t2",
-  terminalDrawerTabsByScope: { p: ["t1", "t2"], q: ["t2"] },
+  terminalDrawerPaneId: "d1",
+  terminalDrawerLayouts: { p: panel, q: null },
   theme: "dark",
 } as unknown as UIState;
 
@@ -45,6 +55,8 @@ describe("tabs across a restart", () => {
     assert.equal(got?.previewSessionId, "c");
     assert.equal(got?.sidebarView, "files");
     assert.equal(got?.terminalDrawerOpen, true);
+    assert.equal(got?.terminalDrawerPaneId, "d1");
+    assert.deepEqual(got?.terminalDrawerLayouts, { p: panel, q: null });
     assert.deepEqual(got?.tabStates, { [file]: { pinned: true } });
     assert.equal("theme" in (got ?? {}), false);
   });
@@ -56,7 +68,20 @@ describe("tabs across a restart", () => {
     assert.equal(got?.previewSessionId, null);
     assert.deepEqual(got?.tabStates, {});
     assert.equal(got?.terminalDrawerOpen, false);
-    assert.deepEqual(got?.terminalDrawerTabsByScope, { p: ["t2"], q: ["t2"] });
+    assert.deepEqual(got?.terminalDrawerLayouts, { p: panel.children[1], q: null });
+  });
+
+  it("take in the terminals an older version kept as one row with a split", () => {
+    const before = {
+      terminalDrawerOpen: true,
+      terminalDrawerActiveId: "t1",
+      terminalDrawerSplitId: "t2",
+      terminalDrawerTabsByScope: { p: ["t3", "t1", "t2"], q: ["gone"] },
+    };
+    const got = restoredTabs(JSON.stringify(before), new Set(["t1", "t2", "t3"]));
+    assert.equal(got?.terminalDrawerOpen, true);
+    assert.deepEqual(Object.keys(got?.terminalDrawerLayouts ?? {}), ["p"]);
+    assert.deepEqual(listLeaves(got?.terminalDrawerLayouts?.p ?? null).map((l) => l.tabs), [["t3", "t1"], ["t2"]]);
   });
 
   it("take in the files and the diff an older version kept beside the panes", () => {

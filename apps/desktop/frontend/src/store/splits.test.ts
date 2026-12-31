@@ -4,9 +4,12 @@ import {
   addTabBehind,
   activateTabInPane,
   collectSessionIds,
+  dropTabBeside,
+  dropTabOnPane,
   findLeafBySession,
   leaf,
   leafTabs,
+  listLeaves,
   moveTabInPane,
   openTabInPane,
   pruneLayoutSessions,
@@ -15,6 +18,7 @@ import {
   removeTabFromPane,
   removeTabsToRightInPane,
   removeUnpinnedTabsInPane,
+  resizeSplit,
   splitPane,
 } from "./splits.ts";
 
@@ -108,5 +112,51 @@ describe("multi-tab split tree helpers", () => {
     assert.equal(left.sessionId, "s1");
     assert.deepEqual(left.tabs, ["s1", "page"]);
     assert.deepEqual(addTabBehind(next, l.id, "page"), next);
+  });
+});
+
+describe("putting a tab down", () => {
+  const shape = (tree: ReturnType<typeof dropTabOnPane>) => listLeaves(tree).map((p) => leafTabs(p));
+
+  it("on an edge gives it a pane there, and leaves the others as they are", () => {
+    const a = leaf("a", ["a", "b"]);
+    const right = dropTabOnPane(a, a.id, "b", "right")!;
+    assert.deepEqual(shape(right), [["a"], ["b"]]);
+    assert.equal(right.type === "split" && right.direction, "horizontal");
+    const b = findLeafBySession(right, "b")!;
+    // From outside the tree, above the second one.
+    const nested = dropTabOnPane(right, b.id, "c", "top")!;
+    assert.deepEqual(shape(nested), [["a"], ["c"], ["b"]]);
+    assert.deepEqual([findLeafBySession(nested, "a")?.id, findLeafBySession(nested, "b")?.id], [a.id, b.id]);
+  });
+
+  it("in the middle makes it a tab, and the pane it left gives its room away", () => {
+    const a = leaf("a");
+    const split = dropTabOnPane(a, a.id, "b", "bottom")!;
+    const back = dropTabOnPane(split, a.id, "b", "center")!;
+    assert.deepEqual(back, { ...a, sessionId: "b", tabs: ["a", "b"] });
+  });
+
+  it("does nothing with the only tab of the pane itself, or a pane that is gone", () => {
+    const a = leaf("a");
+    assert.equal(dropTabOnPane(a, a.id, "a", "left"), a);
+    assert.equal(dropTabOnPane(a, "gone", "b", "left"), null);
+    assert.equal(dropTabBeside(a, "b", "gone", "after"), null);
+  });
+
+  it("beside another goes to that one's pane", () => {
+    const a = leaf("a", ["a", "x"]);
+    const split = dropTabOnPane(a, a.id, "b", "right")!;
+    assert.deepEqual(shape(dropTabBeside(split, "b", "x", "before")), [["a", "b", "x"]]);
+    assert.deepEqual(shape(dropTabBeside(split, "x", "a", "before")), [["x", "a"], ["b"]]);
+  });
+
+  it("keeps room on both sides of a divider", () => {
+    const a = leaf("a");
+    const split = dropTabOnPane(a, a.id, "b", "right")!;
+    const size = (tree: typeof split) => (tree.type === "split" ? tree.size : null);
+    assert.equal(size(resizeSplit(split, split.id, 0.1)), 0.6);
+    assert.equal(size(resizeSplit(split, split.id, 5)), 0.85);
+    assert.equal(resizeSplit(split, "gone", 0.1), split);
   });
 });

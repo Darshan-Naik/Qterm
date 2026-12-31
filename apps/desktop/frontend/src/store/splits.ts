@@ -313,11 +313,11 @@ export function splitPane(
   paneId: string,
   direction: "horizontal" | "vertical",
   newSessionId: string,
-  place: "before" | "after" = "after"
+  place: "before" | "after" = "after",
+  neu: SplitLeaf = leaf(newSessionId)
 ): SplitNode {
   if (node.type === "leaf") {
     if (node.id !== paneId) return node;
-    const neu = leaf(newSessionId);
     return {
       type: "split",
       id: crypto.randomUUID(),
@@ -329,8 +329,8 @@ export function splitPane(
   return {
     ...node,
     children: [
-      splitPane(node.children[0], paneId, direction, newSessionId, place),
-      splitPane(node.children[1], paneId, direction, newSessionId, place),
+      splitPane(node.children[0], paneId, direction, newSessionId, place, neu),
+      splitPane(node.children[1], paneId, direction, newSessionId, place, neu),
     ],
   };
 }
@@ -359,4 +359,57 @@ export function setSplitSize(node: SplitNode, splitId: string, size: number): Sp
     ...node,
     children: [setSplitSize(node.children[0], splitId, size), setSplitSize(node.children[1], splitId, size)],
   };
+}
+
+function splitSize(node: SplitNode, splitId: string): number | null {
+  if (node.type === "leaf") return null;
+  if (node.id === splitId) return node.size;
+  return splitSize(node.children[0], splitId) ?? splitSize(node.children[1], splitId);
+}
+
+/** Moves a divider by a share of its split, leaving both sides some room. */
+export function resizeSplit(node: SplitNode, splitId: string, delta: number): SplitNode {
+  const size = splitSize(node, splitId);
+  return size === null ? node : setSplitSize(node, splitId, Math.min(0.85, Math.max(0.15, size + delta)));
+}
+
+export type DropEdge = "left" | "right" | "top" | "bottom" | "center";
+
+/**
+ * A tab, from anywhere in the tree or outside it, put down on a pane: one of its
+ * tabs in the middle, a pane of its own beside it at an edge. Null when the pane is gone.
+ */
+export function dropTabOnPane(
+  tree: SplitNode,
+  paneId: string,
+  tabId: string,
+  edge: DropEdge,
+  created: SplitLeaf = leaf(tabId)
+): SplitNode | null {
+  const target = listLeaves(tree).find((l) => l.id === paneId);
+  if (!target) return null;
+  const tabs = leafTabs(target);
+  if (edge === "center") {
+    const rest = tabs.includes(tabId) ? tree : removeSessionFromTree(tree, tabId);
+    return rest && openTabInPane(rest, paneId, tabId);
+  }
+  // The only tab of the pane it is put down on has nothing to split from.
+  if (tabs.every((id) => id === tabId)) return tree;
+  const rest = removeSessionFromTree(tree, tabId);
+  const direction = edge === "left" || edge === "right" ? "horizontal" : "vertical";
+  const place = edge === "left" || edge === "top" ? "before" : "after";
+  return rest && splitPane(rest, paneId, direction, tabId, place, created);
+}
+
+/** A tab put down on one side of another, in its own pane or a different one. Null when that one is gone. */
+export function dropTabBeside(
+  tree: SplitNode,
+  tabId: string,
+  targetId: string,
+  place: "before" | "after"
+): SplitNode | null {
+  const target = findLeafBySession(tree, targetId);
+  if (!target || tabId === targetId) return null;
+  const rest = leafTabs(target).includes(tabId) ? tree : removeSessionFromTree(tree, tabId);
+  return rest && moveTabInPane(rest, target.id, tabId, targetId, place);
 }
