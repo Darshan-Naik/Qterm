@@ -29,6 +29,7 @@ import { findFileUsages } from "./navigation";
 import type { DirEntry } from "./types";
 import type { TreeAction, TreeDragPhase } from "./treeActionTypes";
 import { FileTreeNode } from "./FileTreeNode";
+import type { FileTreeGitMarks } from "./gitTreeMarks";
 import { TreeInputRow } from "./TreeInputRow";
 import { useFileTreeData } from "./useFileTreeData";
 import { onFileTree } from "./treeEvents";
@@ -67,7 +68,7 @@ export function FileTree({
   checkout,
   selectedPath,
   onOpenFile,
-  modifiedPaths,
+  gitMarks,
   filter = "",
   handleRef,
 }: {
@@ -76,8 +77,8 @@ export function FileTree({
   /** The file open in the editor; the tree reveals and highlights it. */
   selectedPath: string | null;
   onOpenFile: (path: string, opts?: { preview?: boolean }) => void;
-  /** Paths, from the checkout's root, of modified files and their ancestor folders. */
-  modifiedPaths?: ReadonlySet<string>;
+  /** Git status letters for changed files and change counts for ancestor folders. */
+  gitMarks?: FileTreeGitMarks;
   filter?: string;
   handleRef?: Ref<FileTreeHandle>;
 }) {
@@ -486,7 +487,8 @@ export function FileTree({
                   dropTarget={!!dropDir && dropDir === item.entry.path}
                   renaming={renamingPath === item.entry.path}
                   canPaste={canPaste}
-                  modified={Boolean(modifiedPaths?.has(item.entry.path))}
+                  gitStatus={item.entry.kind === "dir" ? undefined : gitMarks?.files.get(item.entry.path)}
+                  folderMark={item.entry.kind === "dir" ? gitMarks?.folders.get(item.entry.path) : undefined}
                   onAction={onAction}
                   onOpenPinned={onOpenPinned}
                   onDrag={onDrag}

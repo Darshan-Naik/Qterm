@@ -37,6 +37,7 @@ import { closeFilesPanel, openFileViewer } from "./open";
 import { FileTree, type FileTreeHandle } from "./FileTree";
 import { FilesSearchResults } from "./FilesSearchResults";
 import { useFilesSearch } from "./filesSearchState";
+import { buildFileTreeGitMarks } from "./gitTreeMarks";
 
 const MAX_FILE_HITS = 50;
 
@@ -77,27 +78,10 @@ export function FilesPanel({
     folder || undefined,
     Boolean(folder && gitStatus?.isRepo !== false),
   );
-  const modifiedPaths = useMemo(() => {
-    const snap = asSnapshot(gitSnapData);
-    const out = new Set<string>();
-    if (!snap?.isRepo || snap.files.length === 0) return out;
-    // Git names files from the repo's root; the project may be a folder in it.
-    const root = `${snap.path.replace(/\/+$/, "")}/`;
-    const own = `${folder}/`;
-    const prefix = own.startsWith(root) ? own.slice(root.length) : "";
-    for (const file of snap.files) {
-      if (!file.path.startsWith(prefix)) continue;
-      const norm = file.path.slice(prefix.length);
-      if (!norm) continue;
-      out.add(norm);
-      let slash = norm.lastIndexOf("/");
-      while (slash > 0) {
-        out.add(norm.slice(0, slash));
-        slash = norm.lastIndexOf("/", slash - 1);
-      }
-    }
-    return out;
-  }, [gitSnapData, folder]);
+  const gitMarks = useMemo(
+    () => buildFileTreeGitMarks(asSnapshot(gitSnapData), folder),
+    [gitSnapData, folder],
+  );
   const searchFiles = useMemo(() => createPathIndex(files, (p) => p), [files]);
   const fileHits = useMemo(
     () => (deferredQuery ? searchFiles(deferredQuery, MAX_FILE_HITS) : []),
@@ -318,7 +302,7 @@ export function FilesPanel({
           handleRef={treeRef}
           checkout={checkout}
           selectedPath={openPath}
-          modifiedPaths={modifiedPaths}
+          gitMarks={gitMarks}
           filter=""
           onOpenFile={open}
         />

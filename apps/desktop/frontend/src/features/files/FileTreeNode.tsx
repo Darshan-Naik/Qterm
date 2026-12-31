@@ -25,7 +25,9 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { StatusMark } from "@/features/git/StatusMark";
 import type { DirEntry } from "./types";
+import type { FolderGitMark } from "./gitTreeMarks";
 import type { TreeAction, TreeDragPhase } from "./treeActionTypes";
 import { FileIcon } from "./FileIcon";
 import { FolderIcon } from "./FolderIcon";
@@ -46,7 +48,8 @@ export const FileTreeNode = memo(function FileTreeNode({
   dropTarget,
   renaming,
   canPaste,
-  modified = false,
+  gitStatus,
+  folderMark,
   onAction,
   onOpenPinned,
   onDrag,
@@ -61,7 +64,8 @@ export const FileTreeNode = memo(function FileTreeNode({
   dropTarget: boolean;
   renaming: boolean;
   canPaste: boolean;
-  modified?: boolean;
+  gitStatus?: string;
+  folderMark?: FolderGitMark;
   onAction: (action: TreeAction, entry: DirEntry) => void;
   onOpenPinned?: (entry: DirEntry) => void;
   onDrag: (phase: TreeDragPhase, entry: DirEntry, e: DragEvent<HTMLElement>) => void;
@@ -136,12 +140,16 @@ export const FileTreeNode = memo(function FileTreeNode({
         >
           {label}
           <span className="min-w-0 flex-1 truncate">{entry.name}</span>
-          {modified ? (
+          {gitStatus ? (
+            <StatusMark letter={gitStatus} />
+          ) : folderMark ? (
             <span
-              className="size-1.5 shrink-0 rounded-full bg-status-waiting/85"
-              title={isDir ? "Contains modified files" : "Modified in git"}
-              aria-label={isDir ? "Contains modified files" : "Modified in git"}
-            />
+              className={cn("w-4 shrink-0 text-center font-mono text-micro font-semibold tabular-nums", folderMark.tone)}
+              title={`${folderMark.count} changed ${folderMark.count === 1 ? "file" : "files"}`}
+              aria-label={`${folderMark.count} changed ${folderMark.count === 1 ? "file" : "files"}`}
+            >
+              {folderMark.count}
+            </span>
           ) : null}
         </div>
       </ContextMenuTrigger>
