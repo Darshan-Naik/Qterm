@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { Bot, CalendarClock, MessageSquare, Network, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
@@ -25,7 +26,7 @@ export const NEW_CHAT_KIND_LOOKS: Record<
     label: "Bot",
     Icon: Bot,
     blurb: "A standing agent with a role that hands bigger work to workers.",
-    placeholder: "Who it is and how it works",
+    placeholder: "A calm reviewer. Watches my pull requests and only speaks up when it matters",
   },
 };
 
@@ -33,13 +34,28 @@ const ORDER: NewChatKind[] = ["session", "orchestrator", "schedule", "bot"];
 
 type NewChatKindTabsProps = {
   kind: NewChatKind;
-  onPick: (kind: NewChatKind) => void;
+  /** `byPointer`: a click, after which the text is next. By keyboard the settings are. */
+  onPick: (kind: NewChatKind, byPointer: boolean) => void;
 };
 
-/** What to start, as pills; one highlight slides to the pick. */
+/** What to start, as pills; one highlight slides to the pick. Only icons where the tab is narrow. */
 export function NewChatKindTabs({ kind, onPick }: NewChatKindTabsProps) {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = ORDER.indexOf(kind);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: ORDER.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = ORDER[(to + ORDER.length) % ORDER.length];
+    onPick(next, false);
+    e.currentTarget.querySelector<HTMLElement>(`[data-new-chat-kind="${next}"]`)?.focus();
+  };
   return (
-    <div role="tablist" aria-label="What to start" className="flex items-center justify-center gap-1">
+    <div
+      role="tablist"
+      aria-label="What to start"
+      onKeyDown={onKeyDown}
+      className="flex items-center justify-center gap-1"
+    >
       {ORDER.map((id) => {
         const { label, Icon } = NEW_CHAT_KIND_LOOKS[id];
         const on = kind === id;
@@ -48,10 +64,14 @@ export function NewChatKindTabs({ kind, onPick }: NewChatKindTabsProps) {
             key={id}
             type="button"
             role="tab"
+            data-new-chat-kind={id}
+            tabIndex={on ? 0 : -1}
             aria-selected={on}
-            onClick={() => onPick(id)}
+            aria-label={label}
+            title={label}
+            onClick={(e) => onPick(id, e.detail > 0)}
             className={cn(
-              "relative isolate inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors focus-ring",
+              "relative isolate inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors focus-ring",
               on ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
           >
@@ -62,8 +82,8 @@ export function NewChatKindTabs({ kind, onPick }: NewChatKindTabsProps) {
                 className="absolute inset-0 -z-10 rounded-full bg-accent"
               />
             ) : null}
-            <Icon className="size-3.5" />
-            {label}
+            <Icon className="size-3.5 shrink-0" />
+            <span className="@max-[28rem]/new-chat:hidden">{label}</span>
           </button>
         );
       })}

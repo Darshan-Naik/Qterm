@@ -4,6 +4,14 @@ import { readablePrompt } from "../prompt/readable.ts";
 /** What the New tab starts. */
 export type NewChatKind = "session" | "orchestrator" | "schedule" | "bot";
 
+/** What the tab, and the title bar, call the New tab. */
+export const NEW_CHAT_TITLES: Record<NewChatKind, string> = {
+  session: "New session",
+  orchestrator: "New orchestrator",
+  schedule: "New schedule",
+  bot: "New bot",
+};
+
 export function choiceKey(kind: NewChatKind, adapterId: string): string {
   return `${kind}:${adapterId}`;
 }

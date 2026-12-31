@@ -17,6 +17,8 @@ export type NewChatPlace = {
   /** Where the agent will run; "" at Home. */
   folder: string;
   branch: string;
+  /** It is a git repository. */
+  isRepo: boolean;
 };
 
 /** Where the New tab's work will run: the place picked in it while that exists, else the sidebar's. */
@@ -39,5 +41,5 @@ export function useNewChatPlace(draft: NewChatDraft): NewChatPlace {
   const worktree = !listed || worktrees.some((w) => w.path === wanted) ? wanted : "";
   const folder = worktree || project?.path || "";
   const { data: git } = useGitStatus(folder || undefined);
-  return { projects, projectId, project, worktrees, worktree, folder, branch: git?.branch || "" };
+  return { projects, projectId, project, worktrees, worktree, folder, branch: git?.branch || "", isRepo: !!git?.isRepo };
 }

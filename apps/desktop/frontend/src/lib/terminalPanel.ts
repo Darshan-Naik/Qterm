@@ -456,7 +456,7 @@ export async function toggleProjectTerminal(scopeArg?: string) {
  * Show a shell or script session in the bottom terminal panel.
  * Used by script runners so scripts open alongside other terminals.
  */
-export async function showSessionBelow(session: SessionInfo) {
+export async function showSessionBelow(session: SessionInfo, { focus = true }: { focus?: boolean } = {}) {
   const now = uiStore.get();
   const scope = drawerScopeKey(session.projectId);
   const sessions = now.sessions.some((x) => x.id === session.id)
@@ -473,8 +473,7 @@ export async function showSessionBelow(session: SessionInfo) {
       ...now.terminalDrawerTabsByScope,
       [scope]: nextTabs,
     },
-    focusedPaneId: TERMINAL_DRAWER_PANE_ID,
-    focusedSessionId: session.id,
+    ...(focus ? { focusedPaneId: TERMINAL_DRAWER_PANE_ID, focusedSessionId: session.id } : {}),
   });
-  void SetFocusedSession(session.id);
+  if (focus) void SetFocusedSession(session.id);
 }

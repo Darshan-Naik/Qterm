@@ -18,25 +18,33 @@ import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
 import { useComposerAttachments } from "@/features/chat/composer/useComposerAttachments";
 import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
-import { Doodle } from "@/features/doodle";
+import { Doodle, useDoodle } from "@/features/doodle";
 import { PromptInput, usePromptInput, usePromptMenu, usePromptStash } from "@/features/prompt";
 import { timingFromDraft, useTimingPreview } from "@/features/schedules";
 import { BOT_TEMPLATES } from "@/features/bots";
 import type { GitWorktree } from "@/features/git/types";
 import { hireableRoles, rosterRoleIds, useOrchestratorRolesOff, useOrchestratorsData } from "@/features/orchestrators";
 import { checkoutId } from "@/lib/checkout";
+import { createBranchWorktree, runWorktreeSetup } from "@/lib/createWorktree";
 import { errorMessage } from "@/lib/errorMessage";
+import { TAKES_FILES } from "@/lib/fileDrop";
+import { addProjectFolder } from "@/lib/menuActions";
 import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { ScheduleSetup } from "./ScheduleSetup";
 import { BotSetup } from "./BotSetup";
+import { DOODLE_PILL_CLASS } from "./chipClass";
+import { markFirstRunDone, useIsFirstRun } from "./firstRun";
+import { NewChatBranchField } from "./NewChatBranchField";
+import { NewChatFirstRun } from "./NewChatFirstRun";
 import { NewChatGreeting } from "./NewChatGreeting";
 import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
 import { NewChatProjectPicker } from "./NewChatProjectPicker";
 import { NewChatWorktreePicker } from "./NewChatWorktreePicker";
 import { clearNewChatDraft, onNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
 import { titleFromText, type NewChatKind } from "./newChatMemory";
-import { openNewChatTab } from "./newChatTab";
+import { NEW_CHAT_TAB_ID, openNewChatTab } from "./newChatTab";
+import { branchFromPrompt, canMakeWorktree, newWorktreeBranch, NO_NEW_WORKTREE, worktreeError } from "./newWorktree";
 import { createSchedule, createBot, startSession, startOrchestrator } from "./sendNewChat";
 import { OrchestratorSetup } from "./OrchestratorSetup";
 import { useNewChatAgent } from "./useNewChatAgent";
@@ -71,7 +79,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const { kind } = draft;
   const look = NEW_CHAT_KIND_LOOKS[kind];
 
-  const { projects, projectId, project, worktrees, worktree, folder, branch } = useNewChatPlace(draft);
+  const { projects, projectId, project, worktrees, worktree, folder, branch, isRepo } = useNewChatPlace(draft);
   const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft);
   const missing = agent && !agent.installed ? agent : undefined;
   const boostsRef = useRef({ agentId: "", boosts: draft.boosts });
@@ -85,6 +93,19 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const canAttach = kind === "session" && inChat;
   // A schedule runs in the project itself, whichever checkouts it has.
   const picksWorktree = kind === "session" || kind === "orchestrator";
+  const canMake = canMakeWorktree(kind, { isRepo, branch });
+  const makesWorktree = canMake && draft.newWorktree.on;
+  const [branchError, setBranchError] = useState("");
+  const branchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setBranchError(""), [kind, projectId, makesWorktree]);
+  const firstRun = useIsFirstRun();
+  const pill = useDoodle() ? DOODLE_PILL_CLASS : undefined;
+
+  const addProject = async () => {
+    const added = await addProjectFolder();
+    if (added) setDraft({ projectId: added.id, worktree: "", newWorktree: NO_NEW_WORKTREE });
+    inputRef.current?.focus();
+  };
 
   // ── Each kind's settings ──────────────────────────────────────────────
   const { roles } = useOrchestratorsData();
@@ -110,7 +131,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     },
     [setDraft]
   );
-  const { attachments, add, setAttachments, remove, attachFiles, pick: pickFiles } = useComposerAttachments({
+  const { attachments, add, setAttachments, remove, attachFiles, attachPaths, pick: pickFiles } = useComposerAttachments({
     initial: draft.attachments,
     projectRoot: folder,
     insertText,
@@ -118,6 +139,18 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   useEffect(() => {
     if (attachments !== readNewChatDraft().attachments) setDraft({ attachments });
   }, [attachments, setDraft]);
+  // Dropped on the window from outside (app/subscribeFileDrop).
+  useEffect(() => {
+    if (!canAttach) return;
+    const onDropped = (e: Event) => {
+      const { sessionId, paths } = (e as CustomEvent<{ sessionId?: string; paths?: string[] }>).detail ?? {};
+      if (sessionId !== NEW_CHAT_TAB_ID || !paths?.length) return;
+      attachPaths(paths);
+      inputRef.current?.focus();
+    };
+    window.addEventListener("qterm:chat-drop", onDropped);
+    return () => window.removeEventListener("qterm:chat-drop", onDropped);
+  }, [canAttach, attachPaths, inputRef]);
   const modelPicker = useModelPicker(inputRef);
   const menu = usePromptMenu({
     value: draft.text,
@@ -170,15 +203,31 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           : draft.bot.name.trim().length > 0;
   const canSend = ready && !sending && !missing;
 
+  /** The worktree it was asked for, made; null when it couldn't be, which is said by its branch. */
+  const makeWorktree = async (): Promise<{ path: string; setupCommand: string } | null> => {
+    const name = newWorktreeBranch(draft.text, draft.newWorktree);
+    const made =
+      name && project ? await createBranchWorktree(project, name, branch) : { ok: false as const, error: "Enter a valid branch name." };
+    if (made.ok) return made;
+    setBranchError(worktreeError(made.error));
+    branchRef.current?.focus();
+    return null;
+  };
+
   const send = async () => {
     if (!canSend) return;
     setSending(true);
     try {
       const adapterId = agent?.id ?? "";
+      const made = makesWorktree ? await makeWorktree() : null;
+      if (makesWorktree && !made) return;
+      // It is there now: sending again after a failure goes on in it.
+      if (made) setDraft({ projectId, worktree: made.path, newWorktree: NO_NEW_WORKTREE });
+      const cwd = made?.path ?? worktree;
       if (kind === "session") {
         await startSession({
           projectId,
-          worktree,
+          worktree: cwd,
           adapterId,
           inChat,
           text,
@@ -188,13 +237,15 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           boosts: draft.boosts[adapterId],
         });
       } else if (kind === "orchestrator") {
-        await startOrchestrator({ projectId, worktree, adapterId, brief: text, roleIds, setup: draft.orchestrator, choices });
+        await startOrchestrator({ projectId, worktree: cwd, adapterId, brief: text, roleIds, setup: draft.orchestrator, choices });
       } else if (kind === "schedule") {
         await createSchedule({ projectId, adapterId, prompt: text, setup: draft.schedule, choices });
       } else {
         await createBot({ adapterId, soul: draft.text, setup: draft.bot, choices });
       }
+      markFirstRunDone();
       clearNewChatDraft();
+      if (made) await runWorktreeSetup(projectId, made.path, made.setupCommand);
     } catch (e) {
       toast.error(errorMessage(e, `Couldn't create the ${look.label.toLowerCase()}`));
     } finally {
@@ -237,15 +288,16 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     inputRef.current?.focus();
   };
 
-  const pickKind = (next: NewChatKind) => {
+  const pickKind = (next: NewChatKind, byPointer: boolean) => {
     setDraft({ kind: next });
-    inputRef.current?.focus();
+    if (byPointer) inputRef.current?.focus();
   };
 
   return (
     <div
-      className="flex h-full w-full min-w-0 flex-col bg-panel"
+      className="@container/new-chat flex h-full w-full min-w-0 flex-col bg-panel"
       data-new-chat=""
+      data-session-id={NEW_CHAT_TAB_ID}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) e.preventDefault();
       }}
@@ -256,16 +308,19 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
       </div>
 
       {/* Room for the scrollbar is kept either way, so switching kinds never shifts the page. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [mask-image:linear-gradient(to_top,transparent,#000_20px)] [scrollbar-gutter:stable_both-edges]">
         <motion.div
           key={kind}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.14, ease: MOTION_EASE }}
-          className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-6 py-6"
+          className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-6"
         >
           {kind === "session" ? (
-            <NewChatGreeting />
+            <div className="flex flex-col items-center gap-5">
+              <NewChatGreeting />
+              {firstRun ? <NewChatFirstRun onAdd={() => void addProject()} /> : null}
+            </div>
           ) : (
             <div className="flex flex-col gap-4">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -302,31 +357,52 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
       </div>
 
       {/* Sized like the chat's own box, so the first message lands without it moving. */}
-      <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-1.5 px-4 pb-4 pt-1">
+      <div className="mx-auto flex w-full max-w-5xl shrink-0 flex-col gap-1.5 px-6 pb-5 pt-1">
         {/* Over the doodle, which gets the pointer between the buttons. */}
-        <div className="pointer-events-none relative z-10 flex min-h-8 items-center gap-1 px-1 [&>*]:pointer-events-auto">
+        <div className="pointer-events-none relative z-10 flex min-h-8 flex-wrap items-center gap-1 px-1 [&>*]:pointer-events-auto">
           {kind === "bot" ? (
-            <span className="px-2 text-sm text-muted-foreground">Works across projects</span>
+            // Says what the box is for: "soul" means nothing to a newcomer.
+            <span className={cn("inline-flex h-7 items-center px-2 text-sm text-muted-foreground", pill)}>
+              Add a soul: who the bot is and how it works
+            </span>
           ) : (
             <>
               <NewChatProjectPicker
                 projects={projects}
                 projectId={projectId}
                 onPick={(id) => setDraft({ projectId: id, worktree: "" })}
+                onAdd={() => void addProject()}
+                className={pill}
               />
               <NewChatWorktreePicker
                 branch={branch}
                 worktrees={picksWorktree ? worktrees : NO_WORKTREES}
                 value={worktree}
-                onPick={(path) => setDraft({ projectId, worktree: path })}
+                onPick={(path) => setDraft({ projectId, worktree: path, newWorktree: NO_NEW_WORKTREE })}
+                onNew={canMake ? () => setDraft({ newWorktree: { on: true, branch: null } }) : undefined}
+                isNew={makesWorktree}
+                className={pill}
               />
+              {makesWorktree ? (
+                <NewChatBranchField
+                  ref={branchRef}
+                  value={draft.newWorktree.branch ?? branchFromPrompt(draft.text)}
+                  onChange={(name) => {
+                    setBranchError("");
+                    setDraft({ newWorktree: { on: true, branch: name } });
+                  }}
+                  onDone={() => inputRef.current?.focus()}
+                  invalid={branchError !== ""}
+                  className={pill}
+                />
+              ) : null}
             </>
           )}
         </div>
 
         {/* On the box itself: takes back the column's gap. */}
         <div className="-mb-1.5">
-          <Doodle />
+          <Doodle place={kind === "session" ? "full" : "strip"} />
         </div>
         <div
           className={cn(
@@ -334,6 +410,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             dictating && "border-status-waiting"
           )}
           onClick={() => inputRef.current?.focus()}
+          {...TAKES_FILES}
         >
           {menu.popup}
           {canAttach ? <ComposerAttachments attachments={attachments} onRemove={remove} /> : null}
@@ -354,7 +431,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
               onKeyDown={onKeyDown}
               onPaste={onPaste}
               rows={2}
-              ariaLabel={look.label}
+              ariaLabel={kind === "bot" ? "Bot soul" : look.label}
               placeholder={look.placeholder}
               // About ten lines, as in the chat's own box; past that it scrolls.
               className="max-h-56 text-read leading-relaxed text-foreground"
@@ -425,6 +502,11 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             )}
           </div>
         </div>
+        {branchError ? (
+          <p role="alert" title={branchError} className="truncate px-2 text-xs text-destructive">
+            {branchError}
+          </p>
+        ) : null}
         {missing ? (
           <p className="px-2 text-xs text-muted-foreground">{missing.name} isn't installed on this Mac.</p>
         ) : null}

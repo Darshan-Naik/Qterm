@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Folder, House } from "lucide-react";
+import { Check, ChevronDown, Folder, FolderPlus, House } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { projectAccent } from "@/lib/projectColors";
+import { cn } from "@/lib/utils";
 import type { ProjectInfo } from "@/store/ui";
 import { NEW_CHAT_CHIP_CLASS } from "./chipClass";
 
@@ -15,14 +16,16 @@ type NewChatProjectPickerProps = {
   /** Empty is Home. */
   projectId: string;
   onPick: (projectId: string) => void;
+  onAdd: () => void;
+  className?: string;
 };
 
-/** Where it runs: Home or a project, each with its colour. */
-export function NewChatProjectPicker({ projects, projectId, onPick }: NewChatProjectPickerProps) {
+/** Where it runs: Home or a project, each with its colour, or a folder added as one. */
+export function NewChatProjectPicker({ projects, projectId, onPick, onAdd, className }: NewChatProjectPickerProps) {
   const project = projects.find((p) => p.id === projectId);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Project" className={NEW_CHAT_CHIP_CLASS}>
+      <DropdownMenuTrigger aria-label="Project" className={cn(NEW_CHAT_CHIP_CLASS, className)}>
         {project ? (
           <Folder className="size-3.5 shrink-0" style={{ color: projectAccent(project.color) }} />
         ) : (
@@ -49,6 +52,11 @@ export function NewChatProjectPicker({ projects, projectId, onPick }: NewChatPro
             {p.id === projectId ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onAdd} className="gap-2">
+          <FolderPlus className="size-3.5 shrink-0 opacity-70" />
+          Add project
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

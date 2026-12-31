@@ -1,10 +1,12 @@
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
 import type { ChatBoosts } from "@/features/agent-choices";
 import type { ChatChoices } from "@/features/chat";
+import { useSyncExternalStore } from "react";
 import { setUnsaved } from "@/lib/unsavedWork";
 import { DEFAULT_SCHEDULE_SETUP, type ScheduleSetupState } from "./ScheduleSetup";
 import { DEFAULT_BOT_SETUP, type BotSetupState } from "./BotSetup";
 import type { NewChatKind } from "./newChatMemory";
+import { NO_NEW_WORKTREE, type NewWorktree } from "./newWorktree";
 import { DEFAULT_ORCHESTRATOR_SETUP, type OrchestratorSetupState } from "./OrchestratorSetup";
 
 /** What is set up in the New tab but not sent yet. */
@@ -14,6 +16,8 @@ export type NewChatDraft = {
   projectId: string | null;
   /** A linked worktree of that project to run in. "" is the project's own folder. */
   worktree: string;
+  /** Or a worktree made for it as it is sent. */
+  newWorktree: NewWorktree;
   /** The agent picked per kind. None picked shows the default. */
   agents: Partial<Record<NewChatKind, string>>;
   /** Mode, model and effort per kind and agent (see choiceKey), once changed. */
@@ -31,6 +35,7 @@ export const EMPTY_NEW_CHAT_DRAFT: NewChatDraft = {
   kind: "session",
   projectId: null,
   worktree: "",
+  newWorktree: NO_NEW_WORKTREE,
   agents: {},
   choices: {},
   boosts: {},
@@ -51,9 +56,23 @@ export function readNewChatDraft(): NewChatDraft {
   return draft;
 }
 
+const kindListeners = new Set<() => void>();
+
 export function writeNewChatDraft(next: NewChatDraft): void {
+  const kindChanged = next.kind !== draft.kind;
   draft = next;
+  if (kindChanged) for (const fn of kindListeners) fn();
   setUnsaved("new-chat", next.text.trim() !== "" || next.attachments.length > 0);
+}
+
+function subscribeKind(fn: () => void) {
+  kindListeners.add(fn);
+  return () => kindListeners.delete(fn);
+}
+
+/** What the New tab is about to start, for its title. */
+export function useNewChatKind(): NewChatKind {
+  return useSyncExternalStore(subscribeKind, () => draft.kind);
 }
 
 const followers = new Set<(next: NewChatDraft) => void>();
@@ -69,7 +88,7 @@ export function onNewChatDraft(cb: (next: NewChatDraft) => void): () => void {
 /** Back to where the sidebar is, whatever was picked in the tab before. */
 export function followSidebarPlace(): void {
   if (draft.projectId === null) return;
-  writeNewChatDraft({ ...draft, projectId: null, worktree: "" });
+  writeNewChatDraft({ ...draft, projectId: null, worktree: "", newWorktree: NO_NEW_WORKTREE });
   for (const cb of followers) cb(draft);
 }
 
