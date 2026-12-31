@@ -70,7 +70,7 @@ export function ReviewNotesTray({
   return (
     <div
       className={cn(
-        "shrink-0 border-t border-border/70 bg-sidebar/70 text-xs",
+        "@container shrink-0 border-t border-border/70 bg-sidebar/70 text-xs",
         className,
       )}
     >
@@ -105,12 +105,12 @@ export function ReviewNotesTray({
         </div>
       ) : null}
 
-      <div className="flex items-center gap-2 px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-1.5">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-hover"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-hover"
         >
           <MessageSquareText className="size-3.5 text-primary" />
           <span>
@@ -123,7 +123,7 @@ export function ReviewNotesTray({
           )}
         </button>
 
-        <span className="flex-1" />
+        <span className="hidden flex-1 @lg:block" />
 
         <AgentTargetPicker
           candidates={agentTarget.candidates}
@@ -134,46 +134,49 @@ export function ReviewNotesTray({
           side="top"
           label="Send review notes to"
           disabled={sending}
+          className="ml-auto @lg:ml-0"
         />
 
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={sending}
-          className="text-muted-foreground hover:text-destructive"
-          onClick={() => {
-            clearReviewNotes(scopeKey);
-            setExpanded(false);
-          }}
-        >
-          <Trash2 />
-          Clear
-        </Button>
-
-        {chat ? (
+        <div className="flex w-full items-center justify-end gap-1.5 @lg:w-auto">
           <Button
             type="button"
             size="sm"
             variant="ghost"
             disabled={sending}
-            title="Add to the message box"
-            onClick={() => addToChat(chat.id)}
+            className="text-muted-foreground hover:text-destructive"
+            onClick={() => {
+              clearReviewNotes(scopeKey);
+              setExpanded(false);
+            }}
           >
-            <MessageSquarePlus />
-            Add to chat
+            <Trash2 />
+            Clear
           </Button>
-        ) : null}
 
-        <Button
-          type="button"
-          size="sm"
-          disabled={sending}
-          onClick={() => void handleSend()}
-        >
-          {sending ? <Loader2 className="animate-spin" /> : <Send />}
-          Send to agent
-        </Button>
+          {chat ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={sending}
+              title="Add to the message box"
+              onClick={() => addToChat(chat.id)}
+            >
+              <MessageSquarePlus />
+              Add to chat
+            </Button>
+          ) : null}
+
+          <Button
+            type="button"
+            size="sm"
+            disabled={sending}
+            onClick={() => void handleSend()}
+          >
+            {sending ? <Loader2 className="animate-spin" /> : <Send />}
+            Send to agent
+          </Button>
+        </div>
       </div>
     </div>
   );
