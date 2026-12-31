@@ -11,16 +11,13 @@ import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
 import { useUsagesPanelOpen } from "@/features/files/navigation";
-import { useExtensionRuntime } from "@/features/extensions";
 import { ExtensionDialogHost } from "@/features/extensions/ExtensionDialogHost";
 import { ExtensionMenuHost } from "@/features/extensions/ExtensionMenuHost";
-import { markThemeRead, useThemeFollow, useThemeSync } from "@/features/themes";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
 import { FolderDropOverlay } from "./FolderDropOverlay";
 import { MotionProvider } from "./MotionProvider";
-import { isThemeMode, uiStore, useUI } from "@/store/ui";
-import { GetConfig } from "../../wailsjs/go/main/App";
+import { useUI } from "@/store/ui";
 import { ThemedToaster } from "./ThemedToaster";
 
 // On-demand palettes and dialogs: skip mounting & bundling them into the critical startup path.
@@ -101,43 +98,6 @@ function LazyGlobalModals() {
         <AboutDialog />
       </MountOnFirstOpen>
     </Suspense>
-  );
-}
-
-/** Minimal providers for secondary / overlay windows (no global palettes or duplicate listeners). */
-export function BaseProviders({ children }: { children: ReactNode }) {
-  useMotionSync();
-  useThemeSync();
-  useThemeFollow();
-  useExtensionRuntime();
-
-  useEffect(() => {
-    let alive = true;
-    void GetConfig()
-      .then((cfg) => {
-        if (!alive || !cfg) return;
-        const mode = (cfg as { theme?: string }).theme;
-        if (mode && isThemeMode(mode)) {
-          uiStore.set({ theme: mode });
-        }
-      })
-      .catch(() => undefined)
-      .finally(markThemeRead);
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  return (
-    <MotionProvider>
-      <TooltipProvider delayDuration={500} skipDelayDuration={0}>
-        {children}
-        <ConfirmHost />
-        <PromptHost />
-        <ExclusiveMenuDismiss />
-        <ThemedToaster />
-      </TooltipProvider>
-    </MotionProvider>
   );
 }
 

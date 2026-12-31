@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { ExtensionStyles } from "@/features/extensions/ExtensionStyles";
 import { readWindowKind } from "@/features/panels/panelParams";
-import { BaseProviders } from "./AppProviders";
+import { BaseProviders } from "./BaseProviders";
 
 // Lazy-load every window root (including MainApp) so lightweight overlay windows
 // (bot bubbles, bot menus, notes, quick entry) never parse workspace bootstrap or hotkeys.

@@ -5,7 +5,9 @@ import type { Plugin } from "vite";
 // dot, and one import too many costs it a full editor's worth of memory without
 // anything looking different. What needs either imports it when it is used.
 const SMALL_WINDOWS = [
-  "features/notch/NotchOverlay.tsx",
+  // What every window but the notch starts with.
+  "src/main.tsx",
+  "src/notch.tsx",
   "features/quick-entry/QuickEntry.tsx",
   "features/bot-overlay/BotBubble.tsx",
   "features/bot-overlay/BotOverlayChat.tsx",
