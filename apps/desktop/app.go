@@ -181,6 +181,7 @@ type App struct {
 	quitConfirmed    bool
 	quitPromptOpen   bool
 	quitPrompter     func(working []string, onDecision func(confirm bool))
+	questions        appQuestions
 	shutdownOnce     sync.Once
 	menuSetup        bool
 	botDragMu        sync.Mutex

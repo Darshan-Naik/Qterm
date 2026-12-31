@@ -146,23 +146,37 @@ func (a *App) startSessionFromLink(action deeplink.Action) bool {
 	return true
 }
 
+// linkPromptShown is how much of a link's prompt the question shows.
+const linkPromptShown = 1200
+
 // confirmLinkPrompt asks before a link's prompt is sent to an agent.
 func (a *App) confirmLinkPrompt(where, prompt string, onStart func()) {
 	if a.app == nil {
 		return
 	}
 	shown := prompt
-	if r := []rune(shown); len(r) > 1200 {
-		shown = string(r[:1200]) + "…"
+	if r := []rune(shown); len(r) > linkPromptShown {
+		shown = string(r[:linkPromptShown]) + "…"
 	}
-	application.InvokeAsync(func() {
-		dlg := a.app.Dialog.Question().
-			SetTitle("Start a session from a link?").
-			SetMessage("A link asks to start a session in " + where + " and send the agent:\n\n" + shown + "\n\nOnly continue if you opened this link yourself.")
-		dlg.AddButton("Cancel").SetAsDefault().SetAsCancel()
-		dlg.AddButton("Start session").OnClick(func() { go onStart() })
-		dlg.Show()
-	})
+	go func() {
+		q := AppQuestion{
+			Title:       "Start a session from a link?",
+			Description: "It opens in " + where + " and sends the agent this. Only continue if you opened the link yourself.",
+			Items:       []string{shown}, ConfirmLabel: "Start session", Careful: true,
+		}
+		if answer, asked := a.askInWindow(q); asked {
+			if answer.OK {
+				onStart()
+			}
+			return
+		}
+		application.InvokeAsync(func() {
+			dlg := a.app.Dialog.Question().SetTitle(q.Title).SetMessage(q.Description + "\n\n" + shown)
+			dlg.AddButton("Cancel").SetAsDefault().SetAsCancel()
+			dlg.AddButton(q.ConfirmLabel).OnClick(func() { go onStart() })
+			dlg.Show()
+		})
+	}()
 }
 
 // folderArg returns a folder path passed as the first launch argument.

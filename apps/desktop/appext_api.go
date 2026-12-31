@@ -527,16 +527,19 @@ func (a *App) installAppExtension(req appext.InstallRequest) map[string]any {
 	return appextInstallResult(a.appext.Install(req))
 }
 
-// confirmAppExtensionInstall asks before an install, in a native dialog
-// naming the source and everything the extension will be able to do.
+// confirmAppExtensionInstall asks before an install, naming the source and
+// everything the extension will be able to do.
 func (a *App) confirmAppExtensionInstall(req appext.ConsentRequest) bool {
 	if a.app == nil {
 		return false
 	}
+	c := appext.ConsentText(req)
+	if said, asked := a.askInWindow(AppQuestion{Title: c.Title, Description: c.Message, ConfirmLabel: c.Accept, Careful: true}); asked {
+		return said.OK
+	}
 	if a.poster != nil {
 		a.poster.BringToFront()
 	}
-	c := appext.ConsentText(req)
 	answer := make(chan bool, 1)
 	dlg := a.app.Dialog.Question().SetTitle(c.Title).SetMessage(c.Message)
 	dlg.AddButton("Cancel").SetAsDefault().SetAsCancel().OnClick(func() { answer <- false })

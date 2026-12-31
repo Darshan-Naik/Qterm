@@ -55,25 +55,33 @@ func (a *App) confirmQuitEnabled() bool {
 	return config.ConfirmQuitWhileWorkingEnabled(a.store.Get())
 }
 
-func formatQuitConfirmCopy(working []string) (title, message string) {
-	n := len(working)
-	if n <= 1 {
-		title = "An agent is still working"
-	} else {
-		title = fmt.Sprintf("%d agents are still working", n)
+// quitQuestion is what quitting would cut off, as a question.
+func quitQuestion(working []string) AppQuestion {
+	title, them := "An agent is still working", "it"
+	if n := len(working); n > 1 {
+		title, them = fmt.Sprintf("%d agents are still working", n), "them"
 	}
-	shown := working
-	suffix := ""
-	if len(shown) > maxQuitConfirmNames {
-		shown = shown[:maxQuitConfirmNames]
-		suffix = ", …"
+	return AppQuestion{
+		Title: title, Description: "Quitting stops " + them + " mid-turn.", Items: working,
+		ConfirmLabel: "Quit", Destructive: true, Remember: "Don't ask again",
 	}
-	pronoun := "them"
-	if n <= 1 {
-		pronoun = "it"
-	}
-	message = fmt.Sprintf("%s%s\n\nQuitting stops %s mid-turn.", strings.Join(shown, ", "), suffix, pronoun)
-	return title, message
+}
+
+// askToStopAgents asks in the app's window, and with the system's dialog when
+// no page answers there.
+func (a *App) askToStopAgents(working []string, onDecision func(confirm bool)) {
+	go func() {
+		q := quitQuestion(working)
+		answer, asked := a.askInWindow(q)
+		if !asked {
+			a.showQuitConfirmDialog(q, onDecision)
+			return
+		}
+		if answer.OK && answer.Remember {
+			_ = a.SaveConfirmQuitWhileWorking(false)
+		}
+		onDecision(answer.OK)
+	}()
 }
 
 // markQuitConfirmed bypasses the confirmation prompt on an already-confirmed
@@ -90,7 +98,7 @@ func (a *App) markQuitConfirmed() {
 
 // shouldQuit is the Wails ShouldQuit hook (macOS applicationShouldTerminate:).
 // When agents are mid-turn or awaiting input and quit confirmation is enabled,
-// it cancels the immediate terminate and displays a native confirmation dialog.
+// it cancels the immediate terminate and asks.
 func (a *App) shouldQuit() bool {
 	if a == nil {
 		return true
@@ -139,7 +147,7 @@ func (a *App) shouldQuit() bool {
 		prompter(working, onDecision)
 		return false
 	}
-	a.showQuitConfirmDialog(working, onDecision)
+	a.askToStopAgents(working, onDecision)
 	return false
 }
 
@@ -160,7 +168,7 @@ func (a *App) confirmRestart() bool {
 	prompter := a.quitPrompter
 	a.quitMu.Unlock()
 	if prompter == nil {
-		prompter = a.showQuitConfirmDialog
+		prompter = a.askToStopAgents
 	}
 	answer := make(chan bool, 1)
 	prompter(working, func(yes bool) { answer <- yes })
@@ -171,7 +179,7 @@ func (a *App) confirmRestart() bool {
 	return yes
 }
 
-func (a *App) showQuitConfirmDialog(working []string, onDecision func(confirm bool)) {
+func (a *App) showQuitConfirmDialog(q AppQuestion, onDecision func(confirm bool)) {
 	if a.app == nil {
 		onDecision(true)
 		return
@@ -180,10 +188,13 @@ func (a *App) showQuitConfirmDialog(working []string, onDecision func(confirm bo
 	if a.poster != nil {
 		a.poster.BringToFront()
 	}
-	title, message := formatQuitConfirmCopy(working)
+	shown, suffix := q.Items, ""
+	if len(shown) > maxQuitConfirmNames {
+		shown, suffix = shown[:maxQuitConfirmNames], ", …"
+	}
 	dlg := a.app.Dialog.Warning().
-		SetTitle(title).
-		SetMessage(message)
+		SetTitle(q.Title).
+		SetMessage(strings.Join(shown, ", ") + suffix + "\n\n" + q.Description)
 	dlg.AddButton("Cancel").SetAsDefault().SetAsCancel().OnClick(func() {
 		onDecision(false)
 	})

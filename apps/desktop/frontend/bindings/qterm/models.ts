@@ -54,6 +54,14 @@ export interface AgentPlanEntry {
 }
 
 /**
+ * AppAnswer is what the user said to one.
+ */
+export interface AppAnswer {
+    "ok": boolean;
+    "remember"?: boolean;
+}
+
+/**
  * AppUpdateResult says how a restart into an update went. It only comes back
  * when there was none: with no message, the user chose to stay.
  */

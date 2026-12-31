@@ -155,6 +155,13 @@ export function AgentUsageSnapshot(): $CancellablePromise<agentusage$0.Snapshot>
 }
 
 /**
+ * AnswerAppQuestion is the user's answer.
+ */
+export function AnswerAppQuestion(id: string, answer: $models.AppAnswer): $CancellablePromise<void> {
+    return $Call.ByID(1935110890, id, answer);
+}
+
+/**
  * AppExtensionLineNote is an extension's note for the line the cursor is on
  * in the file viewer (contributes.editor.lineNotes); nil when none writes one.
  */
@@ -185,6 +192,21 @@ export function AppExtensionsAssetBase(): $CancellablePromise<appext$0.AssetInfo
  */
 export function AppExtensionsWindowReady(): $CancellablePromise<void> {
     return $Call.ByID(2961512153);
+}
+
+/**
+ * AppQuestionSeen: the page has it, and will answer.
+ */
+export function AppQuestionSeen(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2923674863, id);
+}
+
+/**
+ * AppQuestionsReady: a page just loaded. Whatever the one before it was asked
+ * went with it.
+ */
+export function AppQuestionsReady(): $CancellablePromise<void> {
+    return $Call.ByID(777678392);
 }
 
 /**

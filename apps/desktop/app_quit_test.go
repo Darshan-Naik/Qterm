@@ -2,7 +2,6 @@ package main
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"qterm/internal/activity"
@@ -99,21 +98,14 @@ func TestShouldQuitRespectsDisabledSetting(t *testing.T) {
 	}
 }
 
-func TestFormatQuitConfirmCopy(t *testing.T) {
-	title, msg := formatQuitConfirmCopy([]string{"Alpha"})
-	if title != "An agent is still working" {
-		t.Fatalf("title = %q", title)
+func TestQuitQuestion(t *testing.T) {
+	one := quitQuestion([]string{"Alpha"})
+	if one.Title != "An agent is still working" || one.Description != "Quitting stops it mid-turn." {
+		t.Fatalf("one = %+v", one)
 	}
-	if !strings.Contains(msg, "Alpha") || !strings.Contains(msg, "stops it mid-turn") {
-		t.Fatalf("msg = %q", msg)
-	}
-
-	title, msg = formatQuitConfirmCopy([]string{"A", "B", "C", "D", "E", "F"})
-	if title != "6 agents are still working" {
-		t.Fatalf("title = %q", title)
-	}
-	if !strings.Contains(msg, "A, B, C, D, E, …") || !strings.Contains(msg, "stops them mid-turn") {
-		t.Fatalf("msg = %q", msg)
+	six := quitQuestion([]string{"A", "B", "C", "D", "E", "F"})
+	if six.Title != "6 agents are still working" || six.Description != "Quitting stops them mid-turn." || len(six.Items) != 6 {
+		t.Fatalf("six = %+v", six)
 	}
 }
 

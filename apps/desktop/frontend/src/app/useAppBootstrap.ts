@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useExtensionRuntime, useExtensionWindowEvents } from "@/features/extensions";
 import { startNavHistory } from "@/lib/navHistory";
+import { followAppQuestions } from "@/lib/appQuestions";
 import { useThemeReport, useThemeSync } from "@/features/themes";
 import { hydrateWorkspace } from "./hydrateWorkspace";
 import { keepTabsForRestart, restoreTabsAfterRestart } from "./restartTabsBridge";
@@ -36,6 +37,7 @@ export function useAppBootstrap() {
     const offStates = subscribeSessionStates();
     const offTabs = keepTabsForRestart();
     const offDrop = subscribeFileDrop();
+    const offQuestions = followAppQuestions();
     return () => {
       cancelled = true;
       offNav?.();
@@ -43,6 +45,7 @@ export function useAppBootstrap() {
       offStates();
       offTabs();
       offDrop();
+      offQuestions();
     };
   }, []);
 
