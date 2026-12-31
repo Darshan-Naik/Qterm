@@ -37,4 +37,5 @@ export {
   McpStatus,
   ChatMcpServers,
   ChatMcpReconnect,
+  ChatMcpToggle,
 } from "@/features/session-inspector/api";

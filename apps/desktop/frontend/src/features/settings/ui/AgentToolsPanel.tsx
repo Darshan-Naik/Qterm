@@ -24,7 +24,10 @@ import {
   type McpScope,
   type McpServerDraft,
 } from "@/features/mcp";
-import { ChatMcpReconnect, ChatMcpServers, McpStatus } from "@/features/mcp/api";
+import { ChatMcpServers } from "@/features/mcp/api";
+import { mergeServers, serverLabel, sortServers } from "@/features/mcp/liveServers";
+import { useMcpStatus } from "@/features/mcp/useMcpStatus";
+import { useServerActions } from "@/features/mcp/useServerActions";
 import {
   PluginUpdateStatus,
   latestFor,
@@ -32,7 +35,7 @@ import {
   updatablePlugins,
   usePluginUpdates,
 } from "@/features/plugin-updates";
-import type { ChatMcpServer, McpStatusResult } from "@/features/mcp/types";
+import type { ChatMcpServer } from "@/features/mcp/types";
 import {
   GetAgentToolsCaps,
   InstallAgentTool,
@@ -42,7 +45,7 @@ import {
   UpdateAgentTool,
 } from "../../../../wailsjs/go/main/App";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
-import { AgentToolsLiveServers, type LiveServer } from "./AgentToolsLiveServers";
+import { AgentToolsLiveServers } from "./AgentToolsLiveServers";
 import { AgentToolsMcpTab } from "./AgentToolsMcpTab";
 import { AgentToolsMarketplaceTab } from "./AgentToolsMarketplaceTab";
 import {
@@ -58,11 +61,14 @@ const NO_SCOPES: McpScope[] = [];
 export function AgentToolsPanel({
   cliID,
   open,
+  startTab = null,
   onPick,
   onOpenChange,
 }: {
   cliID: string;
   open: boolean;
+  /** The tab to open on; without one, the first that has something to show. */
+  startTab?: AgentToolsTab | null;
   /** Shows another agent's tools instead. */
   onPick: (cliID: string) => void;
   onOpenChange: (open: boolean) => void;
@@ -74,7 +80,7 @@ export function AgentToolsPanel({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   // Until the user picks a tab, the first one with something to show.
-  const [pickedTab, setTab] = useState<AgentToolsTab | null>(null);
+  const [pickedTab, setTab] = useState<AgentToolsTab | null>(startTab);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [showAddMarketplace, setShowAddMarketplace] = useState(false);
@@ -84,10 +90,7 @@ export function AgentToolsPanel({
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [serverDraft, setServerDraft] = useState<McpServerDraft | null>(null);
   const [serverOpen, setServerOpen] = useState(false);
-  const [liveStatus, setLiveStatus] = useState<McpStatusResult | null>(null);
   const [sessionMcpServers, setSessionMcpServers] = useState<ChatMcpServer[] | null>(null);
-  const [liveLoading, setLiveLoading] = useState(false);
-  const [reconnecting, setReconnecting] = useState<string | null>(null);
   const pluginUpdates = usePluginUpdates(cliID, open);
   const [recheckingPlugins, setRecheckingPlugins] = useState(false);
   const [updatingAllPlugins, setUpdatingAllPlugins] = useState(false);
@@ -113,25 +116,6 @@ export function AgentToolsPanel({
     return null;
   }, [sessions, focusedSessionId, cliID]);
 
-  const refreshLiveMcp = useCallback(
-    async (force = false) => {
-      setLiveLoading(true);
-      try {
-        const [statusRes, chatServers] = await Promise.all([
-          McpStatus(projectId, cliID, force).catch(() => null),
-          matchingChatSessionId
-            ? ChatMcpServers(matchingChatSessionId).catch(() => null)
-            : Promise.resolve(null),
-        ]);
-        setLiveStatus(statusRes);
-        setSessionMcpServers(Array.isArray(chatServers) ? chatServers : null);
-      } finally {
-        setLiveLoading(false);
-      }
-    },
-    [projectId, cliID, matchingChatSessionId],
-  );
-
   const openServerEditor = (draft: McpServerDraft) => {
     setServerDraft(draft);
     setServerOpen(true);
@@ -155,69 +139,16 @@ export function AgentToolsPanel({
 
   useEffect(() => {
     if (!open) return;
-    setTab(null);
+    setTab(startTab);
     setCaps(null);
     setTools([]);
     setQuery("");
     setExpanded({});
     setShowAddMarketplace(false);
     setShowQuickInstall(false);
-    setLiveStatus(null);
     setSessionMcpServers(null);
     void refresh();
-  }, [open, refresh]);
-
-  const liveServers = useMemo(() => {
-    const byName = new Map<string, ChatMcpServer>();
-    for (const s of sessionMcpServers || []) byName.set(s.name, s);
-
-    const merged: LiveServer[] = (
-      liveStatus?.servers || []
-    ).map((s) => ({
-      ...s,
-      live: byName.get(s.name) || byName.get(s.agentName || ""),
-    }));
-
-    for (const s of sessionMcpServers || []) {
-      if (merged.some((m) => m.name === s.name || m.agentName === s.name)) continue;
-      merged.push({
-        name: s.name,
-        kind: "server",
-        target: "",
-        status: s.status,
-        detail: s.detail,
-        live: s,
-      });
-    }
-
-    const q = query.trim().toLowerCase();
-    if (!q) return merged;
-    return merged.filter((s) =>
-      [s.live?.label || s.name, s.plugin, s.target, s.kind, s.detail]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [liveStatus, sessionMcpServers, query]);
-
-  const reconnectLiveServer = async (name: string) => {
-    if (!matchingChatSessionId) return;
-    setReconnecting(name);
-    try {
-      const res = await ChatMcpReconnect(matchingChatSessionId, name);
-      if (!res?.ok) {
-        toast.error(res?.error || "Could not reconnect MCP server");
-      } else {
-        toast.success(`Reconnected ${name}`);
-      }
-      await refreshLiveMcp(true);
-    } catch (e: unknown) {
-      toast.error(errorMessage(e, "Could not reconnect MCP server"));
-    } finally {
-      setReconnecting(null);
-    }
-  };
+  }, [open, refresh, startTab]);
 
   const view = useMemo(() => deriveAgentToolsView(tools, caps, query), [tools, caps, query]);
   const tab = pickedTab ?? firstTab(view);
@@ -225,10 +156,35 @@ export function AgentToolsPanel({
   const newServerScope: McpScope = projectPath && mcpScopes.includes("project") ? "project" : "user";
   const reportsLive = !!caps?.mcpStatus || !!matchingChatSessionId;
 
+  const live = useMcpStatus(projectId, open && tab === "mcp" && reportsLive ? cliID : "");
+  const { recheck } = live;
+  const readChatServers = useCallback(async () => {
+    const rows = matchingChatSessionId ? await ChatMcpServers(matchingChatSessionId).catch(() => null) : null;
+    setSessionMcpServers(Array.isArray(rows) ? rows : null);
+  }, [matchingChatSessionId]);
+  const refreshLiveMcp = () => Promise.all([recheck(), readChatServers()]);
+  const serverActions = useServerActions({
+    chatId: matchingChatSessionId,
+    sessionId: matchingChatSessionId ?? "",
+    projectId,
+    adapterId: cliID,
+    hasLogs: !!live.status?.hasLogs,
+    onChanged: () => void refreshLiveMcp(),
+  });
+
+  const liveServers = useMemo(() => {
+    const merged = sortServers(mergeServers(live.status?.servers, sessionMcpServers));
+    const q = query.trim().toLowerCase();
+    if (!q) return merged;
+    return merged.filter((s) =>
+      [serverLabel(s), s.plugin, s.target, s.kind, s.detail].filter(Boolean).join(" ").toLowerCase().includes(q),
+    );
+  }, [live.status, sessionMcpServers, query]);
+
   useEffect(() => {
     if (!open || tab !== "mcp" || !reportsLive) return;
-    void refreshLiveMcp(false);
-  }, [open, tab, reportsLive, refreshLiveMcp]);
+    void readChatServers();
+  }, [open, tab, reportsLive, readChatServers]);
 
   const runBusy = async (fallbackErr: string, fn: () => Promise<void>) => {
     setBusy(true);
@@ -569,12 +525,11 @@ export function AgentToolsPanel({
                   {reportsLive ? (
                     <AgentToolsLiveServers
                       servers={liveServers}
-                      checkedAt={liveStatus?.checkedAt ?? undefined}
-                      error={liveStatus?.error}
-                      loading={liveLoading}
-                      reconnecting={reconnecting}
-                      onCheck={() => void refreshLiveMcp(true)}
-                      onReconnect={matchingChatSessionId ? (name) => void reconnectLiveServer(name) : undefined}
+                      checkedAt={live.status?.checkedAt ?? undefined}
+                      error={live.status?.error}
+                      loading={live.loading}
+                      actionsFor={serverActions}
+                      onCheck={() => void refreshLiveMcp()}
                     />
                   ) : null}
                 </AgentToolsMcpTab>
@@ -626,7 +581,7 @@ export function AgentToolsPanel({
         draft={serverDraft}
         onSaved={() => {
           void refresh();
-          void refreshLiveMcp(true);
+          void refreshLiveMcp();
         }}
       />
     </>

@@ -11,6 +11,8 @@ import { ProviderCard } from "../providers/ProviderCard";
 import { ProviderDefaults } from "../providers/ProviderDefaults";
 import { isHere, PROVIDER_FILTERS, splitProviders, type ProviderFilter } from "../providers/providerList";
 import { useProviderActions } from "../providers/useProviderActions";
+import { askedTools, forgetAskedTools } from "../openAgentTools";
+import type { AgentToolsTab } from "../ui/agentToolsModel";
 import { AgentToolsPanel } from "../ui/AgentToolsPanel";
 import { SettingsToolbar } from "../ui/SettingsToolbar";
 import { SettingsGroup } from "../ui/SettingsGroup";
@@ -24,7 +26,9 @@ export function AgentPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ProviderFilter>("all");
   const [rescanning, setRescanning] = useState(false);
-  const [toolsFor, setToolsFor] = useState<string | null>(null);
+  const [toolsFor, setToolsFor] = useState<string | null>(askedTools);
+  const [tab, setTab] = useState<AgentToolsTab | null>(() => (askedTools() ? "mcp" : null));
+  useEffect(forgetAskedTools, []);
 
   const readDefault = useCallback(() => {
     void DefaultAdapterID()
@@ -98,7 +102,17 @@ export function AgentPage() {
       ) : null}
 
       {toolsFor ? (
-        <AgentToolsPanel cliID={toolsFor} open onPick={setToolsFor} onOpenChange={(open) => !open && setToolsFor(null)} />
+        <AgentToolsPanel
+          cliID={toolsFor}
+          open
+          startTab={tab}
+          onPick={setToolsFor}
+          onOpenChange={(open) => {
+            if (open) return;
+            setToolsFor(null);
+            setTab(null);
+          }}
+        />
       ) : null}
     </>
   );
