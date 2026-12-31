@@ -3042,13 +3042,6 @@ export function SaveActivityStyle(style: string): $CancellablePromise<void> {
 }
 
 /**
- * SaveAgentInstructions persists standing agent instructions.
- */
-export function SaveAgentInstructions(spec: config$0.AgentInstructions): $CancellablePromise<void> {
-    return $Call.ByID(2033154912, spec);
-}
-
-/**
  * SaveBarLayout stores how the title and bottom bars are arranged. Nil puts
  * every item back where it starts out.
  */
@@ -3144,6 +3137,15 @@ export function SaveFontSize(size: number): $CancellablePromise<void> {
  */
 export function SaveInstallUpdatesWhenIdle(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(608655117, on);
+}
+
+/**
+ * SaveInstruction saves what one agent is always told, or every agent when
+ * adapterID is empty, edited from was. Refused, like a file changed on disk, when
+ * an agent wrote another meanwhile.
+ */
+export function SaveInstruction(adapterID: string, text: string, was: string): $CancellablePromise<fsx$0.WriteResult> {
+    return $Call.ByID(855489648, adapterID, text, was);
 }
 
 export function SaveKeybindings(bindings: config$0.KeybindingOverrides): $CancellablePromise<void> {

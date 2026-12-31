@@ -108,6 +108,34 @@ func TestQuitAsksAboutUnsavedFiles(t *testing.T) {
 	}
 }
 
+func TestInstructionsChangedMeanwhileAreNotWrittenOver(t *testing.T) {
+	store := config.NewTestStore(filepath.Join(t.TempDir(), "config.json"))
+	defer store.Close()
+	a := &App{store: store}
+	if res := a.SaveInstruction("", " Be brief. ", ""); !res.OK || res.Version != "Be brief." {
+		t.Fatalf("%+v", res)
+	}
+	if res := a.SaveInstruction("claude", "Prefer Go.", ""); !res.OK {
+		t.Fatalf("%+v", res)
+	}
+	// One box never touches the other's text.
+	if got := a.GetAgentInstructions(); got.Shared != "Be brief." || got.ByAgent["claude"] != "Prefer Go." {
+		t.Fatalf("saved %+v", got)
+	}
+	if res := a.SaveInstruction("", "Mine", "older"); res.OK || res.Reason != fsx.ReasonChanged {
+		t.Fatalf("%+v", res)
+	}
+	if got := a.GetAgentInstructions().Shared; got != "Be brief." {
+		t.Fatalf("written over: %q", got)
+	}
+	if res := a.SaveInstruction("claude", " ", "Prefer Go."); !res.OK {
+		t.Fatalf("%+v", res)
+	}
+	if got := a.GetAgentInstructions(); len(got.ByAgent) != 0 {
+		t.Fatalf("a cleared box is kept: %+v", got)
+	}
+}
+
 func TestASoulChangedMeanwhileIsNotWrittenOver(t *testing.T) {
 	store := config.NewTestStore(filepath.Join(t.TempDir(), "config.json"))
 	defer store.Close()

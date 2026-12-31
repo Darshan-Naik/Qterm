@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"sync"
 
@@ -12,6 +11,7 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/instructions"
 	"qterm/internal/keepawake"
 	"qterm/internal/sessionlaunch"
 	"qterm/internal/update"
@@ -247,17 +247,16 @@ func (a *App) providerSettings() []control.Setting {
 			on = append(on, ad.ID())
 		}
 	}
-	instructions := func(edit func(*config.AgentInstructions)) error {
-		spec := a.GetAgentInstructions()
-		spec.ByAgent = maps.Clone(spec.ByAgent)
-		edit(&spec)
-		return a.SaveAgentInstructions(spec)
+	instruct := func(adapterID string) func(string) error {
+		return func(text string) error {
+			return a.editInstructions(func(s *instructions.Spec) { s.Set(adapterID, text) })
+		}
 	}
 	out := []control.Setting{
 		choiceSetting("defaultAgent", "Default agent", "The agent new sessions start on.", on, names, a.defaultAdapterID, a.SaveDefaultAdapterID),
 		textSetting("instructions", "Instructions for every agent", "What every agent is always told.",
 			func() string { return a.GetAgentInstructions().Shared },
-			func(text string) error { return instructions(func(s *config.AgentInstructions) { s.Shared = text }) }),
+			instruct("")),
 	}
 	for _, ad := range agents {
 		id, name := ad.ID(), ad.Name()
@@ -286,14 +285,7 @@ func (a *App) providerSettings() []control.Setting {
 		out = append(out, textSetting("agents."+id+".instructions", "Instructions for "+name,
 			"What "+name+" is always told, after what every agent is.",
 			func() string { return a.GetAgentInstructions().ByAgent[id] },
-			func(text string) error {
-				return instructions(func(s *config.AgentInstructions) {
-					if s.ByAgent == nil {
-						s.ByAgent = map[string]string{}
-					}
-					s.ByAgent[id] = text
-				})
-			}))
+			instruct(id)))
 	}
 	return out
 }

@@ -9,6 +9,18 @@ type Spec struct {
 	ByAgent map[string]string `json:"byAgent,omitempty"`
 }
 
+// Set replaces what one agent is told, or every agent when adapterID is empty.
+func (s *Spec) Set(adapterID, text string) {
+	if adapterID == "" {
+		s.Shared = text
+		return
+	}
+	if s.ByAgent == nil {
+		s.ByAgent = map[string]string{}
+	}
+	s.ByAgent[adapterID] = text
+}
+
 // Resolve joins shared + per-agent text for a session. Empty when nothing is set.
 func Resolve(spec Spec, adapterID string) string {
 	parts := make([]string, 0, 2)

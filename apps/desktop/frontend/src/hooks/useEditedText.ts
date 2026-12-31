@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { keepDocument, keptDocument, reclaimDocument } from "@/lib/keptDocuments";
+import { saveAsTyped } from "@/lib/saveAsTyped";
 import { createTextDocument, isDirty, type DocIo, type DocSnapshot, type TextDocument } from "@/lib/textDocument";
 import { trackDocument } from "@/lib/trackDocument";
 
@@ -11,14 +12,15 @@ type Options = {
   path: string;
   /** Unsaved text outlives the component (lib/keptDocuments.ts). */
   keeps?: boolean;
+  /** It has no Save button: saved as typing pauses, and when the component goes. */
+  selfSaving?: boolean;
 };
 
 /**
- * Text edited in place outside a file tab, with a Save button: made for `key`,
- * read when it is shown, and again now and then in case an agent writes it
- * meanwhile. Unsaved text is listed with the window's other unsaved work.
+ * Text edited in place outside a file tab: made for `key`, read when it is
+ * shown, and again now and then in case an agent writes it meanwhile. Unsaved text is listed with the window's other unsaved work.
  */
-export function useEditedText(io: () => DocIo, { key, path, keeps = false }: Options): { doc: TextDocument; state: DocSnapshot } {
+export function useEditedText(io: () => DocIo, { key, path, keeps = false, selfSaving = false }: Options): { doc: TextDocument; state: DocSnapshot } {
   const [doc] = useState(() => keptDocument(key) ?? createTextDocument(io()));
   const state = useSyncExternalStore(doc.subscribe, doc.getSnapshot);
   const latest = useRef({ path, keeps });
@@ -26,12 +28,14 @@ export function useEditedText(io: () => DocIo, { key, path, keeps = false }: Opt
 
   useEffect(() => {
     reclaimDocument(key);
-    const stop = trackDocument(doc, { key, path: latest.current.path });
+    const stop = trackDocument(doc, { key, path: latest.current.path, autoSaves: () => selfSaving });
+    const saveRest = selfSaving ? saveAsTyped(doc) : null;
     return () => {
+      saveRest?.();
       if (latest.current.keeps && isDirty(doc.getSnapshot())) keepDocument(key, doc, stop);
       else stop();
     };
-  }, [doc, key]);
+  }, [doc, key, selfSaving]);
 
   useEffect(() => {
     void doc.refresh();

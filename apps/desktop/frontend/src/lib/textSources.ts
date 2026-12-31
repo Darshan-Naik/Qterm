@@ -2,11 +2,14 @@ import {
   BotMemoryRead,
   BotMemoryWrite,
   ListBots,
+  GetAgentInstructions,
   MemoryRead,
   MemoryWrite,
   SaveBotSoul,
+  SaveInstruction,
 } from "../../wailsjs/go/main/App";
 import { errorMessage } from "./errorMessage";
+import { trackSettingWrite } from "./settingsLive";
 import type { DocIo, DocRead, DocWrite } from "./textDocument";
 
 // Text kept outside the file tree that the user edits in place, each of which an
@@ -55,4 +58,16 @@ export const botSoulIo = (botId: string): DocIo => ({
       })
     ),
   write: (soul, expected) => asWrite(SaveBotSoul(botId, soul, expected)),
+});
+
+/** What one agent is always told, or every agent when `adapterId` is empty. Its own version, like a soul. */
+export const instructionsIo = (adapterId: string): DocIo => ({
+  read: () =>
+    asRead(
+      GetAgentInstructions().then(({ shared = "", byAgent }) => {
+        const text = (adapterId ? byAgent?.[adapterId] : shared) ?? "";
+        return { text, version: text };
+      }),
+    ),
+  write: (text, expected) => asWrite(trackSettingWrite(() => SaveInstruction(adapterId, text, expected))),
 });
