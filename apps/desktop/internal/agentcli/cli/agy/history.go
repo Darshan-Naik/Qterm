@@ -31,7 +31,7 @@ func (a *agySessionAgg) session(preview string) core.Session {
 	return core.Session{
 		ID:        a.id,
 		CLI:       "agy",
-		CLIName:   "Antigravity CLI",
+		CLIName:   "Antigravity",
 		Title:     core.Clip(title, 80),
 		Cwd:       a.cwd,
 		Preview:   core.Clip(preview, 120),

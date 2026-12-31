@@ -11,7 +11,7 @@ const loginStatusTimeout = 3 * time.Second
 
 func (a adapter) About() core.About {
 	return core.About{
-		Description:   "Antigravity CLI over ACP with native chat streaming.",
+		Description:   "Antigravity over ACP with native chat streaming.",
 		Homepage:      "https://antigravity.google",
 		Featured:      true,
 		Essential:     true,

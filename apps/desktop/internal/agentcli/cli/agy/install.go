@@ -25,7 +25,7 @@ type adapter struct{}
 func New() core.Adapter { return adapter{} }
 
 func (adapter) ID() string         { return "agy" }
-func (adapter) Name() string       { return "Antigravity CLI" }
+func (adapter) Name() string       { return "Antigravity" }
 func (adapter) Binaries() []string { return []string{"agy", "antigravity"} }
 func (a adapter) Available() (string, bool) {
 	return core.LookPath(a.Binaries())
@@ -87,7 +87,7 @@ func (adapter) MapHook(raw map[string]any) []core.Intent {
 	raw = normalizeAgyRaw(raw)
 	return core.ParseHook(core.ParseInput{
 		Source:    "agy",
-		Title:     "Antigravity CLI",
+		Title:     "Antigravity",
 		Event:     core.FirstString(raw, "hook_event_name", "hookEventName", "event", "name"),
 		SessionID: core.FirstString(raw, "conversationId", "conversation_id", "session_id", "sessionId"),
 		Cwd:       core.FirstString(raw, "cwd", "Cwd"),
@@ -155,7 +155,7 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	return core.InstallResult{
 		CLI:       "agy",
 		Installed: true,
-		Message:   "Installed ~/.gemini/antigravity-cli/plugins/qterm. Restart Antigravity CLI.",
+		Message:   "Installed ~/.gemini/antigravity-cli/plugins/qterm. Restart Antigravity.",
 	}, nil
 }
 

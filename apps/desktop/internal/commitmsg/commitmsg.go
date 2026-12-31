@@ -83,7 +83,7 @@ var runners = []runner{
 		},
 	},
 	{
-		id: "agy", name: "Antigravity CLI", bins: []string{"agy", "antigravity"},
+		id: "agy", name: "Antigravity", bins: []string{"agy", "antigravity"},
 		build: func(prompt, _ string) ([]string, string) {
 			return []string{"--print", "--output-format", "text", "--disable-slash-commands"}, prompt
 		},

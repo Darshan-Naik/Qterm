@@ -33,7 +33,7 @@ describe("provider registry", () => {
     assert.equal(providerLabel("unknown-custom"), "Agent");
     assert.equal(providerSignInCommand("agy"), undefined);
     registerAgentCLIs([
-      { id: "agy", name: "Antigravity CLI", description: "An agent", signInCommand: "agy login" },
+      { id: "agy", name: "Antigravity", description: "An agent", signInCommand: "agy login" },
       { id: "kimi", name: "Kimi" },
       { id: "plain", name: "Plain Terminal" },
     ]);
