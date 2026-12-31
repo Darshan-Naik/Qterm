@@ -19,6 +19,7 @@ import {
   TERMINAL_DRAWER_SPLIT_PANE_ID,
   TERMINAL_PANEL_CREATED_BY,
 } from "@/lib/terminalDrawerState";
+import { UI_ZOOM_DEFAULT } from "@/store/defaults";
 import {
   listLeaves,
   uiStore,
@@ -39,6 +40,7 @@ export {
   resolveDrawerSplitId,
   resolveTerminalDrawerScope,
   shouldAutoCloseTerminalDrawer,
+  terminalDrawerMaxHeight,
   TERMINAL_DRAWER_DEFAULT_HEIGHT,
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,
@@ -91,10 +93,11 @@ export function isTerminalPanelOpen(s: UIState): boolean {
 }
 
 export function setTerminalDrawerHeight(px: number, persist = true) {
-  const clamped = clampTerminalDrawerHeight(
-    px,
-    typeof window !== "undefined" ? window.innerHeight : undefined
-  );
+  const windowHeight =
+    typeof window !== "undefined"
+      ? window.innerHeight / (uiStore.get().uiZoom / UI_ZOOM_DEFAULT)
+      : undefined;
+  const clamped = clampTerminalDrawerHeight(px, windowHeight);
   uiStore.set({ terminalDrawerHeight: clamped });
   if (persist) {
     writeDevice(TERMINAL_DRAWER_HEIGHT_KEY, String(clamped));

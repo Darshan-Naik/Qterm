@@ -22,12 +22,17 @@ export function clampTerminalDrawerSplitRatio(ratio: number): number {
   return Math.max(TERMINAL_DRAWER_SPLIT_MIN_RATIO, Math.min(TERMINAL_DRAWER_SPLIT_MAX_RATIO, ratio));
 }
 
-export function clampTerminalDrawerHeight(px: number, viewportHeight?: number): number {
-  const maxByViewport =
-    viewportHeight && viewportHeight > 0
-      ? Math.max(TERMINAL_DRAWER_MIN_HEIGHT, Math.floor(viewportHeight * 0.72))
-      : TERMINAL_DRAWER_MAX_HEIGHT;
-  const max = Math.min(TERMINAL_DRAWER_MAX_HEIGHT, maxByViewport);
+/** What the bars and a workspace still worth looking at take of the window. */
+const REST_OF_WINDOW = 260;
+
+/** How tall the panel may be in a window this high, so it never crushes what is above it. */
+export function terminalDrawerMaxHeight(windowHeight: number): number {
+  const max = Math.min(TERMINAL_DRAWER_MAX_HEIGHT, Math.floor(windowHeight * 0.72), windowHeight - REST_OF_WINDOW);
+  return Math.max(TERMINAL_DRAWER_MIN_HEIGHT, max);
+}
+
+export function clampTerminalDrawerHeight(px: number, windowHeight?: number): number {
+  const max = windowHeight ? terminalDrawerMaxHeight(windowHeight) : TERMINAL_DRAWER_MAX_HEIGHT;
   return Math.max(TERMINAL_DRAWER_MIN_HEIGHT, Math.min(max, Math.round(px)));
 }
 

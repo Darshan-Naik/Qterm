@@ -28,8 +28,11 @@ describe("terminalDrawerState", () => {
   it("clamps drawer height to min, max, and viewport limits", () => {
     assert.equal(clampTerminalDrawerHeight(50), TERMINAL_DRAWER_MIN_HEIGHT);
     assert.equal(clampTerminalDrawerHeight(9999), TERMINAL_DRAWER_MAX_HEIGHT);
-    assert.equal(clampTerminalDrawerHeight(500, 600), 432);
+    assert.equal(clampTerminalDrawerHeight(500, 600), 340);
     assert.equal(clampTerminalDrawerHeight(300, 900), 300);
+    // A short window keeps room for what is above the panel.
+    assert.equal(clampTerminalDrawerHeight(700, 1000), 700);
+    assert.equal(clampTerminalDrawerHeight(700, 380), TERMINAL_DRAWER_MIN_HEIGHT);
   });
 
   it("resolves scope from focused session project, active scope, or Home fallback", () => {

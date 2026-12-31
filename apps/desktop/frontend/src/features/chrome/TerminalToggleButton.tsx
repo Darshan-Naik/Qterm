@@ -38,7 +38,7 @@ export function TerminalToggleButton() {
         )}
         onClick={onClick}
       >
-        <SquareTerminal className="size-3.5" />
+        <SquareTerminal className="size-4" />
       </Button>
     </WithTooltip>
   );
