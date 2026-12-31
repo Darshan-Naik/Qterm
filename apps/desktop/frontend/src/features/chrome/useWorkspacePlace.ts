@@ -5,8 +5,8 @@ import { useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 import type { BotRowData } from "@/features/bots/types";
 import { botOfTab } from "@/lib/botSpace";
 import { contextBreadcrumb, type CrumbSegment } from "./breadcrumb";
-import { useBotSpace } from "./useBotSpace";
-import { useTabTitle } from "./useTabTitle";
+import { useBotSpace } from "@/hooks/useBotSpace";
+import { useTabTitle } from "@/hooks/useTabTitle";
 
 export type WorkspacePlace = {
   session: SessionInfo | undefined;

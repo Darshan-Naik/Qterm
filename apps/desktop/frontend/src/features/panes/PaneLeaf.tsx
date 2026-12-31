@@ -28,17 +28,12 @@ import { PaneChrome } from "./PaneChrome";
 import { PanelTabBody } from "./PanelTabBody";
 import { useKeptTabs } from "./useKeptTabs";
 import { useTabFocus } from "./useTabFocus";
+import { WorkspaceTabBody } from "./WorkspaceTabBody";
 
 // The New tab's box loads the first time it is opened.
 const NewChatPanel = lazy(() =>
   import("@/features/new-chat/NewChatPanel").then((m) => ({ default: m.NewChatPanel }))
 );
-// Orchestrator and schedule tabs load the first time one is shown.
-const OrchestratorTab = lazy(() => import("@/features/orchestrators/OrchestratorTab").then((m) => ({ default: m.OrchestratorTab })));
-const ScheduleTab = lazy(() =>
-  import("@/features/schedules/ScheduleTab").then((m) => ({ default: m.ScheduleTab }))
-);
-
 export function PaneLeaf({
   paneId,
   sessionId,
@@ -167,13 +162,7 @@ export function PaneLeaf({
             ) : workspaceTab ? (
               // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
               <div className="size-full" onMouseDown={focusThisTab}>
-                <Suspense fallback={<div className="size-full bg-panel" />}>
-                  {workspaceTab.kind === "orchestrator" ? (
-                    <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
-                  ) : (
-                    <ScheduleTab key={workspaceTab.id} scheduleId={workspaceTab.id} paneId={paneId} />
-                  )}
-                </Suspense>
+                <WorkspaceTabBody tab={workspaceTab} paneId={paneId} />
               </div>
             ) : chatView ? (
               <ChatPanel sessionId={sessionId} paneId={paneId} />

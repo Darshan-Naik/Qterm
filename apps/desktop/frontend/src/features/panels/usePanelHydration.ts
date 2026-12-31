@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { GetConfig, ListProjects, ListSessions } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { subscribeSessionStates } from "@/app/subscribeSessionStates";
 import { isThemeMode, uiStore, type ProjectInfo, type SessionInfo } from "@/store/ui";
 
 /** Fills a secondary window's store. Read-only: never call persistUIPrefs() from one. */
@@ -30,8 +31,11 @@ export function usePanelHydration() {
         })
         .catch(() => undefined);
     });
+    // What each agent is at, for the orbs of the sessions it shows.
+    const offStates = subscribeSessionStates();
     return () => {
       alive = false;
+      offStates();
       offSessions?.();
     };
   }, []);

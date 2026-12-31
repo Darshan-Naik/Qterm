@@ -10,7 +10,7 @@ import { focusSession, isUnbound } from "@/lib/sessions";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { CrumbEmpty } from "./CrumbEmpty";
 import { CrumbItem } from "./CrumbItem";
-import { useBotSpace } from "./useBotSpace";
+import { useBotSpace } from "@/hooks/useBotSpace";
 
 const KEYS: readonly FuzzyKey<SessionInfo>[] = [{ text: (s) => s.name }];
 

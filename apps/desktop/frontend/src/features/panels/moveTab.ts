@@ -7,6 +7,7 @@ import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { detachTab } from "@/lib/panes";
 import { panelTabTitle, parseFileTab, parsePanelTab } from "@/lib/panelTabs";
 import { showTabWindow, tabWindowKey } from "@/lib/panelWindow";
+import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { uiStore } from "@/store/ui";
 
 // Moving a tab between the panes and a window of its own. Each window is a page
@@ -30,29 +31,31 @@ export async function receiveTab(tabId: string) {
 /** Moves a tab out of the panes into a window of its own. */
 export async function undockTab(tabId: string) {
   const tab = parsePanelTab(tabId);
-  if (!tab) return;
+  if (!tab && !parseWorkspaceTab(tabId)) return;
   const state = uiStore.get();
   const key = tabWindowKey(tabId);
-  const root = state.projects.find((p) => p.id === tab.projectId)?.path;
+  const root = state.projects.find((p) => p.id === tab?.projectId)?.path;
   try {
     await handOver(tabId);
-    await showTabWindow(tabId, panelTabTitle(tab, root), state.tabStates[tabId]?.reveal);
+    // An orchestrator's or a schedule's window takes its own name once it is up.
+    await showTabWindow(tabId, tab ? panelTabTitle(tab, root) : "", state.tabStates[tabId]?.reveal);
   } catch (e) {
     void TakeHandedText(tabId).catch(() => undefined);
     toast.error(errorMessage(e, "Could not open the window"));
     return;
   }
   uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, [key]: true } });
-  if (tab.kind === "file") dropUnsaved(resolveFileTabAbsPath(tab));
+  if (tab?.kind === "file") dropUnsaved(resolveFileTabAbsPath(tab));
   await detachTab(tabId);
 }
 
 /** In the main window: another window asked for a tab, or gives one back. */
 export async function openTabFromWindow(tabId: string, line: number, column: number) {
   const tab = parsePanelTab(tabId);
-  if (!tab) return;
+  if (!tab && !parseWorkspaceTab(tabId)) return;
   await receiveTab(tabId).catch(() => undefined);
-  openWorkspaceTab(tabId, tab.projectId || null, {
+  const projectId = tab ? tab.projectId : uiStore.get().workspaceTabProjects[tabId];
+  openWorkspaceTab(tabId, projectId || null, {
     reveal: line > 0 ? { line, column: column || undefined, token: Date.now() } : undefined,
   });
 }

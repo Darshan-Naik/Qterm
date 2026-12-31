@@ -38,22 +38,24 @@ import { uiStore, useUI } from "@/store/ui";
 import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
 import { PanelTabMenu } from "./PanelTabMenu";
 import { requestSessionRename } from "./PaneTitle";
-import { TabCloseItems } from "./TabCloseItems";
+import { TabCloseItems, type TabStrip } from "./TabCloseItems";
+import { TabPlaceItems } from "./TabPlaceItems";
 import { switchSessionView } from "./switchSessionView";
 import { useSessionViewLocked } from "./viewLock";
+
+const NONE_PINNED: ReadonlySet<string> = new Set();
 
 export function PaneContextMenu({
   paneId,
   sessionId,
-  tabIndex = 0,
-  tabCount = 1,
+  strip = { ids: [sessionId], pinned: NONE_PINNED },
   onOpenChange,
   children,
 }: {
   paneId: string;
   sessionId: string;
-  tabIndex?: number;
-  tabCount?: number;
+  /** The tabs beside it; left out where there is no strip (the title bar). */
+  strip?: TabStrip;
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
@@ -80,8 +82,7 @@ export function PaneContextMenu({
         tabId={sessionId}
         tab={panelTab}
         paneId={paneId}
-        tabIndex={tabIndex}
-        tabCount={tabCount}
+        strip={strip}
         onOpenChange={handleOpenChange}
       >
         {children}
@@ -89,13 +90,18 @@ export function PaneContextMenu({
     );
   }
 
-  // The New tab and orchestrator or schedule tabs aren't sessions: they only close.
   if (isNewChatTab(sessionId) || isWorkspaceTab(sessionId)) {
     return (
       <ContextMenu onOpenChange={handleOpenChange}>
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
         <ContextMenuContent className="min-w-[13rem]" onCloseAutoFocus={(e) => e.preventDefault()}>
-          <TabCloseItems paneId={paneId} tabId={sessionId} tabIndex={tabIndex} tabCount={tabCount} />
+          {isNewChatTab(sessionId) ? null : (
+            <>
+              <TabPlaceItems paneId={paneId} tabId={sessionId} strip={strip} />
+              <ContextMenuSeparator />
+            </>
+          )}
+          <TabCloseItems paneId={paneId} tabId={sessionId} strip={strip} />
         </ContextMenuContent>
       </ContextMenu>
     );
@@ -112,21 +118,21 @@ export function PaneContextMenu({
           shortcut={TerminalShortcuts.rename.label}
           onClick={startRename}
         >
-          <Pencil className="size-3.5 opacity-70" />
-          Rename…
+          <Pencil className="size-3.5" />
+          Rename
         </ContextMenuItem>
         {canHandOff && !viewLocked ? (
           <ContextMenuItem onClick={() => void switchSessionView(sessionId, isChat ? "cli" : "chat")}>
             {isChat ? (
-              <Terminal className="size-3.5 opacity-70" />
+              <Terminal className="size-3.5" />
             ) : (
-              <MessageSquare className="size-3.5 opacity-70" />
+              <MessageSquare className="size-3.5" />
             )}
-            {isChat ? "Switch to terminal" : "Switch to chat"}
+            {isChat ? "Open as CLI" : "Open as chat"}
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(sessionId)}>
-          <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
+          <Pin className={cn("size-3.5", pinned && "fill-current")} />
           {pinned ? "Unpin session" : "Pin session"}
         </ContextMenuItem>
         <ContextMenuItem
@@ -138,7 +144,7 @@ export function PaneContextMenu({
             );
           }}
         >
-          <ClipboardCopy className="size-3.5 opacity-70" />
+          <ClipboardCopy className="size-3.5" />
           Copy last output
         </ContextMenuItem>
         {!isChat ? (
@@ -151,22 +157,22 @@ export function PaneContextMenu({
               );
             }}
           >
-            <RotateCw className="size-3.5 opacity-70" />
+            <RotateCw className="size-3.5" />
             Restart terminal
           </ContextMenuItem>
         ) : null}
         {canHandOff ? (
           <>
             <ContextMenuItem onClick={() => void forkSession(sessionId)}>
-              <GitFork className="size-3.5 opacity-70" />
+              <GitFork className="size-3.5" />
               Fork session
             </ContextMenuItem>
             <HandoffContextSubmenu sourceId={sessionId} />
           </>
         ) : null}
         <ContextMenuItem onClick={() => void undockSession(sessionId)}>
-          <ExternalLink className="size-3.5 opacity-70" />
-          Open in window
+          <ExternalLink className="size-3.5" />
+          Open in new window
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
@@ -176,7 +182,7 @@ export function PaneContextMenu({
             void splitFocused("horizontal");
           }}
         >
-          <Columns2 className="size-3.5 opacity-70" />
+          <Columns2 className="size-3.5" />
           Split right
         </ContextMenuItem>
         <ContextMenuItem
@@ -186,14 +192,14 @@ export function PaneContextMenu({
             void splitFocused("vertical");
           }}
         >
-          <Rows2 className="size-3.5 opacity-70" />
+          <Rows2 className="size-3.5" />
           Split down
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <TabCloseItems paneId={paneId} tabId={sessionId} tabIndex={tabIndex} tabCount={tabCount} />
+        <TabCloseItems paneId={paneId} tabId={sessionId} strip={strip} />
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => void archiveSession(sessionId)}>
-          <Archive className="size-3.5 opacity-70" />
+          <Archive className="size-3.5" />
           Archive
         </ContextMenuItem>
         <ContextMenuItem
@@ -201,7 +207,7 @@ export function PaneContextMenu({
           className="text-destructive focus:bg-destructive/10 focus:text-destructive"
           onClick={() => requestDeleteSession(sessionId)}
         >
-          <Trash2 className="size-3.5 opacity-70" />
+          <Trash2 className="size-3.5" />
           Delete
         </ContextMenuItem>
       </ContextMenuContent>

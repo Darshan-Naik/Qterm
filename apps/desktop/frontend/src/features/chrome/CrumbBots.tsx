@@ -5,7 +5,7 @@ import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
 import { focusSession } from "@/lib/sessions";
 import { CrumbEmpty } from "./CrumbEmpty";
 import { CrumbItem } from "./CrumbItem";
-import { useBotSpace } from "./useBotSpace";
+import { useBotSpace } from "@/hooks/useBotSpace";
 
 const KEYS: readonly FuzzyKey<BotRowData>[] = [{ text: (b) => b.name }, { text: (b) => b.purpose, weight: 0.5 }];
 

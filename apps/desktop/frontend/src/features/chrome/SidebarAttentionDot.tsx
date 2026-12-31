@@ -3,7 +3,7 @@ import { useOrchestratorsData } from "@/features/orchestrators";
 import { sessionsThatNeedYou, type NeedsInput } from "@/lib/nextNeedsYou";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
-import { useBotSpace } from "./useBotSpace";
+import { useBotSpace } from "@/hooks/useBotSpace";
 
 /**
  * On the sidebar's button while the sidebar is away: something in it wants the

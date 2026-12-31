@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { useTabTitle } from "@/features/chrome/useTabTitle";
+import { useTabTitle } from "@/hooks/useTabTitle";
 import { useUI } from "@/store/ui";
 import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";

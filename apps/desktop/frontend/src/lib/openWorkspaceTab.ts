@@ -41,8 +41,8 @@ export function openWorkspaceTab(tabId: string, projectId: string | null, opts: 
   }
   const state = uiStore.get();
   const panel = parsePanelTab(tabId);
-  if (panel && state.undockedPanels[tabWindowKey(tabId)]) {
-    void showTabWindow(tabId, panelTabTitle(panel), opts.reveal);
+  if (state.undockedPanels[tabWindowKey(tabId)]) {
+    void showTabWindow(tabId, panel ? panelTabTitle(panel) : "", opts.reveal);
     return;
   }
   const nextScope = projectId === null ? state.activeScope : scopeKey(projectId);

@@ -7,7 +7,6 @@ import { useUI } from "@/store/ui";
 /** A file, diff, review or pull request tab's label in a pane's tab strip. */
 export function PanelTabTitle({ tabId, tab }: { tabId: string; tab: PanelTab }) {
   const preview = useUI((s) => !!s.tabStates[tabId]?.preview);
-  const dirty = useUI((s) => !!s.tabStates[tabId]?.dirty);
   const root = useUI((s) => s.projects.find((p) => p.id === tab.projectId)?.path);
   const Icon = tab.kind === "pull-request" ? GitPullRequest : FileDiff;
   return (
@@ -17,10 +16,7 @@ export function PanelTabTitle({ tabId, tab }: { tabId: string; tab: PanelTab }) 
       ) : (
         <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       )}
-      <span className={cn("min-w-0 flex-1 truncate", preview && "italic")}>{panelTabTitle(tab, root)}</span>
-      {dirty ? (
-        <span className="inline-block size-1.5 shrink-0 rounded-full bg-status-waiting" title="Unsaved changes" />
-      ) : null}
+      <span className={cn("min-w-0 flex-1 truncate", preview && "italic text-muted-foreground")}>{panelTabTitle(tab, root)}</span>
     </span>
   );
 }

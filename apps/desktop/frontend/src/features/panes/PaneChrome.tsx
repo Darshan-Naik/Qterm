@@ -1,11 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useMemo, useRef, useState, type DragEvent } from "react";
 import { ExtensionPanelTabs } from "@/features/extensions/ExtensionPanelTabs";
-import { motion } from "motion/react";
-import { Pin, X } from "lucide-react";
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { TerminalShortcuts } from "@/lib/menuShortcuts";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { closeTab } from "@/lib/panes";
 import {
   SESSION_DRAG_MIME,
@@ -14,14 +9,17 @@ import {
 } from "@/lib/sessionDrag";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { currentScope, promotePreviewSession } from "@/lib/sessions";
-import { cn } from "@/lib/utils";
 import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { promotePanelTab, togglePanelTabPin } from "@/features/files/open";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { isPanelTab } from "@/lib/panelTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
+import { PinnedTabButton } from "./PinnedTabButton";
+import { TabCloseButton } from "./TabCloseButton";
+import { TabFrame } from "./TabFrame";
 import { useTabColors } from "./useTabColors";
+import { onStripKeyDown, useTabStrip } from "./useTabStrip";
 
 export { switchSessionView } from "./switchSessionView";
 
@@ -47,14 +45,7 @@ export function PaneChrome({
   const showExtensionTabs =
     paneActive || (!focusedPaneId && findFirstLeaf(splitTree)?.id === paneId);
 
-  // A tab brought forward from elsewhere may sit past the edge of a full strip.
   const stripRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const tab = [...(stripRef.current?.querySelectorAll<HTMLElement>("[data-pane-tab]") ?? [])].find(
-      (el) => el.dataset.paneTab === sessionId
-    );
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [sessionId, tabs.length]);
 
   const selectTab = (tabId: string, promoteIfPreview: boolean) => {
     const cur = uiStore.get();
@@ -101,6 +92,12 @@ export function PaneChrome({
     ...rawTabs.filter((id) => !pinnedIds.has(id)),
   ];
 
+  useTabStrip(stripRef, orderedTabs.join(" "), sessionId);
+  const unpin = (tabId: string) => {
+    if (sessions.some((s) => s.id === tabId)) void toggleSessionPin(tabId);
+    else togglePanelTabPin(tabId);
+  };
+
   return (
     <div
       className="relative flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag"
@@ -109,120 +106,54 @@ export function PaneChrome({
         focusThisPane();
       }}
     >
-      <div ref={stripRef} className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
+      <div
+        ref={stripRef}
+        role="tablist"
+        aria-label="Tabs"
+        onKeyDown={onStripKeyDown}
+        className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
+      >
         {orderedTabs.map((tabId, index) => {
-          const isActiveTab = tabId === sessionId;
-          const isPreview = previewSessionId === tabId;
+          const front = tabId === sessionId;
           const menuOpen = openMenuTabId === tabId;
           const pinned = pinnedIds.has(tabId);
-          const accentColor = tabColors.get(tabId);
-
-          const inactiveTopAccent = accentColor
-            ? `color-mix(in oklab, ${accentColor} 20%, transparent)`
-            : "transparent";
-          const activeTopAccent = accentColor
-            ? paneActive
-              ? accentColor
-              : `color-mix(in oklab, ${accentColor} 45%, transparent)`
-            : split && focused
-              ? "var(--primary)"
-              : "transparent";
-
+          const dirty = !!tabStates[tabId]?.dirty;
+          const close = () => void closeTab(paneId, tabId);
           return (
             <PaneContextMenu
               key={tabId}
               paneId={paneId}
               sessionId={tabId}
-              tabIndex={index}
-              tabCount={orderedTabs.length}
+              strip={{ ids: orderedTabs, pinned: pinnedIds }}
               onOpenChange={(open) => setOpenMenuTabId(open ? tabId : null)}
             >
-              <div
+              <TabFrame
                 data-pane-tab={tabId}
                 draggable={!isNewChatTab(tabId)}
                 onDragStart={onTabDragStart(tabId)}
                 onDragEnd={() => finishSessionDragFromPoint(tabId)}
-                className={cn(
-                  "group/tab relative flex h-full min-w-0 max-w-[216px] shrink-0 cursor-pointer items-center gap-3 overflow-hidden px-3.5 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-[background-color,color,opacity] duration-150 ease-out [font-feature-settings:'tnum','cv11']",
-                  index > 0 &&
-                    "-ml-px before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border",
-                  isActiveTab
-                    ? paneActive || menuOpen
-                      ? "bg-panel text-foreground"
-                      : "bg-panel text-foreground/75 hover:text-foreground"
-                    : "bg-transparent text-muted-foreground opacity-[0.62] hover:bg-hover hover:text-foreground hover:opacity-95"
-                )}
-                onMouseDown={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    void closeTab(paneId, tabId);
-                    return;
-                  }
-                  if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
-                    // Clicking a tab in the strip activates it and promotes it out of preview.
-                    selectTab(tabId, true);
-                  }
-                }}
-                onDoubleClick={isPanelTab(tabId) ? () => promotePanelTab(tabId) : undefined}
+                front={front}
+                lit={paneActive || menuOpen}
+                first={index === 0}
+                color={tabColors.get(tabId) ?? (split && focused && front ? "var(--primary)" : undefined)}
+                accentId={`pane-tab-accent-${paneId}`}
+                onSelect={() => selectTab(tabId, true)}
+                onKeep={isPanelTab(tabId) ? () => promotePanelTab(tabId) : undefined}
+                onMiddleClick={pinned ? undefined : close}
               >
-                {isActiveTab ? (
-                  <motion.span
-                    layoutId={`pane-tab-accent-${paneId}`}
-                    aria-hidden
-                    transition={MOTION_SPRING_PILL}
-                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
-                    style={{ backgroundColor: activeTopAccent }}
-                  />
-                ) : (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-colors duration-150"
-                    style={{ backgroundColor: inactiveTopAccent }}
-                  />
-                )}
                 <PaneTitle
-                  key={tabId}
                   sessionId={tabId}
                   active={menuOpen}
-                  focused={isActiveTab && paneActive}
-                  italic={isPreview}
+                  focused={front && paneActive}
+                  italic={previewSessionId === tabId}
                   onPromotePreview={() => promotePreviewSession(tabId)}
                 />
-
                 {pinned ? (
-                  <WithTooltip label="Unpin tab" side="bottom">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isPanelTab(tabId)) togglePanelTabPin(tabId);
-                        else void toggleSessionPin(tabId);
-                      }}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      aria-label="Unpin tab"
-                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-                    >
-                      <Pin className="size-3" />
-                    </button>
-                  </WithTooltip>
+                  <PinnedTabButton dirty={dirty} onUnpin={() => unpin(tabId)} />
                 ) : (
-                  <WithTooltip label="Close tab" shortcut={TerminalShortcuts.close.label} side="bottom">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void closeTab(paneId, tabId);
-                      }}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      aria-label="Close tab"
-                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </WithTooltip>
+                  <TabCloseButton dirty={dirty} onClose={close} />
                 )}
-              </div>
+              </TabFrame>
             </PaneContextMenu>
           );
         })}

@@ -4,11 +4,15 @@ import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUsagesPanelOpen } from "@/features/files/navigation";
 import { PanelTabBody } from "@/features/panes/PanelTabBody";
+import { useTabColors } from "@/features/panes/useTabColors";
 import { useTabFocus } from "@/features/panes/useTabFocus";
+import { WorkspaceTabBody } from "@/features/panes/WorkspaceTabBody";
+import { WorkspaceTabSync } from "@/features/panes/WorkspaceTabSync";
+import { useTabTitle } from "@/hooks/useTabTitle";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { requestPanelFocus } from "@/lib/panelFocus";
-import { panelTabTitle, parsePanelTab } from "@/lib/panelTabs";
 import { tabWindowKey } from "@/lib/panelWindow";
+import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { uiStore, useUI } from "@/store/ui";
 import { ClosePanelWindow } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
@@ -26,8 +30,9 @@ type OpenedPayload = { kind?: string; params?: Record<string, string> };
 
 const params = readPanelParams();
 const tabId = params.tab ?? "";
-const tab = parsePanelTab(tabId);
+const workspaceTab = parseWorkspaceTab(tabId);
 const panelKey = tabWindowKey(tabId);
+const TAB_IDS = [tabId];
 
 function goTo(place: Record<string, string>) {
   const line = Number(place.line);
@@ -37,13 +42,14 @@ function goTo(place: Record<string, string>) {
   uiStore.set({ tabStates: { ...tabStates, [tabId]: { ...tabStates[tabId], reveal } } });
 }
 
-/** A file, diff, review or pull request in a window of its own. */
+/** A tab in a window of its own: a file, a diff, a review, a pull request, an orchestrator or a schedule. */
 export function TabWindow() {
   useTrafficInsetVar();
   usePanelHydration();
   usePanelFind(panelKey);
   const ready = useUI((s) => s.uiReady);
-  const project = useUI((s) => s.projects.find((p) => p.id === tab?.projectId));
+  const title = useTabTitle(tabId) || "Tab";
+  const color = useTabColors(TAB_IDS).get(tabId);
   const dirty = useUI((s) => !!s.tabStates[tabId]?.dirty);
   const [received, setReceived] = useState(false);
   const docking = useRef(false);
@@ -80,11 +86,10 @@ export function TabWindow() {
   }, []);
 
   const close = () => void ClosePanelWindow(panelKey);
-  const title = tab ? panelTabTitle(tab, project?.path) : "Tab";
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-background text-foreground">
-      <PanelWindowHeader title={dirty ? `${title} (edited)` : title} color={project?.color} onClose={close}>
+      <PanelWindowHeader title={dirty ? `${title} (edited)` : title} color={color} onClose={close}>
         <WithTooltip label="Move to main window" side="bottom">
           <Button
             type="button"
@@ -102,8 +107,13 @@ export function TabWindow() {
         </WithTooltip>
       </PanelWindowHeader>
       <div ref={bodyRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        {received ? <PanelTabBody tabId={tabId} undocked /> : null}
+        {!received ? null : workspaceTab ? (
+          <WorkspaceTabBody tab={workspaceTab} paneId={`undock-tab:${tabId}`} />
+        ) : (
+          <PanelTabBody tabId={tabId} undocked />
+        )}
       </div>
+      {workspaceTab ? <WorkspaceTabSync /> : null}
       {usagesOpen ? (
         <Suspense fallback={null}>
           <UsagesPanel />

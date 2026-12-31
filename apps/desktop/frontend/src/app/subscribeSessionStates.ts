@@ -1,3 +1,4 @@
+import { IN_PANEL_WINDOW } from "@/lib/panelWindow";
 import { loadSessionActivity, saveSessionActivitySoon } from "@/lib/sessionActivity";
 import { applySessionState } from "@/lib/sessionStates";
 import { uiStore, type SessionState } from "@/store/ui";
@@ -8,7 +9,8 @@ function apply(state: SessionState) {
   const before = uiStore.get();
   const next = applySessionState(before, state);
   uiStore.set(next);
-  if (next.sessionActivityAt !== before.sessionActivityAt) saveSessionActivitySoon();
+  // The main window keeps the times: another one doesn't know every session.
+  if (!IN_PANEL_WINDOW && next.sessionActivityAt !== before.sessionActivityAt) saveSessionActivitySoon();
 }
 
 /** Keep the store on what the app says each session's agent is doing. */
