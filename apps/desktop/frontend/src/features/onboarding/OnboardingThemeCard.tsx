@@ -35,15 +35,15 @@ export function OnboardingThemeCard({
       aria-pressed={selected}
       onClick={() => applyThemeChoice(id)}
       className={cn(
-        "flex flex-col gap-2 rounded-xl border p-2 text-left transition-colors",
+        "flex flex-col gap-2 rounded-xl border p-2 text-left transition-colors focus-ring",
         selected
-          ? "border-primary/70 bg-primary/8 ring-1 ring-primary/40"
-          : "border-border/70 bg-card/40 hover:border-border hover:bg-accent/50",
+          ? "border-primary/70 bg-accent/60 ring-1 ring-primary/40"
+          : "border-border/60 bg-card/40 hover:border-border hover:bg-hover",
       )}
     >
       <span
         className={cn(
-          "relative block h-[72px] overflow-hidden rounded-lg border",
+          "relative block h-12 overflow-hidden rounded-lg border [@media(min-height:680px)]:h-[72px]",
           id === "light" && "border-black/10 bg-[#f7f7f5]",
           id === "dark" && "border-white/10 bg-[#1c1c1b]",
           id === "modern-dark" && "border-[#2b2b2b] bg-[#1f1f1f]",

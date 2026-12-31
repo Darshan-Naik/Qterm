@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { move } from "@/lib/motion";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { completeSetup } from "./completeSetup";
 import { OnboardingAgents } from "./OnboardingAgents";
@@ -60,8 +62,14 @@ export function Onboarding() {
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-background text-foreground">
       <div className="h-[var(--titlebar-height)] shrink-0 titlebar-drag" aria-hidden onDoubleClick={handleTitlebarDoubleClick} />
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-6 pb-10">
-        <div className="w-full max-w-[420px]">
+      <div className="flex min-h-0 flex-1 overflow-y-auto px-6 py-4 [@media(min-height:720px)]:py-10">
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={move}
+          className="m-auto w-full max-w-[420px]"
+        >
           {step === "theme" ? <OnboardingTheme /> : null}
           {step === "agents" ? <OnboardingAgents picked={agentRef} /> : null}
           {step === "ready" ? <OnboardingReady /> : null}
@@ -71,7 +79,7 @@ export function Onboarding() {
             onBack={goBack}
             onNext={goNext}
           />
-        </div>
+        </motion.div>
       </div>
     </div>
   );

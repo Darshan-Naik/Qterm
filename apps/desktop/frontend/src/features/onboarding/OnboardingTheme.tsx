@@ -11,7 +11,7 @@ export function OnboardingTheme() {
       <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
         Pick a look. You can change this anytime in Settings.
       </p>
-      <div className="mt-6 grid grid-cols-2 gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 [@media(min-height:640px)]:mt-6">
         {BUILTIN_THEMES.map((item) => (
           <OnboardingThemeCard
             key={item.id}

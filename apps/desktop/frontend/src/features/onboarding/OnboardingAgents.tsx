@@ -7,7 +7,7 @@ import { SettingCard } from "@/features/settings/ui/SettingCard";
 import { rescanAgents, useAgentCatalog } from "@/hooks/useAgentAdapters";
 import { errorMessage } from "@/lib/errorMessage";
 import { invalidateAgentCLIs } from "@/queries";
-import { onboardingAgentState, setupAgentPick, sortSetupAgents } from "./agentState";
+import { listSetupAgents, setupAgentPick } from "./agentState";
 import { OnboardingAgentRow } from "./OnboardingAgentRow";
 import { SetupTerminal } from "./SetupTerminal";
 import { useSetupTerminal } from "./useSetupTerminal";
@@ -16,21 +16,8 @@ import { useSetupTerminal } from "./useSetupTerminal";
 export function OnboardingAgents({ picked }: { picked: RefObject<string> }) {
   // Looks again on focus: an agent installed or signed in to meanwhile shows up.
   const { clis: all, installs } = useAgentCatalog();
-  // The ones here and the ones to start with; the rest wait in Settings.
-  const agents = sortSetupAgents(
-    (all ?? [])
-      .filter((c) => c.id !== "plain" && (c.available || c.installed || c.essential))
-      .map((cli) => {
-        const install = installs?.find((i) => i.adapterId === cli.id);
-        return {
-          id: cli.id,
-          cli,
-          install,
-          here: onboardingAgentState(cli, install).state !== "missing",
-          signedIn: install?.authStatus === "connected",
-        };
-      })
-  );
+  // The ones here and the ones to start with (never plain); the rest wait in Settings.
+  const agents = listSetupAgents(all, installs);
   const [pick, setPick] = useState(picked.current);
   const [defaultId, setDefaultId] = useState("");
   useEffect(() => {
@@ -85,7 +72,7 @@ export function OnboardingAgents({ picked }: { picked: RefObject<string> }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Pick an agent to start with</h1>
-          <p className="mt-1.5 mb-6 text-sm leading-relaxed text-muted-foreground">
+          <p className="mb-4 mt-1.5 text-sm leading-relaxed text-muted-foreground [@media(min-height:640px)]:mb-6">
             You can use the others too, and change this in Settings.
           </p>
         </div>
@@ -93,16 +80,20 @@ export function OnboardingAgents({ picked }: { picked: RefObject<string> }) {
           type="button"
           size="sm"
           variant="ghost"
-          className="mt-1 h-8 gap-1.5 text-xs text-muted-foreground"
+          className="mt-1 text-muted-foreground"
           disabled={refreshing}
           onClick={() => void refresh()}
         >
-          <RefreshCw className={refreshing ? "size-3.5 animate-spin" : "size-3.5"} />
+          <RefreshCw className={refreshing ? "animate-spin" : undefined} />
           Refresh
         </Button>
       </div>
       <SettingCard>
-        <div role="radiogroup" aria-label="Agent" className="max-h-[300px] divide-y divide-border/50 overflow-y-auto">
+        <div
+          role="radiogroup"
+          aria-label="Agent"
+          className="max-h-[min(300px,max(120px,calc(100vh-22rem)))] divide-y divide-border/50 overflow-y-auto"
+        >
           {agents.map(({ id, cli, install }) => (
             <OnboardingAgentRow
               key={id}

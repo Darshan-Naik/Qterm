@@ -25,6 +25,27 @@ export function sortSetupAgents<T extends SetupAgent>(agents: readonly T[]): T[]
   return [...agents].sort((a, b) => rank(a) - rank(b));
 }
 
+/** Agents offered during setup: installed or essential ones, never the plain shell, ranked ready first. */
+export function listSetupAgents<T extends AgentCLI>(
+  clis: readonly T[] | null | undefined,
+  installs: readonly AgentInstall[] | null | undefined
+): Array<{ id: string; cli: T; install: AgentInstall | undefined; here: boolean; signedIn: boolean }> {
+  return sortSetupAgents(
+    (clis ?? [])
+      .filter((c) => c.id !== "plain" && (c.available || c.installed || c.essential))
+      .map((cli) => {
+        const install = installs?.find((i) => i.adapterId === cli.id);
+        return {
+          id: cli.id,
+          cli,
+          install,
+          here: onboardingAgentState(cli, install).state !== "missing",
+          signedIn: install?.authStatus === "connected",
+        };
+      })
+  );
+}
+
 /**
  * The agent new sessions will start with: the one picked, else the default if
  * it is signed in, else the first that is, else whatever is here. "" for none.

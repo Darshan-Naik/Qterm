@@ -4,7 +4,7 @@ export function OnboardingWelcomeArt() {
     <div className="relative" aria-hidden="true">
       <div className="setup-welcome-mark-glow pointer-events-none absolute inset-[-28%] rounded-[40px]" />
       <svg
-        className="setup-welcome-mark relative h-[196px] w-[196px] drop-shadow-[0_24px_48px_rgba(0,0,0,0.45)]"
+        className="setup-welcome-mark relative size-36 drop-shadow-[0_24px_48px_rgba(0,0,0,0.45)] [@media(min-height:640px)]:size-[196px]"
         viewBox="0 0 1024 1024"
         fill="none"
       >

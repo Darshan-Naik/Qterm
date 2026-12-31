@@ -16,7 +16,7 @@ export function OnboardingReady() {
         Start a session or add a project from the start screen. Connect more agents anytime in
         Settings.
       </p>
-      <div className="mt-6">
+      <div className="mt-4 [@media(min-height:640px)]:mt-6">
         <SettingCard>
           {TIPS.map((tip) => (
             <div key={tip.label} className="flex items-center gap-3 px-3 py-2.5">

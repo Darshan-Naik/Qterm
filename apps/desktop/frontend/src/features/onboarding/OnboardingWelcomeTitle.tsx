@@ -2,7 +2,7 @@ import { OnboardingWelcomeLine } from "./OnboardingWelcomeLine";
 
 export function OnboardingWelcomeTitle() {
   return (
-    <h1 className="mt-9 text-center">
+    <h1 className="mt-5 text-center [@media(min-height:640px)]:mt-9">
       <OnboardingWelcomeLine
         text="Qterm"
         className="text-4xl font-semibold tracking-tight text-white"

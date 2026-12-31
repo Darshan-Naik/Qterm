@@ -54,7 +54,7 @@ export function OnboardingAgentRow({
             : null;
 
   return (
-    <div className={cn("flex items-center gap-2 pr-3 transition-colors", picked ? "bg-primary/[0.07]" : here && "hover:bg-hover")}>
+    <div className={cn("flex items-center gap-2 pr-3 transition-colors", picked ? "bg-accent text-accent-foreground" : here && "hover:bg-hover")}>
       <button
         type="button"
         role="radio"
@@ -87,13 +87,13 @@ export function OnboardingAgentRow({
       {action ? (
         <Button
           size="sm"
-          variant="secondary"
-          className="h-8 shrink-0 gap-1.5 rounded-lg text-sm"
+          variant="outline"
+          className="shrink-0"
           disabled={busy}
           title={action.title}
           onClick={action.run}
         >
-          {action.label === "Copy" ? <Copy className="size-3.5" /> : null}
+          {action.label === "Copy" ? <Copy /> : null}
           {action.label}
         </Button>
       ) : null}

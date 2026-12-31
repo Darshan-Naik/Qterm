@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onboardingAgentState, setupAgentPick, sortSetupAgents } from "./agentState.ts";
+import { listSetupAgents, onboardingAgentState, setupAgentPick, sortSetupAgents } from "./agentState.ts";
 
 test("an agent is on, waits to be connected, or has to be got first", () => {
   const known = { installed: true, authStatus: "connected" };
@@ -30,4 +30,23 @@ test("the agent to start with is one that works", () => {
   assert.equal(setupAgentPick(list, "missing", ""), "in");
   assert.equal(setupAgentPick([agent("out")], "", ""), "out");
   assert.equal(setupAgentPick([agent("missing", false)], "missing", ""), "");
+});
+
+test("setup list excludes plain and ranks signed-in, installed, then essential", () => {
+  const clis = [
+    { id: "plain", name: "Terminal", available: true, essential: true },
+    { id: "optional", name: "Optional" },
+    { id: "missing", name: "Missing", essential: true },
+    { id: "out", name: "Signed Out", available: true },
+    { id: "ready", name: "Ready", available: true },
+  ];
+  const installs = [
+    { adapterId: "missing", installed: false },
+    { adapterId: "out", installed: true, authStatus: "not-signed-in" },
+    { adapterId: "ready", installed: true, authStatus: "connected" },
+  ];
+  assert.deepEqual(
+    listSetupAgents(clis, installs).map((a) => a.id),
+    ["ready", "out", "missing"]
+  );
 });
