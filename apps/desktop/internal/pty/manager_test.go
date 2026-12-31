@@ -99,3 +99,50 @@ func TestLastOutputArrivesBeforeTheExit(t *testing.T) {
 		t.Fatal("Done not closed after the exit handler")
 	}
 }
+
+func TestResizeClosedOrMissingSessionIsNoop(t *testing.T) {
+	m := NewManager("/bin/sh", nil, nil)
+	defer m.CloseAll()
+
+	// Unknown session id is a clean no-op.
+	if err := m.Resize("does-not-exist", 100, 30); err != nil {
+		t.Fatalf("Resize unknown session: %v", err)
+	}
+
+	// Killed session: resizing both immediately after Kill and after Done must not error.
+	killed, err := m.Create(CreateOpts{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if err := m.Resize(killed.ID, 120, 40); err != nil {
+		t.Fatalf("Resize live session: %v", err)
+	}
+	if err := m.Kill(killed.ID); err != nil {
+		t.Fatalf("Kill: %v", err)
+	}
+	if err := m.Resize(killed.ID, 100, 30); err != nil {
+		t.Fatalf("Resize right after Kill: %v", err)
+	}
+	select {
+	case <-killed.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("killed session did not finish")
+	}
+	if err := m.Resize(killed.ID, 90, 25); err != nil {
+		t.Fatalf("Resize after Done: %v", err)
+	}
+
+	// Self-exited session: resizing after exit must not error.
+	exited, err := m.Create(CreateOpts{Cwd: t.TempDir(), Argv: []string{"/bin/sh", "-c", "exit 0"}})
+	if err != nil {
+		t.Fatalf("Create exited: %v", err)
+	}
+	select {
+	case <-exited.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("exited session did not finish")
+	}
+	if err := m.Resize(exited.ID, 80, 24); err != nil {
+		t.Fatalf("Resize after self-exit: %v", err)
+	}
+}

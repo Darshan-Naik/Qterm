@@ -10,3 +10,5 @@ func killSessionTree(cmd *exec.Cmd) {
 	}
 	_ = cmd.Process.Kill()
 }
+
+func isClosedPTYErrno(error) bool { return false }

@@ -3,6 +3,7 @@
 package pty
 
 import (
+	"errors"
 	"os/exec"
 	"syscall"
 
@@ -33,4 +34,11 @@ func killSessionTree(cmd *exec.Cmd) {
 	// so -pid reaches every process still in the terminal's process group.
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
 	_ = syscall.Kill(pid, syscall.SIGKILL)
+}
+
+func isClosedPTYErrno(err error) bool {
+	return errors.Is(err, syscall.EBADF) ||
+		errors.Is(err, syscall.EIO) ||
+		errors.Is(err, syscall.ENOTTY) ||
+		errors.Is(err, syscall.ENXIO)
 }

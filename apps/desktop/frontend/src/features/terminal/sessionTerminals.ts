@@ -499,6 +499,12 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   return entry;
 }
 
+/** Best-effort PTY resize: a session tearing down may already be gone. */
+export function resizeTerminalPty(sessionId: string, cols: number, rows: number) {
+  if (cols <= 0 || rows <= 0) return;
+  void ResizeSession(sessionId, cols, rows).catch(() => {});
+}
+
 /**
  * Attach terminal to a DOM host element.
  *
@@ -538,7 +544,7 @@ export function attachTerminal(sessionId: string, host: HTMLElement, opts: { fon
     if (!term.element || term.element.parentElement !== host) return;
     fit.fit();
     syncScrolledUp(sessionId, entry);
-    void ResizeSession(sessionId, term.cols, term.rows);
+    if (!entry.exited) resizeTerminalPty(sessionId, term.cols, term.rows);
     void acquireGpuRenderer(sessionId, term);
   });
 
@@ -551,7 +557,7 @@ export function updateTerminalFontSize(sessionId: string, fontSize: number) {
   if (entry.term.options.fontSize === fontSize) return;
   entry.term.options.fontSize = fontSize;
   entry.fit.fit();
-  void ResizeSession(sessionId, entry.term.cols, entry.term.rows);
+  if (!entry.exited) resizeTerminalPty(sessionId, entry.term.cols, entry.term.rows);
 }
 
 export function detachTerminal(sessionId: string, host: HTMLElement) {
@@ -594,8 +600,8 @@ export async function restartTerminal(sessionId: string): Promise<void> {
   if (!cur) return;
   ensurePtyWriters(cur, sessionId);
   if (isShown(cur)) cur.fit.fit();
-  if (cur.term.cols > 0 && cur.term.rows > 0) {
-    void ResizeSession(sessionId, cur.term.cols, cur.term.rows);
+  if (!cur.exited && cur.term.cols > 0 && cur.term.rows > 0) {
+    resizeTerminalPty(sessionId, cur.term.cols, cur.term.rows);
   }
   cur.term.scrollToBottom();
   syncScrolledUp(sessionId, cur);
@@ -631,7 +637,7 @@ function putTerminalFont(font: string) {
     if (!isShown(entry)) continue;
     try {
       entry.fit.fit();
-      void ResizeSession(sessionId, entry.term.cols, entry.term.rows);
+      if (!entry.exited) resizeTerminalPty(sessionId, entry.term.cols, entry.term.rows);
     } catch {
       // detached mid-change: the next attach fits it
     }

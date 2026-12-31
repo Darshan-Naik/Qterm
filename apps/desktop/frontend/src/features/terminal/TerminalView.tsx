@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  ResizeSession,
   SessionManager,
   SetFocusedSession,
   WriteSession,
@@ -47,7 +46,13 @@ import { cn } from "@/lib/utils";
 import { UI_ZOOM_DEFAULT } from "@/store/defaults";
 import { uiStore, useUI } from "@/store/ui";
 import { openTerminalLink } from "./openTerminalLink";
-import { attachTerminal, detachTerminal, restartTerminal, updateTerminalFontSize } from "./sessionTerminals";
+import {
+  attachTerminal,
+  detachTerminal,
+  resizeTerminalPty,
+  restartTerminal,
+  updateTerminalFontSize,
+} from "./sessionTerminals";
 import {
   clearTerminalBuffer,
   copyTerminalSelection,
@@ -133,7 +138,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
       // Fit immediately for crisp local layout; debounce PTY resize IPC.
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
-        void ResizeSession(sessionId, entry.term.cols, entry.term.rows);
+        if (!entry.exited) resizeTerminalPty(sessionId, entry.term.cols, entry.term.rows);
       }, 80);
     };
     // A panel sliding beside it would reflow the buffer at every width on the way.

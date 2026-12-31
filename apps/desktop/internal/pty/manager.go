@@ -1,6 +1,7 @@
 package pty
 
 import (
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -275,9 +276,11 @@ func (m *Manager) waitLoop(sess *Session) {
 	case <-time.After(drainGrace):
 	}
 	sess.mu.Lock()
-	sess.closed = true
+	if !sess.closed && sess.ptmx != nil {
+		sess.closed = true
+		_ = sess.ptmx.Close()
+	}
 	sess.mu.Unlock()
-	_ = sess.ptmx.Close()
 	m.mu.Lock()
 	// A session restarted under the same id has taken its place.
 	if m.sessions[sess.ID] == sess {
@@ -308,9 +311,24 @@ func (m *Manager) Resize(id string, cols, rows uint16) error {
 	}
 	m.mu.Unlock()
 	if !ok {
-		return io.ErrClosedPipe
+		return nil
 	}
-	return pty.Setsize(sess.ptmx, &pty.Winsize{Rows: rows, Cols: cols})
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if sess.closed || sess.ptmx == nil {
+		return nil
+	}
+	if err := pty.Setsize(sess.ptmx, &pty.Winsize{Rows: rows, Cols: cols}); err != nil {
+		if isClosedPTYErr(err) {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
+func isClosedPTYErr(err error) bool {
+	return errors.Is(err, os.ErrClosed) || errors.Is(err, io.ErrClosedPipe) || isClosedPTYErrno(err)
 }
 
 func (m *Manager) Kill(id string) error {
@@ -323,6 +341,7 @@ func (m *Manager) Kill(id string) error {
 	killSessionTree(sess.cmd)
 	sess.mu.Lock()
 	if !sess.closed && sess.ptmx != nil {
+		sess.closed = true
 		_ = sess.ptmx.Close()
 	}
 	sess.mu.Unlock()
