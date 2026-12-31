@@ -305,11 +305,15 @@ func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, e
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{
+	out := map[string]any{
 		"ok": true, "projectId": projectID, "path": made.Path, "branch": made.Branch,
 		"createdBranch": made.NewBranch,
-		"copied":        made.Copied, "linked": made.Linked, "setupCommand": made.Setup,
-	}, nil
+		"copied":        made.Copied, "linked": made.Linked,
+	}
+	if made.Setup != "" {
+		out["setupCommand"], out["note"] = made.Setup, "The project's setup script is running there now. Do not run it again."
+	}
+	return out, nil
 }
 
 // runWorktreeSetup runs the project's setup script inside the new worktree,

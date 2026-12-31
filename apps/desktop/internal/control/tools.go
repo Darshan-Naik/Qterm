@@ -102,7 +102,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "close_session",
-			Description: "Close any other session and every sub-session under it, stopping their agents. A bot, or an orchestrator's session, is stopped and keeps its conversation.",
+			Description: "Close any other session and every sub-session under it, stopping their agents and taking them off the list. For one of the user's, archive_session keeps it to come back to. A bot, or an orchestrator's session, is stopped and keeps its conversation.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},

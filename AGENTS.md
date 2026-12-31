@@ -83,6 +83,18 @@ apps/desktop/app_delegation.go, internal/delegation/
   # Why a turn failed, and who hears of it: internal/chat/failure.go, onTurnFailure.
   # Waiting out a usage limit is kept on the session: app_limit_resume.go.
 
+apps/desktop/app_control_manage.go, app_settings.go
+  # Agents managing the app for the user. What a user can do here an agent should be able to
+  # do when asked: add the tool with the feature. A new setting gets a line in app_settings.go,
+  # by its name in Settings; one that decides what agents may do, what is spent or what gets
+  # installed asks the user each time, and so does what can't be undone (confirmed). Workers and
+  # team members aren't offered these. A setting changed there reaches the windows as
+  # settings:changed (app/followSettings.ts, useSettingsChanged).
+
+apps/desktop/app_question.go, frontend/src/lib/appQuestions.ts
+  # What Go has to ask the user, asked in the main window with its own dialog. The system's
+  # dialog is only the fallback, for when no page answers.
+
 apps/desktop/app_orchestrator_*.go, internal/orchestrators/
   # A lead and the team it hires. _agents.go is what each member runs on (the
   # user's choice per role, else the lead's), _recovery.go what happens when that
