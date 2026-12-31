@@ -110,10 +110,10 @@ export function CoordinationTimeline({
             type="button"
             onClick={() => setFilterSelected((v) => !v)}
             className={cn(
-              "rounded-full border px-2 py-0.5 text-micro transition-colors",
+              "rounded-full border px-2 py-0.5 text-micro transition-colors focus-ring",
               filterSelected
                 ? "border-primary/50 bg-primary/15 text-primary"
-                : "border-border/70 text-muted-foreground hover:text-foreground"
+                : "border-border/60 text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
           >
             {filterSelected ? `Only ${selectedName}` : `Filter: ${selectedName}`}
@@ -167,7 +167,7 @@ export function CoordinationTimeline({
                   }}
                   className={cn(
                     "flex gap-2 rounded-lg px-2 py-1.5 transition-colors",
-                    involves ? "bg-secondary/65" : "hover:bg-secondary/35"
+                    involves ? "bg-accent/50" : "hover:bg-hover"
                   )}
                 >
                   <span
