@@ -1,5 +1,6 @@
 import type { TransitionEvent } from "react";
 import { useLayoutSlide } from "@/hooks/useLayoutSlide";
+import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 import { ProjectRail } from "./ProjectRail";
@@ -11,7 +12,8 @@ import { sidebarShellWidth } from "./sidebarLayout";
 
 /** Left sidebar: New / search / menu header + bots/projects/sessions/worktrees/orchestrators hierarchy + docked archive. */
 export function AppSidebar() {
-  const open = useUI((s) => s.sidebarOpen);
+  const open = useUI((s) => s.sidebars.left !== "hidden");
+  const drawer = useUI((s) => s.sidebars.leftFloats);
   const width = useUI((s) => s.sidebarWidth);
   const layout = useUI((s) => s.sidebarLayout);
   const railWidth = useUI((s) => s.projectRailWidth);
@@ -26,11 +28,15 @@ export function AppSidebar() {
   return (
     <div
       data-region="left-sidebar"
-      className="motion-sidebar flex h-full shrink-0 overflow-hidden border-r border-border/60"
+      className={cn(
+        "motion-sidebar flex h-full shrink-0 overflow-hidden border-r border-border/60",
+        drawer && "absolute inset-y-0 left-0 z-40 max-w-[calc(100%-2.5rem)] shadow-dialog"
+      )}
       style={{ width: open ? shellWidth : 0, borderRightWidth: open ? undefined : 0 }}
       aria-hidden={!open}
       inert={!open || undefined}
-      onTransitionRun={onOwnWidth(slide.start)}
+      // Over the workspace nothing is resized, so nothing waits for it.
+      onTransitionRun={drawer ? undefined : onOwnWidth(slide.start)}
       onTransitionEnd={onOwnWidth(slide.end)}
       onTransitionCancel={onOwnWidth(slide.end)}
     >

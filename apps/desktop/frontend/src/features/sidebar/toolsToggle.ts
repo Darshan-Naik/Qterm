@@ -1,4 +1,5 @@
 import { isUnbound } from "@/lib/sessions";
+import { revealSidebar, toggledOpen } from "@/lib/sidebars";
 import { workingSessionId } from "@/lib/workingSession";
 import { uiStore, type SidebarView } from "@/store/ui";
 import { openFilesPanel } from "@/features/files";
@@ -41,6 +42,7 @@ export function closeToolsSidebar() {
 export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
   const next = view === "sessions" || view === "browser" ? getLastToolsView() : view;
   rememberToolsView(next);
+  if (isToolsSidebarOpen(uiStore.get().sidebarView)) revealSidebar("right");
 
   if (next === "session") {
     if (!workingSessionId(uiStore.get())) {
@@ -97,11 +99,9 @@ export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
 
 /** Top-bar toggle: open last section, or close when already open. */
 export function toggleToolsSidebar() {
-  if (isToolsSidebarOpen(uiStore.get().sidebarView)) {
-    closeToolsSidebar();
-    return;
-  }
-  openToolsSidebar(getLastToolsView());
+  const open = toggledOpen("right");
+  if (!open) closeToolsSidebar();
+  else if (!isToolsSidebarOpen(uiStore.get().sidebarView)) openToolsSidebar(getLastToolsView());
 }
 
 /** Activate a section tab inside the right tools panel (idempotent). */

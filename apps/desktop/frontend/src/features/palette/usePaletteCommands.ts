@@ -55,7 +55,6 @@ import {
   openProjectPicker,
   toggleSessionSearch,
   openSettings,
-  persistUIPrefs,
   toggleZenMode,
   uiStore,
   useUI,
@@ -88,6 +87,7 @@ import {
 import { closeFocused, cycleTerminal, splitFocused } from "@/app/splitActions";
 import { switchSessionView } from "@/features/panes/PaneChrome";
 import { openNewChat } from "@/features/new-chat/newChatTab";
+import { toggleLeftSidebar } from "@/lib/sidebars";
 import { openToolsSidebar, toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { closeAllTabs, requestDeleteSession } from "@/lib/panes";
 import {
@@ -329,10 +329,7 @@ export function usePaletteCommands(
         icon: PanelLeft,
         hotkey: key("toggleSidebar"),
         keywords: ["left", "navigation", "hide", "show"],
-        run: async () => {
-          uiStore.set({ sidebarOpen: !uiStore.get().sidebarOpen });
-          await persistUIPrefs();
-        },
+        run: () => toggleLeftSidebar(),
       },
       {
         id: "toggle-tools-panel",
@@ -691,14 +688,14 @@ export function usePaletteCommands(
       },
       {
         id: "jump-unread",
-        label: "Jump to Unread Agent",
+        label: "Next Session That Needs You",
         group: "Session",
         icon: Bell,
         hotkey: key("jumpUnread"),
-        keywords: ["attention", "waiting", "notification"],
+        keywords: ["attention", "waiting", "notification", "unread", "jump"],
         run: async () => {
-          const { jumpToUnread } = await import("@/lib/jumpUnread");
-          if (!jumpToUnread()) toast.message("No unread agent sessions");
+          const { jumpToNextNeed } = await import("@/lib/jumpToNextNeed");
+          await jumpToNextNeed();
         },
       },
       {

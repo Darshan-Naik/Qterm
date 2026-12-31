@@ -4,12 +4,23 @@ import { openNewChat } from "@/features/new-chat/newChatTab";
 import { checkoutId } from "@/lib/checkout";
 import { listedSessions } from "@/lib/listedSession";
 import { collectSessionIds, uiStore, type SessionInfo } from "@/store/ui";
-import { focusSession, setActiveScope } from "./sessions";
+import { focusSession, scopeKey, setActiveScope } from "./sessions";
+import { tabProjectId } from "./workspaceTabs";
 
-/** Makes a project the active one and shows the session the user was last in there. */
+/**
+ * Makes a project (or Home) the active one and shows the session the user was
+ * last in there. With none there, the New tab, rather than leaving another
+ * project's session in front.
+ */
 export async function goToProject(projectId: string) {
-  await setActiveScope(projectId);
-  await showLastSession((s) => s.projectId === projectId);
+  const scope = scopeKey(projectId);
+  await setActiveScope(scope);
+  if (await showLastSession((s) => scopeKey(s.projectId) === scope)) return;
+  const { focusedSessionId, sessions, workspaceTabProjects } = uiStore.get();
+  const inFront = focusedSessionId && tabProjectId(focusedSessionId, sessions, workspaceTabProjects);
+  if (typeof inFront === "string" && scopeKey(inFront) === scope) return;
+  followSidebarPlace();
+  openNewChat();
 }
 
 /** Makes a worktree the place the sidebar is on, leaving what is open as it is. */

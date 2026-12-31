@@ -15,6 +15,10 @@ import {
   SHOW_LIVE_USAGE_DEFAULT,
   PROJECT_RAIL_DEFAULT,
   SIDEBAR_LAYOUT_DEFAULT,
+  TOOLS_WIDTH_DEFAULT,
+  TOOLS_WIDTH_KEY,
+  TOOLS_WIDTH_MAX,
+  TOOLS_WIDTH_MIN,
 } from "./defaults";
 
 export {
@@ -57,6 +61,7 @@ export {
 } from "./defaults";
 
 import { isPanelTab } from "@/lib/panelTabs";
+import { SIDEBARS_AT_FIRST } from "@/lib/sidebarRoom";
 import {
   isPanelTerminal,
   TERMINAL_DRAWER_DEFAULT_HEIGHT,
@@ -80,6 +85,8 @@ export const uiStore = createStore<UIState>({
   uiReady: false,
   sidebarOpen: true,
   sidebarWidth: SIDEBAR_DEFAULT,
+  sidebars: SIDEBARS_AT_FIRST,
+  toolsWidth: readDeviceNumber(TOOLS_WIDTH_KEY, TOOLS_WIDTH_DEFAULT, TOOLS_WIDTH_MIN, TOOLS_WIDTH_MAX),
   activeScope: DEFAULT_SCOPE,
   activeCheckout: null,
   focusedPaneId: null,

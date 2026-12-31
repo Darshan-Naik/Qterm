@@ -32,6 +32,21 @@ describe("contextBreadcrumb", () => {
     );
   });
 
+  it("starts at the bot in its space", () => {
+    assert.deepEqual(
+      contextBreadcrumb({
+        session: { name: "Fix it", cwd: "/repo" },
+        project: { name: "qterm", path: "/repo" },
+        bot: { name: "Ada" },
+      }).map((s) => s.kind),
+      ["bot", "project", "session"]
+    );
+    // Its own chat is the bot: no name twice, and no project.
+    assert.deepEqual(contextBreadcrumb({ session: null, project: null, bot: { name: "Ada" } }), [
+      { kind: "bot", label: "Ada" },
+    ]);
+  });
+
   it("drops the group without a project", () => {
     assert.deepEqual(
       contextBreadcrumb({ session: { name: "shell", cwd: "/" }, project: null, group: { name: "Work" } }),

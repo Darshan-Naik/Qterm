@@ -1,5 +1,6 @@
 import type { Snippet } from "@/lib/snippets";
 import type { KeybindingOverrides } from "@/lib/shortcuts/types";
+import type { SidebarPlaces } from "@/lib/sidebarRoom";
 import type { SidebarGroupBy, SidebarLayout } from "./defaults";
 import type { BarLayout } from "@/features/bars/barLayout";
 
@@ -169,6 +170,10 @@ export type UIState = {
   uiReady: boolean;
   sidebarOpen: boolean;
   sidebarWidth: number;
+  /** Which sidebars the window has room for (lib/sidebars); open or not is `sidebarOpen` and `sidebarView`. */
+  sidebars: SidebarPlaces;
+  /** Right tools panel width in px, kept on this device. */
+  toolsWidth: number;
   activeScope: string;
   /** The worktree picked in the active project, as a checkout id (lib/checkout); null for the project's own folder. */
   activeCheckout: string | null;

@@ -1,4 +1,4 @@
-const DRAG_CLASS = "drag-resize";
+export const DRAG_CLASS = "drag-resize";
 
 export function beginDragResize(cursor: string) {
   document.documentElement.classList.add(DRAG_CLASS);

@@ -35,6 +35,12 @@ export const PROJECT_RAIL_DEFAULT = 56;
 /** Past this width the rail's tiles show project names. */
 export const PROJECT_RAIL_EXPAND_AT = 132;
 
+/** Right tools panel width in px, kept per device. */
+export const TOOLS_WIDTH_KEY = "qterm.toolsPanelWidth";
+export const TOOLS_WIDTH_MIN = 200;
+export const TOOLS_WIDTH_MAX = 560;
+export const TOOLS_WIDTH_DEFAULT = 280;
+
 export function sanitizeSidebarGroupBy(raw: unknown): SidebarGroupBy {
   return SIDEBAR_GROUP_BY.includes(raw as SidebarGroupBy)
     ? (raw as SidebarGroupBy)

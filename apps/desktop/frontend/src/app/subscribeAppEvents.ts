@@ -309,7 +309,7 @@ export function subscribeAppEvents(): () => void {
     }),
 
     on("app:jump-unread", () => {
-      void import("@/lib/jumpUnread").then((m) => m.jumpToUnread());
+      void import("@/lib/jumpToNextNeed").then((m) => m.jumpToNextNeed());
     }),
 
     on("app:split-session", (payload?: {

@@ -32,6 +32,7 @@ export function BarsProvider({ children }: { children: ReactNode }) {
       // open popover, which is elsewhere on screen.
       if (event.defaultPrevented || !event.currentTarget.contains(from)) return;
       event.preventDefault();
+      event.stopPropagation();
       const itemId = from.closest<HTMLElement>("[data-bar-item]")?.dataset.barItem ?? null;
       setMenuAt({ x: event.clientX, y: event.clientY, itemId });
       setMenuOpen(true);

@@ -1,4 +1,3 @@
-export { WorkspaceTopBar } from "./WorkspaceTopBar";
+export { TitleBarSlot } from "./TitleBarSlot";
 export { WorkspaceBottomBar } from "./WorkspaceBottomBar";
-export { ZenTitleBar } from "./ZenTitleBar";
-export { NavHistoryButtons } from "./NavHistoryButtons";
+export { SidebarDrawer } from "./SidebarDrawer";

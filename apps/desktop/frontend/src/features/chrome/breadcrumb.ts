@@ -1,5 +1,5 @@
 export type CrumbSegment = {
-  kind: "group" | "project" | "worktree" | "session";
+  kind: "bot" | "group" | "project" | "worktree" | "session";
   label: string;
 };
 
@@ -12,6 +12,8 @@ export type ContextCrumbInput = {
   tabTitle?: string;
   /** The project's sidebar group, when it has one. */
   group?: { name?: string } | null;
+  /** The bot whose space the tab in front is in. */
+  bot?: { name?: string } | null;
 };
 
 function clean(value: string | undefined): string {
@@ -34,11 +36,13 @@ export function worktreeCrumbLabel(cwd: string | undefined, projectPath: string 
 
 /**
  * Active location: the project's group, project, worktree when the session
- * lives outside the checkout, then session. Empty labels are omitted. No
- * product name.
+ * lives outside the checkout, then session. In a bot's space it starts at the
+ * bot. Empty labels are omitted. No product name.
  */
 export function contextBreadcrumb(input: ContextCrumbInput): CrumbSegment[] {
   const segments: CrumbSegment[] = [];
+  const botName = clean(input.bot?.name);
+  if (botName) segments.push({ kind: "bot", label: botName });
   const groupName = input.project ? clean(input.group?.name) : "";
   if (groupName) segments.push({ kind: "group", label: groupName });
   const projectName = clean(input.project?.name);

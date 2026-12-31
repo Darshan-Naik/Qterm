@@ -1,125 +1,72 @@
-import { useState } from "react";
-import { PanelLeft, PanelRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { BarAreaView, useBars } from "@/features/bars";
-import { UpdateButton } from "@/features/updates";
+import { useRef } from "react";
+import { BarAreaView, BarOverflowMenu, useBars, useTitleBarFolds } from "@/features/bars";
 import { PaneContextMenu } from "@/features/panes";
-import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
-import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
+import { UpdateButton } from "@/features/updates";
 import { projectAccent } from "@/lib/projectColors";
-import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { handleTitlebarDoubleClick } from "@/lib/window";
-import { cn } from "@/lib/utils";
-import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
+import { useUI } from "@/store/ui";
 import { ContextBreadcrumb } from "./ContextBreadcrumb";
 import { NavHistoryButtons } from "./NavHistoryButtons";
+import { SidebarButton } from "./SidebarButton";
+import { ToolsButton } from "./ToolsButton";
 import { useWorkspacePlace } from "./useWorkspacePlace";
 
 /**
- * Window top bar: navigation on the left, clickable context in the center, the
- * tools toggle on the right, and the items the user keeps at either end.
+ * Window top bar: navigation on the left, where the window is in the center, the
+ * tools toggle on the right, and the items the user keeps at either end. In a
+ * narrow window the items fold into a menu before the center is squeezed.
  */
 export function WorkspaceTopBar() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const sidebarOpen = useUI((s) => s.sidebarOpen);
-  const sidebarView = useUI((s) => s.sidebarView);
+  const headerRef = useRef<HTMLElement>(null);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
-  const { session, project, segments } = useWorkspacePlace();
+  const place = useWorkspacePlace();
+  const { session, project, bot } = place;
   const { onContextMenu } = useBars();
-  const accentColor = project?.color ? projectAccent(project.color) : null;
-  const toolsOpen = isToolsSidebarOpen(sidebarView);
-  const sidebarShortcut = useShortcutLabel("toggleSidebar");
-  const toolsShortcut = useShortcutLabel("toggleToolsSidebar");
-  const quickOpenShortcut = useShortcutLabel("quickOpen");
-
-  const breadcrumbButton = (
-    <WithTooltip label="Quick open" shortcut={quickOpenShortcut} disabled={menuOpen}>
-      <button
-        type="button"
-        className={cn(
-          "flex min-w-0 max-w-full cursor-pointer items-center rounded-md px-2 py-1 text-sm text-foreground/80 transition-colors hover:bg-hover hover:text-foreground titlebar-no-drag",
-          menuOpen && "bg-accent/60 text-foreground"
-        )}
-        onClick={() => uiStore.set({ quickOpen: true, paletteOpen: false })}
-      >
-        <ContextBreadcrumb segments={segments} />
-      </button>
-    </WithTooltip>
-  );
+  const { ids: folded, hideNav } = useTitleBarFolds(headerRef);
+  const accent = bot?.color ?? (project?.color ? projectAccent(project.color) : null);
 
   return (
     <header
+      ref={headerRef}
       data-region="titlebar"
       onContextMenu={onContextMenu}
-      className="relative grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 select-none border-b border-border/60 bg-titlebar pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
+      className="relative grid h-full grid-cols-[minmax(auto,1fr)_minmax(0,auto)_minmax(auto,1fr)] items-center gap-3 overflow-hidden select-none border-b border-border/60 bg-titlebar pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >
-      {accentColor ? (
+      {accent ? (
         <span
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-85"
-          style={{
-            background: `linear-gradient(to right, transparent, ${accentColor} 12%, ${accentColor} 88%, transparent)`,
-          }}
+          style={{ background: `linear-gradient(to right, transparent, ${accent} 12%, ${accent} 88%, transparent)` }}
         />
       ) : null}
 
-      <div className="flex min-w-0 items-center">
-        <WithTooltip label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} shortcut={sidebarShortcut}>
-          <Button
-            size="icon"
-            variant="ghost"
-            className={cn(
-              "size-7 shrink-0 rounded-md text-muted-foreground titlebar-no-drag",
-              sidebarOpen && "text-foreground/80"
-            )}
-            aria-pressed={sidebarOpen}
-            aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
-            onClick={() => {
-              uiStore.set({ sidebarOpen: !sidebarOpen });
-              void persistUIPrefs();
-            }}
-          >
-            <PanelLeft className="size-4" />
-          </Button>
-        </WithTooltip>
-
-        <NavHistoryButtons />
-        <BarAreaView area="top-left" className="ml-1" />
+      <div className="flex items-center gap-1 justify-self-start">
+        <SidebarButton />
+        {hideNav ? null : <NavHistoryButtons />}
+        <BarAreaView area="top-left" folded={folded} />
       </div>
 
-      <div className="flex min-w-0 max-w-[46vw] items-center justify-center overflow-hidden px-1">
-        {segments.length > 0 && focusedPaneId && session ? (
-          <PaneContextMenu paneId={focusedPaneId} sessionId={session.id} onOpenChange={setMenuOpen}>
-            <span className="inline-flex min-w-0 max-w-full">{breadcrumbButton}</span>
-          </PaneContextMenu>
-        ) : (
-          breadcrumbButton
-        )}
-      </div>
+      {session && focusedPaneId ? (
+        <PaneContextMenu paneId={focusedPaneId} sessionId={session.id}>
+          <div className="flex min-w-0 max-w-full justify-self-center">
+            <ContextBreadcrumb place={place} />
+          </div>
+        </PaneContextMenu>
+      ) : (
+        <ContextBreadcrumb place={place} className="justify-self-center" />
+      )}
 
-      <div className="flex min-w-0 items-center justify-end gap-1">
-        <UpdateButton />
-
-        <BarAreaView area="top-right" />
-
-        <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"} shortcut={toolsShortcut}>
-          <Button
-            size="icon"
-            variant="ghost"
-            className={cn(
-              "size-7 shrink-0 rounded-md text-muted-foreground titlebar-no-drag",
-              toolsOpen && "text-foreground/80"
-            )}
-            aria-pressed={toolsOpen}
-            aria-label={toolsOpen ? "Hide tools" : "Show tools"}
-            onClick={() => toggleToolsSidebar()}
-          >
-            <PanelRight className="size-4" />
-          </Button>
-        </WithTooltip>
+      <div className="flex items-center gap-1 justify-self-end">
+        <div data-bar-fixed="right" className="flex shrink-0 items-center empty:hidden">
+          <UpdateButton />
+        </div>
+        <BarAreaView area="top-right" folded={folded} />
+        {folded.length > 0 || hideNav ? (
+          <BarOverflowMenu ids={folded}>{hideNav ? <NavHistoryButtons /> : null}</BarOverflowMenu>
+        ) : null}
+        <ToolsButton />
       </div>
     </header>
   );

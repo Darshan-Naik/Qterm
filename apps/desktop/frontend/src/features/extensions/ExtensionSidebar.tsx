@@ -48,7 +48,7 @@ export function ExtensionSidebarBlocks({
  * and bottom, and tabs between them. Absent while none is showing.
  */
 export function ExtensionSidebar() {
-  const sidebarOpen = useUI((s) => s.sidebarOpen);
+  const sidebarOpen = useUI((s) => s.sidebars.left === "inline");
   const context = useBarContext();
   const gitPath = String(context.cwd || context.projectPath || "");
   const { data: gitData } = useGitStatus(gitPath || undefined);

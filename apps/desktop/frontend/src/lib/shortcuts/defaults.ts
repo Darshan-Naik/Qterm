@@ -283,8 +283,8 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "jumpUnread",
-    label: "Jump to unread",
-    description: "Focus the most recent session that needs attention",
+    label: "Next session that needs you",
+    description: "Those waiting first, then unread replies",
     group: "Agents",
     whenSettings: "block",
   },

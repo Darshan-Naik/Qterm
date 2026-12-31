@@ -1,9 +1,10 @@
 import { toast } from "sonner";
 import { NAV } from "@/features/settings/nav";
-import { closeToolsSidebar, isToolsSidebarOpen, openToolsSidebar } from "@/features/sidebar/toolsToggle";
+import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
+import { toggleLeftSidebar } from "@/lib/sidebars";
 import { confirm } from "@/lib/confirm";
 import { prompt } from "@/lib/prompt";
-import { persistUIPrefs, openSettings, uiStore } from "@/store/ui";
+import { openSettings, uiStore } from "@/store/ui";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { badgeOf, segmentsOf, toneOf } from "./barLabels";
 import {
@@ -80,15 +81,12 @@ function ask(ext: ExtensionInfo, requestId: string, action: string, params: Para
 }
 
 function setSidebar(side: string, open: unknown) {
-  const { sidebarOpen, sidebarView } = uiStore.get();
-  const isOpen = side === "left" ? sidebarOpen : isToolsSidebarOpen(sidebarView);
+  const { sidebars } = uiStore.get();
+  const isOpen = sidebars[side === "left" ? "left" : "right"] !== "hidden";
   const next = typeof open === "boolean" ? open : !isOpen;
   if (next === isOpen) return;
-  if (side === "left") {
-    uiStore.set({ sidebarOpen: next });
-    void persistUIPrefs();
-  } else if (next) openToolsSidebar();
-  else closeToolsSidebar();
+  if (side === "left") toggleLeftSidebar();
+  else toggleToolsSidebar();
 }
 
 /** What it says of its bar items; it may come before the extension is listed. */

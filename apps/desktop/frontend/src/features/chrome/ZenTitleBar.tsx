@@ -1,43 +1,52 @@
+import { useEffect, useState } from "react";
 import { Minimize2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { cn } from "@/lib/utils";
 import { handleTitlebarDoubleClick } from "@/lib/window";
-import { shortcutLabelFor } from "@/lib/shortcuts";
-import { setZenMode, useUI } from "@/store/ui";
-import { useTabTitle } from "./useTabTitle";
+import { setZenMode } from "@/store/ui";
+import { ContextBreadcrumb } from "./ContextBreadcrumb";
+import { useWorkspacePlace } from "./useWorkspacePlace";
 
-/** Minimal drag region while zen mode hides the full chrome. */
+/** How near the top the pointer comes before the way out shows. */
+const REVEAL_PX = 56;
+
+/** The drag region and where the window is, while zen mode hides the rest. */
 export function ZenTitleBar() {
-  const keybindings = useUI((s) => s.keybindings);
-  const sessions = useUI((s) => s.sessions);
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const session = sessions.find((s) => s.id === focusedSessionId);
-  const tabTitle = useTabTitle(focusedSessionId);
-  const title = session?.name || tabTitle;
-  const exitLabel = `Exit zen (${shortcutLabelFor("toggleZenMode", keybindings)})`;
+  const place = useWorkspacePlace();
+  const shortcut = useShortcutLabel("toggleZenMode");
+  const [nearTop, setNearTop] = useState(false);
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => setNearTop(e.clientY <= REVEAL_PX);
+    const onLeave = () => setNearTop(false);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+    };
+  }, []);
 
   return (
     <header
-      className="relative flex h-[var(--titlebar-height)] shrink-0 items-center border-b border-border/30 bg-background transition-[padding] duration-200 ease-out titlebar-drag"
+      className="relative flex h-full items-center bg-background pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >
-      <div className="pointer-events-none absolute inset-x-0 flex justify-center px-24">
-        <span className="truncate text-xs font-medium text-foreground/80">{title}</span>
-      </div>
-      <div className="ml-auto pr-2 titlebar-no-drag">
-        <WithTooltip label={exitLabel}>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground"
-            aria-label="Exit zen mode"
-            onClick={() => setZenMode(false)}
-          >
-            <Minimize2 className="size-3.5" />
-          </Button>
-        </WithTooltip>
-      </div>
+      <ContextBreadcrumb place={place} className="absolute left-1/2 max-w-[60%] -translate-x-1/2" />
+      <button
+        type="button"
+        aria-label="Exit zen mode"
+        title={`Exit zen mode (${shortcut})`}
+        onClick={() => setZenMode(false)}
+        className={cn(
+          "ml-auto inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-opacity titlebar-no-drag hover:bg-hover hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100",
+          !nearTop && "pointer-events-none opacity-0"
+        )}
+      >
+        <Minimize2 className="size-3.5" />
+        Exit zen
+      </button>
     </header>
   );
 }

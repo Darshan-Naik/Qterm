@@ -1,60 +1,53 @@
-import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useDragResize } from "@/hooks/useDragResize";
 import { useLayoutSlide } from "@/hooks/useLayoutSlide";
-import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
-import { MOTION_EASE } from "@/lib/motion";
+import { writeDevice } from "@/lib/deviceStore";
+import { MOTION_DURATION_FAST, MOTION_DURATION_NORMAL, MOTION_EASE, useMotionLevel } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { useUI } from "@/store/ui";
+import { TOOLS_WIDTH_KEY, TOOLS_WIDTH_MAX, TOOLS_WIDTH_MIN } from "@/store/defaults";
+import { uiStore, useUI } from "@/store/ui";
 import { ExtensionSidebarBlocks } from "@/features/extensions";
 import { ToolPanelHost } from "./ToolPanelHost";
 import { ToolPanelTabs } from "./ToolPanelTabs";
-import { TOOL_PANEL_DEFAULT_PX } from "./sidebarLayout";
-import { isToolsSidebarOpen } from "./toolsViewMemory";
-
-const STORAGE_KEY = "qterm.toolsPanelWidth";
-const MIN_WIDTH = 200;
-const MAX_WIDTH = 560;
-
-function readSavedWidth(): number {
-  return readDeviceNumber(STORAGE_KEY, TOOL_PANEL_DEFAULT_PX, MIN_WIDTH, MAX_WIDTH);
-}
 
 function maxWidth(): number {
-  const cap = typeof window !== "undefined" ? Math.min(MAX_WIDTH, Math.floor(window.innerWidth * 0.55)) : MAX_WIDTH;
-  return Math.max(MIN_WIDTH, cap);
+  return Math.max(TOOLS_WIDTH_MIN, Math.min(TOOLS_WIDTH_MAX, Math.floor(window.innerWidth * 0.55)));
 }
 
 /** Single right tools panel (files / git / session / extensions), resizable and closed by default. */
 export function ToolSidebar() {
   const view = useUI((s) => s.sidebarView);
-  const [width, setWidth] = useState<number>(readSavedWidth);
+  const width = useUI((s) => s.toolsWidth);
+  const shown = useUI((s) => s.sidebars.right !== "hidden");
+  const drawer = useUI((s) => s.sidebars.rightFloats);
+  const slides = useMotionLevel() === "full";
 
   const { onPointerDown } = useDragResize({
     axis: "x",
     direction: -1,
-    min: MIN_WIDTH,
+    min: TOOLS_WIDTH_MIN,
     max: maxWidth,
-    getValue: () => width,
-    onChange: setWidth,
-    onEnd: (px) => writeDevice(STORAGE_KEY, String(px)),
+    getValue: () => uiStore.get().toolsWidth,
+    onChange: (px) => uiStore.set({ toolsWidth: px }),
+    onEnd: (px) => writeDevice(TOOLS_WIDTH_KEY, String(px)),
   });
 
-  const panelOpen = isToolsSidebarOpen(view);
   const slide = useLayoutSlide();
+  const away = slides ? { width: 0, opacity: 0 } : { opacity: 0 };
 
   return (
     <AnimatePresence initial={false}>
-      {panelOpen ? (
+      {shown ? (
         <motion.div
           key="tool-sidebar"
-          initial={{ width: 0, opacity: 0 }}
-          animate={{ width: "auto", opacity: 1 }}
-          exit={{ width: 0, opacity: 0 }}
-          transition={{ duration: 0.2, ease: MOTION_EASE }}
-          onAnimationStart={slide.start}
+          initial={away}
+          animate={slides ? { width: "auto", opacity: 1 } : { opacity: 1 }}
+          exit={{ ...away, transition: { duration: MOTION_DURATION_FAST, ease: MOTION_EASE } }}
+          transition={{ duration: MOTION_DURATION_NORMAL, ease: MOTION_EASE }}
+          // Over the workspace nothing is resized, so nothing waits for it.
+          onAnimationStart={drawer ? undefined : slide.start}
           onAnimationComplete={slide.end}
-          className="flex h-full shrink-0 overflow-hidden"
+          className={cn("flex h-full shrink-0 overflow-hidden", drawer && "absolute inset-y-0 right-0 z-40 max-w-[calc(100%-2.5rem)] shadow-dialog")}
         >
           <div className="relative flex h-full shrink-0">
             <div

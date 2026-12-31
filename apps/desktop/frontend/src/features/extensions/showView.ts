@@ -1,4 +1,5 @@
 import { isToolsSidebarOpen, openToolsSidebar } from "@/features/sidebar/toolsToggle";
+import { showLeftSidebar } from "@/lib/sidebars";
 import { uiStore } from "@/store/ui";
 import { patchBarRuntime } from "./store";
 import type { ExtensionInfo } from "./types";
@@ -11,7 +12,7 @@ export function showExtensionView(ext: ExtensionInfo, viewId: string): boolean {
   // Asking to see it is asking for it to be there.
   patchBarRuntime(key, { visible: true });
   if (view.side === "left") {
-    uiStore.set({ sidebarOpen: true });
+    showLeftSidebar();
     window.dispatchEvent(new CustomEvent("qterm:show-extension-left", { detail: key }));
   } else if ((view.placement || "tab") === "tab") {
     openToolsSidebar(`ext:${key}`);

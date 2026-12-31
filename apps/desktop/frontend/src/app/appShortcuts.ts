@@ -36,7 +36,6 @@ import {
   closeSettings,
   openProjectPicker,
   openSettings,
-  persistUIPrefs,
   setUiZoom,
   toggleSessionSearch,
   toggleZenMode,
@@ -49,6 +48,7 @@ import { openNewChat } from "@/features/new-chat/newChatTab";
 import { errorMessage } from "@/lib/errorMessage";
 import { listedSessions } from "@/lib/listedSession";
 import { isPanelTab } from "@/lib/panelTabs";
+import { toggleLeftSidebar } from "@/lib/sidebars";
 import { workingSessionId } from "@/lib/workingSession";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
@@ -147,10 +147,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   zoomIn: () => void adjustUiZoom(1),
   zoomOut: () => void adjustUiZoom(-1),
   zoomReset: () => void setUiZoom(UI_ZOOM_DEFAULT),
-  toggleSidebar: () => {
-    uiStore.set({ sidebarOpen: !uiStore.get().sidebarOpen });
-    void persistUIPrefs();
-  },
+  toggleSidebar: () => toggleLeftSidebar(),
   toggleToolsSidebar: () => {
     void import("@/features/sidebar/toolsToggle").then((m) => m.toggleToolsSidebar());
   },
@@ -218,9 +215,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     if (id) jumpSessionCommand(id, 1);
   },
   jumpUnread: () => {
-    void import("@/lib/jumpUnread").then((m) => {
-      if (!m.jumpToUnread()) toast.message("No unread agent terminals");
-    });
+    void import("@/lib/jumpToNextNeed").then((m) => m.jumpToNextNeed());
   },
   filesPanel: () => {
     void import("@/features/git").then(async ({ resolveGitTarget }) => {

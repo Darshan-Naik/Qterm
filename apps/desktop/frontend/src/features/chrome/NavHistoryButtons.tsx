@@ -28,7 +28,7 @@ export function NavHistoryButtons() {
   const forwardShortcut = useShortcutLabel("navigateForward");
 
   return (
-    <div className="flex shrink-0 items-center titlebar-no-drag">
+    <div data-bar-nav="" className="flex shrink-0 items-center titlebar-no-drag">
       <WithTooltip label="Back" shortcut={backShortcut}>
         <Button
           size="icon"

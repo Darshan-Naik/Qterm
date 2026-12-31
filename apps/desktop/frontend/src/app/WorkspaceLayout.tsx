@@ -1,9 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BrowserSurface } from "@/features/browser";
 import { BarsProvider } from "@/features/bars";
-import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
+import { SidebarDrawer, TitleBarSlot, WorkspaceBottomBar } from "@/features/chrome";
 import { RunScriptPaletteHost } from "@/features/run-script/RunScriptPaletteHost";
 import { FocusFollowsTab, SplitGrid, WorkspaceTabSync } from "@/features/panes";
 import { TerminalDrawer } from "@/features/terminal";
@@ -13,6 +13,7 @@ import {
   ExtensionSidebar,
   ExtensionStyles,
 } from "@/features/extensions";
+import { followSidebarRoom } from "@/lib/sidebars";
 import { useUI } from "@/store/ui";
 
 const UsageModal = lazy(() =>
@@ -23,6 +24,7 @@ export function WorkspaceLayout() {
   const usageModalOpen = useUI((s) => s.usageModalOpen);
   // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
   const zenMode = useUI((s) => s.zenMode);
+  useEffect(followSidebarRoom, []);
 
   return (
     <BarsProvider>
@@ -31,8 +33,8 @@ export function WorkspaceLayout() {
         data-zen={zenMode ? "on" : "off"}
       >
         <ExtensionStyles scope="app" />
-        {zenMode ? <ZenTitleBar /> : <WorkspaceTopBar />}
-        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <TitleBarSlot zen={zenMode} />
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           {/* Keep the sidebar mounted (hidden) so project/session rows do not remount on zen exit. */}
           <div className={zenMode ? "hidden" : "contents"}>
             <AppSidebar />
@@ -53,6 +55,7 @@ export function WorkspaceLayout() {
               <ToolSidebar />
             </ErrorBoundary>
           </div>
+          {zenMode ? null : <SidebarDrawer />}
         </div>
         {zenMode ? null : <WorkspaceBottomBar />}
         {usageModalOpen ? (
