@@ -139,7 +139,7 @@ export function PaneTitle({
       ) : (
         <AgentIcon className="size-3.5 shrink-0 text-muted-foreground" />
       )}
-      <span className={cn("min-w-0 flex-1 truncate", italic && "italic text-muted-foreground")}>
+      <span className={cn("min-w-0 flex-1 truncate", italic && "pr-0.5 italic text-muted-foreground")}>
         {name}
       </span>
     </span>

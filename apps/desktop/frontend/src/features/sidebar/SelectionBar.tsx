@@ -9,7 +9,7 @@ import { clearSelection, pruneSelection, selectedSessionCount, selectedSessions 
 import { useUI } from "@/store/ui";
 
 const ACTION_CLASS =
-  "focus-ring flex h-6 items-center gap-1 rounded-md px-2 text-xs transition-colors";
+  "focus-ring flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs transition-colors";
 
 /** The foot of the sidebar while two or more rows are selected: how many, and what to do with them. */
 export function SelectionBar() {
@@ -46,8 +46,11 @@ export function SelectionBar() {
     <AnimatePresence initial={false}>
       {count >= 2 ? (
         <motion.div key="bar" {...fold} className="shrink-0 overflow-hidden">
-          <div className="flex items-center gap-1 border-t border-border/60 px-3 py-1.5 text-xs">
-            <span className="min-w-0 flex-1 truncate tabular-nums text-muted-foreground">
+          <div className="@container flex items-center gap-0.5 border-t border-border/60 px-2 py-1.5 text-xs">
+            <span
+              className="min-w-0 flex-1 truncate pl-0.5 tabular-nums text-muted-foreground"
+              data-truncate-title
+            >
               {count} {archived ? "archived " : ""}selected
             </span>
             {archived ? null : (
@@ -56,7 +59,7 @@ export function SelectionBar() {
                 className={`${ACTION_CLASS} text-muted-foreground hover:bg-hover hover:text-foreground`}
                 onClick={() => void archiveSessions(selectedSessions()).then(clearSelection)}
               >
-                <Archive className="size-3" /> Archive
+                <Archive className="hidden size-3 shrink-0 @[260px]:block" /> Archive
               </button>
             )}
             <button
@@ -66,7 +69,7 @@ export function SelectionBar() {
                 void requestBulkDelete(selectedSessions(), { archived, withHistory: false }).then(clearSelection)
               }
             >
-              <Trash2 className="size-3" /> Delete
+              <Trash2 className="hidden size-3 shrink-0 @[260px]:block" /> Delete
             </button>
             <IconButton label="Clear selection (Esc)" onClick={clearSelection}>
               <X />

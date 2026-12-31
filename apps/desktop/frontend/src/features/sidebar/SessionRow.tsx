@@ -255,7 +255,7 @@ export const SessionRow = memo(function SessionRow({
               />
             ) : (
               <span
-                className={cn("min-w-0 flex-1 truncate", isPreview && "italic")}
+                className={cn("min-w-0 flex-1 truncate", isPreview && "pr-0.5 italic")}
                 title={sessionRowTitle(session.name, detail)}
                 onDoubleClick={(e) => {
                   e.stopPropagation();

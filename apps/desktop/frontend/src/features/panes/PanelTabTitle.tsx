@@ -16,7 +16,7 @@ export function PanelTabTitle({ tabId, tab }: { tabId: string; tab: PanelTab }) 
       ) : (
         <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       )}
-      <span className={cn("min-w-0 flex-1 truncate", preview && "italic text-muted-foreground")}>{panelTabTitle(tab, root)}</span>
+      <span className={cn("min-w-0 flex-1 truncate", preview && "pr-0.5 italic text-muted-foreground")}>{panelTabTitle(tab, root)}</span>
     </span>
   );
 }
