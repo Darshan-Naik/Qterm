@@ -22,6 +22,9 @@ const maxResultChars = 6_000
 // itself begins.
 const reportPreambleEnd = "The report follows:"
 
+// syntheticModel is who a message is from when the agent's harness wrote it.
+const syntheticModel = "<synthetic>"
+
 func clip(text string, max int) string {
 	if len(text) <= max {
 		return text

@@ -65,7 +65,7 @@ func (c *connection) applyContext(used, max int, seq int64) {
 // noteUsage keeps the ring live mid-turn from a reply's token usage. Runs on
 // the reader goroutine, so any re-read goes off it.
 func (c *connection) noteUsage(messageID, model string, usage jsonObj) {
-	if model == "" || model == "<synthetic>" {
+	if model == "" || model == syntheticModel {
 		return
 	}
 	input := intOf(usage["input_tokens"]) + intOf(usage["cache_creation_input_tokens"]) +

@@ -425,13 +425,14 @@ type connection struct {
 	blocks    map[string]*streamBlock
 	flushing  *time.Timer
 	// Counters that give notices stable ids: one "retrying" line per turn,
-	// one line per compaction, one limit notice per reset window. They count
+	// one line per compaction, one limit notice per turn. They count
 	// from this connection's start, so its own mark goes in the id: a chat
 	// restarted in place still shows the lines of the one before.
 	run           string
 	turn          int
 	compactions   int
-	limitNotice   int64
+	compacting    string // the line of the summarising under way, if any
+	limits        limitNotices
 	failureShown  bool
 	taskInfo      map[string]chat.BackgroundTask
 	agentTypes    map[string]string

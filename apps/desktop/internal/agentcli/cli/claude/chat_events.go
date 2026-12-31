@@ -17,7 +17,6 @@ import (
 var requestErrors = map[string]string{
 	"authentication_failed": "The agent isn’t signed in, or its sign-in has expired.",
 	"billing_error":         "The agent’s account has a billing problem.",
-	"rate_limit":            "The agent has hit its usage limit.",
 	"overloaded":            "The agent’s service is overloaded right now. Try again in a moment.",
 	"server_error":          "The agent’s service had an error. Try again in a moment.",
 }
@@ -122,10 +121,14 @@ func (c *connection) handleSystem(msg jsonObj) {
 			c.host.SetMeta(core.ChatMeta{PermissionMode: fromAgentMode(mode)})
 		}
 		if str(msg["status"]) == "compacting" {
-			c.compactions++
 			core.SetChatCompacting(c.host, true)
+			// Said more than once in a single pass: the line already up stands for it.
+			if c.compacting != "" {
+				return
+			}
+			c.compacting = c.nextCompaction()
 			c.host.UpsertItem(chat.Item{
-				Kind: "notice", ID: c.noticeID("compact", c.compactions), Tone: "info",
+				Kind: "notice", ID: c.compacting, Tone: "info",
 				Text: "Summarising the conversation so far to free up room…", Streaming: true,
 			})
 		} else if str(msg["compact_result"]) == "failed" {
@@ -135,19 +138,15 @@ func (c *connection) handleSystem(msg jsonObj) {
 				text = "Couldn’t summarise the conversation: " + e
 			}
 			c.host.UpsertItem(chat.Item{
-				Kind: "notice", ID: c.noticeID("compact", c.compactions), Tone: "error", Text: text,
+				Kind: "notice", ID: c.settleCompaction(), Tone: "error", Text: text,
 			})
 		}
 	case "compact_boundary":
 		core.SetChatCompacting(c.host, false)
 		meta := rec(msg["compact_metadata"])
-		n := c.compactions
-		if n == 0 {
-			n = 1
-		}
 		// Replaces the "summarising…" line this compaction started with.
 		c.host.UpsertItem(chat.Item{
-			Kind: "notice", ID: c.noticeID("compact", n), Tone: "info", Summarised: true,
+			Kind: "notice", ID: c.settleCompaction(), Tone: "info", Summarised: true,
 			Text: summarisedText(intOf(meta["pre_tokens"]), intOf(meta["post_tokens"])),
 		})
 		after, ok := num(meta["post_tokens"])
@@ -310,21 +309,32 @@ func (c *connection) handleRateLimit(info jsonObj) {
 	overage := str(info["overageStatus"])
 	carryingOn := isTrue(info["isUsingOverage"]) || isTrue(info["overageInUse"]) ||
 		overage == "allowed" || overage == "allowed_warning"
-	resets, _ := num(info["resetsAt"])
-	if str(info["status"]) != "rejected" || carryingOn || (resets > 0 && c.limitNotice == int64(resets)) {
+	if str(info["status"]) != "rejected" || carryingOn {
 		return
 	}
-	c.limitNotice = int64(resets)
-	text := "Usage limit reached."
-	id := c.noticeID("limit", c.turn)
-	var limit *chat.UsageLimit
-	if resets > 0 {
-		text += " It resets at " + time.Unix(int64(resets), 0).Local().Format("3:04 PM") + "."
-		id = "limit:" + itoa64(int64(resets))
-		// The app can carry the turn on by itself once it resets.
-		limit = &chat.UsageLimit{ResetsAt: int64(resets) * 1000}
+	// An event between turns says nothing of how the next one fails.
+	c.failureShown = c.failureShown || c.working
+	resets, _ := num(info["resetsAt"])
+	if it, ok := c.limits.reported(c.noticeID("limit", c.turn), c.turn, int64(resets)); ok {
+		c.host.UpsertItem(it)
 	}
-	c.host.UpsertItem(chat.Item{Kind: "notice", ID: id, Tone: "error", Text: text, Limit: limit})
+}
+
+// nextCompaction is the id of the line for one more summarising pass.
+func (c *connection) nextCompaction() string {
+	c.compactions++
+	return c.noticeID("compact", c.compactions)
+}
+
+// settleCompaction takes the line of the pass under way, or a new one if none was
+// announced.
+func (c *connection) settleCompaction() string {
+	id := c.compacting
+	c.compacting = ""
+	if id == "" {
+		id = c.nextCompaction()
+	}
+	return id
 }
 
 // ── Streaming text ──────────────────────────────────────────────────────────
@@ -445,15 +455,33 @@ func (c *connection) handleAssistant(msg jsonObj) {
 		return
 	}
 	uuid := str(msg["uuid"])
-	if code := str(msg["error"]); code != "" {
+	code := str(msg["error"])
+	// The agent's own words for a failed request, which come as a message. The
+	// notice carries them, so they aren't said again below.
+	words := ""
+	if code != "" && str(message["model"]) == syntheticModel {
+		words = strings.TrimSpace(resultText(message["content"]))
+	}
+	if code == "rate_limit" {
+		c.failureShown = true
+		if it, ok := c.limits.failed(c.noticeID("limit", c.turn), c.turn, words, time.Now()); ok {
+			c.host.UpsertItem(it)
+		}
+	} else if code != "" {
 		c.failureShown = true
 		text, ok := requestErrors[code]
 		if !ok {
 			text = "The agent’s request failed (" + code + ")."
+			if words != "" {
+				text += "\n" + clip(words, 600)
+			}
 		}
 		c.host.UpsertItem(errorNotice("error:"+uuid, text, retryableErrors[code]))
 	} else {
 		c.noteUsage(str(message["id"]), str(message["model"]), rec(message["usage"]))
+	}
+	if words != "" {
+		return
 	}
 	// Text that streamed is already on screen; this is the fallback for a
 	// message that arrived whole.
@@ -516,6 +544,7 @@ func (c *connection) handleResult(msg jsonObj) {
 	// Last: what went wrong belongs to the turn it ended.
 	defer c.setWorkingLocked(false)
 	c.streamed = map[string]bool{}
+	c.compacting = ""
 	c.turn++
 	go c.refreshContext()
 	go c.refreshTitle()

@@ -166,7 +166,7 @@ func readSubagent(path string) ([]chat.Item, string, error) {
 			var m struct {
 				Model string `json:"model"`
 			}
-			if json.Unmarshal(e.Message, &m) == nil && m.Model != "" && m.Model != "<synthetic>" {
+			if json.Unmarshal(e.Message, &m) == nil && m.Model != "" && m.Model != syntheticModel {
 				model = m.Model
 			}
 		}

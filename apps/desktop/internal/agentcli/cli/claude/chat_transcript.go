@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"time"
 )
 
 // A transcript is a log, not a list: each message names the one before it,
@@ -24,6 +25,7 @@ type transcriptEntry struct {
 	IsSidechain       bool            `json:"isSidechain"`
 	IsMeta            bool            `json:"isMeta"`
 	IsCompactSummary  bool            `json:"isCompactSummary"`
+	Timestamp         string          `json:"timestamp"`
 	Compact           *compactMeta    `json:"compactMetadata"`
 	Message           json.RawMessage `json:"message"`
 	ToolUseResult     json.RawMessage `json:"toolUseResult"`
@@ -50,6 +52,15 @@ type compactMeta struct {
 // isTurn is a message of the main conversation.
 func (e transcriptEntry) isTurn() bool {
 	return (e.Type == "user" || e.Type == "assistant") && !e.IsSidechain
+}
+
+// at is when it was written, epoch milliseconds; 0 when it doesn't say.
+func (e transcriptEntry) at() int64 {
+	t, err := time.Parse(time.RFC3339, e.Timestamp)
+	if err != nil {
+		return 0
+	}
+	return t.UnixMilli()
 }
 
 // summarises is the line where the agent replaced what came before with a

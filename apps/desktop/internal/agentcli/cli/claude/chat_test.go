@@ -555,15 +555,57 @@ func TestUsageLimit(t *testing.T) {
 		}
 	}
 	if len(limits) != 1 || !strings.HasPrefix(limits[0].Text, "Usage limit reached. It resets at ") ||
-		!strings.HasSuffix(limits[0].Text, "M.") {
+		!strings.HasSuffix(limits[0].Text, "M.") || limits[0].Limit == nil {
 		t.Fatalf("limit notices = %+v", limits)
 	}
-	if h.host.item(t, "error:l2").Text != "The agent has hit its usage limit." {
-		t.Fatal("missing usage limit error")
+	// The notice says it, so neither the failed request nor its message does.
+	if said := h.host.ofKind("assistant"); len(said) != 0 || len(h.host.ofKind("notice")) != 1 {
+		t.Fatalf("said again: %+v %+v", said, h.host.ofKind("notice"))
 	}
-	// The agent's own words about the limit are shown as it said them.
-	if a := h.host.item(t, "l2:0"); !strings.HasPrefix(a.Text, "You've hit your individual spend limit") {
-		t.Fatalf("assistant = %+v", a)
+}
+
+func TestLimitNotices(t *testing.T) {
+	now := time.Unix(1000, 0)
+	var l limitNotices
+	// Failed before anything said when it resets: the agent's own words, then the time.
+	it, ok := l.failed("a", 0, "You've hit your weekly limit", now)
+	if !ok || it.Text != "You've hit your weekly limit" || it.Limit != nil {
+		t.Fatalf("own words: %+v %v", it, ok)
+	}
+	if it, ok = l.reported("a", 0, 2000); !ok || it.ID != "a" || it.Limit == nil || it.Limit.ResetsAt != 2_000_000 {
+		t.Fatalf("the time, in place: %+v %v", it, ok)
+	}
+	if _, ok = l.failed("a", 0, "again", now); ok {
+		t.Fatal("told already this turn")
+	}
+	// The next turn fails on the same window, which isn't reported again.
+	if _, ok = l.reported("b", 1, 2000); ok {
+		t.Fatal("once per window")
+	}
+	if it, ok = l.failed("b", 1, "", now); !ok || it.Limit == nil {
+		t.Fatalf("the next turn says it too: %+v %v", it, ok)
+	}
+	// Words that don't read as a limit aren't used: carrying on goes by the text.
+	if it, ok = l.failed("c", 2, "Try later", time.Unix(3000, 0)); !ok || it.Text != "Usage limit reached." {
+		t.Fatalf("after it reset: %+v %v", it, ok)
+	}
+}
+
+func TestASummaryIsOneLine(t *testing.T) {
+	h := newHarness(t)
+	compacting := jsonObj{"type": "system", "subtype": "status", "status": "compacting"}
+	done := jsonObj{"type": "system", "subtype": "compact_boundary", "compact_metadata": jsonObj{"pre_tokens": 9000.0, "post_tokens": 900.0}}
+	for _, msg := range []jsonObj{compacting, compacting, done, compacting, done, done} {
+		h.c.handle(msg)
+	}
+	notices := h.host.ofKind("notice")
+	if len(notices) != 3 {
+		t.Fatalf("one line per pass, and one for the pass nothing announced: %+v", notices)
+	}
+	for _, it := range notices {
+		if !it.Summarised {
+			t.Fatalf("left behind: %+v", it)
+		}
 	}
 }
 

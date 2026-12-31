@@ -124,12 +124,14 @@ func transcriptItems(entries []transcriptEntry) []chat.Item {
 	tools := newToolTracker(emit)
 	for _, e := range entries {
 		var msg struct {
-			Content any `json:"content"`
+			Model   string `json:"model"`
+			Content any    `json:"content"`
 		}
 		if len(e.Message) > 0 {
 			_ = json.Unmarshal(e.Message, &msg)
 		}
 		blocks := asBlocks(msg.Content)
+		first := len(items)
 		switch e.Type {
 		case "user":
 			var structured any
@@ -148,6 +150,13 @@ func transcriptItems(entries []transcriptEntry) []chat.Item {
 					if strings.TrimSpace(text) == "" || strings.TrimSpace(text) == "No response requested." {
 						continue
 					}
+					// Nor is a usage limit, which reads as it did when it was hit.
+					if msg.Model == syntheticModel {
+						if limit, ok := restoredLimit(id, strings.TrimSpace(text)); ok {
+							emit(limit)
+							continue
+						}
+					}
 					emit(chat.Item{Kind: "assistant", ID: id, Text: text})
 				case "thinking":
 					if text := str(b["thinking"]); strings.TrimSpace(text) != "" {
@@ -156,6 +165,12 @@ func transcriptItems(entries []transcriptEntry) []chat.Item {
 				case "tool_use":
 					tools.started(b, "")
 				}
+			}
+		}
+		at := e.at()
+		for i := first; i < len(items); i++ {
+			if items[i].Kind == "user" || items[i].Kind == "assistant" {
+				items[i].At = at
 			}
 		}
 	}
