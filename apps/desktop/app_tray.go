@@ -37,6 +37,7 @@ type appTray struct {
 	mu      sync.Mutex
 	tray    *application.SystemTray
 	visible bool
+	offBots func()
 }
 
 func (a *App) initTray() {
@@ -57,7 +58,10 @@ func (a *App) initTray() {
 	if runtime.GOOS == "darwin" {
 		tray.SetIconPosition(application.NSImageLeading)
 	}
-	a.tray = &appTray{tray: tray, visible: true}
+	offBots := a.app.Event.On("bots:changed", func(*application.CustomEvent) {
+		a.scheduleTrayRefresh()
+	})
+	a.tray = &appTray{tray: tray, visible: true, offBots: offBots}
 	a.refreshTrayMenu()
 }
 
@@ -343,9 +347,14 @@ func (a *App) destroyTray() {
 	}
 	a.tray.mu.Lock()
 	t := a.tray.tray
+	offBots := a.tray.offBots
 	a.tray.tray = nil
+	a.tray.offBots = nil
 	a.tray.visible = false
 	a.tray.mu.Unlock()
+	if offBots != nil {
+		offBots()
+	}
 	if t != nil {
 		t.Destroy()
 	}
