@@ -77,15 +77,20 @@ func toolInput(name string, args map[string]any) map[string]any {
 	return out
 }
 
+// contentBlocks extracts the content array from a tool result payload.
+func contentBlocks(v any) []any {
+	if blocks, ok := v.([]any); ok {
+		return blocks
+	}
+	return arr(rec(v)["content"])
+}
+
 // contentText is the text of a tool's result, however it is wrapped.
 func contentText(v any) string {
 	if s, ok := v.(string); ok {
 		return s
 	}
-	blocks, ok := v.([]any)
-	if !ok {
-		blocks = arr(rec(v)["content"])
-	}
+	blocks := contentBlocks(v)
 	var parts []string
 	for _, b := range blocks {
 		if block := rec(b); str(block["type"]) == "text" && str(block["text"]) != "" {

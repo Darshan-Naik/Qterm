@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 const maxHistoryLine = 64 * 1024 * 1024
@@ -90,6 +91,9 @@ func (h *history) add(msg map[string]any) {
 			return
 		}
 		h.items[at].Result = tail(contentText(msg["content"]))
+		if imgs := chatimage.FromContent(contentBlocks(msg["content"])); len(imgs) > 0 {
+			h.items[at].Images = imgs
+		}
 		if msg["isError"] == true {
 			h.items[at].Status = "error"
 		}

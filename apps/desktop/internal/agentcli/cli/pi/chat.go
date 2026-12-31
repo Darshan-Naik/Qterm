@@ -14,6 +14,7 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 // Bin is Pi's command.
@@ -182,6 +183,7 @@ func (c *connection) onEvent(event map[string]any) {
 	case "tool_execution_start", "tool_execution_update", "tool_execution_end":
 		c.onTool(event)
 	case "auto_compaction_start", "compaction_start":
+		core.SetChatCompacting(c.host, true)
 		c.mu.Lock()
 		if c.compactID != "" {
 			c.mu.Unlock()
@@ -190,14 +192,21 @@ func (c *connection) onEvent(event map[string]any) {
 		c.compactID = c.nextIDLocked("compact")
 		id := c.compactID
 		c.mu.Unlock()
-		c.host.UpsertItem(chat.Item{Kind: "notice", ID: id, Tone: "info", Text: "Summarizing earlier parts of the conversation…"})
+		c.host.UpsertItem(chat.Item{
+			Kind: "notice", ID: id, Tone: "info", Streaming: true,
+			Text: "Summarizing earlier parts of the conversation…",
+		})
 	case "auto_compaction_end", "compaction_end":
+		core.SetChatCompacting(c.host, false)
 		c.mu.Lock()
 		id := c.compactID
 		c.compactID = ""
 		c.mu.Unlock()
 		if id != "" {
-			c.host.UpsertItem(chat.Item{Kind: "notice", ID: id, Tone: "info", Text: "Earlier parts of the conversation were summarized to make room."})
+			c.host.UpsertItem(chat.Item{
+				Kind: "notice", ID: id, Tone: "info", Summarised: true,
+				Text: "Earlier parts of the conversation were summarized to make room.",
+			})
 		}
 	case "extension_ui_request":
 		go c.answerUI(event)
@@ -289,6 +298,9 @@ func (c *connection) onTool(event map[string]any) {
 		}
 		if text := contentText(event["result"]); text != "" {
 			item.Result = tail(text)
+		}
+		if imgs := chatimage.FromContent(contentBlocks(event["result"])); len(imgs) > 0 {
+			item.Images = imgs
 		}
 	}
 	c.tools[id] = item
@@ -551,7 +563,11 @@ func (c *connection) SetModel(id string) error {
 		}
 	}
 	if pick.id == "" {
-		return fmt.Errorf("Unknown model: %s", id)
+		if prov, mid, ok := strings.Cut(id, "/"); ok && prov != "" && mid != "" {
+			pick = model{provider: prov, id: mid}
+		} else {
+			return fmt.Errorf("Unknown model: %s", id)
+		}
 	}
 	res, err := c.rpc.request("set_model", map[string]any{"provider": pick.provider, "modelId": pick.id})
 	if err != nil {

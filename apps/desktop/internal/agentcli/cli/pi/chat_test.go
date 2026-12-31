@@ -10,6 +10,7 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 type fakeHost struct {
@@ -217,7 +218,55 @@ func TestCompactionDeduplicatesRepeatedStarts(t *testing.T) {
 	c.onEvent(map[string]any{"type": "auto_compaction_start"})
 	c.onEvent(map[string]any{"type": "auto_compaction_end"})
 	items := host.list()
-	if len(items) != 1 || !strings.Contains(items[0].Text, "summarized") {
+	if len(items) != 1 || !strings.Contains(items[0].Text, "summarized") || !items[0].Summarised || items[0].Streaming {
 		t.Fatalf("items = %+v", items)
+	}
+}
+
+func TestCompactionReportsStreamingAndHostState(t *testing.T) {
+	var states []bool
+	h := &piCompactingHost{fakeHost: &fakeHost{}, onCompact: func(on bool) { states = append(states, on) }}
+	c := &connection{host: h}
+	c.onEvent(map[string]any{"type": "auto_compaction_start"})
+	during := h.list()
+	if len(during) != 1 || !during[0].Streaming || during[0].Summarised {
+		t.Fatalf("during compaction = %+v", during)
+	}
+	c.onEvent(map[string]any{"type": "auto_compaction_end"})
+	after := h.list()
+	if len(after) != 1 || after[0].Streaming || !after[0].Summarised {
+		t.Fatalf("after compaction = %+v", after)
+	}
+	if len(states) != 2 || !states[0] || states[1] {
+		t.Fatalf("compacting states = %v, want [true false]", states)
+	}
+}
+
+type piCompactingHost struct {
+	*fakeHost
+	onCompact func(bool)
+}
+
+func (h *piCompactingHost) SetCompacting(on bool) { h.onCompact(on) }
+
+func TestToolImagesExtracted(t *testing.T) {
+	chatimage.Init(t.TempDir())
+	host := &fakeHost{}
+	c := newConnection(host)
+	c.onEvent(map[string]any{"type": "tool_execution_start", "toolCallId": "t1", "toolName": "read", "args": map[string]any{"path": "shot.png"}})
+	c.onEvent(map[string]any{
+		"type":       "tool_execution_end",
+		"toolCallId": "t1",
+		"toolName":   "read",
+		"result": map[string]any{
+			"content": []any{
+				map[string]any{"type": "text", "text": "ok"},
+				map[string]any{"type": "image", "mimeType": "image/png", "data": "iVBORw0KGgo="},
+			},
+		},
+	})
+	items := host.list()
+	if len(items) != 1 || len(items[0].Images) != 1 {
+		t.Fatalf("expected 1 tool image, got %+v", items)
 	}
 }
