@@ -220,7 +220,7 @@ func TestApprovalBannerAnswersPlainPermissionsOnly(t *testing.T) {
 	}
 	a.approvalSettled("s1", "a1", true)
 	a.approvalAdded("s1", chat.Approval{ID: "a2", Title: "Plan", Plan: &chat.Plan{Text: "x"}})
-	if len(p.posted) != 2 || p.posted[1].ApprovalID != "" {
-		t.Fatalf("a plan banner only opens the app: %+v", p.posted)
+	if len(p.posted) != 2 || p.posted[1].Answers != notify.AnswersInApp {
+		t.Fatalf("a plan banner opens the app or turns it down: %+v", p.posted)
 	}
 }

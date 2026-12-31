@@ -7,7 +7,10 @@
 // agents are doing.
 package notch
 
-import "qterm/internal/config"
+import (
+	"qterm/internal/chat"
+	"qterm/internal/config"
+)
 
 // Mode is how much the notch shows: one of the config.Notch* values.
 type Mode string
@@ -100,16 +103,18 @@ type ReplyBox struct {
 
 // Alert is a notice as a panel draws it.
 type Alert struct {
-	ID        string    `json:"id"`
-	Kind      Kind      `json:"kind"`
-	Title     string    `json:"title"`
-	Body      string    `json:"body,omitempty"`
-	Project   string    `json:"project,omitempty"`
-	Color     string    `json:"color,omitempty"`
-	SessionID string    `json:"sessionId,omitempty"`
-	Actions   []Action  `json:"actions"`
-	Reply     *ReplyBox `json:"reply,omitempty"`
-	CreatedAt int64     `json:"createdAt"`
+	ID        string   `json:"id"`
+	Kind      Kind     `json:"kind"`
+	Title     string   `json:"title"`
+	Body      string   `json:"body,omitempty"`
+	Project   string   `json:"project,omitempty"`
+	Color     string   `json:"color,omitempty"`
+	SessionID string   `json:"sessionId,omitempty"`
+	Actions   []Action `json:"actions"`
+	// Request is what an approval is about, for the page to draw whole.
+	Request   *chat.Approval `json:"request,omitempty"`
+	Reply     *ReplyBox      `json:"reply,omitempty"`
+	CreatedAt int64          `json:"createdAt"`
 	// DurationMs is how long it stays by itself. 0 stays until dealt with.
 	DurationMs int64 `json:"durationMs"`
 }
@@ -141,6 +146,8 @@ type NoticeAction struct {
 	Label string
 	Tone  Tone
 	Run   func()
+	// Opens: it leads to where the notice is dealt with, as a click on it does.
+	Opens bool
 }
 
 // Notice is something to tell the user.
@@ -156,6 +163,8 @@ type Notice struct {
 	Project   string
 	Color     string
 	Actions   []NoticeAction
+	// Request is what an approval is about.
+	Request *chat.Approval
 	// Open is a click on the notice itself.
 	Open func()
 	// Send delivers what is typed in the reply box, which is there only when

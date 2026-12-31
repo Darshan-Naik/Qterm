@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/agentpick"
@@ -15,7 +14,6 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/managed"
 	"qterm/internal/memory"
-	"qterm/internal/notify"
 	"qterm/internal/orchestrators"
 )
 
@@ -205,61 +203,6 @@ func (a *App) forgetHistory(sessionID string) {
 	a.historyMu.Lock()
 	delete(a.historyDone, sessionID)
 	a.historyMu.Unlock()
-}
-
-// approvalAdded records a pending approval and asks for the user's attention.
-func (a *App) approvalAdded(sessionID string, req chat.Approval) {
-	if a.chat != nil {
-		a.chat.AddApproval(sessionID, req)
-	}
-	a.emit("chat:approval", map[string]any{"sessionId": sessionID, "approval": req})
-	a.noteBlockedOn(sessionID, req)
-	a.noteBotApproval(sessionID, req.Title)
-	a.announceApproval(sessionID, req)
-	a.wakeBotBubbleForSession(sessionID)
-}
-
-// noteBlockedOn has the session read as stopped on an approval: the one that
-// has waited longest, when there are more.
-func (a *App) noteBlockedOn(sessionID string, req chat.Approval) {
-	if a.chat != nil {
-		if waiting := a.chat.Approvals(sessionID); len(waiting) > 0 {
-			req = waiting[0]
-		}
-	}
-	a.activity.Apply(sessionID, activity.Event{Kind: activity.Blocked, Notice: titleOr(req.Title, "Needs your approval")})
-}
-
-// announceApproval tells the user an agent is stopped on an approval.
-func (a *App) announceApproval(sessionID string, req chat.Approval) {
-	// A plain permission can be answered on the spot; a plan, a question or a
-	// form needs the app.
-	answerable := ""
-	if req.Plan == nil && req.Form == nil && len(req.Questions) == 0 {
-		answerable = req.ID
-	}
-	a.notifyNews(sessionNews{
-		kind: notify.KindNeedsInput, sessionID: sessionID, suffix: "needs your approval",
-		body: titleOr(req.Title, "The agent needs your approval."), approval: true, approvalID: answerable,
-	})
-}
-
-// approvalSettled drops an answered or aborted approval; the attention mark
-// goes when nothing is left pending.
-func (a *App) approvalSettled(sessionID, approvalID string, answered bool) {
-	if a.chat != nil {
-		a.chat.RemoveApproval(sessionID, approvalID)
-		if rest := a.chat.Approvals(sessionID); len(rest) > 0 {
-			// What was shown may be the one just answered: show the next.
-			a.clearApprovalBanner(sessionID)
-			a.noteBlockedOn(sessionID, rest[0])
-			a.announceApproval(sessionID, rest[0])
-			return
-		}
-	}
-	a.activity.Apply(sessionID, activity.Event{Kind: activity.Answered})
-	a.clearApprovalBanner(sessionID)
-	a.clearBotChatNote(sessionID, "needs-you")
 }
 
 func (a *App) sessionAdapter(sessionID string) string {

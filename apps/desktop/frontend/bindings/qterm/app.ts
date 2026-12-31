@@ -715,13 +715,6 @@ export function CaptureQuickEntryScreenshot(): $CancellablePromise<string> {
 }
 
 /**
- * ChatAnswerApproval answers a pending agent permission or question.
- */
-export function ChatAnswerApproval(sessionID: string, approvalID: string, decision: string, answers: { [_ in string]?: string } | null): $CancellablePromise<void> {
-    return $Call.ByID(2800659974, sessionID, approvalID, decision, answers);
-}
-
-/**
  * ChatContext returns the last reported context meter for a chat session.
  */
 export function ChatContext(sessionID: string): $CancellablePromise<$models.chatContextSnap> {

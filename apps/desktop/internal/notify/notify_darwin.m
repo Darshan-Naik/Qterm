@@ -7,17 +7,28 @@
 #include <string.h>
 
 extern void qtermNotifyActivated(char *sessionID);
-extern void qtermNotifyAnswered(char *sessionID, char *approvalID, int allow);
+extern void qtermNotifyAnswered(char *sessionID, char *approvalID, char *decision);
 extern void qtermAppActiveChanged(void);
 
 @interface QtermNotifyDelegate : NSObject <UNUserNotificationCenterDelegate>
 @end
 
 static NSString *const QtermNotifyCategory = @"qterm.session";
-// An approval's banner: Allow and Deny answer it without opening the app.
+// An approval's banner is answered without opening the app: these are what each
+// kind offers (Answers in notify.go).
 static NSString *const QtermApprovalCategory = @"qterm.approval";
+static NSString *const QtermApprovalAlwaysCategory = @"qterm.approval.always";
+static NSString *const QtermApprovalOpenCategory = @"qterm.approval.open";
 static NSString *const QtermActionAllow = @"qterm.allow";
+static NSString *const QtermActionAlways = @"qterm.allow-always";
 static NSString *const QtermActionDeny = @"qterm.deny";
+
+static UNNotificationCategory *qtermCategory(NSString *identifier, NSArray<UNNotificationAction *> *actions) {
+	return [UNNotificationCategory categoryWithIdentifier:identifier
+	                                              actions:actions
+	                                    intentIdentifiers:@[]
+	                                              options:UNNotificationCategoryOptionNone];
+}
 static QtermNotifyDelegate *qtermNotifyDelegate = nil;
 static id qtermBecameActiveObs = nil;
 static id qtermResignActiveObs = nil;
@@ -80,12 +91,14 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 	NSString *sid = response.notification.request.content.userInfo[@"sessionId"];
 	NSString *aid = response.notification.request.content.userInfo[@"approvalId"];
 	NSString *action = response.actionIdentifier;
-	BOOL allow = [action isEqualToString:QtermActionAllow];
-	if ((allow || [action isEqualToString:QtermActionDeny]) && sid.length > 0 && aid.length > 0) {
+	const char *decision = [action isEqualToString:QtermActionAllow] ? "allow"
+	    : [action isEqualToString:QtermActionAlways] ? "allow-always"
+	    : [action isEqualToString:QtermActionDeny] ? "deny" : NULL;
+	if (decision != NULL && sid.length > 0 && aid.length > 0) {
 		char *sidCopy = strdup(sid.UTF8String);
 		char *aidCopy = strdup(aid.UTF8String);
 		dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-			qtermNotifyAnswered(sidCopy, aidCopy, allow ? 1 : 0);
+			qtermNotifyAnswered(sidCopy, aidCopy, (char *)decision);
 			free(sidCopy);
 			free(aidCopy);
 		});
@@ -137,21 +150,20 @@ void QtermNotifyInit(void) {
 			UNNotificationAction *open = [UNNotificationAction actionWithIdentifier:@"qterm.open"
 			                                                                 title:@"Open"
 			                                                               options:UNNotificationActionOptionForeground];
-			UNNotificationCategory *cat = [UNNotificationCategory categoryWithIdentifier:QtermNotifyCategory
-			                                                                     actions:@[ open ]
-			                                                           intentIdentifiers:@[]
-			                                                                     options:UNNotificationCategoryOptionNone];
 			UNNotificationAction *allow = [UNNotificationAction actionWithIdentifier:QtermActionAllow
 			                                                                  title:@"Allow"
 			                                                                options:UNNotificationActionOptionNone];
 			UNNotificationAction *deny = [UNNotificationAction actionWithIdentifier:QtermActionDeny
 			                                                                 title:@"Deny"
 			                                                               options:UNNotificationActionOptionDestructive];
-			UNNotificationCategory *approval = [UNNotificationCategory categoryWithIdentifier:QtermApprovalCategory
-			                                                                          actions:@[ allow, deny, open ]
-			                                                                intentIdentifiers:@[]
-			                                                                          options:UNNotificationCategoryOptionNone];
-			[c setNotificationCategories:[NSSet setWithObjects:cat, approval, nil]];
+			UNNotificationAction *always = [UNNotificationAction actionWithIdentifier:QtermActionAlways
+			                                                                   title:@"Always allow"
+			                                                                 options:UNNotificationActionOptionNone];
+			[c setNotificationCategories:[NSSet setWithObjects:
+			    qtermCategory(QtermNotifyCategory, @[ open ]),
+			    qtermCategory(QtermApprovalCategory, @[ allow, deny, open ]),
+			    qtermCategory(QtermApprovalAlwaysCategory, @[ allow, always, deny, open ]),
+			    qtermCategory(QtermApprovalOpenCategory, @[ open, deny ]), nil]];
 		}
 		NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
 		qtermAppActive = [NSApp isActive] ? 1 : 0;
@@ -229,7 +241,7 @@ void QtermSetDockBadge(int count) {
 	});
 }
 
-void QtermNotifyPost(const char *ident, const char *title, const char *from, const char *body, const char *sessionId, const char *approvalId, int silent) {
+void QtermNotifyPost(const char *ident, const char *title, const char *from, const char *body, const char *sessionId, const char *approvalId, const char *answers, int silent) {
 	QtermNotifyInit();
 	if (ident == NULL || title == NULL) {
 		return;
@@ -256,7 +268,9 @@ void QtermNotifyPost(const char *ident, const char *title, const char *from, con
 		content.threadIdentifier = sid;
 		if (approvalId != NULL && approvalId[0] != 0) {
 			content.userInfo = @{@"sessionId": sid, @"approvalId": [NSString stringWithUTF8String:approvalId]};
-			content.categoryIdentifier = QtermApprovalCategory;
+			if (answers != NULL && answers[0] != 0) {
+				content.categoryIdentifier = [NSString stringWithUTF8String:answers];
+			}
 		}
 	}
 	if (@available(macOS 12.0, *)) {

@@ -21,8 +21,8 @@ type announcement struct {
 	sessionID string
 	// from is who it is from when that is not the app: an extension.
 	from string
-	// approvalID can be allowed or denied on the spot.
-	approvalID string
+	// approval is the request it is about, to be answered on the spot.
+	approval *chat.Approval
 	// reply: the agent can be answered in words.
 	reply bool
 	// silent: shown without a sound.
@@ -38,9 +38,11 @@ func (a *App) announce(n announcement) {
 		return
 	}
 	if a.poster != nil && !a.appIsFront() {
-		a.poster.Post(notify.Note{
-			ID: n.tag, Title: n.title, From: n.from, Body: n.body, SessionID: n.sessionID, ApprovalID: n.approvalID, Silent: n.silent,
-		})
+		note := notify.Note{ID: n.tag, Title: n.title, From: n.from, Body: n.body, SessionID: n.sessionID, Silent: n.silent}
+		if n.approval != nil {
+			note.ApprovalID, note.Answers = n.approval.ID, bannerAnswers(n.approval)
+		}
+		a.poster.Post(note)
 	}
 }
 
@@ -70,23 +72,16 @@ func (a *App) noticeFor(n announcement) notch.Notice {
 		row = a.orchestratorRow(t)
 	}
 	out.Name, out.Project, out.Color = row.Name, row.Project, row.Color
-	if n.approvalID != "" {
-		out.Actions = approvalActions(func(decision string) {
-			_ = a.ChatRespondApproval(n.sessionID, n.approvalID, chat.ApprovalResponse{Decision: decision})
+	if n.approval != nil {
+		out.Request = n.approval
+		out.Actions = approvalActions(*n.approval, func(decision string) {
+			a.answerFromAfar(n.sessionID, n.approval.ID, decision)
 		})
 	}
 	if n.reply {
 		out.Send, out.Reply = a.replyTo(n.sessionID)
 	}
 	return out
-}
-
-// approvalActions are the answers to a plain permission, the likely one last.
-func approvalActions(answer func(decision string)) []notch.NoticeAction {
-	return []notch.NoticeAction{
-		{Label: "Deny", Tone: notch.ToneDanger, Run: func() { answer("deny") }},
-		{Label: "Allow", Tone: notch.TonePrimary, Run: func() { answer("allow") }},
-	}
 }
 
 // replyTo is how the user answers a session from outside the app. Nil when it

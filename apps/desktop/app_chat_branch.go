@@ -470,20 +470,7 @@ func (a *App) ChatSideRespondApproval(sessionID, approvalID string, resp chat.Ap
 	if err := a.guardChatUser(sessionID); err != nil {
 		return err
 	}
-	key := sideApprovalPrefix(sessionID) + approvalID
-	a.approvalMu.Lock()
-	ch := a.approvals[key]
-	delete(a.approvals, key)
-	a.approvalMu.Unlock()
-	if ch == nil {
-		return fmt.Errorf("That approval is gone.")
-	}
-	select {
-	case ch <- resp:
-		return nil
-	default:
-		return fmt.Errorf("That approval is gone.")
-	}
+	return a.answerApproval(sideApprovalPrefix(sessionID)+approvalID, resp)
 }
 
 // ChatSideClose closes the session's side chat and discards its temporary transcript.
@@ -729,41 +716,20 @@ func (h *sideChatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan
 			Message:  "This side chat can only look things up; changes aren’t allowed for this session.",
 		}, nil
 	}
-	id := strings.TrimSpace(req.ID)
-	if id == "" {
-		id = "approval"
-	}
-	req.ID = id
-	key := sideApprovalPrefix(h.side.parentID) + id
-	ch := make(chan core.ChatApprovalResponse, 1)
-	h.app.approvalMu.Lock()
-	if h.app.approvals == nil {
-		h.app.approvals = map[string]chan core.ChatApprovalResponse{}
-	}
-	h.app.approvals[key] = ch
-	h.app.approvalMu.Unlock()
-
-	if h.app.chat != nil {
-		h.app.chat.AddSideApproval(h.side.parentID, req)
-	}
-	defer func() {
-		if h.app.chat != nil {
-			h.app.chat.RemoveSideApproval(h.side.parentID, id)
-		}
-	}()
-
-	select {
-	case <-abort:
-		h.app.approvalMu.Lock()
-		delete(h.app.approvals, key)
-		h.app.approvalMu.Unlock()
-		return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
-	case resp, ok := <-ch:
-		if !ok {
-			return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
-		}
-		return resp, nil
-	}
+	parent := h.side.parentID
+	return h.app.waitForAnswer(sideApprovalPrefix(parent), h.app.asShown(parent, req), abort,
+		func(req chat.Approval) {
+			if h.app.chat != nil {
+				h.app.chat.AddSideApproval(parent, req)
+			}
+			h.app.announceSideApproval(parent, req)
+		},
+		func(req chat.Approval, _ *chat.ApprovalResponse) {
+			if h.app.chat != nil {
+				h.app.chat.RemoveSideApproval(parent, req.ID)
+			}
+			h.app.sideApprovalSettled(parent)
+		})
 }
 
 func (h *sideChatHostBridge) Closed(errMsg string) {

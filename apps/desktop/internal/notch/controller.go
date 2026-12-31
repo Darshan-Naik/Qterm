@@ -436,14 +436,25 @@ func (c *Controller) Dismiss(alertID string) {
 func (c *Controller) Act(alertID, actionID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e := c.retireLocked(alertID)
+	e := c.board.find(alertID)
 	if e == nil {
 		return
 	}
-	for i, a := range e.alert.Actions {
-		if run := e.notice.Actions[i].Run; a.ID == actionID && run != nil {
-			go run()
-		}
+	at := slices.IndexFunc(e.alert.Actions, func(a Action) bool { return a.ID == actionID })
+	if at < 0 {
+		return
+	}
+	if e.notice.Actions[at].Opens {
+		c.openLocked(e)
+		return
+	}
+	c.retireLocked(alertID)
+	if run := e.notice.Actions[at].Run; run != nil {
+		go run()
+	}
+	if e.pending && !c.anyLocked(func(s *slot) bool { return s.expanded }) {
+		c.stopCountdownLocked()
+		c.board.showNext()
 	}
 	c.commitLocked()
 }
@@ -453,12 +464,14 @@ func (c *Controller) Act(alertID, actionID string) {
 func (c *Controller) Open(alertID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e := c.board.find(alertID)
-	if e == nil {
-		return
+	if e := c.board.find(alertID); e != nil {
+		c.openLocked(e)
 	}
+}
+
+func (c *Controller) openLocked(e *entry) {
 	if !e.pending {
-		c.retireLocked(alertID)
+		c.retireLocked(e.alert.ID)
 	} else if e == c.board.active {
 		c.board.shrink()
 	}

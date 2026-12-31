@@ -8,8 +8,9 @@ type Note struct {
 	// From is who it is from when that isn't the app itself.
 	From      string
 	SessionID string
-	// An approval the banner can answer with Allow and Deny.
+	// An approval, and which answers its banner offers.
 	ApprovalID string
+	Answers    Answers
 	// Silent posts it without a sound.
 	Silent bool
 }
@@ -17,8 +18,21 @@ type Note struct {
 // ActivateHandler is called when the user clicks a notification.
 type ActivateHandler func(sessionID string)
 
-// AnswerHandler is called when the user answers an approval from its banner.
-type AnswerHandler func(sessionID, approvalID string, allow bool)
+// Answers is what an approval's banner can be answered with, without opening
+// the app. The values name the banner's category (notify_darwin.m).
+type Answers string
+
+const (
+	AnswersNone   Answers = ""
+	AnswersYesNo  Answers = "qterm.approval"
+	AnswersAlways Answers = "qterm.approval.always"
+	// AnswersInApp is for what isn't a yes or a no: it can only be turned down.
+	AnswersInApp Answers = "qterm.approval.open"
+)
+
+// AnswerHandler is called when the user answers an approval from its banner:
+// decision is allow, allow-always or deny.
+type AnswerHandler func(sessionID, approvalID, decision string)
 
 // Poster delivers notifications and dock badge updates.
 type Poster interface {

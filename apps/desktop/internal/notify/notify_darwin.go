@@ -11,7 +11,7 @@ package notify
 void QtermNotifyInit(void);
 void QtermNotifyRequestAuth(void);
 int QtermNotifyAuthStatus(void);
-void QtermNotifyPost(const char *ident, const char *title, const char *from, const char *body, const char *sessionId, const char *approvalId, int silent);
+void QtermNotifyPost(const char *ident, const char *title, const char *from, const char *body, const char *sessionId, const char *approvalId, const char *answers, int silent);
 void QtermNotifyRemove(const char *ident);
 void QtermSetDockBadge(int count);
 int QtermAppIsActive(void);
@@ -46,18 +46,18 @@ func qtermNotifyActivated(sessionID *C.char) {
 }
 
 //export qtermNotifyAnswered
-func qtermNotifyAnswered(sessionID, approvalID *C.char, allow C.int) {
-	if sessionID == nil || approvalID == nil {
+func qtermNotifyAnswered(sessionID, approvalID, decision *C.char) {
+	if sessionID == nil || approvalID == nil || decision == nil {
 		return
 	}
-	sid, aid := C.GoString(sessionID), C.GoString(approvalID)
+	sid, aid, answer := C.GoString(sessionID), C.GoString(approvalID), C.GoString(decision)
 	activateMu.Lock()
 	h := onAnswer
 	activateMu.Unlock()
 	if h == nil {
 		return
 	}
-	bounce(func() { h(sid, aid, allow != 0) })
+	bounce(func() { h(sid, aid, answer) })
 }
 
 //export qtermAppActiveChanged
@@ -96,6 +96,8 @@ func (darwinPoster) Post(n Note) {
 	cBody := C.CString(n.Body)
 	cSID := C.CString(n.SessionID)
 	cAID := C.CString(n.ApprovalID)
+	cAnswers := C.CString(string(n.Answers))
+	defer C.free(unsafe.Pointer(cAnswers))
 	defer C.free(unsafe.Pointer(cAID))
 	defer C.free(unsafe.Pointer(cFrom))
 	defer C.free(unsafe.Pointer(cIdent))
@@ -106,7 +108,7 @@ func (darwinPoster) Post(n Note) {
 	if n.Silent {
 		silent = 1
 	}
-	C.QtermNotifyPost(cIdent, cTitle, cFrom, cBody, cSID, cAID, silent)
+	C.QtermNotifyPost(cIdent, cTitle, cFrom, cBody, cSID, cAID, cAnswers, silent)
 }
 
 func (darwinPoster) Remove(ids ...string) {

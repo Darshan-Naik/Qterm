@@ -64,7 +64,7 @@ func (c *fakeConn) SetModel(model string) error {
 	}
 	return nil
 }
-func (c *fakeConn) Close()                                    { c.mu.Lock(); c.closed = true; c.mu.Unlock() }
+func (c *fakeConn) Close() { c.mu.Lock(); c.closed = true; c.mu.Unlock() }
 func (c *fakeConn) SetEffort(effort string) error {
 	c.mu.Lock()
 	c.effort = effort
@@ -297,7 +297,7 @@ func TestApprovalsLiveInChatState(t *testing.T) {
 		done <- resp
 	}()
 	waitFor(t, "approval in state", func() bool { return len(a.GetChatState("c1").Approvals) == 1 })
-	if err := a.ChatAnswerApproval("c1", "p1", "allow", nil); err != nil {
+	if err := a.ChatRespondApproval("c1", "p1", chat.ApprovalResponse{Decision: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 	if resp := <-done; resp.Decision != "allow" {

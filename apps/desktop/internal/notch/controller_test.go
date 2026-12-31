@@ -563,3 +563,33 @@ func TestFollowGathersBursts(t *testing.T) {
 		t.Fatal("stopped feeds change nothing")
 	}
 }
+
+func TestAnsweringOneApprovalShowsTheNext(t *testing.T) {
+	r := newRig(t, Always)
+	r.Show(approval("a", "s1"))
+	r.Show(approval("b", "s2"))
+	r.Show(approval("c", "s3"))
+	r.Act(r.alert().ID, "1")
+	if got := r.alert().SessionID; got != "s1" {
+		t.Fatalf("the one that waited longest, got %s", got)
+	}
+	r.Act(r.alert().ID, "1")
+	r.Act(r.alert().ID, "1")
+	if r.panel().shown.Alert != nil || len(r.panel().shown.Pending) != 0 {
+		t.Fatal("all answered")
+	}
+}
+
+func TestAnActionThatOpensLeavesTheApprovalWaiting(t *testing.T) {
+	r := newRig(t, Always)
+	n := approval("a", "s1")
+	opened := make(chan struct{}, 1)
+	n.Open = func() { opened <- struct{}{} }
+	n.Actions[1] = NoticeAction{Label: "Open", Opens: true}
+	r.Show(n)
+	r.Act(r.alert().ID, "1")
+	<-opened
+	if r.panel().shown.Alert != nil || len(r.panel().shown.Pending) != 1 {
+		t.Fatalf("%+v", r.panel().shown)
+	}
+}

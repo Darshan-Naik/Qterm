@@ -163,7 +163,7 @@ func TestApprovalsAreShownOneAfterTheOther(t *testing.T) {
 	}
 	a.approvalSettled("s1", "a1", true)
 	al = p.shown.Alert
-	if al == nil || al.Body != "Pick a plan" || len(al.Actions) != 0 {
+	if al == nil || al.Body != "Pick a plan" || len(al.Actions) != 2 || al.Actions[1].Label != "Open" {
 		t.Fatalf("the next one, which needs the app: %+v", al)
 	}
 	a.approvalSettled("s1", "a2", true)

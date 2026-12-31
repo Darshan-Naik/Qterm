@@ -51,6 +51,7 @@ func (b *board) post(n Notice, now time.Time) *entry {
 		ID: "a" + strconv.Itoa(b.seq), Kind: n.Kind, Title: n.Title, Body: n.Body,
 		Project: n.Project, Color: n.Color, SessionID: n.SessionID,
 		Actions:   make([]Action, 0, len(n.Actions)),
+		Request:   n.Request,
 		CreatedAt: now.UnixMilli(), DurationMs: e.left.Milliseconds(),
 	}
 	for i, act := range n.Actions {
@@ -71,6 +72,21 @@ func (b *board) shrink() {
 	b.active = nil
 	if e != nil && !e.pending {
 		b.drop(func(x *entry) bool { return x == e })
+	}
+}
+
+// showNext puts the approval that has waited longest on show, so several are
+// worked through without leaving the notch.
+func (b *board) showNext() {
+	if b.active != nil {
+		return
+	}
+	for _, e := range b.entries {
+		if e.pending {
+			e.left = stays[e.notice.Kind]
+			b.active = e
+			return
+		}
 	}
 }
 

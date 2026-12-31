@@ -21,13 +21,7 @@ func (a *App) initNotify() {
 	a.poster.SetOnActivate(func(sessionID string) {
 		a.focusSessionInApp(sessionID)
 	})
-	a.poster.SetOnAnswer(func(sessionID, approvalID string, allow bool) {
-		decision := "deny"
-		if allow {
-			decision = "allow"
-		}
-		_ = a.ChatRespondApproval(sessionID, approvalID, chat.ApprovalResponse{Decision: decision})
-	})
+	a.poster.SetOnAnswer(a.answerFromAfar)
 	a.poster.SetOnActiveChange(func() {
 		a.refreshBadge()
 		a.onFocusChange()
@@ -100,11 +94,11 @@ type sessionNews struct {
 	// suffix follows the session's name in the title.
 	suffix string
 	body   string
-	// approval: the agent is stopped until the user approves something.
-	approval bool
-	// approvalID is set when a plain allow or deny answers it.
-	approvalID string
-	failed     bool
+	// tag replaces the usual one, for news that isn't the session's own.
+	tag string
+	// approval is what the agent is stopped on until the user answers.
+	approval *chat.Approval
+	failed   bool
 	// silent: a reminder, not news.
 	silent bool
 }
@@ -114,7 +108,7 @@ func (n sessionNews) alertKind() notch.Kind {
 	switch {
 	case n.failed:
 		return notch.KindError
-	case n.approval:
+	case n.approval != nil:
 		return notch.KindApproval
 	case n.kind == notify.KindNeedsInput:
 		return notch.KindInput
@@ -136,9 +130,13 @@ func (a *App) notifyNews(n sessionNews) {
 		return
 	}
 	// Only an approval is the user's to settle whoever the session answers to.
-	if rule := a.notifyRuleFor(n.sessionID); !n.approval &&
+	if rule := a.notifyRuleFor(n.sessionID); n.approval == nil &&
 		(rule == notifyNothing || (rule == notifyBlocks && n.kind == notify.KindTaskComplete)) {
 		return
+	}
+	tag := n.tag
+	if tag == "" {
+		tag = notificationTag(n.kind, n.sessionID)
 	}
 	cfg := a.store.Get()
 	enabled := config.NotifyAgentEnabled(cfg)
@@ -148,7 +146,7 @@ func (a *App) notifyNews(n sessionNews) {
 	var last time.Time
 	if n.kind == notify.KindNeedsInput {
 		a.waitingMu.Lock()
-		last = a.lastNeeds[n.sessionID]
+		last = a.lastNeeds[needsKey(n)]
 		a.waitingMu.Unlock()
 	}
 	if !notify.Should(notify.Decision{
@@ -163,25 +161,33 @@ func (a *App) notifyNews(n sessionNews) {
 		return
 	}
 	a.announce(announcement{
-		tag:        notificationTag(n.kind, n.sessionID),
-		kind:       n.alertKind(),
-		title:      strings.TrimSpace(a.sessionNotifyName(n.sessionID) + " " + n.suffix),
-		body:       n.body,
-		sessionID:  n.sessionID,
-		approvalID: n.approvalID,
-		silent:     n.silent,
+		tag:       tag,
+		kind:      n.alertKind(),
+		title:     strings.TrimSpace(a.sessionNotifyName(n.sessionID) + " " + n.suffix),
+		body:      n.body,
+		sessionID: n.sessionID,
+		approval:  n.approval,
+		silent:    n.silent,
 		// Waiting or done, words answer it. An approval wants a yes or no, and a
 		// finished command has nobody to read them.
-		reply: n.kind != notify.KindCommandDone && !n.approval,
+		reply: n.kind != notify.KindCommandDone && n.approval == nil,
 	})
 	if n.kind == notify.KindNeedsInput {
 		a.waitingMu.Lock()
 		if a.lastNeeds == nil {
 			a.lastNeeds = map[string]time.Time{}
 		}
-		a.lastNeeds[n.sessionID] = time.Now()
+		a.lastNeeds[needsKey(n)] = time.Now()
 		a.waitingMu.Unlock()
 	}
+}
+
+// needsKey is what the gap between needs-input banners is counted by.
+func needsKey(n sessionNews) string {
+	if n.tag != "" {
+		return n.tag
+	}
+	return n.sessionID
 }
 
 func notificationTag(kind notify.Kind, sessionID string) string {

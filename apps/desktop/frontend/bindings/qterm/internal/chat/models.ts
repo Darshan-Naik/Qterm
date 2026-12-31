@@ -15,6 +15,56 @@ export interface Approval {
     "questions"?: Question[] | null;
     "plan"?: Plan | null;
     "form"?: Form | null;
+
+    /**
+     * Changes are values the user knows by name (the app's settings) that it
+     * would change.
+     */
+    "changes"?: ApprovalChange[] | null;
+
+    /**
+     * Diff is what an edit changes, where the agent says so beside its input.
+     */
+    "diff"?: string;
+
+    /**
+     * ItemID is the timeline item it is about.
+     */
+    "itemId"?: string;
+
+    /**
+     * Harmless are fields of the input its adapter vouches for as changing
+     * nothing about what runs. They stand among the details.
+     */
+    "harmless"?: string[] | null;
+
+    /**
+     * Unknown are the fields the app has no name for.
+     */
+    "unknown"?: string[] | null;
+
+    /**
+     * Odd is what in it can't be seen, or reads as something else.
+     */
+    "odd"?: OddText[] | null;
+
+    /**
+     * Folder is where the session works and Home the user's own folder, for
+     * how paths are shown.
+     */
+    "folder"?: string;
+    "home"?: string;
+}
+
+/**
+ * ApprovalChange is one named value, as it is and as it would be. Text is
+ * free text, shown as a block; an empty From is nothing written yet.
+ */
+export interface ApprovalChange {
+    "name": string;
+    "from": string;
+    "to": string;
+    "text"?: boolean;
 }
 
 /**
@@ -248,6 +298,11 @@ export interface Item {
     "agentId"?: string;
 
     /**
+     * Tool calls: the user said no to it.
+     */
+    "declined"?: boolean;
+
+    /**
      * Notices: info | error, and the actions that fix the problem.
      */
     "tone"?: string;
@@ -358,6 +413,24 @@ export interface ModelOption {
 export interface ModelSpeed {
     "id": string;
     "label": string;
+}
+
+/**
+ * OddText is one of them, as it appears in the request.
+ */
+export interface OddText {
+    "text": string;
+
+    /**
+     * Label stands in for a character that can't be seen ("U+202E"). Empty for
+     * a look-alike, which is drawn as its own text and pointed out.
+     */
+    "label"?: string;
+
+    /**
+     * Note says what it is.
+     */
+    "note": string;
 }
 
 /**

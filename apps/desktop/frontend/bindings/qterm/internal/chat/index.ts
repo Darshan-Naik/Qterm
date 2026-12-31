@@ -3,6 +3,7 @@
 
 export type {
     Approval,
+    ApprovalChange,
     ApprovalResponse,
     AutoCompact,
     BackgroundTask,
@@ -21,6 +22,7 @@ export type {
     ModelInfo,
     ModelOption,
     ModelSpeed,
+    OddText,
     Plan,
     PlanStep,
     Question,

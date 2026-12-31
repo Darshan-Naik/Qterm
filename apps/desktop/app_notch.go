@@ -5,6 +5,7 @@ import (
 
 	"qterm/internal/appwin"
 	"qterm/internal/bots"
+	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/notch"
 	"qterm/internal/notch/panel"
@@ -194,14 +195,17 @@ func (a *App) PreviewNotch() {
 		return
 	}
 	n := a.noticeFor(announcement{
-		tag: "preview", kind: notch.KindApproval, sessionID: a.focusedSessionID, body: "Run pnpm test",
+		tag: "preview", kind: notch.KindApproval, sessionID: a.focusedSessionID, body: "Run: pnpm test",
+		approval: &chat.Approval{ToolName: "Bash", Title: "Run: pnpm test", Input: map[string]any{"command": "pnpm test"}},
 	})
 	name := n.Name
 	if name == "" {
 		name = "The agent"
 	}
 	n.Title = name + " needs your approval"
-	n.Actions = approvalActions(func(string) {})
+	for i := range n.Actions {
+		n.Actions[i].Run = nil
+	}
 	n.Force, n.Transient = true, true
 	a.notch.Show(n)
 }

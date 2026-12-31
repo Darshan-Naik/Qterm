@@ -652,37 +652,6 @@ func (a *App) adapterSupportsChat(sessionID string) bool {
 	return ok
 }
 
-// ChatAnswerApproval answers a pending agent permission or question.
-func (a *App) ChatAnswerApproval(sessionID, approvalID, decision string, answers map[string]string) error {
-	return a.ChatRespondApproval(sessionID, approvalID, chat.ApprovalResponse{Decision: decision, Answers: answers})
-}
-
-// ChatRespondApproval answers a pending approval in full: an edited plan,
-// a tool server form's values, or a note sent back with a deny. A session the
-// user may only read is no exception: its agent is stopped on them, and
-// nobody else can answer.
-func (a *App) ChatRespondApproval(sessionID, approvalID string, resp chat.ApprovalResponse) error {
-	sessionID = strings.TrimSpace(sessionID)
-	approvalID = strings.TrimSpace(approvalID)
-	if sessionID == "" || approvalID == "" {
-		return fmt.Errorf("Need a session and an approval id.")
-	}
-	key := sessionID + "\x00" + approvalID
-	a.approvalMu.Lock()
-	ch := a.approvals[key]
-	delete(a.approvals, key)
-	a.approvalMu.Unlock()
-	if ch == nil {
-		return fmt.Errorf("That approval is gone.")
-	}
-	select {
-	case ch <- resp:
-		return nil
-	default:
-		return fmt.Errorf("That approval is gone.")
-	}
-}
-
 func (h *chatHostBridge) UpsertItem(item chat.Item) {
 	if h.retired.Load() {
 		return
@@ -832,43 +801,6 @@ func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan str
 		return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
 	}
 	return h.app.askInChat(h.sessionID, req, abort)
-}
-
-// askInChat puts something to the user in a session's chat and waits for the
-// answer: what its agent asks, or a step the app wants their word on whatever
-// the agent runs under. An error is no answer: the session closed, or abort.
-func (a *App) askInChat(sessionID string, req chat.Approval, abort <-chan struct{}) (chat.ApprovalResponse, error) {
-	id := strings.TrimSpace(req.ID)
-	if id == "" {
-		id = "approval"
-	}
-	req.ID = id
-	key := sessionID + "\x00" + id
-	ch := make(chan core.ChatApprovalResponse, 1)
-	a.approvalMu.Lock()
-	if a.approvals == nil {
-		a.approvals = map[string]chan core.ChatApprovalResponse{}
-	}
-	a.approvals[key] = ch
-	a.approvalMu.Unlock()
-
-	a.approvalAdded(sessionID, req)
-	answered := false
-	defer func() { a.approvalSettled(sessionID, id, answered) }()
-
-	select {
-	case <-abort:
-		a.approvalMu.Lock()
-		delete(a.approvals, key)
-		a.approvalMu.Unlock()
-		return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
-	case resp, ok := <-ch:
-		if !ok {
-			return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
-		}
-		answered = true
-		return resp, nil
-	}
 }
 
 func (h *chatHostBridge) Closed(errMsg string) {
