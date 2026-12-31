@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { useTabTitle } from "@/hooks/useTabTitle";
 import { useUI } from "@/store/ui";
 import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
+import { ExtensionPanelPaneTabs } from "./ExtensionPanelPaneTabs";
 import { ExtensionPanelTabs } from "./ExtensionPanelTabs";
 import { panelKey } from "./panelTabs";
 import { keepExtensionPanels, setOpenExtensionPanel, useExtensionPanelTabs } from "./runtimeStore";
@@ -18,8 +18,7 @@ export function ExtensionPanelHost() {
   const { tabs, active } = useExtensionPanelTabs();
   const extensions = useActiveExtensions();
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const tabTitle = useTabTitle(focusedSessionId);
-  const sessionName = useUI((s) => s.sessions.find((x) => x.id === s.focusedSessionId)?.name) || tabTitle;
+  const hasPaneTabs = useUI((s) => s.splitTree !== null);
 
   const enabled = useMemo(() => new Set(extensions.map((e) => e.id)), [extensions]);
   useEffect(() => keepExtensionPanels(enabled), [enabled]);
@@ -37,16 +36,8 @@ export function ExtensionPanelHost() {
     <div className={cn("absolute inset-0 z-30 flex min-h-0 flex-col bg-panel", !active && "hidden")}>
       <div className="flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag">
         <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
-          {sessionName ? (
-            <button
-              type="button"
-              className="flex h-full max-w-[216px] shrink-0 items-center px-3.5 text-xs text-muted-foreground opacity-[0.62] shadow-[inset_-1px_0_0_var(--border)] transition-opacity hover:bg-hover hover:text-foreground hover:opacity-95"
-              onClick={() => setOpenExtensionPanel(null)}
-            >
-              <span className="truncate">{sessionName}</span>
-            </button>
-          ) : null}
-          <ExtensionPanelTabs hasPrecedingTabs={!!sessionName} />
+          {active ? <ExtensionPanelPaneTabs /> : null}
+          <ExtensionPanelTabs hasPrecedingTabs={hasPaneTabs} />
         </div>
       </div>
       <div className="relative min-h-0 flex-1">

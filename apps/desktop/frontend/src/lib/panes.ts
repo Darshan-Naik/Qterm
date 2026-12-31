@@ -9,7 +9,9 @@ import { disposeSession } from "@/features/terminal/terminalEntries";
 import { parseFileTab, parsePanelTab } from "@/lib/panelTabs";
 import { isUnsaved } from "@/lib/unsavedWork";
 import { removeAllUnpinnedTabsInTree } from "@/store/splits";
+import { setOpenExtensionPanel } from "@/features/extensions/runtimeStore";
 import {
+  activateTabInPane,
   collectSessionIds,
   listLeaves,
   removeOtherTabsInPane,
@@ -19,7 +21,9 @@ import {
   removeTabsToRightInPane,
   removeUnpinnedTabsInPane,
   uiStore,
+  type SessionInfo,
   type SplitNode,
+  type TabState,
 } from "@/store/ui";
 import { BrowserClose, KillSession, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
 
@@ -29,6 +33,41 @@ function pinnedTabs(): Set<string> {
     ...sessions.filter((s) => s.pinned).map((s) => s.id),
     ...Object.keys(tabStates).filter((id) => tabStates[id].pinned),
   ]);
+}
+
+/** A pane's tabs as its strip shows them: the pinned ones first. */
+export function pinnedFirst(
+  tabs: readonly string[],
+  sessions: readonly SessionInfo[],
+  tabStates: Record<string, TabState>
+): { ordered: string[]; pinned: Set<string> } {
+  const pinned = new Set([
+    ...sessions.filter((s) => s.pinned).map((s) => s.id),
+    ...tabs.filter((id) => tabStates[id]?.pinned),
+  ]);
+  return {
+    ordered: [...tabs.filter((id) => pinned.has(id)), ...tabs.filter((id) => !pinned.has(id))],
+    pinned,
+  };
+}
+
+/** Brings a tab of a pane to the front and works in that pane. */
+export function selectPaneTab(paneId: string, tabId: string, opts: { keepPreview?: boolean } = {}) {
+  const cur = uiStore.get();
+  const tree = cur.splitTree;
+  const leaf = listLeaves(tree).find((l) => l.id === paneId);
+  const next = tree && leaf && leaf.sessionId !== tabId ? activateTabInPane(tree, paneId, tabId) : tree;
+  uiStore.set({
+    splitTree: next,
+    previewSessionId: !opts.keepPreview && cur.previewSessionId === tabId ? null : cur.previewSessionId,
+    focusedPaneId: paneId,
+    focusedSessionId: tabId,
+  });
+  // An extension's panel lies over the panes. It leaves when the focus moves,
+  // which picking the tab already in focus doesn't do.
+  setOpenExtensionPanel(null);
+  void SetFocusedSession(tabId);
+  if (next && next !== tree) void SaveLayout(currentScope(), next as never);
 }
 
 type TreeChange = (tree: SplitNode) => SplitNode | null;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type WheelEvent } from "react";
 import { ExtensionPanelTabs } from "@/features/extensions/ExtensionPanelTabs";
-import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
-import { closeTab } from "@/lib/panes";
+import { SetFocusedSession } from "../../../wailsjs/go/main/App";
+import { closeTab, pinnedFirst, selectPaneTab } from "@/lib/panes";
 import {
   SESSION_DRAG_MIME,
   beginSessionDrag,
@@ -17,10 +17,10 @@ import {
   trackSessionDragPoint,
 } from "@/lib/sessionDrag";
 import { toggleSessionPin } from "@/lib/sessionPin";
-import { currentScope, promotePreviewSession } from "@/lib/sessions";
+import { promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { viewportRect } from "@/lib/viewportRect";
-import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
+import { findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { promotePanelTab, togglePanelTabPin } from "@/features/files/open";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { isPanelTab } from "@/lib/panelTabs";
@@ -65,26 +65,6 @@ export function PaneChrome({
 
   const stripRef = useRef<HTMLDivElement>(null);
 
-  const selectTab = (tabId: string, promoteIfPreview: boolean) => {
-    const cur = uiStore.get();
-    let nextTree = cur.splitTree;
-    if (nextTree && tabId !== sessionId) {
-      nextTree = activateTabInPane(nextTree, paneId, tabId);
-    }
-    const nextPreview =
-      promoteIfPreview && cur.previewSessionId === tabId ? null : cur.previewSessionId;
-    uiStore.set({
-      splitTree: nextTree,
-      previewSessionId: nextPreview,
-      focusedPaneId: paneId,
-      focusedSessionId: tabId,
-    });
-    void SetFocusedSession(tabId);
-    if (nextTree && nextTree !== cur.splitTree) {
-      void SaveLayout(currentScope(), nextTree as any);
-    }
-  };
-
   const focusThisPane = () => {
     const cur = uiStore.get();
     if (cur.focusedPaneId !== paneId || cur.focusedSessionId !== sessionId) {
@@ -101,14 +81,7 @@ export function PaneChrome({
   };
 
   const tabStates = useUI((s) => s.tabStates);
-  const pinnedIds = new Set([
-    ...sessions.filter((s) => s.pinned).map((s) => s.id),
-    ...rawTabs.filter((id) => tabStates[id]?.pinned),
-  ]);
-  const orderedTabs = [
-    ...rawTabs.filter((id) => pinnedIds.has(id)),
-    ...rawTabs.filter((id) => !pinnedIds.has(id)),
-  ];
+  const { ordered: orderedTabs, pinned: pinnedIds } = pinnedFirst(rawTabs, sessions, tabStates);
 
   useTabStrip(stripRef, orderedTabs.join(" "), sessionId);
   const unpin = (tabId: string) => {
@@ -192,7 +165,7 @@ export function PaneChrome({
                 first={index === 0}
                 color={tabColors.get(tabId) ?? (split && focused && front ? "var(--primary)" : undefined)}
                 accentId={`pane-tab-accent-${paneId}`}
-                onSelect={() => selectTab(tabId, true)}
+                onSelect={() => selectPaneTab(paneId, tabId)}
                 onKeep={isPanelTab(tabId) ? () => promotePanelTab(tabId) : undefined}
                 onMiddleClick={pinned ? undefined : close}
               >
