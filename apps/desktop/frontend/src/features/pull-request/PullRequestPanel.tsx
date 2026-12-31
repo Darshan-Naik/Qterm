@@ -311,7 +311,7 @@ export function PullRequestPanel({
   }
 
   return (
-    <div className="flex size-full min-h-0 min-w-0 flex-col bg-background">
+    <div tabIndex={-1} data-tab-focus="" className="flex size-full min-h-0 min-w-0 flex-col bg-background outline-none">
       <div className="shrink-0 border-b border-border/70 px-4 pt-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
           {pr ? <PRStateIcon state={pr.state} className="size-4" /> : <GitPullRequest className="size-4 text-muted-foreground" />}

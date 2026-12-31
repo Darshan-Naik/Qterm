@@ -1,4 +1,7 @@
-import { TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalDrawerState";
+import {
+  TERMINAL_DRAWER_PANE_ID,
+  TERMINAL_DRAWER_SPLIT_PANE_ID,
+} from "@/lib/terminalDrawerState";
 import { isPanelTab } from "@/lib/panelTabs";
 import { findFirstLeaf, uiStore } from "@/store/ui";
 import { FindHandlerRegistry, type FindSurface } from "./findControllerCore";
@@ -47,6 +50,12 @@ export function triggerAppFind(opts?: { dedupMs?: number }): boolean {
   // 4. Focused session: bottom terminal drawer, main terminal, or chat.
   let targetSessionId: string | null = null;
   if (
+    cur.focusedPaneId === TERMINAL_DRAWER_SPLIT_PANE_ID &&
+    cur.terminalDrawerOpen &&
+    cur.terminalDrawerSplitId
+  ) {
+    targetSessionId = cur.terminalDrawerSplitId;
+  } else if (
     cur.focusedPaneId === TERMINAL_DRAWER_PANE_ID &&
     cur.terminalDrawerOpen &&
     cur.terminalDrawerActiveId

@@ -387,6 +387,7 @@ export function ChangesReviewPanel({
           <div
             ref={listRef}
             tabIndex={-1}
+            data-tab-focus=""
             className="min-h-0 flex-1 overflow-y-auto outline-none"
             onScroll={(e) => {
               if (!files || mountLimit >= files.length) return;

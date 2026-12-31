@@ -235,6 +235,7 @@ export function TerminalDrawer() {
           {/* Kept at its open height across the slide so shells aren't resized to a few rows on the way. */}
           <section
             aria-label="Terminal panel"
+            data-terminal-drawer=""
             className="relative flex shrink-0 flex-col border-t border-border bg-panel"
             style={{ height }}
           >

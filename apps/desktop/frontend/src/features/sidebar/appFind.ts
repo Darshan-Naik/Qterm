@@ -11,6 +11,7 @@ const OWN_FIND = [
   "webview",
   '[role="dialog"]',
   "[data-pane-id]",
+  "[data-terminal-drawer]",
   "input",
   "textarea",
   '[contenteditable="true"]',
