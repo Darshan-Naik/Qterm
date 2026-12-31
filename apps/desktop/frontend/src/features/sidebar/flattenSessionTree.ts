@@ -14,27 +14,29 @@ export type SessionTreeRow = {
 /**
  * Walk a session forest into the rows the rail draws, in order. Children of a
  * folded parent are left out; the parent keeps its child count so it can
- * still offer to unfold.
+ * still offer to unfold. `depth` is where the forest itself hangs: 1 under a row
+ * of another kind.
  */
 export function flattenSessionTree(
   roots: readonly SessionNode[],
-  folded: ReadonlySet<string>
+  folded: ReadonlySet<string>,
+  depth = 0
 ): SessionTreeRow[] {
   const rows: SessionTreeRow[] = [];
-  const walk = (nodes: readonly SessionNode[], depth: number, trail: boolean[]) => {
+  const walk = (nodes: readonly SessionNode[], level: number, trail: boolean[]) => {
     nodes.forEach((node, index) => {
-      const own = depth > 0 ? [...trail, index < nodes.length - 1] : [];
+      const own = level > 0 ? [...trail, index < nodes.length - 1] : [];
       const isFolded = node.children.length > 0 && folded.has(node.session.id);
       rows.push({
         session: node.session,
-        depth,
+        depth: level,
         trail: own,
         childCount: node.children.length,
         folded: isFolded,
       });
-      if (!isFolded) walk(node.children, depth + 1, own);
+      if (!isFolded) walk(node.children, level + 1, own);
     });
   };
-  walk(roots, 0, []);
+  walk(roots, depth, []);
   return rows;
 }

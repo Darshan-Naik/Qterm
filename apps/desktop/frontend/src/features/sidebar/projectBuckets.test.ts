@@ -39,15 +39,16 @@ describe("projectBuckets", () => {
 });
 
 describe("sessionsInOrder", () => {
-  it("follows pins, places, nesting and worktrees", () => {
+  it("follows schedules, pins, places, nesting and worktrees", () => {
     const list = [
       session("wt", { cwd: "/p-feature" }),
       session("second", { sortOrder: 2 }),
       session("first", { sortOrder: 1 }),
       session("child", { parentSessionId: "first" }),
       session("pinned", { pinned: true }),
+      session("ran", { createdBy: "schedule" }),
     ];
-    assert.deepEqual(ids(sessionsInOrder(list, "/p")), ["pinned", "first", "child", "second", "wt"]);
+    assert.deepEqual(ids(sessionsInOrder(list, "/p")), ["ran", "pinned", "first", "child", "second", "wt"]);
   });
 });
 

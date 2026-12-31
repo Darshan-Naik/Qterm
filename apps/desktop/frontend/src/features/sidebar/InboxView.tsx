@@ -18,6 +18,7 @@ import { ExtensionRunsRow } from "./ExtensionRunsRow";
 import { flattenSessionTree } from "./flattenSessionTree";
 import { toggleFolded, useFoldedSet } from "./foldState";
 import { glideSidebar } from "./glideSidebar";
+import type { SessionNode } from "./groupProjectSessions";
 import {
   buildInboxEntries,
   entryActivity,
@@ -243,12 +244,32 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
           </div>,
         ];
       }
+      const sessionRows = (nodes: SessionNode[], depth: number) =>
+        flattenSessionTree(nodes, folded, depth).map((row) => (
+          <SessionRow
+            key={row.session.id}
+            session={row.session}
+            openInPane={openIds.has(row.session.id)}
+            depth={row.depth}
+            trail={row.trail}
+            foldable={row.childCount}
+            folded={row.folded}
+            onToggleFold={onToggleFold}
+            // Nested rows name their project only when it differs from the top row's.
+            projectLine={
+              row.depth === 0 || row.session.projectId !== entry.projectId
+                ? lineFor(row.session.projectId, row.session.cwd)
+                : undefined
+            }
+          />
+        ));
       if (entry.kind === "schedule") {
         const line = lineFor(entry.projectId);
         return [
           <ScheduleRow key={entry.key} schedule={entry.schedule} color={line?.color}>
             {line ? <SessionProjectLine line={line} /> : null}
           </ScheduleRow>,
+          ...sessionRows(entry.nodes, 1),
         ];
       }
       if (entry.kind === "extension") {
@@ -269,24 +290,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
           </div>,
         ];
       }
-      return flattenSessionTree([entry.node], folded).map((row) => (
-        <SessionRow
-          key={row.session.id}
-          session={row.session}
-          openInPane={openIds.has(row.session.id)}
-          depth={row.depth}
-          trail={row.trail}
-          foldable={row.childCount}
-          folded={row.folded}
-          onToggleFold={onToggleFold}
-          // Nested rows name their project only when it differs from the top row's.
-          projectLine={
-            row.depth === 0 || row.session.projectId !== entry.projectId
-              ? lineFor(row.session.projectId, row.session.cwd)
-              : undefined
-          }
-        />
-      ));
+      return sessionRows([entry.node], 0);
     },
     [folded, lineFor, projectById, roles, clis, openIds]
   );
@@ -373,6 +377,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
             kind: "schedule",
             key: `schedule:${schedule.id}`,
             schedule,
+            nodes: [],
             ids: [],
             projectId: schedule.projectId,
             pinned: false,

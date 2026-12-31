@@ -121,3 +121,21 @@ test("schedules and an extension's background runs are entries of their own", ()
   assert.equal(entryActivity(entries[0], {}, new Map()), 40);
   assert.equal(entryBucket(entries[1], { x2: "thinking" }), "working");
 });
+
+test("a schedule holds the sessions it ran in, and answers for them", () => {
+  const schedule = {
+    id: "a1",
+    projectId: "p1",
+    enabled: true,
+    createdAt: 10,
+    runs: [{ id: "r", scheduledFor: 0, startedAt: 20, endedAt: 30, status: "completed", trigger: "schedule", sessionId: "ran" }],
+  };
+  const entries = buildInboxEntries([s("own"), s("ran", { createdBy: "schedule" })], [], [schedule]);
+  assert.deepEqual(entries.map((e) => [e.key, e.ids]), [
+    ["schedule:a1", ["ran"]],
+    ["own", ["own"]],
+  ]);
+  assert.equal(entryBucket(entries[0], { ran: "action_required" }), "needs-you");
+  assert.equal(entryActivity(entries[0], { ran: 50 }, new Map()), 50);
+  assert.equal(entryActivity(entries[0], {}, new Map()), 30);
+});

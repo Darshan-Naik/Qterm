@@ -17,13 +17,16 @@ const onToggleFold = (id: string) => glideSidebar(() => toggleFolded(id));
 export const SessionTree = memo(function SessionTree({
   roots,
   openIds,
+  depth = 0,
 }: {
   roots: SessionNode[];
   openIds: ReadonlySet<string>;
+  /** 1 under a row of another kind, so its guides run from that row. */
+  depth?: number;
 }) {
   const folded = useFoldedSet();
   const searching = useSidebarQuery().length > 0;
-  const next = useMemo(() => flattenSessionTree(roots, folded), [roots, folded]);
+  const next = useMemo(() => flattenSessionTree(roots, folded, depth), [roots, folded, depth]);
   const signature = useMemo(() => next.map((row) => `${row.session.id}:${row.depth}`).join("|"), [next]);
   const rows = useTransitionedList(next, signature, !searching);
   if (rows.length === 0) return null;

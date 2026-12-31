@@ -1,5 +1,6 @@
 import type { ProjectGroupInfo, ProjectInfo, SessionInfo } from "../../store/types.ts";
 import { collectNodeIds, groupProjectSessions } from "./groupProjectSessions.ts";
+import { isScheduleRun } from "./scheduleSessions.ts";
 
 export type ProjectBucket = {
   key: string;
@@ -41,11 +42,13 @@ export function projectsInOrder(
   return projectBuckets(projects, groups).flatMap((bucket) => bucket.projects);
 }
 
-/** One project's sessions from top to bottom: its own checkout's, then each worktree's. */
+/** One project's sessions from top to bottom: schedules' runs, its own checkout's, then each worktree's. */
 export function sessionsInOrder(sessions: readonly SessionInfo[], projectPath: string): SessionInfo[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const { roots, worktrees } = groupProjectSessions([...sessions], projectPath);
-  return [...collectNodeIds(roots), ...worktrees.flatMap((w) => collectNodeIds(w.roots))].flatMap(
+  const ran = roots.filter((node) => isScheduleRun(node.session));
+  const own = roots.filter((node) => !isScheduleRun(node.session));
+  return [...collectNodeIds([...ran, ...own]), ...worktrees.flatMap((w) => collectNodeIds(w.roots))].flatMap(
     (id) => byId.get(id) ?? []
   );
 }

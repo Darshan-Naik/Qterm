@@ -36,6 +36,17 @@ describe("flattenSessionTree", () => {
     assert.equal(rows[0].childCount, 2);
   });
 
+  it("hangs the whole forest one level in, under a row of another kind", () => {
+    const rows = flattenSessionTree(forest, new Set(["a"]), 1);
+    assert.deepEqual(
+      rows.map((r) => [r.session.id, r.depth, r.trail]),
+      [
+        ["a", 1, [true]],
+        ["e", 1, [false]],
+      ]
+    );
+  });
+
   it("ignores a fold on a row with no children", () => {
     const rows = flattenSessionTree(forest, new Set(["e"]));
     assert.equal(rows.at(-1)?.folded, false);

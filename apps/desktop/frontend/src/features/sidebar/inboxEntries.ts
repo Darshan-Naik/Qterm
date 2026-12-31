@@ -3,10 +3,11 @@ import { scheduleActivity, scheduleState } from "../schedules/scheduleRows.ts";
 import type { ScheduleRun } from "../schedules/types.ts";
 import { compareSessions, type SessionNode } from "./groupProjectSessions.ts";
 import { bucketOfAnim, loudestBucket, type InboxBucket } from "./inboxPlacement.ts";
+import { takeScheduleRuns } from "./scheduleSessions.ts";
 
 /**
  * What the status / recent lists show at their top level: an orchestrator (its lead
- * and members inside), a schedule, one extension's background runs in a
+ * and members inside), a schedule with what it runs in, one extension's background runs in a
  * project, or a session with its sub-sessions nested under it.
  * An entry is filed by the loudest state anywhere inside it and dated by the
  * latest activity inside it.
@@ -24,6 +25,7 @@ export type InboxOrchestratorLike = {
 export type InboxScheduleLike = {
   id: string;
   projectId: string;
+  sessionId?: string;
   enabled: boolean;
   runs: ScheduleRun[];
   lastRunAt?: number;
@@ -39,7 +41,7 @@ export type InboxEntry<
   (
     | { kind: "session"; node: SessionNode }
     | { kind: "orchestrator"; orchestrator: T }
-    | { kind: "schedule"; schedule: A }
+    | { kind: "schedule"; schedule: A; nodes: SessionNode[] }
     | { kind: "extension"; extensionId: string; sessions: SessionInfo[] }
   );
 
@@ -83,12 +85,18 @@ export function buildInboxEntries<
     if (orchestrator.leadSessionId && !ids.includes(orchestrator.leadSessionId)) ids.unshift(orchestrator.leadSessionId);
     out.push({ kind: "orchestrator", key: `orchestrator:${orchestrator.id}`, orchestrator, ids, projectId: orchestrator.projectId || "", pinned: false });
   }
+  const { rest, under } = takeScheduleRuns(
+    nestSessions(sessions.filter((s) => !s.background || !s.extensionId)),
+    schedules
+  );
   for (const schedule of schedules) {
+    const nodes = under.get(schedule.id) ?? [];
     out.push({
       kind: "schedule",
       key: `schedule:${schedule.id}`,
       schedule,
-      ids: [],
+      nodes,
+      ids: nodes.flatMap((node) => nodeIds(node, [])),
       projectId: schedule.projectId,
       pinned: false,
     });
@@ -110,7 +118,7 @@ export function buildInboxEntries<
       pinned: false,
     });
   }
-  for (const node of nestSessions(sessions.filter((s) => !s.background || !s.extensionId))) {
+  for (const node of rest) {
     out.push({
       kind: "session",
       key: node.session.id,
@@ -132,11 +140,12 @@ export function entryBucket(
     if (isOrchestratorEnded(entry.orchestrator)) return "idle";
     if (entry.orchestrator.openGate || entry.orchestrator.status === "awaiting-approval") return "needs-you";
   }
+  const inside = entry.ids.map((id) => bucketOfAnim(anims[id]));
   if (entry.kind === "schedule") {
     const state = scheduleState(entry.schedule);
-    return state === "running" ? "working" : state === "waiting" ? "needs-you" : "idle";
+    inside.push(state === "running" ? "working" : state === "waiting" ? "needs-you" : "idle");
   }
-  return loudestBucket(entry.ids.map((id) => bucketOfAnim(anims[id])));
+  return loudestBucket(inside);
 }
 
 /** Latest activity inside an entry; sessions never active count from when they started. */
@@ -145,8 +154,7 @@ export function entryActivity(
   activityAt: Readonly<Record<string, number | undefined>>,
   startedAt: ReadonlyMap<string, number>
 ): number {
-  if (entry.kind === "schedule") return scheduleActivity(entry.schedule);
-  let at = 0;
+  let at = entry.kind === "schedule" ? scheduleActivity(entry.schedule) : 0;
   for (const id of entry.ids) {
     const t = activityAt[id] || startedAt.get(id) || 0;
     if (t > at) at = t;

@@ -12,7 +12,7 @@ import { projectAccent } from "@/lib/projectColors";
 import { createAgentChat, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { cn } from "@/lib/utils";
-import { vtKey } from "@/lib/viewTransition";
+import { useTransitionedList, vtKey } from "@/lib/viewTransition";
 import { useGitStatus, useGitWorktrees } from "@/queries";
 import { toggleProjectCollapsed, useUI } from "@/store/ui";
 import { AgentStatusOrb } from "./AgentStatusOrb";
@@ -30,8 +30,10 @@ import {
 } from "./projectDrag";
 import { useProjectSessions } from "./projectSessions";
 import { openRowMenu, useRowMenuOpen } from "./rowMenu";
+import { takeScheduleRuns } from "./scheduleSessions";
 import { useBotOwnSessionIds } from "./SessionLocks";
 import { SessionRow } from "./SessionRow";
+import { SessionTree } from "./SessionTree";
 import { useSidebarContentMatches, useSidebarNow, useSidebarQuery } from "./SidebarFilter";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
@@ -139,9 +141,24 @@ export const ProjectRow = memo(function ProjectRow({
       .map((w) => ({ path: w.path, branch: w.branch }));
   }, [isHome, filtering, projectHit, worktreesData]);
 
-  const tree = useMemo(
+  const grouped = useMemo(
     () => groupProjectSessions(filtering ? titledSessions : sessions, path, linkedWorktrees),
     [filtering, titledSessions, sessions, path, linkedWorktrees]
+  );
+  // What a schedule runs in is listed under it, not among the user's own.
+  const { rest, under: scheduleRuns } = useMemo(
+    () => takeScheduleRuns(grouped.roots, shownSchedules),
+    [grouped, shownSchedules]
+  );
+  const tree = useMemo(() => ({ ...grouped, roots: rest }), [grouped, rest]);
+  const nextScheduleRows = useMemo(
+    () => shownSchedules.map((schedule) => ({ schedule, runs: scheduleRuns.get(schedule.id) })),
+    [shownSchedules, scheduleRuns]
+  );
+  const scheduleRows = useTransitionedList(
+    nextScheduleRows,
+    nextScheduleRows.map((r) => `${r.schedule.id}:${r.runs?.map((n) => n.session.id).join() ?? ""}`).join("|"),
+    !filtering
   );
   const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
 
@@ -354,7 +371,7 @@ export const ProjectRow = memo(function ProjectRow({
           openIds={openSessionIds}
           color={accent}
           orchestrators={
-            expanded && shownOrchestrators.length + shownSchedules.length + extensionRuns.length > 0 ? (
+            expanded && shownOrchestrators.length + scheduleRows.length + extensionRuns.length > 0 ? (
               <div className="mt-0.5 min-w-0 space-y-0.5">
                 {shownOrchestrators.map((orchestrator) => (
                   <OrchestratorRow
@@ -365,8 +382,11 @@ export const ProjectRow = memo(function ProjectRow({
                     clis={orchestratorClis}
                   />
                 ))}
-                {shownSchedules.map((schedule) => (
-                  <ScheduleRow key={schedule.id} schedule={schedule} color={accent} />
+                {scheduleRows.map(({ schedule, runs }) => (
+                  <div key={schedule.id} className="min-w-0">
+                    <ScheduleRow schedule={schedule} color={accent} />
+                    {runs ? <SessionTree roots={runs} openIds={openSessionIds} depth={1} /> : null}
+                  </div>
                 ))}
                 {extensionRuns.map(([extensionId, runs]) => (
                   <ExtensionRunsRow
