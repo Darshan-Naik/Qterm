@@ -10,7 +10,7 @@ import { workingSessionId } from "@/lib/workingSession";
 import { useUI } from "@/store/ui";
 import { projectById } from "@/features/git/gitScope";
 import { ExtensionBoundary } from "@/features/extensions/ExtensionBoundary";
-import { useActiveExtensions } from "@/features/extensions/store";
+import { useActiveExtensions, useExtensionsReady } from "@/features/extensions/store";
 import { resolveToolsProjectId } from "./toolsToggle";
 
 const FilesPanel = lazy(() => import("@/features/files/FilesPanel").then((m) => ({ default: m.FilesPanel })));
@@ -43,6 +43,7 @@ export function ToolPanelHost() {
   const filesProjectId = atHome ? null : filesPanelProjectId || fallbackProjectId;
   const filesCheckout = useUI((s) => (filesProjectId ? projectCheckout(s, filesProjectId) : null));
   const extensions = useActiveExtensions();
+  const extensionsReady = useExtensionsReady();
 
   let content: ReactNode = null;
   if (view === "session") {
@@ -80,7 +81,10 @@ export function ToolPanelHost() {
     const ext = extensions.find((e) => e.id === extId);
     const slot = ext?.contributes?.sidebar?.find((s) => s.id === viewId);
     const project = fallbackProjectId ? projectById(fallbackProjectId) : undefined;
-    content = !ext || !slot || !project ? (
+    // Left open at the last quit, it waits for the extensions to load.
+    content = !extensionsReady ? (
+      <div className="flex-1" />
+    ) : !ext || !slot || !project ? (
       <div className="p-3">
         <EmptyState look="compact" icon={Puzzle} title="Panel unavailable" description="Pick a project to open this view." />
       </div>
