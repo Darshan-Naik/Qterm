@@ -100,7 +100,9 @@ export function OrchestratorMemberRow({
         </span>
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {name === seat ? null : (
-          <span className="max-w-[42%] shrink truncate text-meta font-normal text-muted-foreground/70 group-hover/row:group-has-[[data-dismiss]]/row:invisible group-has-[[data-dismiss]:focus-visible]/row:invisible">{seat}</span>
+          <span className="max-w-[42%] shrink truncate text-meta font-normal text-muted-foreground/70 transition-opacity group-hover/row:group-has-[[data-dismiss]]/row:opacity-0 group-has-[[data-dismiss]:focus-visible]/row:opacity-0">
+            {seat}
+          </span>
         )}
       </button>
       {!kept && member.role !== "lead" && member.state !== "dismissed" ? (

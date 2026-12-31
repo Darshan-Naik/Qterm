@@ -4,13 +4,11 @@ import { Button } from "@/components/ui/button";
 import { DictateButton } from "@/features/dictation";
 import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
 import { sessionCheckout } from "@/lib/checkout";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
 import type { TeamCanvasMember } from "./TeamNode";
-
-const selectClass =
-  "h-7 w-full rounded-md border border-input bg-background/80 px-2 text-xs text-foreground outline-none focus-ring";
 
 function displayName(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): string {
   if (member.name?.trim()) return member.name.trim();
@@ -90,7 +88,8 @@ export function OrchestratorMessageComposer({
       }}
     >
       <div className="grid grid-cols-2 gap-1.5">
-        <select
+        <NativeSelect
+          controlSize="sm"
           aria-label="To"
           value={target}
           disabled={members.length === 0 || sending}
@@ -98,22 +97,22 @@ export function OrchestratorMessageComposer({
             setTarget(e.target.value);
             onSelect(e.target.value);
           }}
-          className={selectClass}
         >
           {members.map((m) => (
             <option key={m.sessionId} value={m.sessionId}>
               {displayName(m, roles)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <label className="relative">
-          <CornerDownRight className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
-          <select
+          <CornerDownRight className="pointer-events-none absolute left-2 top-1/2 z-10 size-3 -translate-y-1/2 text-muted-foreground" />
+          <NativeSelect
+            controlSize="sm"
             aria-label="Pass on to"
             value={relay}
             disabled={relayOptions.length === 0 || sending}
             onChange={(e) => setRelay(e.target.value)}
-            className={`${selectClass} pl-6`}
+            className="pl-6"
           >
             <option value="">No relay</option>
             {relayOptions.map((m) => (
@@ -121,7 +120,7 @@ export function OrchestratorMessageComposer({
                 {displayName(m, roles)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       <div className="relative flex items-end gap-1.5">

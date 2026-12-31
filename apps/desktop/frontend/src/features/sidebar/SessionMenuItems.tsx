@@ -94,10 +94,13 @@ export function SessionMenuItems({ session, onRename }: { session: SessionInfo; 
           ) : null}
         </>
       ) : null}
-      <ContextMenuItem onClick={() => void toggleSessionPin(id)}>
-        {session.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-        {session.pinned ? "Unpin from top" : "Pin to top"}
-      </ContextMenuItem>
+      {/* A team member's place is under its team. */}
+      {manager?.kind === "orchestrator" ? null : (
+        <ContextMenuItem onClick={() => void toggleSessionPin(id)}>
+          {session.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+          {session.pinned ? "Unpin from top" : "Pin to top"}
+        </ContextMenuItem>
+      )}
       {manager ? null : (
         <ContextMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={onRename}>
           <Pencil className="size-3.5" />
