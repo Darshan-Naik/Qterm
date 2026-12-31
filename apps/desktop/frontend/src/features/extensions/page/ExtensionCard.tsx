@@ -27,14 +27,14 @@ export function ExtensionCard({ item, busy, onOpen, onInstall }: ExtensionCardPr
     : null;
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-xl border border-border/60 bg-card/40 transition-colors hover:border-border hover:bg-card/70">
-      <ExtensionCover src={item.screenshots[0]} className="aspect-[16/10] border-b border-border/50" />
+    <div className="group relative flex flex-col overflow-hidden rounded-lg border border-border/60 bg-card/40 transition-colors hover:border-border hover:bg-card/70">
+      <ExtensionCover src={item.screenshots[0]} name={item.name} className="aspect-[16/10] border-b border-border/50" />
       <div className="flex flex-1 flex-col gap-1 px-3 pb-3 pt-2.5">
         <div className="flex min-w-0 items-baseline gap-1.5">
           <button
             type="button"
             onClick={() => onOpen(item)}
-            className="truncate text-left text-sm font-medium text-foreground after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            className="truncate text-left text-sm font-medium text-foreground after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {item.name}
           </button>

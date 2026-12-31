@@ -27,7 +27,7 @@ export const BAR_BUTTON_CLASS =
 
 // With a label the button is a chip: icon, then the extension's text.
 export const BAR_CHIP_CLASS =
-  "titlebar-no-drag relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2 text-meta font-medium tabular-nums text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring";
+  "titlebar-no-drag relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2 text-meta font-medium tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring";
 
 export const TONE_COLOR: Record<ExtensionTone, string> = {
   warning: "var(--color-status-waiting)",

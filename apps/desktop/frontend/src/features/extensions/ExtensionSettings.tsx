@@ -1,51 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
 import { CallAppExtension } from "./api";
+import { NumberSettingInput } from "./NumberSettingInput";
 import type { ExtensionSetting } from "./types";
-
-function NumberSettingInput({
-  value,
-  onCommit,
-}: {
-  value: unknown;
-  onCommit: (next: number) => void;
-}) {
-  const [draft, setDraft] = useState(() =>
-    value === undefined || value === null ? "" : String(value)
-  );
-
-  useEffect(() => {
-    setDraft(value === undefined || value === null ? "" : String(value));
-  }, [value]);
-
-  const commit = () => {
-    const trimmed = draft.trim();
-    const n = Number(trimmed);
-    if (!trimmed || !Number.isFinite(n)) {
-      setDraft(value === undefined || value === null ? "" : String(value));
-      return;
-    }
-    if (n !== value) onCommit(n);
-  };
-
-  return (
-    <input
-      inputMode="decimal"
-      className="h-8 w-24 rounded-md border border-border/60 bg-background px-2 text-sm"
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.currentTarget.blur();
-        }
-      }}
-    />
-  );
-}
 
 export function ExtensionSettings({
   extensionId,
@@ -135,83 +96,79 @@ export function ExtensionSettings({
     timersRef.current.set(key, id);
   };
 
-  if (!settings.length) return null;
+  // Read in a blink: nothing, rather than a word that flashes past.
+  if (!ready || !settings.length) return null;
 
   return (
-    <div className="mt-3 space-y-0 divide-y divide-border/40 rounded-lg border border-border/40">
-      {!ready ? (
-        <div className="px-4 py-3 text-xs text-muted-foreground">Loading settings…</div>
-      ) : (
-        settings.map((setting) => {
-          const value = values[setting.key] ?? setting.default;
-          if (setting.type === "boolean") {
-            return (
-              <SettingRow
-                key={setting.key}
-                title={setting.title}
-                description={setting.description}
-                control={
-                  <Switch
-                    checked={Boolean(value)}
-                    onCheckedChange={(on) => void setValue(setting.key, on)}
-                  />
-                }
-              />
-            );
-          }
-          if (setting.type === "select") {
-            const options = (setting.options || []).map((o) => ({
-              value: o.value,
-              label: o.label,
-            }));
-            return (
-              <SettingRow
-                key={setting.key}
-                title={setting.title}
-                description={setting.description}
-                control={
-                  <PillSelect
-                    className="min-w-[8rem]"
-                    value={String(value ?? "")}
-                    onChange={(next) => void setValue(setting.key, next)}
-                    options={options}
-                  />
-                }
-              />
-            );
-          }
-          if (setting.type === "number") {
-            return (
-              <SettingRow
-                key={setting.key}
-                title={setting.title}
-                description={setting.description}
-                control={
-                  <NumberSettingInput
-                    value={value}
-                    onCommit={(n) => void setValue(setting.key, n)}
-                  />
-                }
-              />
-            );
-          }
+    <div className="shrink-0 divide-y divide-border/40 overflow-hidden rounded-lg border border-border/60 bg-card/40">
+      {settings.map((setting) => {
+        const value = values[setting.key] ?? setting.default;
+        if (setting.type === "boolean") {
           return (
             <SettingRow
               key={setting.key}
               title={setting.title}
               description={setting.description}
               control={
-                <input
-                  type="text"
-                  className="h-8 w-44 rounded-md border border-border/60 bg-background px-2 text-sm"
-                  value={value === undefined || value === null ? "" : String(value)}
-                  onChange={(e) => setTextDebounced(setting.key, e.target.value)}
+                <Switch
+                  checked={Boolean(value)}
+                  onCheckedChange={(on) => void setValue(setting.key, on)}
                 />
               }
             />
           );
-        })
-      )}
+        }
+        if (setting.type === "select") {
+          const options = (setting.options || []).map((o) => ({
+            value: o.value,
+            label: o.label,
+          }));
+          return (
+            <SettingRow
+              key={setting.key}
+              title={setting.title}
+              description={setting.description}
+              control={
+                <PillSelect
+                  className="min-w-[8rem]"
+                  value={String(value ?? "")}
+                  onChange={(next) => void setValue(setting.key, next)}
+                  options={options}
+                />
+              }
+            />
+          );
+        }
+        if (setting.type === "number") {
+          return (
+            <SettingRow
+              key={setting.key}
+              title={setting.title}
+              description={setting.description}
+              control={
+                <NumberSettingInput
+                  value={value}
+                  onCommit={(n) => void setValue(setting.key, n)}
+                />
+              }
+            />
+          );
+        }
+        return (
+          <SettingRow
+            key={setting.key}
+            title={setting.title}
+            description={setting.description}
+            control={
+              <Input
+                className="w-44"
+                value={value === undefined || value === null ? "" : String(value)}
+                onChange={(e) => setTextDebounced(setting.key, e.target.value)}
+              />
+            }
+          />
+        );
+      })}
     </div>
   );
 }

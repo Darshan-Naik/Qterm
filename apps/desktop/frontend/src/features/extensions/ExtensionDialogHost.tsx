@@ -24,7 +24,7 @@ function ExtensionDialog({ open }: { open: OpenExtensionDialog }) {
         aria-describedby={undefined}
       >
         <DialogHeader>
-          <DialogTitle className="text-sm">{open.title}</DialogTitle>
+          <DialogTitle>{open.title}</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <div className="min-h-0 shrink overflow-hidden" style={{ height }}>

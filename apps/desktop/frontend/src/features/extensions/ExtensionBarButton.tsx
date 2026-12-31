@@ -19,7 +19,7 @@ export function ExtensionBarButton({
       className={cn(
         hasLabel(runtime) ? BAR_CHIP_CLASS : BAR_BUTTON_CLASS,
         runtime?.segments?.length && "gap-2",
-        active && "bg-accent text-accent-foreground",
+        active && "bg-hover text-foreground",
         className
       )}
       style={runtime?.tone ? { color: TONE_COLOR[runtime.tone] } : undefined}

@@ -11,12 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { Segmented } from "@/components/ui/segmented";
 import { prompt } from "@/lib/prompt";
 import { cn } from "@/lib/utils";
 import { PageTitle } from "@/features/settings/ui/PageTitle";
-import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { PickFolder } from "../../../wailsjs/go/main/App";
 import {
   InstallAppExtension,
@@ -28,6 +29,7 @@ import {
 } from "./api";
 import { reportInstall } from "./page/actions";
 import { ExtensionCard } from "./page/ExtensionCard";
+import { ExtensionCardsLoading } from "./page/ExtensionCardsLoading";
 import { ExtensionDetails } from "./page/ExtensionDetails";
 import { buildItems, matchesQuery, type ExtensionItem } from "./page/model";
 import { refreshCatalog, useCatalog } from "./page/useCatalog";
@@ -102,7 +104,7 @@ export function ExtensionsPage() {
       title: "Install from a link",
       description: "A link to a zip, or a GitHub repository.",
       placeholder: "https://github.com/owner/extension",
-      confirmLabel: "Continue",
+      confirmLabel: "Install",
     });
     if (url?.trim()) await run(() => InstallAppExtensionFromURL(url.trim()));
   };
@@ -116,7 +118,7 @@ export function ExtensionsPage() {
           name={`The ${item.name} card`}
           resetKey={item.installed?.rev}
           fallback={() => (
-            <p className="rounded-xl border border-border/60 p-3 text-xs text-muted-foreground">
+            <p className="rounded-lg border border-border/60 p-3 text-xs text-muted-foreground">
               {item.name} can't be shown
             </p>
           )}
@@ -139,7 +141,6 @@ export function ExtensionsPage() {
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
-              controlSize="sm"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search extensions"
@@ -147,26 +148,24 @@ export function ExtensionsPage() {
               className="pl-8"
             />
           </div>
-          <PillSelect
-            controlSize="sm"
+          <Segmented<Filter>
+            label="Show"
+            size="md"
             value={filter}
-            onChange={(v) => setFilter(v as Filter)}
+            onChange={setFilter}
             options={[
               { value: "all", label: "All" },
-              { value: "installed", label: `Installed ${extensions.length}` },
+              { value: "installed", label: extensions.length > 0 ? `Installed (${extensions.length})` : "Installed" },
               { value: "available", label: "Not installed" },
             ]}
           />
-          <WithTooltip label="Refresh the catalog">
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="Refresh the catalog"
-              onClick={() => void refreshCatalog().catch(() => undefined)}
-            >
-              <RefreshCw className={cn("size-3.5", catalog.fetching && "animate-spin")} />
-            </Button>
-          </WithTooltip>
+          <IconButton
+            size="lg"
+            label="Refresh the catalog"
+            onClick={() => void refreshCatalog().catch(() => undefined)}
+          >
+            <RefreshCw className={cn(catalog.fetching && "animate-spin")} />
+          </IconButton>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" disabled={busy} className="gap-1.5">
@@ -177,19 +176,19 @@ export function ExtensionsPage() {
             <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuItem onSelect={() => void run(() => InstallAppExtension())}>
                 <FileArchive className="size-3.5" />
-                From a zip…
+                From a zip
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void installFromLink()}>
                 <Link2 className="size-3.5" />
-                From a link…
+                From a link
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void installFromFolder(false)}>
                 <FolderOpen className="size-3.5" />
-                From a folder…
+                From a folder
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void installFromFolder(true)}>
                 <FolderSymlink className="size-3.5" />
-                Link a folder…
+                Link a folder
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-meta font-normal">
@@ -200,13 +199,14 @@ export function ExtensionsPage() {
         </div>
 
         {extensions.some((ext) => ext.paused) ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 px-3 py-2.5">
-            <Power className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 text-sm">All extensions are off</span>
-            <Button size="sm" onClick={() => void SetAppExtensionsPaused(false)}>
-              Turn on
-            </Button>
-          </div>
+          <EmptyState
+            look="inline"
+            icon={Power}
+            title="All extensions are off"
+            actions={[
+              { id: "on", label: "Turn on", primary: true, onClick: () => void SetAppExtensionsPaused(false) },
+            ]}
+          />
         ) : null}
 
         {showInstalled ? (
@@ -226,12 +226,15 @@ export function ExtensionsPage() {
           </section>
         ) : null}
 
-        {!showInstalled && !showAvailable && !showError ? (
-          <div className="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground">
-            <Puzzle className="size-6 opacity-40" />
-            {query.trim() ? "No extensions match." : "No extensions here yet."}
-          </div>
-        ) : null}
+        {showInstalled || showAvailable || showError ? null : !catalog.settled && filter !== "installed" ? (
+          <ExtensionCardsLoading className={GRID} />
+        ) : (
+          <EmptyState
+            look="inline"
+            icon={Puzzle}
+            title={query.trim() ? "No extensions match" : "No extensions here yet"}
+          />
+        )}
 
         <ExtensionDetails item={open} busy={busy} onClose={() => setOpenId(null)} onInstall={installItem} />
       </div>

@@ -3,8 +3,8 @@ import { FolderOpen, Link2, RefreshCw, ScrollText, ShieldAlert, Trash2 } from "l
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
-import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { MarkdownView } from "@/components/markdown/MarkdownView";
 import { AppExtensionReadme, RevealAppExtension } from "../api";
@@ -38,37 +38,6 @@ const BACKGROUND_LABEL: Record<string, string | null> = {
   failed: "Background script stopped",
   "needs-approval": "Background script not allowed yet",
 };
-
-function IconAction({
-  label,
-  onClick,
-  children,
-  destructive,
-  active,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-  destructive?: boolean;
-  active?: boolean;
-}) {
-  return (
-    <WithTooltip label={label}>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={onClick}
-        className={cn(
-          "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover focus-ring",
-          destructive ? "hover:text-status-error" : "hover:text-accent-foreground",
-          active && "bg-accent text-accent-foreground",
-        )}
-      >
-        {children}
-      </button>
-    </WithTooltip>
-  );
-}
 
 function Chip({ children, tone }: { children: ReactNode; tone?: "error" }) {
   return (
@@ -173,21 +142,23 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
                   ) : null}
                   <div className="ml-auto flex items-center gap-0.5">
                     {item.entry ? (
-                      <IconAction label="Copy link" onClick={() => copyLink(item.id)}>
-                        <Link2 className="size-3.5" />
-                      </IconAction>
+                      <IconButton size="md" label="Copy link" onClick={() => copyLink(item.id)}>
+                        <Link2 />
+                      </IconButton>
                     ) : null}
-                    <IconAction label="Reload" onClick={() => void reloadExtension(installed)}>
-                      <RefreshCw className="size-3.5" />
-                    </IconAction>
-                    <IconAction
+                    <IconButton size="md" label="Reload" onClick={() => void reloadExtension(installed)}>
+                      <RefreshCw />
+                    </IconButton>
+                    <IconButton
+                      size="md"
                       label="Log"
                       active={showLogs}
                       onClick={() => setLogsFor(showLogs ? null : installed.id)}
                     >
-                      <ScrollText className="size-3.5" />
-                    </IconAction>
-                    <IconAction
+                      <ScrollText />
+                    </IconButton>
+                    <IconButton
+                      size="md"
                       label="Show its folder"
                       onClick={() =>
                         void RevealAppExtension(installed.id).catch((e: unknown) =>
@@ -195,15 +166,16 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
                         )
                       }
                     >
-                      <FolderOpen className="size-3.5" />
-                    </IconAction>
-                    <IconAction
+                      <FolderOpen />
+                    </IconButton>
+                    <IconButton
+                      size="md"
                       label="Remove"
-                      destructive
+                      tone="danger"
                       onClick={() => void removeExtension(installed).then((gone) => gone && onClose())}
                     >
-                      <Trash2 className="size-3.5" />
-                    </IconAction>
+                      <Trash2 />
+                    </IconButton>
                   </div>
                 </>
               ) : (
@@ -213,9 +185,9 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
                   </Button>
                   {item.entry ? (
                     <div className="ml-auto flex items-center gap-0.5">
-                      <IconAction label="Copy link" onClick={() => copyLink(item.id)}>
-                        <Link2 className="size-3.5" />
-                      </IconAction>
+                      <IconButton size="md" label="Copy link" onClick={() => copyLink(item.id)}>
+                        <Link2 />
+                      </IconButton>
                     </div>
                   ) : null}
                 </>

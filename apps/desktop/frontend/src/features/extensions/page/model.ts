@@ -169,7 +169,7 @@ export function summarize(manifest: ExtensionManifest | null): string {
     c.chat ? "chat additions" : null,
     count(c.bots?.faces?.length, "bot face"),
     c.bots?.poses || c.bots?.moods ? "bot animation" : null,
-    c.orbs ? "activity orbs" : null,
+    c.orbs ? "activity art" : null,
     c.editor?.lineNotes ? "line notes" : null,
     count(c.tools?.length, "tool for agents", "tools for agents"),
   ]
