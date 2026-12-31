@@ -27,10 +27,11 @@ export function ScriptActions({
   onStop,
   onView,
 }: ScriptActionsProps) {
-  // The row itself runs the script.
+  // The row itself runs the script; Radix DropdownMenuItem triggers onSelect on pointerUp.
   const only = (act: () => void) => ({
     tabIndex: -1,
     onPointerDown: (event: React.PointerEvent) => event.stopPropagation(),
+    onPointerUp: (event: React.PointerEvent) => event.stopPropagation(),
     onClick: (event: React.MouseEvent) => {
       event.preventDefault();
       event.stopPropagation();
