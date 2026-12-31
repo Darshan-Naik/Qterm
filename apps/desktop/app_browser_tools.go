@@ -46,6 +46,20 @@ func (h *controlHost) scopedTab(caller string, args map[string]any) (*browser.Ma
 	return m, tabID, nil
 }
 
+// loadedTab is scopedTab for a tool that looks into the page. One brought back
+// from the last run has no page until it is used, so the first use waits for it.
+func (h *controlHost) loadedTab(caller string, args map[string]any) (*browser.Manager, string, error) {
+	restored := false
+	if m, err := h.browser(); err == nil {
+		restored = !m.IsPageCreated(strings.TrimSpace(asString(args["tabId"])))
+	}
+	m, tabID, err := h.scopedTab(caller, args)
+	if err == nil && restored && m.EnsurePage(tabID) == nil {
+		m.WaitLoad(tabID, agentLoadTimeout)
+	}
+	return m, tabID, err
+}
+
 // showAgent shows the user the agent is in the tab, in its project's colour.
 func (h *controlHost) showAgent(caller string, m *browser.Manager, tabID string) {
 	by := browser.Visitor{Agent: caller}
@@ -247,7 +261,7 @@ func (h *controlHost) BrowserClose(caller string, args map[string]any) (any, err
 }
 
 func (h *controlHost) BrowserSnapshot(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +278,7 @@ func (h *controlHost) BrowserSnapshot(caller string, args map[string]any) (any, 
 }
 
 func (h *controlHost) BrowserAct(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +318,7 @@ func (h *controlHost) BrowserAnnotate(caller string, args map[string]any) (any, 
 }
 
 func (h *controlHost) BrowserReadPage(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +330,7 @@ func (h *controlHost) BrowserReadPage(caller string, args map[string]any) (any, 
 }
 
 func (h *controlHost) BrowserScreenshot(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +346,7 @@ func (h *controlHost) BrowserScreenshot(caller string, args map[string]any) (any
 }
 
 func (h *controlHost) BrowserConsole(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
@@ -356,7 +370,7 @@ func (h *controlHost) BrowserConsole(caller string, args map[string]any) (any, e
 }
 
 func (h *controlHost) BrowserNetwork(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +410,7 @@ func (h *controlHost) BrowserSetDevice(caller string, args map[string]any) (any,
 }
 
 func (h *controlHost) BrowserWait(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
@@ -413,7 +427,7 @@ func (h *controlHost) BrowserWait(caller string, args map[string]any) (any, erro
 }
 
 func (h *controlHost) BrowserEval(caller string, args map[string]any) (any, error) {
-	m, tabID, err := h.scopedTab(caller, args)
+	m, tabID, err := h.loadedTab(caller, args)
 	if err != nil {
 		return nil, err
 	}
