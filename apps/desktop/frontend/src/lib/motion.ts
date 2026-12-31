@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { SaveMotionLevel } from "../../wailsjs/go/main/App";
-import { DEFAULT_MOTION_LEVEL, MOTION_LEVELS, type MotionLevel } from "@/store/defaults";
+import { DEFAULT_MOTION_CHOICE, MOTION_CHOICES, type MotionChoice, type MotionLevel } from "@/store/defaults";
 import { subscribeRootAttrs } from "./rootAttrs";
 
-export type { MotionLevel };
+export type { MotionChoice, MotionLevel };
 
 /** Native macOS-like curve: crisp launch, gentle settle. */
 export const MOTION_EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -45,19 +45,44 @@ export function motionTransition(seconds: number = MOTION_DURATION_NORMAL, level
   return level === "full" && seconds > 0 ? { duration: seconds, ease: MOTION_EASE } : { duration: 0 };
 }
 
-export function normalizeMotionLevel(value: unknown): MotionLevel {
-  return MOTION_LEVELS.includes(value as MotionLevel) ? (value as MotionLevel) : DEFAULT_MOTION_LEVEL;
+const reduceMotion = typeof window === "undefined" ? null : window.matchMedia?.("(prefers-reduced-motion: reduce)");
+let choice: MotionChoice = DEFAULT_MOTION_CHOICE;
+
+export function normalizeMotionChoice(value: unknown): MotionChoice {
+  return MOTION_CHOICES.includes(value as MotionChoice) ? (value as MotionChoice) : DEFAULT_MOTION_CHOICE;
 }
 
-/** Motion lives on <html data-motion>: CSS gates on it and every window reads it from there. */
-export function applyMotionLevel(level: unknown) {
-  if (typeof document === "undefined") return;
-  document.documentElement.dataset.motion = normalizeMotionLevel(level);
+/** What a choice comes to: the Mac's own Reduce Motion decides unless the user did. */
+export function resolveMotion(picked: MotionChoice, systemReduces: boolean): MotionLevel {
+  if (picked !== "system") return picked;
+  return systemReduces ? "reduced" : "full";
 }
+
+/** The level lives on <html data-motion>: CSS gates on it and every window reads it from there. */
+export function applyMotionChoice(value: unknown) {
+  choice = normalizeMotionChoice(value);
+  showMotion();
+}
+
+function showMotion() {
+  if (typeof document === "undefined") return;
+  const { dataset } = document.documentElement;
+  dataset.motion = resolveMotion(choice, !!reduceMotion?.matches);
+  dataset.motionChoice = choice;
+}
+
+reduceMotion?.addEventListener("change", showMotion);
 
 export function readMotionLevel(): MotionLevel {
-  if (typeof document === "undefined") return DEFAULT_MOTION_LEVEL;
-  return normalizeMotionLevel(document.documentElement.dataset.motion);
+  const level = typeof document === "undefined" ? undefined : document.documentElement.dataset.motion;
+  return level === "full" || level === "reduced" || level === "off" ? level : resolveMotion(choice, !!reduceMotion?.matches);
+}
+
+const readMotionChoice = (): MotionChoice => choice;
+
+/** The user's pick, for the setting; what draws reads the level. */
+export function useMotionChoice(): MotionChoice {
+  return useSyncExternalStore(subscribeRootAttrs, readMotionChoice, readMotionChoice);
 }
 
 /** Current motion level; re-renders only when it changes. */
@@ -71,7 +96,7 @@ export function motionPlayback(level: MotionLevel): { speed: number; frozen: boo
 }
 
 /** Apply at once, then persist; main broadcasts it to the other windows. */
-export async function saveMotionLevel(level: MotionLevel) {
-  applyMotionLevel(level);
-  await SaveMotionLevel(level);
+export async function saveMotionChoice(picked: MotionChoice) {
+  applyMotionChoice(picked);
+  await SaveMotionLevel(picked);
 }

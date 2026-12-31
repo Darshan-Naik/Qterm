@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"time"
 )
 
@@ -30,12 +31,22 @@ const (
 	MinNotifyCommandMinSec     = 3
 	MaxNotifyCommandMinSec     = 120
 
-	// Motion levels: full animation, reduced (shorter, slower), or off.
+	// Motion levels: the Mac's own Reduce Motion choice, full animation,
+	// reduced (shorter, slower), or off.
+	MotionSystem  = "system"
 	MotionFull    = "full"
 	MotionReduced = "reduced"
 	MotionOff     = "off"
 	// DefaultMotionLevel is what an empty MotionLevel means.
-	DefaultMotionLevel = MotionFull
+	DefaultMotionLevel = MotionSystem
+
+	// Activity styles: how what agents are doing is drawn. ActivityExtension
+	// is followed by the id of the extension whose art it is.
+	ActivityOrbs      = "orbs"
+	ActivityLoaders   = "loaders"
+	ActivityExtension = "extension:"
+	// DefaultActivityStyle is what an empty ActivityStyle means.
+	DefaultActivityStyle = ActivityOrbs
 
 	// Keep awake modes. Off leaves sleep to the system; agents holds only while
 	// an agent session is working; always holds while Qterm is open.
@@ -64,11 +75,19 @@ const (
 // NormalizeMotionLevel maps unknown or empty values to the default.
 func NormalizeMotionLevel(level string) string {
 	switch level {
-	case MotionFull, MotionReduced, MotionOff:
+	case MotionSystem, MotionFull, MotionReduced, MotionOff:
 		return level
 	default:
 		return DefaultMotionLevel
 	}
+}
+
+// NormalizeActivityStyle maps unknown or empty values to the default.
+func NormalizeActivityStyle(style string) string {
+	if style == ActivityLoaders || (strings.HasPrefix(style, ActivityExtension) && len(style) > len(ActivityExtension)) {
+		return style
+	}
+	return DefaultActivityStyle
 }
 
 // NormalizeNotchMode maps unknown or empty values to the default.
@@ -674,8 +693,10 @@ type AppConfig struct {
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
 	// AgentUpdates are the choices for keeping agent CLIs current.
 	AgentUpdates *AgentUpdates `json:"agentUpdates,omitempty"`
-	// MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
+	// MotionLevel is system | full | reduced | off. Empty = DefaultMotionLevel.
 	MotionLevel string `json:"motionLevel,omitempty"`
+	// ActivityStyle is orbs | loaders | extension:<id>. Empty = DefaultActivityStyle.
+	ActivityStyle string `json:"activityStyle,omitempty"`
 	// KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.
 	KeepAwakeMode string `json:"keepAwakeMode,omitempty"`
 	// KeepAwakeLid also blocks lid-closed sleep while keep awake holds.

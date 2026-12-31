@@ -359,6 +359,7 @@ func (a *App) startAppExtensions() {
 			return
 		}
 		a.emit("appext:changed", list)
+		a.emitActivityLook()
 	}
 	mgr.OnPageEvent = func(ids []string, name string, payload any) {
 		if a.app == nil || a.shuttingDown {

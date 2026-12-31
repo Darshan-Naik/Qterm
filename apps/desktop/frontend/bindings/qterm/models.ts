@@ -18,6 +18,27 @@ import * as chat$0 from "./internal/chat/models.js";
 import * as config$0 from "./internal/config/models.js";
 
 /**
+ * ActivityLook is the picked style, ready to draw.
+ */
+export interface ActivityLook {
+    /**
+     * Style is orbs, loaders or extension:<id>: the pick, whether or not that
+     * extension is on.
+     */
+    "style": string;
+
+    /**
+     * Images is the extension's art by state. A state without one is an orb.
+     */
+    "images"?: { [_ in string]?: string } | null;
+
+    /**
+     * Tint draws the images' shape in the colour an orb would have.
+     */
+    "tint"?: boolean;
+}
+
+/**
  * AgentCLIInstall is one agent's own CLI: whether it is on this machine and
  * the command that installs it.
  */

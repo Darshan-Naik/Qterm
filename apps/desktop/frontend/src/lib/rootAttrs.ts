@@ -16,7 +16,7 @@ export function subscribeRootAttrs(onChange: () => void): () => void {
     });
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "data-motion"],
+      attributeFilter: ["class", "data-motion", "data-motion-choice"],
     });
   }
   return () => {

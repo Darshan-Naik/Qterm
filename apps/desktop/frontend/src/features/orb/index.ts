@@ -1,6 +1,7 @@
 export { AgentOrb, type AgentOrbProps } from "./AgentOrb";
 export { ChatOrb, type ChatOrbKind, type ChatOrbProps } from "./ChatOrb";
-export { Orb } from "./Orb";
+export { getActivityStyle, saveActivityStyle, useActivityLook } from "./activityLook";
+export { activityStateOf, type ActivityState } from "./activityState";
 export {
   ANIMATE_LOOK,
   LOOK_COMMAND,
@@ -11,7 +12,6 @@ export {
   LOOK_THINKING,
   LOOK_WAITING,
   LOOK_WORKING,
-  orbStateName,
   toolOrbLook,
   type AgentOrbLook,
 } from "./agentOrbLook";

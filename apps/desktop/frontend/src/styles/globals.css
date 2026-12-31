@@ -1045,6 +1045,13 @@ html[data-motion="reduced"]
   ) {
   animation-duration: 80ms !important;
 }
+/* What repeats would only go round faster for being shorter. */
+html[data-motion="reduced"] .animate-spin {
+  animation-duration: 2s !important;
+}
+html[data-motion="reduced"] .animate-pulse {
+  animation-duration: 4s !important;
+}
 html[data-motion="off"] *,
 html[data-motion="off"] *::before,
 html[data-motion="off"] *::after {

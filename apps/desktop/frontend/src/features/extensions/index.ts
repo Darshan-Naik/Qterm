@@ -69,6 +69,5 @@ export { runExtensionCommand } from "./commands";
 export {
   listExtensionBotFaces,
   resolveBotFaceImage,
-  resolveOrbImage,
   extensionAssetURL,
 } from "./bots";

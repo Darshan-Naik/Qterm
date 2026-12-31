@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"qterm/internal/browser"
-	"qterm/internal/config"
 	"qterm/internal/control"
 )
 
@@ -50,7 +49,7 @@ func (h *controlHost) scopedTab(caller string, args map[string]any) (*browser.Ma
 func (h *controlHost) showAgent(caller string, m *browser.Manager, tabID string) {
 	by := browser.Visitor{Agent: caller}
 	if h.app.store != nil {
-		by.Still = config.NormalizeMotionLevel(h.app.store.Get().MotionLevel) != config.MotionFull
+		by.Still = h.app.motionTurnedDown()
 	}
 	if h.app.projects != nil {
 		if owner, ok := m.ProjectOf(tabID); ok {

@@ -25,11 +25,11 @@ import { PillSelect } from "../ui/PillSelect";
 import { NotchRow } from "./NotchRow";
 import { SidebarListSettings } from "../ui/SidebarListSettings";
 import { Input } from "@/components/ui/input";
-import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion";
+import { saveMotionChoice, useMotionChoice, type MotionChoice } from "@/lib/motion";
 
 export function AppearancePage() {
   const uiZoom = useUI((s) => s.uiZoom);
-  const motion = useMotionLevel();
+  const motion = useMotionChoice();
   const hasIconThemes = useIconThemes().choices.length > 0;
   const composerGlow = useUI((s) => s.composerGlow);
   const botBubbles = useUI((s) => s.botBubbles);
@@ -96,12 +96,13 @@ export function AppearancePage() {
               <PillSelect
                 value={motion}
                 options={[
+                  { value: "system", label: "System" },
                   { value: "full", label: "Full" },
                   { value: "reduced", label: "Reduced" },
                   { value: "off", label: "Off" },
                 ]}
                 onChange={(v) => {
-                  void saveMotionLevel(v as MotionLevel).catch((e) =>
+                  void saveMotionChoice(v as MotionChoice).catch((e) =>
                     toast.error(String((e as { message?: string })?.message || e || "Could not save motion"))
                   );
                 }}

@@ -1,43 +1,68 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { ThinkingOrb, type OrbSize } from "thinking-orbs";
-import { cn } from "@/lib/utils";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MODE_FRAMES, paintFrame, resolvePreset, type OrbSize } from "thinking-orbs/engine";
+import { createCanvasFitter, fitCanvas } from "@/lib/canvasFit";
 import { motionPlayback, useMotionLevel } from "@/lib/motion";
 import { useRootDark } from "@/lib/rootAttrs";
-import type { AgentOrbProps } from "./agentOrbProps";
+import { cancelSlowFrame, requestSlowFrame } from "@/lib/slowFrames";
+import type { DottedLook } from "./agentOrbLook";
 import { cssColorToRgb } from "./orbTint";
 
-// The thought-orbs ship hand-tuned sizes. Draw the nearest one at or above
-// the slot and let CSS shrink it, so every slot stays crisp.
+// The thought-orbs are tuned by hand at these sizes. The nearest one at or
+// above the slot is drawn, scaled to it.
 const presetFor = (size: number): OrbSize => (size <= 20 ? 20 : size <= 32 ? 32 : 64);
 
-/** The canvas thought-orbs: connecting, searching, working. */
-export function DottedOrb({ look, size = 16, color, className, label }: AgentOrbProps) {
+/** The canvas thought-orbs: connecting, searching, working. `color` only says when to read the tint again. */
+export function DottedOrb({ look, size, color, label }: { look: DottedLook; size: number; color?: string; label?: string }) {
   const { speed, frozen } = motionPlayback(useMotionLevel());
   const dark = useRootDark();
-  const hostRef = useRef<HTMLSpanElement>(null);
-  const [tint, setTint] = useState<string>();
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [tint, setTint] = useState<ReturnType<typeof cssColorToRgb>>();
+  const paused = look.still || frozen;
 
-  // Re-read on theme change too: the tokens differ per theme.
+  // Read again on a theme change too: the tokens differ per theme.
   useLayoutEffect(() => {
-    const host = hostRef.current;
-    if (host) setTint(cssColorToRgb(getComputedStyle(host).color));
-  }, [dark, color, className]);
+    if (ref.current) setTint(cssColorToRgb(getComputedStyle(ref.current).color));
+  }, [dark, color]);
 
-  const style: CSSProperties | undefined = color ? { color } : undefined;
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const preset = presetFor(size);
+    const { mode, speed: tuned, opts } = resolvePreset(look.dotted, preset);
+    // One that holds still isn't fitted again, so it has pixels to spare.
+    fitCanvas(canvas, paused ? size * 2 : size);
+    const fit = createCanvasFitter(canvas);
+    const draw = (now: number) => {
+      const k = canvas.width / preset;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.clearRect(0, 0, preset, preset);
+      paintFrame(ctx, MODE_FRAMES[mode](preset, (now / 1000) * tuned * speed, opts), dark, tint);
+    };
+    draw(performance.now());
+    if (paused) return;
+    // On screen only. The browser gives a hidden window no frames.
+    const loop = (now: number) => {
+      fit();
+      draw(now);
+      requestSlowFrame(loop);
+    };
+    const seen = new IntersectionObserver((entries) => {
+      cancelSlowFrame(loop);
+      if (entries[entries.length - 1].isIntersecting) requestSlowFrame(loop);
+    });
+    seen.observe(canvas);
+    return () => {
+      seen.disconnect();
+      cancelSlowFrame(loop);
+    };
+  }, [look.dotted, size, dark, speed, paused, tint]);
+
   return (
-    <span ref={hostRef} className={cn("inline-flex shrink-0", className)} style={style}>
-      <ThinkingOrb
-        state={"dotted" in look ? look.dotted : "working"}
-        size={presetFor(size)}
-        style={{ width: size, height: size }}
-        // Pinned rather than auto: spares every orb its own document observer.
-        theme={dark ? "dark" : "light"}
-        color={tint}
-        dots={look.density ?? 1}
-        speed={speed}
-        paused={look.still || frozen}
-        aria-label={label}
-      />
-    </span>
+    <canvas
+      ref={ref}
+      style={{ width: size, height: size }}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    />
   );
 }

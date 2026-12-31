@@ -738,7 +738,7 @@ export function ChatContextBreakdown(sessionID: string): $CancellablePromise<cha
 
 /**
  * ChatDefaults is what each agent's next chats start with: what the user last
- * chose for one. Full access is left out, as it is over a restart.
+ * chose for one.
  */
 export function ChatDefaults(): $CancellablePromise<{ [_ in string]?: config$0.ChatChoices } | null> {
     return $Call.ByID(4275396197);
@@ -1585,6 +1585,13 @@ export function GenerateGitCommitMessage(path: string): $CancellablePromise<comm
  */
 export function GetAccountProfile(): $CancellablePromise<account$0.Profile> {
     return $Call.ByID(3227845911);
+}
+
+/**
+ * GetActivityLook is how activity is drawn now.
+ */
+export function GetActivityLook(): $CancellablePromise<$models.ActivityLook> {
+    return $Call.ByID(1144473413);
 }
 
 /**
@@ -2931,6 +2938,13 @@ export function SaveActiveScope(scope: string): $CancellablePromise<void> {
 }
 
 /**
+ * SaveActivityStyle stores how activity is drawn and tells every window.
+ */
+export function SaveActivityStyle(style: string): $CancellablePromise<void> {
+    return $Call.ByID(1891297166, style);
+}
+
+/**
  * SaveAgentInstructions persists standing agent instructions.
  */
 export function SaveAgentInstructions(spec: config$0.AgentInstructions): $CancellablePromise<void> {
@@ -3039,7 +3053,7 @@ export function SaveMenuBarIcon(enabled: boolean): $CancellablePromise<void> {
 }
 
 /**
- * SaveMotionLevel stores the animation level (full, reduced or off) and
+ * SaveMotionLevel stores the animation level (system, full, reduced or off) and
  * broadcasts it so floating windows follow without a reload.
  */
 export function SaveMotionLevel(level: string): $CancellablePromise<void> {

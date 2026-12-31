@@ -69,10 +69,17 @@ export const UI_ZOOM_STEP = 10;
 export type NotchMode = "always" | "notifications" | "off";
 export const DEFAULT_NOTCH_MODE: NotchMode = "always";
 
-/** Animation level, applied as `html[data-motion]`. Matches config.DefaultMotionLevel. */
+/** Animation level, applied as `html[data-motion]`. */
 export type MotionLevel = "full" | "reduced" | "off";
-export const MOTION_LEVELS: MotionLevel[] = ["full", "reduced", "off"];
-export const DEFAULT_MOTION_LEVEL: MotionLevel = "full";
+/** What can be picked: a level, or whatever the Mac's Reduce Motion says. */
+export type MotionChoice = "system" | MotionLevel;
+export const MOTION_CHOICES: MotionChoice[] = ["system", "full", "reduced", "off"];
+/** Matches config.DefaultMotionLevel. */
+export const DEFAULT_MOTION_CHOICE: MotionChoice = "system";
+
+/** How activity is drawn: the app's orbs, simple loaders, or an extension's art. Matches config.go. */
+export type ActivityStyle = "orbs" | "loaders" | `extension:${string}`;
+export const DEFAULT_ACTIVITY_STYLE: ActivityStyle = "orbs";
 
 export function clampFontSize(n: number) {
   const v = Math.round(Number(n) || FONT_SIZE_DEFAULT);

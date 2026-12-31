@@ -33,6 +33,7 @@ type migration struct {
 
 var migrations = []migration{
 	{name: "automations are schedules", run: automationsAreSchedules},
+	{name: "an extension's activity art is picked", run: extensionActivityIsPicked},
 }
 
 func automationsAreSchedules(doc map[string]any, dir string) error {
@@ -86,6 +87,40 @@ func automationsAreSchedules(doc map[string]any, dir string) error {
 	note := filepath.Join(dir, "relaunch.json")
 	if data, err := os.ReadFile(note); err == nil && bytes.Contains(data, []byte(`"`+oldTab)) {
 		_ = fsx.WriteFileAtomic(note, bytes.ReplaceAll(data, []byte(`"`+oldTab), []byte(`"`+newTab)), 0o600)
+	}
+	return nil
+}
+
+// extensionActivityIsPicked keeps the look of someone whose extension drew the
+// activity orbs just by being on, now that its art is a choice.
+func extensionActivityIsPicked(doc map[string]any, dir string) error {
+	for _, ext := range objects(doc["appExtensions"]) {
+		id, _ := ext["id"].(string)
+		if on, _ := ext["enabled"].(bool); !on || id == "" {
+			continue
+		}
+		folder := filepath.Join(dir, "app-extensions", id)
+		source, _ := ext["source"].(map[string]any)
+		location, _ := source["location"].(string)
+		switch source["kind"] {
+		case "link":
+			folder = location
+		case "builtin":
+			folder = filepath.Join(dir, "app-extension-builtins", location)
+		}
+		data, err := os.ReadFile(filepath.Join(folder, "qterm-extension.json"))
+		if err != nil {
+			continue
+		}
+		var manifest struct {
+			Contributes struct {
+				Orbs map[string]any `json:"orbs"`
+			} `json:"contributes"`
+		}
+		if json.Unmarshal(data, &manifest) == nil && len(manifest.Contributes.Orbs) > 0 {
+			doc["activityStyle"] = "extension:" + id
+			return nil
+		}
 	}
 	return nil
 }

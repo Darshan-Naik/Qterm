@@ -5,7 +5,8 @@
  * Everything asking within a step is drawn in the same frame, a hidden window
  * gets none, and with nothing moving nothing is scheduled.
  */
-const STEP_MS = 1000 / 30;
+const FULL_FPS = 30;
+let stepMs = 1000 / FULL_FPS;
 
 type Draw = (now: number) => void;
 type Clock = {
@@ -28,7 +29,7 @@ export function createSlowFrames({ later, frame }: Clock) {
       waiting.add(draw);
       if (pending) return;
       pending = true;
-      later(() => frame(step), STEP_MS);
+      later(() => frame(step), stepMs);
     },
     /** Takes `draw` back. Fine for one that isn't waiting. */
     cancel(draw: Draw) {
@@ -44,3 +45,11 @@ const shared = createSlowFrames({
 
 export const requestSlowFrame = shared.request;
 export const cancelSlowFrame = shared.cancel;
+
+/** Slows everything here in this window until the returned call: for an orb shown small, all day. */
+export function slowDown(fps: number): () => void {
+  stepMs = 1000 / fps;
+  return () => {
+    stepMs = 1000 / FULL_FPS;
+  };
+}

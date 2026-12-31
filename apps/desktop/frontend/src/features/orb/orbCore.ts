@@ -1,12 +1,13 @@
-// The SVG activity orb: a sphere of dots that moves one way per thing an
-// agent is doing. Pure DOM, no React: `mountOrb` draws into an <svg> and
-// animates only while that svg is on screen.
+// The activity orb: a sphere of dots that moves one way per thing an agent is
+// doing. Pure DOM, no React: `mountOrb` draws into a canvas or an <svg> and
+// animates only while it is on screen.
 
+import { createCanvasFitter, fitCanvas } from "../../lib/canvasFit.ts";
 import { cancelSlowFrame, requestSlowFrame } from "../../lib/slowFrames.ts";
 
 /** One state per thing an agent does, and the looks each comes in, `default` first. */
 export const VARIANTS = {
-  idle: ["default", "blink"],
+  idle: ["default", "blink", "done"],
   working: ["default", "gyro"],
   reasoning: ["default", "twins"],
   searching: ["default", "lighthouse"],
@@ -66,6 +67,7 @@ export const nearest = (pts: number[][], i: number, k: number) => {
 const PERIOD: Record<Look, number> = {
   idle: 6500,
   "idle-blink": 13000,
+  "idle-done": 13000,
   working: 3000,
   "working-gyro": 3000,
   reasoning: 6500,
@@ -348,6 +350,36 @@ const DOTS: OrbRender = {
 };
 
 /**
+ * The same dots on a canvas, for an orb that moves: a circle of an SVG is an element, and moving some
+ * eighty of them thirty times a second had the browser style, lay out and paint the page each time.
+ */
+const canvasDots = (canvas: HTMLCanvasElement, size: number) => {
+  const ctx = canvas.getContext("2d");
+  const fit = createCanvasFitter(canvas), style = getComputedStyle(canvas);
+  return {
+    begin() {
+      if (!ctx) return;
+      fit();
+      const k = canvas.width / size;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      // Read afresh, so a new theme or tint shows on the next frame. A canvas doesn't know `currentColor`.
+      ctx.fillStyle = style.color;
+    },
+    dot(_i: number, x: number, y: number, r: number, a: number) {
+      if (!ctx || a < 0.005) return;
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(0.45, r), 0, TAU);
+      ctx.fill();
+    },
+  };
+};
+
+/** Done's tick, from its short end, in sphere radii: x right and y up. */
+const TICK = [[-0.44, 0.02], [-0.12, -0.32], [0.46, 0.36]];
+
+/**
  * Background · Spiral's eight arms, wound pole to pole, turning a radian of longitude per radian of
  * latitude. Toward the poles every other arm stops where they'd crowd, then every other of those,
  * so the caps fill without clotting.
@@ -404,12 +436,14 @@ export type OrbOptions = OrbLook & {
 };
 
 /**
- * Draws an orb into `svg` and keeps it moving until `destroy()`; `pause()` holds it on its frame
- * and `play()` carries on. The orb draws in `currentColor`, so the svg's CSS `color` tints it.
- * With reduced motion it holds still. Needs a browser: call it once the svg is on the page.
+ * Draws an orb into `el` and keeps it moving until `destroy()`; `pause()` holds it on its frame
+ * and `play()` carries on. The orb draws in `currentColor`, so the element's CSS `color` tints it.
+ * Needs a browser: call it once the element is on the page.
+ * A canvas is for an orb that moves, and draws circles only; an svg for one that holds still, where
+ * it costs nothing and follows the tint and the zoom by itself, or that has a `render` of its own.
  */
 export function mountOrb(
-  svg: SVGSVGElement,
+  el: SVGSVGElement | HTMLCanvasElement,
   { state: asked, variant, size = 20, speed = 1, label, shape, render = DOTS, density = 1, dotSize = 1, tilt = 20, direction }: OrbOptions = {},
 ) {
   // A state that doesn't exist (from plain JS, say) falls back to idle, and a variant the state doesn't have to its default.
@@ -418,16 +452,20 @@ export function mountOrb(
   const which: OrbState = named && Object.hasOwn(VARIANTS, named) ? named : "idle";
   const own = variant !== "default" && (VARIANTS[which] as readonly string[]).includes(variant ?? "");
   const state = (own ? `${which}-${variant}` : which) as Look;
-  const attrs = { width: size, height: size, viewBox: `0 0 ${size} ${size}`, fill: "currentColor" };
-  for (const [k, v] of Object.entries(attrs)) svg.setAttribute(k, String(v));
+  const canvas = el instanceof HTMLCanvasElement ? el : null;
+  if (canvas) fitCanvas(canvas, size);
+  else {
+    const attrs = { width: size, height: size, viewBox: `0 0 ${size} ${size}`, fill: "currentColor" };
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  }
   if (label) {
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", label);
-    svg.removeAttribute("aria-hidden");
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", label);
+    el.removeAttribute("aria-hidden");
   } else {
-    svg.setAttribute("aria-hidden", "true");
-    svg.removeAttribute("role");
-    svg.removeAttribute("aria-label");
+    el.setAttribute("aria-hidden", "true");
+    el.removeAttribute("role");
+    el.removeAttribute("aria-label");
   }
   // Background's orb has a quarter of the dots, so each comes out twice the size.
   // Using draws its arrow, and Type its text, in the dots: that takes about 1000 of them, finer, however small the orb.
@@ -437,9 +475,17 @@ export function mountOrb(
   const form = typeof shape === "function" ? { points: shape } : shape;
   const c = size / 2, R = c * 0.8 * (form?.scale ?? 1), rs = (size / 64) ** 0.6 * (0.72 * Math.sqrt(4 / dens)) * dotSize;
   const pts = distribute(state, count, form);
-  // SVG, not canvas: vectors stay sharp under pinch zoom. One ink blends the same in any order, so no depth sort.
-  const make = (tag: string) => svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", tag));
-  const drawer = render.mount({ make: make as (tag: string) => SVGElement, pts, size, radius: rs }), flat = !!render.flat;
+  // One ink blends the same in any order, so no depth sort.
+  const make = (tag: string) => el.appendChild(document.createElementNS("http://www.w3.org/2000/svg", tag)) as SVGElement;
+  const inked = canvas && canvasDots(canvas, size);
+  const drawer: ReturnType<OrbRender["mount"]> = inked ?? render.mount({ make, pts, size, radius: rs }), flat = !canvas && !!render.flat;
+  const done = state === "idle-done";
+  if (done && !canvas) {
+    const tick = make("polyline");
+    tick.setAttribute("points", TICK.map(([x, y]) => `${(c + x * R).toFixed(2)},${(c - y * R).toFixed(2)}`).join(" "));
+    for (const [k, v] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-linecap": "round", "stroke-linejoin": "round" })) tick.setAttribute(k, v);
+    tick.setAttribute("stroke-width", (size * 0.1).toFixed(2));
+  }
   // A walk needs somewhere to go: with under two dots, Reasoning just spins.
   const reasoning = (state === "reasoning" || state === "reasoning-twins") && pts.length > 1;
   const compacting = state === "compacting" || state === "compacting-fuse";
@@ -551,6 +597,7 @@ export function mountOrb(
     const flash = state === "using-snap" ? snapAt(t) : null;
     const lids = state === "idle-blink" ? blinkAt(t) : null;
     const rec = state === "using-record" ? recAt(t) : null;
+    inked?.begin();
     pts.forEach(([x, y, z], i) => {
       // Twist turns each dot by an angle that grows with its height: top and bottom opposite ways.
       const turn = yaw + TWIST * tw * y;
@@ -703,6 +750,8 @@ export function mountOrb(
         r *= 1 + 0.4 * edge;
         a += (1 - a) * edge * Math.min(1, Math.max(0, (d - 0.4) / 0.3));
       }
+      // Done rests its sphere back, so the tick on its face is what reads.
+      if (done) a *= 0.4;
       if (rec !== null) {
         // The whole orb pulses like a recording light, dropping to a third and 8% smaller at its low.
         vx *= 0.92 + 0.08 * rec;
@@ -717,7 +766,7 @@ export function mountOrb(
 
   const look = `${state}@${speed}`;
   draw(tick(look, performance.now(), speed));
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Done has come to rest: it never asks for a frame.
   // Only orbs on screen run a frame loop at all: off screen (a scrolled-away row, a collapsed
   // group) the loop is cancelled, so a long sidebar costs nothing for the orbs it isn't showing.
   // An orb picks up where it left off when it comes back. The observer reports at once, so it
@@ -728,7 +777,7 @@ export function mountOrb(
     if (moving) requestSlowFrame(frame);
   }
   const run = () => {
-    if (moving || !wanted || !visible || still || dead) return;
+    if (moving || !wanted || !visible || done || dead) return;
     moving = true;
     requestSlowFrame(frame);
   };
@@ -741,7 +790,7 @@ export function mountOrb(
     if (visible) run();
     else stop();
   });
-  io.observe(svg);
+  io.observe(el);
   // Paused, it stops ticking too: alone it picks up where it stopped, and beside others of its look it rejoins them in step.
   const pause = () => {
     wanted = false;
@@ -759,7 +808,7 @@ export function mountOrb(
       dead = true;
       pause();
       io.disconnect();
-      svg.replaceChildren();
+      el.replaceChildren();
     },
   };
 }

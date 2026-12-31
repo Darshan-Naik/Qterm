@@ -1,0 +1,56 @@
+/* The loaders (ActivityLoader.tsx). One element moves as a whole, by transform
+   or opacity alone, so the compositor runs it without a line of script. */
+.activity-loader[data-motion-kind] {
+  animation: var(--loader-name) var(--loader-time) infinite;
+}
+.activity-loader[data-motion-kind="spin"] {
+  --loader-name: activity-loader-spin;
+  --loader-time: 0.9s;
+  animation-timing-function: linear;
+}
+.activity-loader[data-motion-kind="orbit"] {
+  --loader-name: activity-loader-spin;
+  --loader-time: 1.4s;
+  animation-timing-function: cubic-bezier(0.5, 0.1, 0.5, 0.9);
+}
+.activity-loader[data-motion-kind="tick"] {
+  --loader-name: activity-loader-spin;
+  --loader-time: 1.2s;
+  animation-timing-function: steps(8);
+}
+.activity-loader[data-motion-kind="pulse"] {
+  --loader-name: activity-loader-pulse;
+  --loader-time: 1.6s;
+  animation-timing-function: ease-in-out;
+}
+.activity-loader[data-motion-kind="squeeze"] {
+  --loader-name: activity-loader-squeeze;
+  --loader-time: 1.5s;
+  animation-timing-function: ease-in-out;
+}
+
+/* The Motion setting, as the orbs take it: half the speed, or still. Said here
+   because the app-wide rule shortens every animation, which would have one that
+   repeats go round faster. */
+html[data-motion="reduced"] .activity-loader[data-motion-kind] {
+  animation-duration: calc(var(--loader-time) * 2) !important;
+}
+html[data-motion="off"] .activity-loader[data-motion-kind] {
+  animation: none !important;
+}
+
+@keyframes activity-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes activity-loader-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes activity-loader-squeeze {
+  50% {
+    transform: scale(0.6);
+  }
+}

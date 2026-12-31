@@ -352,9 +352,14 @@ export interface AppConfig {
     "agentUpdates"?: AgentUpdates | null;
 
     /**
-     * MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
+     * MotionLevel is system | full | reduced | off. Empty = DefaultMotionLevel.
      */
     "motionLevel"?: string;
+
+    /**
+     * ActivityStyle is orbs | loaders | extension:<id>. Empty = DefaultActivityStyle.
+     */
+    "activityStyle"?: string;
 
     /**
      * KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.

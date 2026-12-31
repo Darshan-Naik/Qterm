@@ -205,3 +205,33 @@ func TestAFirstLaunchHasNothingToMigrate(t *testing.T) {
 		t.Fatal("a copy of nothing")
 	}
 }
+
+func TestActivityArtThatWasOnStaysPicked(t *testing.T) {
+	manifest := func(contributes string) string { return `{"contributes": {` + contributes + `}}` }
+	for name, c := range map[string]struct{ record, manifest, want string }{
+		"on":          {`"enabled": true`, manifest(`"orbs": {"states": {"idle": "a.svg"}}`), "extension:pixel"},
+		"off":         {`"enabled": false`, manifest(`"orbs": {"states": {"idle": "a.svg"}}`), ""},
+		"no orbs":     {`"enabled": true`, manifest(`"themes": []`), ""},
+		"no manifest": {`"enabled": true`, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			folder := filepath.Join(dir, "app-extensions", "pixel")
+			if err := os.MkdirAll(folder, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if c.manifest != "" {
+				if err := os.WriteFile(filepath.Join(folder, "qterm-extension.json"), []byte(c.manifest), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path := filepath.Join(dir, "config.json")
+			if err := os.WriteFile(path, []byte(`{"dataVersion": 1, "appExtensions": [{"id": "pixel", `+c.record+`, "source": {"kind": "catalog"}}]}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if got := open(t, path).Get().ActivityStyle; got != c.want {
+				t.Fatalf("activity %q, want %q", got, c.want)
+			}
+		})
+	}
+}

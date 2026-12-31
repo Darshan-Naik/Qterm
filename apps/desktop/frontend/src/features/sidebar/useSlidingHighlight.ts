@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { readMotionLevel } from "@/lib/motion";
 
 // The highlight that was showing last, wherever it is in the rail.
 let shown: HTMLElement | null = null;
@@ -17,7 +18,7 @@ export function useSlidingHighlight<T extends HTMLElement>(active: boolean) {
     const prev = shown;
     shown = el;
     if (!prev || prev === el || !prev.isConnected) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (readMotionLevel() !== "full") return;
     const dy = prev.getBoundingClientRect().top - el.getBoundingClientRect().top;
     if (!dy) return;
     el.style.transition = "none";

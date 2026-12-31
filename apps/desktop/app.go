@@ -148,6 +148,7 @@ type App struct {
 	hideAfterFullscreen    bool
 	lsp                    *lsp.Manager
 	appext                 *appext.Manager
+	activityLook           atomic.Pointer[ActivityLook]
 	appextBars             appextBarState
 	browser                *browser.Manager
 	browserHist            *browser.History

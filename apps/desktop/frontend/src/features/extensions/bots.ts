@@ -28,11 +28,3 @@ export function resolveBotFaceImage(
   const stateFile = mood && face.states?.[mood] ? face.states[mood] : face.image;
   return extensionAssetURL(face.extensionId, stateFile, face.rev);
 }
-
-export function resolveOrbImage(extensions: ExtensionInfo[], state: string): string | null {
-  for (const ext of extensions) {
-    const file = ext.contributes?.orbs?.states?.[state];
-    if (file) return extensionAssetURL(ext.id, file, ext.rev);
-  }
-  return null;
-}

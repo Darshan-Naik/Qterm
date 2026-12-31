@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Hand } from "lucide-react";
+import { slowDown } from "@/lib/slowFrames";
 import { NotchOrb } from "./NotchOrb";
 import { notchApi } from "./notchApi";
 import { headline, topSession, TONE_COLOR } from "./notchView";
@@ -6,6 +8,8 @@ import type { NotchSnapshot } from "./types";
 
 /** The status either side of the camera: an orb, and how many it speaks for. */
 export function NotchCompact({ snap }: { snap: NotchSnapshot }) {
+  // On screen all day beside the camera: half the frames, a fraction of the energy.
+  useEffect(() => slowDown(15), []);
   const head = headline(snap);
   if (!head) return null;
   return (
