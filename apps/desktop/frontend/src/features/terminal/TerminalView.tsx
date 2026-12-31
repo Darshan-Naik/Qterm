@@ -20,6 +20,7 @@ import {
   WriteSession,
 } from "../../../wailsjs/go/main/App";
 import { splitFocused } from "@/app/splitActions";
+import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -291,7 +292,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => scrollTerminalToBottom(sessionId)}
                 className={cn(
-                  "absolute right-3 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-popover/95 px-2.5 py-1 text-meta font-medium text-foreground shadow-md backdrop-blur transition-colors hover:bg-accent",
+                  "absolute right-3 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-popover px-2.5 py-1 text-meta font-medium text-foreground shadow-menu transition-colors hover:bg-hover focus-ring",
                   exited ? "bottom-12" : "bottom-3"
                 )}
               >
@@ -303,19 +304,19 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
               <div
                 role="status"
                 onMouseDown={(e) => e.stopPropagation()}
-                className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-border bg-popover/95 px-3 py-1.5 text-xs text-muted-foreground shadow-md backdrop-blur"
+                className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-lg border border-border bg-popover py-1.5 pl-3 pr-1.5 text-xs text-muted-foreground shadow-menu"
               >
                 <span>Process exited</span>
                 {!manager?.readOnly ? (
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
                     disabled={restarting}
                     onClick={() => void handleRestart()}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-2 py-0.5 text-meta font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
-                    <RotateCw className={cn("size-3", restarting && "animate-spin")} />
+                    <RotateCw className={cn("size-3.5", restarting && "animate-spin")} />
                     Restart
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             ) : null}
@@ -375,7 +376,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
             }}
           >
             <TextSelect className="size-3.5 opacity-70" />
-            Select All
+            Select all
           </ContextMenuItem>
           <ContextMenuItem
             shortcut={shortcutLabelFor("findInTerminal", keybindings)}
@@ -419,7 +420,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
             }}
           >
             <Columns2 className="size-3.5 opacity-70" />
-            Split Right
+            Split right
           </ContextMenuItem>
           {!isDrawer ? (
             <ContextMenuItem
@@ -430,7 +431,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
               }}
             >
               <Rows2 className="size-3.5 opacity-70" />
-              Split Down
+              Split down
             </ContextMenuItem>
           ) : null}
         </ContextMenuContent>
