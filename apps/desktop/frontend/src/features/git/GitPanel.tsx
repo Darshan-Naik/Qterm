@@ -455,6 +455,13 @@ export function GitPanel({
                 staged,
               })
             }
+            onOpenSourceFile={(file) =>
+              openFileViewer({
+                projectId: projectId || resolvedProjectId,
+                repoPath: path,
+                path: file.path,
+              })
+            }
           />
           <GitCommitBox
             path={path}

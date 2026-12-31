@@ -26,6 +26,7 @@ export function GitFileList({
   onDiscardAll,
   onReview,
   onOpenFile,
+  onOpenSourceFile,
 }: {
   files: GitFile[];
   busy: string | null;
@@ -38,6 +39,7 @@ export function GitFileList({
   onDiscardAll: () => void;
   onReview: () => void;
   onOpenFile: (file: GitFile, staged: boolean) => void;
+  onOpenSourceFile: (file: GitFile) => void;
 }) {
   const [mode, setMode] = useState<GitFilesViewMode>(loadGitFilesViewMode);
   const [filter, setFilter] = useState("");
@@ -167,6 +169,7 @@ export function GitFileList({
                 }
                 onDiscard={(list, what, busyId) => void discard(list, changeAction === "unstage", what, busyId)}
                 onOpenFile={(file) => onOpenFile(file, changeAction === "unstage")}
+                onOpenSourceFile={onOpenSourceFile}
               />
               {split ? (
                 <GitFileGroup
@@ -185,6 +188,7 @@ export function GitFileList({
                   onToggle={(list, busyId) => onUnstage(list, busyId)}
                   onDiscard={(list, what, busyId) => void discard(list, true, what, busyId)}
                   onOpenFile={(file) => onOpenFile(file, true)}
+                  onOpenSourceFile={onOpenSourceFile}
                 />
               ) : null}
             </>

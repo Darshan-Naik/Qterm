@@ -47,21 +47,29 @@ export const GitGraphRow = memo(function GitGraphRow({
           onClick={() => onToggle(c.hash)}
         >
           <GitGraphLanes row={row} height={GRAPH_ROW_HEIGHT} head={isHead} />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5 pl-1.5">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden pl-1.5">
             <span className={cn("truncate text-xs", isHead && "font-medium")}>{c.subject || "(no subject)"}</span>
-            <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-meta text-muted-foreground">
               <span className="shrink-0 font-mono">{c.shortHash}</span>
               <span className="min-w-0 truncate">{c.author}</span>
               <span className="shrink-0">{formatTime(c.ts)}</span>
-              {c.refs.slice(0, 3).map((r) => (
+              {c.refs.slice(0, 2).map((r) => (
                 <span
                   key={`${r.kind}:${r.name}`}
                   title={r.name}
-                  className={cn("max-w-28 shrink-0 truncate rounded px-1 py-px", REF_TONE[r.kind] ?? REF_TONE.remote)}
+                  className={cn("min-w-0 max-w-24 truncate rounded px-1 py-px", REF_TONE[r.kind] ?? REF_TONE.remote)}
                 >
                   {r.name}
                 </span>
               ))}
+              {c.refs.length > 2 ? (
+                <span
+                  title={c.refs.slice(2).map((r) => r.name).join(", ")}
+                  className="shrink-0 rounded bg-muted px-1 py-px text-micro text-muted-foreground"
+                >
+                  +{c.refs.length - 2}
+                </span>
+              ) : null}
             </span>
           </span>
           <ChevronRight

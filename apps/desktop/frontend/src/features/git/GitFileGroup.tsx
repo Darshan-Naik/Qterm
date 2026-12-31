@@ -18,6 +18,7 @@ export function GitFileGroup({
   onToggle,
   onDiscard,
   onOpenFile,
+  onOpenSourceFile,
 }: {
   label: string;
   files: GitFile[];
@@ -29,6 +30,7 @@ export function GitFileGroup({
   onToggle: (files: GitFile[], busyId?: string) => void;
   onDiscard: (files: GitFile[], what: string, busyId?: string) => void;
   onOpenFile: (file: GitFile) => void;
+  onOpenSourceFile: (file: GitFile) => void;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const [folded, setFolded] = useState(() => loadGitSectionFolded(label));
@@ -76,6 +78,7 @@ export function GitFileGroup({
         onToggle={() => onToggle([file])}
         onDiscard={() => onDiscard([file], file.path)}
         onOpen={() => onOpenFile(file)}
+        onOpenFile={() => onOpenSourceFile(file)}
       />
     </div>
   );
