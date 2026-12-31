@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button";
 
 type CrashNoteProps = {
   title: string;
+  /** What to know before anything else: that nothing was lost, say. */
+  note?: string;
   error: Error;
   onRetry: () => void;
   /** Offered where trying the part again may not be enough. */
@@ -11,10 +13,11 @@ type CrashNoteProps = {
 };
 
 /** Stands in for a part of the app that failed to draw. */
-export function CrashNote({ title, error, onRetry, onReload, onReloadWithoutExtensions }: CrashNoteProps) {
+export function CrashNote({ title, note, error, onRetry, onReload, onReloadWithoutExtensions }: CrashNoteProps) {
   return (
     <div role="alert" className="flex size-full min-h-0 flex-col items-center justify-center gap-3 bg-background p-6 text-center">
       <p className="text-sm font-medium text-foreground">{title}</p>
+      {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
       <p className="line-clamp-4 max-w-md select-text break-words font-mono text-xs text-muted-foreground">
         {error.message || error.name}
       </p>

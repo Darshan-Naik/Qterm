@@ -40,9 +40,11 @@ createRoot(container!).render(
         seeThrough
           ? undefined
           : (error, retry) => (
-              <div className="h-screen w-screen">
+              <div className="relative h-screen w-screen">
+                <div className="absolute inset-x-0 top-0 h-[var(--titlebar-height)] titlebar-drag" />
                 <CrashNote
                   title="Something went wrong"
+                  note="Your agents are still running."
                   error={error}
                   onRetry={retry}
                   onReload={() => window.location.reload()}
