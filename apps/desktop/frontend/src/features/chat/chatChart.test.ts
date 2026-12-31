@@ -161,6 +161,12 @@ describe("chart geometry helpers", () => {
     const areaGeo = buildChartGeometry(areaSpec);
     assert.equal(areaGeo.lines.length, 1);
     assert.ok(areaGeo.lines[0].areaPath && areaGeo.lines[0].areaPath.length > 0);
+    // Wider, the plot grows and the height and margins stay, so its text keeps its size.
+    const wide = buildChartGeometry(areaSpec, 1000);
+    assert.equal(wide.width, 1000);
+    assert.equal(wide.height, areaGeo.height);
+    assert.equal(wide.left, areaGeo.left);
+    assert.ok(wide.xLabels.length > areaGeo.xLabels.length);
     // Many x labels should be thinned so they don't collide.
     assert.ok(areaGeo.xLabels.length < 30);
     assert.equal(formatChartValue(1234.5, "ms"), "1,234.5 ms");

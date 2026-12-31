@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Table2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   buildChartGeometry,
+  CHART_WIDTH,
   chartSeriesColor,
   formatChartValue,
   parseChartSpec,
@@ -20,7 +21,16 @@ export function ChatChartCard({
 }) {
   const source = code || text || "";
   const spec = useMemo(() => parseChartSpec(source), [source]);
-  const geometry = useMemo(() => (spec ? buildChartGeometry(spec) : null), [spec]);
+  const [width, setWidth] = useState(CHART_WIDTH);
+  const measure = useCallback((svg: SVGSVGElement | null) => {
+    if (!svg) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setWidth(Math.round(entry.contentRect.width));
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+  const geometry = useMemo(() => (spec ? buildChartGeometry(spec, width) : null), [spec, width]);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
 
@@ -89,8 +99,10 @@ export function ChatChartCard({
         onMouseLeave={() => setHoveredIdx(null)}
       >
         <svg
+          ref={measure}
           viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-          className="block h-auto w-full select-none text-foreground"
+          height={geometry.height}
+          className="block w-full select-none text-foreground"
           role="img"
           aria-label={title}
         >

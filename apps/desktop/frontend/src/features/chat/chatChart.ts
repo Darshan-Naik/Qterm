@@ -96,7 +96,9 @@ export const CHART_PALETTE = [
 export const MAX_CHART_SERIES = 8;
 export const MAX_CHART_POINTS = 500;
 
-const WIDTH = 640;
+/** Drawn at until its box has been measured. */
+export const CHART_WIDTH = 640;
+const MIN_WIDTH = 240;
 const HEIGHT = 250;
 const TOP = 14;
 const BOTTOM = 28;
@@ -378,8 +380,12 @@ export function areaPath(
   return shapes.join("");
 }
 
-/** Computes complete SVG geometry for rendering and hover hit-testing. */
-export function buildChartGeometry(spec: ChartSpec): ChartGeometry {
+/**
+ * Computes complete SVG geometry for rendering and hover hit-testing, at the
+ * width it is shown: scaling a drawing up would scale its text with it.
+ */
+export function buildChartGeometry(spec: ChartSpec, shownWidth = CHART_WIDTH): ChartGeometry {
+  const chartWidth = Math.max(MIN_WIDTH, Math.round(shownWidth));
   const { type, x, series, stacked } = spec;
   const count = x.length;
 
@@ -394,14 +400,14 @@ export function buildChartGeometry(spec: ChartSpec): ChartGeometry {
   if (type !== "line") high = Math.max(0, high);
   if (low === high) high = low + 1;
 
-  const { ticks, domain } = computeNiceTicks(low, high, 5);
+  const { ticks, domain } = computeNiceTicks(low, high, 6);
   const [domainLow, domainHigh] = domain;
   const compact = Math.max(Math.abs(domainLow), Math.abs(domainHigh)) >= 10_000;
 
   const tickLabels = ticks.map((t) => formatAxisTick(t, compact));
   const maxTickChars = Math.max(1, ...tickLabels.map((l) => l.length));
   const left = Math.max(36, Math.ceil(maxTickChars * CHAR_PX) + 14);
-  const plotWidth = WIDTH - left - RIGHT;
+  const plotWidth = chartWidth - left - RIGHT;
   const plotHeight = HEIGHT - BOTTOM - TOP;
 
   const yOf = (value: number): number =>
@@ -531,7 +537,7 @@ export function buildChartGeometry(spec: ChartSpec): ChartGeometry {
   });
 
   return {
-    width: WIDTH,
+    width: chartWidth,
     height: HEIGHT,
     left,
     right: RIGHT,
