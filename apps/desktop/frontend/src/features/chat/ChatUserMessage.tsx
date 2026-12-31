@@ -10,7 +10,7 @@ import type { ChatItem } from "./types";
 
 /** The user's message, with copy and, where the agent can, rewind and fork beside it on hover. */
 export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: ChatItem }) {
-  const { onRewind, onFork, onOpenFile, branchBlocked, disabled, commands } = useChatTimeline();
+  const { cwd, onRewind, onFork, onOpenFile, branchBlocked, disabled, commands } = useChatTimeline();
   const [copied, setCopied] = useState(false);
   const text = item.text || "";
   const branchable = !disabled && !item.earlier && !!text.trim();
@@ -74,7 +74,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
           </p>
         ) : null}
         <p className="whitespace-pre-wrap break-words">
-          <PromptText text={text} names={names} onOpenFile={onOpenFile} />
+          <PromptText text={text} names={names} cwd={cwd} onOpenFile={onOpenFile} />
         </p>
         {item.pending ? (
           <p className="pt-1 text-xs text-muted-foreground">Goes in after the current step</p>

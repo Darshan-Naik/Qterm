@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { parseReviewNotes } from "@/features/review/noteText";
 import type { PromptNames } from "./invocations";
+import { PlainText } from "./PlainText";
 import { TokenChip } from "./TokenChip";
 import { NO_NAMES, parseTokens } from "./tokens";
 
@@ -8,6 +9,8 @@ type PromptTextProps = {
   text: string;
   /** What the agent can be told to call by name, so a chip can say what it does. */
   names?: PromptNames;
+  /** The session's folder, for plain paths in the text to open the files they name. */
+  cwd?: string;
   onOpenFile?: (path: string) => void;
 };
 
@@ -16,25 +19,32 @@ type PromptTextProps = {
  * chip in place. Comments on a diff that went with it and aren't referred to in
  * the text follow it.
  */
-export function PromptText({ text, names = NO_NAMES, onOpenFile }: PromptTextProps) {
+export function PromptText({ text, names = NO_NAMES, cwd, onOpenFile }: PromptTextProps) {
   const { parts, rest } = useMemo(() => {
     const { message, notes } = parseReviewNotes(text);
     const options = { names, notes, sent: true };
     const tokens = parseTokens(message, options);
     const parts: ReactNode[] = [];
+    const plain = (start: number, end: number) => {
+      if (end <= start) return;
+      const words = message.slice(start, end);
+      parts.push(
+        cwd && onOpenFile ? <PlainText key={`plain-${start}`} text={words} cwd={cwd} onOpenFile={onOpenFile} /> : words
+      );
+    };
     let from = 0;
     for (const token of tokens) {
-      if (token.start > from) parts.push(message.slice(from, token.start));
+      plain(from, token.start);
       parts.push(<TokenChip key={token.start} token={token} onOpenFile={onOpenFile} />);
       from = token.end;
     }
-    if (from < message.length) parts.push(message.slice(from));
+    plain(from, message.length);
     const mentioned = new Set(tokens.map((token) => token.note));
     // The numbers in the text are the comments' own; the chip for one not
     // referred to is made the same way.
     const rest = notes.flatMap((note, i) => (mentioned.has(note) ? [] : parseTokens(`[comment ${i + 1}]`, options)));
     return { parts, rest };
-  }, [text, names, onOpenFile]);
+  }, [text, names, cwd, onOpenFile]);
 
   return (
     <>
