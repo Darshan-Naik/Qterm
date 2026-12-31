@@ -2,7 +2,7 @@ import type { ComponentProps } from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
-import { useExclusiveFloating } from "./exclusiveFloating"
+import { hasOpenFloating, useExclusiveFloating } from "./exclusiveFloating"
 import { FLOATING, POPOVER_PLACED } from "./surfaces"
 
 export function Popover({
@@ -28,6 +28,7 @@ export function PopoverContent({
   className,
   align = "end",
   sideOffset = 6,
+  onCloseAutoFocus,
   children,
   ...props
 }: ComponentProps<typeof PopoverPrimitive.Content>) {
@@ -37,6 +38,14 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         collisionPadding={10}
+        onCloseAutoFocus={(e) => {
+          // Another popover or menu opened while this one was animating out: don't steal its focus.
+          if (hasOpenFloating()) {
+            e.preventDefault()
+            return
+          }
+          onCloseAutoFocus?.(e)
+        }}
         className={`${POPOVER_PLACED} max-h-[var(--radix-popover-content-available-height)]`}
         {...props}
       >

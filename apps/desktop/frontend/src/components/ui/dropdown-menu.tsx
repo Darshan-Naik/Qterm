@@ -3,7 +3,7 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { ChevronRight } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
-import { useExclusiveFloating } from "./exclusiveFloating"
+import { hasOpenFloating, useExclusiveFloating } from "./exclusiveFloating"
 import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
 import {
   MENU_CHEVRON,
@@ -48,12 +48,25 @@ export const DropdownMenuSub = DropdownMenuPrimitive.Sub
 export function DropdownMenuContent({
   className,
   sideOffset = 6,
+  onCloseAutoFocus,
   children,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.Content sideOffset={sideOffset} collisionPadding={8} className={PLACED} {...props}>
+      <DropdownMenuPrimitive.Content
+        sideOffset={sideOffset}
+        collisionPadding={8}
+        onCloseAutoFocus={(e) => {
+          if (hasOpenFloating()) {
+            e.preventDefault()
+            return
+          }
+          onCloseAutoFocus?.(e)
+        }}
+        className={PLACED}
+        {...props}
+      >
         <PortalZoom className={cn(MENU_POPUP, className)}>
           <MenuHighlightOverlay />
           {children}

@@ -3,7 +3,13 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 type Listener = (kept: ReadonlySet<string>) => void;
 
 const listeners = new Set<Listener>();
+const openIds = new Set<string>();
 const FloatingAncestors = createContext<readonly string[]>([]);
+
+/** True while any Popover or DropdownMenu is open (used to stop a closing animation from stealing focus). */
+export function hasOpenFloating(): boolean {
+  return openIds.size > 0;
+}
 
 function claim(ancestors: readonly string[]) {
   const kept = new Set(ancestors);
@@ -47,16 +53,29 @@ export function useExclusiveFloating(
   }, [id, controlled]);
 
   useEffect(() => {
-    if (open) claim(ancestorsRef.current);
-  }, [open]);
+    if (open) {
+      openIds.add(id);
+      claim(ancestorsRef.current);
+    } else {
+      openIds.delete(id);
+    }
+    return () => {
+      openIds.delete(id);
+    };
+  }, [id, open]);
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
-      if (next) claim(ancestorsRef.current);
+      if (next) {
+        openIds.add(id);
+        claim(ancestorsRef.current);
+      } else {
+        openIds.delete(id);
+      }
       if (!controlled) setOwnOpen(next);
       onOpenChangeRef.current?.(next);
     },
-    [controlled],
+    [id, controlled],
   );
 
   return { open, onOpenChange: handleOpenChange, ancestors, Provider: FloatingAncestors.Provider };
