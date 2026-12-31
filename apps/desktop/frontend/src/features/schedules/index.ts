@@ -8,7 +8,13 @@ export { ArchivedScheduleRow } from "./ArchivedScheduleRow";
 export { ScheduleTab } from "./ScheduleTab";
 export { ScheduleTabTitle } from "./ScheduleTabTitle";
 export { openScheduleDetail } from "./openScheduleDetail";
-export type { Schedule, ScheduleInput, ScheduleTiming } from "./types";
+export type { Schedule, ScheduleExecution, ScheduleInput, ScheduleTiming } from "./types";
+export { ExpirySelect } from "./ExpirySelect";
+export { NotifySelect } from "./NotifySelect";
+export { DEFAULT_EXPIRY } from "./options";
+export { ScheduleAccessHint } from "./ScheduleAccessHint";
+export { SessionModeField } from "./SessionModeField";
+export { useScheduleExecution } from "./useScheduleExecution";
 export { TimingFields } from "./TimingFields";
 export { useTimingPreview, type TimingPreview } from "./useTimingPreview";
 export {

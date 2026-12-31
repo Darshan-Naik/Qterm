@@ -36,7 +36,7 @@ describe("schedules format helpers", () => {
   it("maps run statuses and detects running schedules", () => {
     assert.equal(runStatusLabel("running"), "Running");
     assert.equal(runStatusLabel("cancelled"), "Stopped");
-    assert.equal(runStatusLabel("skipped-busy"), "Skipped (busy)");
+    assert.equal(runStatusLabel("skipped-busy"), "Skipped: the session was busy");
     assert.equal(
       isScheduleRunning({
         runs: [{ id: "1", scheduledFor: 1, startedAt: 1, status: "running", trigger: "manual" }],

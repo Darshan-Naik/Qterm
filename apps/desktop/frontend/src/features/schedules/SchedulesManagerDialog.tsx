@@ -1,25 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Archive,
-  ArrowUpRight,
-  CalendarClock,
-  Pause,
-  Play,
-  Plus,
-  Square,
-  Trash2,
-} from "lucide-react";
+import { CalendarClock, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import {
-  CancelScheduleRun,
-  DeleteSchedule,
-  RunScheduleNow,
-  SetScheduleArchived,
-  SetScheduleEnabled,
-} from "../../../wailsjs/go/main/App";
-import { confirm } from "@/lib/confirm";
-import { focusSession } from "@/lib/sessions";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,18 +11,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import { invalidateSchedules, useSchedules } from "@/queries";
 import { useUI } from "@/store/ui";
 import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
-import { openScheduleDetail } from "./openScheduleDetail";
-import {
-  formatNextRun,
-  isScheduleRunning,
-  timingLabel,
-} from "./format";
-import { isOver } from "./scheduleRows";
+import { ScheduleManagerRow } from "./ScheduleManagerRow";
 import type { Schedule } from "./types";
 
 type Props = {
@@ -115,22 +89,6 @@ export function SchedulesManagerDialog({
     onCreate();
   }, [open, createOnOpen, onCreate]);
 
-  const removeItem = async (item: Schedule) => {
-    const ok = await confirm({
-      title: `Delete “${item.name}”?`,
-      description: "The schedule and its run history will be removed.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (!ok) return;
-    try {
-      await DeleteSchedule(item.id);
-      refresh();
-    } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Could not delete schedule"));
-    }
-  };
-
   return (
     <>
       <Dialog
@@ -177,202 +135,9 @@ export function SchedulesManagerDialog({
               </button>
             ) : (
               <ul className="space-y-1">
-                {visible.map((item) => {
-                  const project = projects.find((p) => p.id === item.projectId);
-                  const runs = item.runs || [];
-                  const lastRun = runs[0];
-                  const running = isScheduleRunning(item);
-                  const targetSessionId = item.sessionId || lastRun?.sessionId;
-                  return (
-                    <li key={item.id} className="rounded-lg">
-                      <div
-                        className={cn(
-                          "group flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-hover",
-                          !item.enabled && !running && "opacity-60"
-                        )}
-                      >
-                        <button
-                          type="button"
-                          className="min-w-0 flex-1 text-left"
-                          onClick={() => {
-                            openScheduleDetail(item.id, item.projectId);
-                            onClose();
-                          }}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-medium leading-snug">
-                              {item.name}
-                            </span>
-                            {running ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-status-running/15 px-1.5 py-px text-micro text-status-running">
-                                <span className="size-1.5 animate-pulse rounded-full bg-status-running" />
-                                Running
-                              </span>
-                            ) : lastRun?.status === "failed" ? (
-                              <span
-                                className="shrink-0 rounded bg-destructive/15 px-1.5 py-px text-micro text-destructive"
-                                title={lastRun.error || "Last run failed"}
-                              >
-                                Failed
-                              </span>
-                            ) : lastRun?.status === "cancelled" ? (
-                              <span className="shrink-0 rounded bg-status-waiting/15 px-1.5 py-px text-micro text-status-waiting">
-                                Stopped
-                              </span>
-                            ) : item.runCount ? (
-                              <span className="shrink-0 text-micro tabular-nums text-muted-foreground">
-                                {item.runCount} run{item.runCount === 1 ? "" : "s"}
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
-                            {project ? (
-                              <>
-                                <ProjectDot color={project.color} />
-                                <span className="max-w-[40%] shrink-0 truncate">{project.name}</span>
-                                <span>·</span>
-                              </>
-                            ) : null}
-                            <span className="truncate">
-                              {timingLabel(item.timing, now)}
-                              {` · ${item.enabled ? formatNextRun(item.nextRunAt, now) : isOver(item, now) ? "done" : "paused"}`}
-                            </span>
-                          </div>
-                          {lastRun?.status === "failed" && lastRun.error ? (
-                            <div className="mt-0.5 truncate text-meta text-destructive/90">
-                              {lastRun.error}
-                            </div>
-                          ) : null}
-                        </button>
-                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                          {targetSessionId ? (
-                            <WithTooltip label="Open session">
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                aria-label="Open session"
-                                className="size-6 text-muted-foreground"
-                                onClick={() => {
-                                  focusSession(targetSessionId);
-                                  onClose();
-                                }}
-                              >
-                                <ArrowUpRight className="size-3.5" />
-                              </Button>
-                            </WithTooltip>
-                          ) : null}
-                          {isOver(item, now) ? null : (
-                            <WithTooltip label={item.enabled ? "Pause" : "Resume"}>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                aria-label={item.enabled ? "Pause schedule" : "Resume schedule"}
-                                className="size-6 text-muted-foreground"
-                                onClick={() =>
-                                  void SetScheduleEnabled(item.id, !item.enabled)
-                                    .then(() => refresh())
-                                    .catch((e) =>
-                                      toast.error(
-                                        String((e as { message?: string })?.message || e || "Failed")
-                                      )
-                                    )
-                                }
-                              >
-                                {item.enabled ? (
-                                  <Pause className="size-3" />
-                                ) : (
-                                  <Play className="size-3" />
-                                )}
-                              </Button>
-                            </WithTooltip>
-                          )}
-                          {running ? (
-                            <WithTooltip label="Stop run">
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                aria-label="Stop run"
-                                className="size-6 text-destructive hover:text-destructive"
-                                onClick={() =>
-                                  void CancelScheduleRun(item.id)
-                                    .then(() => {
-                                      toast.success(`Stopped “${item.name}”`);
-                                      refresh();
-                                    })
-                                    .catch((e) =>
-                                      toast.error(
-                                        String(
-                                          (e as { message?: string })?.message || e || "Could not stop run"
-                                        )
-                                      )
-                                    )
-                                }
-                              >
-                                <Square className="size-3 fill-current" />
-                              </Button>
-                            </WithTooltip>
-                          ) : (
-                            <WithTooltip label="Run now">
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                aria-label="Run now"
-                                className="size-6 text-muted-foreground"
-                                onClick={() =>
-                                  void RunScheduleNow(item.id)
-                                    .then(() => {
-                                      toast.success(`Triggered “${item.name}”`);
-                                      refresh();
-                                    })
-                                    .catch((e) =>
-                                      toast.error(
-                                        String(
-                                          (e as { message?: string })?.message || e || "Run failed"
-                                        )
-                                      )
-                                    )
-                                }
-                              >
-                                <Play className="size-3 fill-current" />
-                              </Button>
-                            </WithTooltip>
-                          )}
-                          <WithTooltip label="Archive">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              aria-label="Archive schedule"
-                              className="size-6 text-muted-foreground"
-                              onClick={() =>
-                                void SetScheduleArchived(item.id, true)
-                                  .then(() => refresh())
-                                  .catch((e) =>
-                                    toast.error(
-                                      String((e as { message?: string })?.message || e || "Failed")
-                                    )
-                                  )
-                              }
-                            >
-                              <Archive className="size-3" />
-                            </Button>
-                          </WithTooltip>
-                          <WithTooltip label="Delete">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              aria-label="Delete schedule"
-                              className="size-6 text-muted-foreground hover:text-destructive"
-                              onClick={() => void removeItem(item)}
-                            >
-                              <Trash2 className="size-3" />
-                            </Button>
-                          </WithTooltip>
-                        </div>
-                      </div>
-
-                    </li>
-                  );
-                })}
+                {visible.map((item) => (
+                  <ScheduleManagerRow key={item.id} schedule={item} now={now} onLeave={onClose} />
+                ))}
               </ul>
             )}
           </div>
@@ -391,6 +156,8 @@ export function SchedulesManagerDialog({
           refresh();
           setEditorOpen(false);
           setEditing(null);
+          // What was just made has opened as a tab.
+          if (!editing) onClose();
         }}
       />
     </>

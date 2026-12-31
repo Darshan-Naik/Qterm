@@ -1,28 +1,10 @@
 import { CalendarClock, RotateCcw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { DeleteSchedule, SetScheduleArchived } from "../../../wailsjs/go/main/App";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { confirm } from "@/lib/confirm";
-import { invalidateSchedules } from "@/queries";
+import { scheduleActions } from "./scheduleActions";
 import type { Schedule } from "./types";
-
-const fail = (fallback: string) => (e: unknown) =>
-  toast.error(String((e as { message?: string })?.message || e || fallback));
 
 /** One archived schedule in the sidebar archive: restore (paused) or delete on hover. */
 export function ArchivedScheduleRow({ schedule }: { schedule: Schedule }) {
-  const onDelete = async () => {
-    const ok = await confirm({
-      title: `Delete "${schedule.name}"?`,
-      description: "The schedule and its run history will be removed.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (!ok) return;
-    void DeleteSchedule(schedule.id)
-      .then(() => invalidateSchedules())
-      .catch(fail("Could not delete schedule"));
-  };
   return (
     <div className="group/arch relative flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground hover:pr-14">
       <CalendarClock className="size-3 shrink-0 opacity-70" />
@@ -38,11 +20,7 @@ export function ArchivedScheduleRow({ schedule }: { schedule: Schedule }) {
             type="button"
             className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
             aria-label="Restore schedule"
-            onClick={() =>
-              void SetScheduleArchived(schedule.id, false)
-                .then(() => invalidateSchedules())
-                .catch(fail("Could not restore schedule"))
-            }
+            onClick={() => void scheduleActions.restore(schedule)}
           >
             <RotateCcw className="size-3" />
           </button>
@@ -52,7 +30,7 @@ export function ArchivedScheduleRow({ schedule }: { schedule: Schedule }) {
             type="button"
             className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive"
             aria-label="Delete schedule forever"
-            onClick={() => void onDelete()}
+            onClick={() => void scheduleActions.remove(schedule)}
           >
             <Trash2 className="size-3" />
           </button>

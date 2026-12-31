@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarClock } from "lucide-react";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { projectAccent } from "@/lib/projectColors";
-import { providerLabel } from "@/lib/providers";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { scheduleTabId } from "@/lib/workspaceTabs";
 import { botOfSchedule } from "@/features/bots/schedules";
@@ -52,8 +51,6 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
   const bot = botOfSchedule(bots ?? [], schedule);
   const projectName = bot?.name || project?.name || (isUnbound(schedule.projectId) ? "Home" : "Project");
 
-  const agentId = bot?.adapterId || schedule.adapterId;
-
   return (
     <div className="flex size-full min-h-0 bg-panel">
       <div className="flex min-h-0 w-[min(46rem,55%)] shrink-0 flex-col border-r border-border/70">
@@ -61,7 +58,6 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
           schedule={schedule}
           projectName={projectName}
           projectColor={bot?.color || (project ? projectAccent(project.color) : undefined)}
-          agentName={agentId ? providerLabel(agentId) : "Default agent"}
           now={now}
           selectedSessionId={sessionId}
           onSelectSession={setPicked}

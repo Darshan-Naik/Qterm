@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { CreateSchedule, UpdateSchedule } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { FormRow } from "@/components/form/FormRow";
 import {
   Dialog,
   DialogBody,
@@ -14,13 +15,19 @@ import {
 } from "@/components/ui/dialog";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
-import { cn } from "@/lib/utils";
+import { projectAccent } from "@/lib/projectColors";
 import { useBots } from "@/queries";
 import { isUnbound } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
 import { PromptField } from "@/features/prompt";
 import { AgentModelPicker, useModelPicker } from "@/features/agent-choices";
 import { ChatModeChoice, type ChatChoices } from "@/features/chat";
+import { ExpirySelect } from "./ExpirySelect";
+import { NotifySelect } from "./NotifySelect";
+import { openScheduleDetail } from "./openScheduleDetail";
+import { DEFAULT_EXPIRY } from "./options";
+import { ScheduleAccessHint } from "./ScheduleAccessHint";
+import { SessionModeField } from "./SessionModeField";
 import { TimingFields } from "./TimingFields";
 import {
   draftFromTiming,
@@ -32,10 +39,8 @@ import {
 } from "./timing";
 import { isOver } from "./scheduleRows";
 import type { Schedule, ScheduleInput } from "./types";
+import { useScheduleExecution } from "./useScheduleExecution";
 import { useTimingPreview } from "./useTimingPreview";
-
-/** Columns for the row of small fields, by how many there are. */
-const GRID = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
 type Props = {
   open: boolean;
@@ -70,7 +75,7 @@ export function ScheduleEditorDialog({
   const [timing, setTiming] = useState<TimingDraft>(() => draftFromTiming(null));
   const [sessionMode, setSessionMode] = useState("same");
   const [notify, setNotify] = useState("on-alert");
-  const [expiry, setExpiry] = useState<ExpiryChoice>("never");
+  const [expiry, setExpiry] = useState<ExpiryChoice>(DEFAULT_EXPIRY);
   const [adapterId, setAdapterId] = useState("");
   const [choices, setChoices] = useState<ChatChoices>({});
   const { adapters, defaultAdapterId } = useInstalledAdapters(open, "chat");
@@ -84,7 +89,7 @@ export function ScheduleEditorDialog({
     setSessionMode(editing?.sessionMode ?? "same");
     setNotify(editing?.notify ?? "on-alert");
     setAdapterId(editing?.adapterId ?? "");
-    setExpiry(editing ? (editing.expiresAt ? "keep" : "never") : "never");
+    setExpiry(editing ? (editing.expiresAt ? "keep" : "never") : DEFAULT_EXPIRY);
     setError(null);
     setTiming(draftFromTiming(editing?.timing));
     setChoices({
@@ -111,19 +116,21 @@ export function ScheduleEditorDialog({
       : null;
   const modelPicker = useModelPicker();
 
-  const timingInvalid = preview !== null && !preview.ok;
+  const project = useUI((s) => s.projects.find((p) => p.id === projectId));
+  const chat = useMemo(
+    () => ({ model: choices.model ?? "", effort: choices.effort ?? "", permissionMode: choices.permissionMode ?? "" }),
+    [choices]
+  );
+  const execution = useScheduleExecution({ adapterId, sessionMode, sessionId: boundSessionId, chat }, open);
+
+  const ready = !busy && !!name.trim() && !!prompt.trim() && !(preview !== null && !preview.ok);
 
   const save = async () => {
-    if (busy || !name.trim() || !prompt.trim() || timingInvalid) return;
+    if (!ready) return;
     setBusy(true);
     setError(null);
     try {
       const expiresAt = expiresAtFor(expiry, editing?.expiresAt ?? null);
-      const chat = {
-        model: choices.model ?? "",
-        effort: choices.effort ?? "",
-        permissionMode: choices.permissionMode ?? "",
-      };
       if (editing) {
         await UpdateSchedule(editing.id, {
           name: name.trim(),
@@ -151,7 +158,10 @@ export function ScheduleEditorDialog({
           chat,
           expiresAt,
         };
-        await CreateSchedule(input);
+        const created = await CreateSchedule(input as never);
+        toast.success(`Scheduled “${input.name}”`);
+        // It has no session until its first run: its tab is where it shows.
+        if (created?.id) openScheduleDetail(created.id, projectId);
       }
       onSaved();
       onClose();
@@ -162,41 +172,47 @@ export function ScheduleEditorDialog({
     }
   };
 
+  const place = boundBot
+    ? { name: boundBot.name, color: boundBot.color }
+    : project
+      ? { name: project.name, color: projectAccent(project.color) }
+      : { name: "Home", color: undefined };
+
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent size="lg">
+      <DialogContent
+        size="lg"
+        className="max-w-[600px]"
+        onKeyDown={(e) => {
+          // The prompt's own ⌘Enter comes through here too, already taken.
+          if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || e.defaultPrevented) return;
+          e.preventDefault();
+          void save();
+        }}
+      >
         <DialogHeader>
-          <DialogTitle>
-            {boundBot
-              ? `${editing ? "Edit" : "New"} schedule for ${boundBot.name}`
-              : editing
-                ? "Edit schedule"
-                : "New schedule"}
-          </DialogTitle>
-          <DialogDescription>
-            Qterm sends this prompt to the agent at set times, or once.
-          </DialogDescription>
+          <DialogTitle>{editing ? "Edit schedule" : "New schedule"}</DialogTitle>
+          <DialogDescription>Sends this prompt to the agent at set times, or once.</DialogDescription>
         </DialogHeader>
 
-        <form className="contents"
+        <form
+          className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-
-          <DialogBody className="space-y-4">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Name</span>
+          <DialogBody className="flex flex-col gap-3">
+            <FormRow label="Name">
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Morning status"
+                aria-label="Name"
                 autoFocus
               />
-            </label>
-            <div className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Prompt</span>
+            </FormRow>
+            <FormRow label="Prompt">
               <PromptField
                 ariaLabel="Prompt"
                 value={prompt}
@@ -206,118 +222,85 @@ export function ScheduleEditorDialog({
                 folder={(sessionMode === "same" && boundSession?.cwd) || undefined}
                 adapterId={(sessionMode === "same" && boundSession?.adapterId) || adapterId || defaultAdapterId}
                 onPickModel={modelPicker.show}
-                placeholder="What should the agent do?"
+                rows={3}
+                placeholder="What to check, where, and what is worth reporting"
               />
-            </div>
-
-            <div className="space-y-2.5">
-              <span className="block text-xs font-medium text-muted-foreground">Runs</span>
+            </FormRow>
+            <FormRow label="Runs">
               <TimingFields draft={timing} onChange={setTiming} preview={preview} />
-            </div>
-
-            <div className={cn("grid gap-3", GRID[(boundBot ? 1 : 2) + (once ? 0 : 1)])}>
-              {boundBot ? null : (
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Session</span>
-                  <NativeSelect
-                    value={sessionMode}
-                    onChange={(e) => setSessionMode(e.target.value)}
-                  >
-                    <option value="same">
-                      {boundSession ? `Continue in “${boundSession.name}”` : "Same session"}
-                    </option>
-                    <option value="fresh">Fresh each run</option>
-                  </NativeSelect>
-                </label>
-              )}
-              <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">Notify</span>
-                <NativeSelect
-                  value={notify}
-                  onChange={(e) => setNotify(e.target.value)}
-                >
-                  <option value="on-alert">On alert</option>
-                  <option value="always">Always</option>
-                  <option value="never">Never</option>
-                </NativeSelect>
-              </label>
-              {/* A one-off is over after its run. */}
-              {once ? null : (
-                <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Expires</span>
-                  <NativeSelect
-                    value={expiry}
-                    onChange={(e) => setExpiry(e.target.value as ExpiryChoice)}
-                  >
-                    {editing?.expiresAt ? (
-                      <option value="keep">
-                        {new Date(editing.expiresAt).toLocaleDateString()}
-                      </option>
-                    ) : null}
-                    <option value="1d">After 1 day</option>
-                    <option value="7d">In 7 days</option>
-                    <option value="30d">In 30 days</option>
-                    <option value="never">Never</option>
-                  </NativeSelect>
-                </label>
-              )}
-            </div>
-            {boundSession && !boundBot && sessionMode === "same" ? (
-              <p className="text-xs text-muted-foreground">
-                Scheduled prompts will be delivered to{" "}
-                <span className="font-medium text-foreground">{boundSession.name}</span>.
-              </p>
-            ) : null}
-
+            </FormRow>
+            {/* It stays where it was made: in its bot, or its project. */}
+            <FormRow label="In">
+              <span className="flex h-8 items-center gap-2 text-sm text-foreground">
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-[3px] bg-muted-foreground/40"
+                  style={place.color ? { backgroundColor: place.color } : undefined}
+                />
+                <span className="truncate">{place.name}</span>
+              </span>
+            </FormRow>
             {adapters.length > 0 ? (
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">Agent</span>
-                <div className="flex items-center gap-1.5">
-                  <AgentModelPicker
-                    control={modelPicker.control}
-                    look="field"
-                    align="start"
-                    // A bot's schedule runs under the bot's own agent.
-                    agents={boundBot ? adapters.filter((a) => a.id === boundBot.adapterId) : adapters}
-                    value={picked}
-                    withDefault
-                    onClear={
-                      boundBot
-                        ? undefined
-                        : () => {
-                            setAdapterId("");
-                            setChoices(({ permissionMode }) => ({ permissionMode }));
-                          }
-                    }
-                    onChange={(next) => {
-                      if (!boundBot) setAdapterId(next.adapterId);
-                      setChoices(({ permissionMode }) => ({ permissionMode, model: next.model, effort: next.effort }));
-                    }}
-                  />
-                  <ChatModeChoice
-                    agent={adapters.find((a) => a.id === agentId)}
-                    value={choices}
-                    onChange={setChoices}
-                    unsetLabel="Session default"
-                  />
+              <FormRow label="Agent">
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <AgentModelPicker
+                      control={modelPicker.control}
+                      look="field"
+                      align="start"
+                      // A bot's schedule runs under the bot's own agent.
+                      agents={boundBot ? adapters.filter((a) => a.id === boundBot.adapterId) : adapters}
+                      value={picked}
+                      withDefault
+                      onClear={
+                        boundBot
+                          ? undefined
+                          : () => {
+                              setAdapterId("");
+                              setChoices(({ permissionMode }) => ({ permissionMode }));
+                            }
+                      }
+                      onChange={(next) => {
+                        if (!boundBot) setAdapterId(next.adapterId);
+                        setChoices(({ permissionMode }) => ({ permissionMode, model: next.model, effort: next.effort }));
+                      }}
+                    />
+                    {execution?.chat === false ? null : (
+                      <ChatModeChoice
+                        agent={adapters.find((a) => a.id === (execution?.adapterId || agentId))}
+                        value={choices}
+                        onChange={setChoices}
+                        unsetLabel="Session default"
+                      />
+                    )}
+                  </div>
+                  <ScheduleAccessHint execution={execution} isNew={!editing} />
                 </div>
-              </div>
+              </FormRow>
             ) : null}
-
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
-
+            {boundBot ? null : (
+              <FormRow label="Session" compact>
+                <SessionModeField value={sessionMode} onChange={setSessionMode} sessionName={boundSession?.name} />
+              </FormRow>
+            )}
+            <FormRow label="Notify">
+              <NotifySelect value={notify} onChange={setNotify} />
+            </FormRow>
+            {/* A one-off is over after its run. */}
+            {once ? null : (
+              <FormRow label="Stop">
+                <ExpirySelect value={expiry} onChange={setExpiry} current={editing?.expiresAt} />
+              </FormRow>
+            )}
+            {error ? <p className="text-meta text-destructive">{error}</p> : null}
           </DialogBody>
 
           <DialogFooter>
-            <Button size="sm" type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" size="sm" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              size="sm"
-              type="submit"
-              disabled={busy || !name.trim() || !prompt.trim() || timingInvalid}
-            >
-              {busy ? "Saving…" : editing ? "Save" : "Create"}
+            <Button type="submit" size="sm" disabled={!ready}>
+              {busy ? "Saving…" : editing ? "Save" : "Create schedule"}
             </Button>
           </DialogFooter>
         </form>

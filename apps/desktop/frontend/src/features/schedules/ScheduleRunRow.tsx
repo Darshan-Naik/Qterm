@@ -2,76 +2,72 @@ import { AlertTriangle, Check, Loader2, Minus, Square } from "lucide-react";
 import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { firstMarkdownLine } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
-import { formatRunDuration, formatRunTimestamp, runStatusLabel } from "./format";
+import { formatClock12, formatRunDuration, formatRunTimestamp, runStatusLabel } from "./format";
+import { isStarted, saysSomething } from "./runHistory";
 import type { ScheduleRun } from "./types";
 
-const RUN_TONE: Record<string, string> = {
-  running: "text-status-running",
-  completed: "text-status-success",
-  waiting: "text-status-waiting",
-  failed: "text-destructive",
-  cancelled: "text-status-waiting",
+const LOOKS: Record<string, { Icon: typeof Check; tone: string }> = {
+  running: { Icon: Loader2, tone: "text-status-running" },
+  completed: { Icon: Check, tone: "text-status-success" },
+  waiting: { Icon: AlertTriangle, tone: "text-status-waiting" },
+  failed: { Icon: AlertTriangle, tone: "text-destructive" },
+  cancelled: { Icon: Square, tone: "text-status-waiting" },
 };
+const QUIET = { Icon: Minus, tone: "text-muted-foreground" };
 
-function RunIcon({ status }: { status: string }) {
-  const cls = cn("mt-0.5 size-3.5 shrink-0", RUN_TONE[status] || "text-muted-foreground");
-  if (status === "running") return <Loader2 className={cn(cls, "animate-spin")} />;
-  if (status === "completed") return <Check className={cls} />;
-  if (status === "failed" || status === "waiting") return <AlertTriangle className={cls} />;
-  if (status === "cancelled") return <Square className={cls} />;
-  return <Minus className={cls} />;
-}
-
-/** One run in the history: how it went, when, and the session it ran in. */
-export function ScheduleRunRow({
-  run,
-  now,
-  selected,
-  onSelect,
-}: {
+type ScheduleRunRowProps = {
   run: ScheduleRun;
   now: number;
   selected: boolean;
   onSelect: (sessionId: string) => void;
-}) {
-  const took = formatRunDuration(run.startedAt, run.endedAt);
-  const summary = run.error ? "" : firstMarkdownLine(run.summary);
+};
+
+/** One run in the history: what it came to and when. Picked, its session shows beside the page. */
+export function ScheduleRunRow({ run, now, selected, onSelect }: ScheduleRunRowProps) {
+  const { Icon, tone } = LOOKS[run.status] ?? QUIET;
+  const line = firstMarkdownLine(run.summary);
+  const summary = saysSomething(line) ? line : "";
+  const done = run.status === "completed";
+  const due = run.scheduledFor || run.startedAt;
   return (
     <button
       type="button"
       disabled={!run.sessionId}
       onClick={() => run.sessionId && onSelect(run.sessionId)}
+      title={run.sessionId ? "Show the session this ran in" : undefined}
+      aria-pressed={run.sessionId ? selected : undefined}
       className={cn(
-        "-mx-2 flex items-start gap-3 rounded-md px-2 py-2 text-left transition-colors enabled:hover:bg-hover",
-        selected && "bg-muted/50"
+        "flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors focus-ring-inset enabled:hover:bg-hover",
+        selected && "bg-accent"
       )}
     >
-      <RunIcon status={run.status} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2 text-xs">
-          <span className={cn("font-medium", RUN_TONE[run.status] || "text-muted-foreground")}>
-            {runStatusLabel(run.status)}
-          </span>
-          {run.trigger === "manual" ? (
-            <span className="rounded-[3px] bg-secondary px-1 py-px text-tiny text-muted-foreground">
-              manual
-            </span>
-          ) : null}
-        </span>
-        {run.error || summary ? (
-          <span
-            className={cn(
-              "line-clamp-2 text-xs leading-snug",
-              run.error ? "text-destructive/90" : "text-muted-foreground"
-            )}
-          >
-            {run.error || <InlineMarkdown text={summary} />}
+      <Icon
+        aria-label={runStatusLabel(run.status)}
+        className={cn("mt-[3px] size-3.5 shrink-0", tone, run.status === "running" && "animate-spin")}
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm leading-normal">
+        {/* The tick already says it finished; anything else is worth the words. */}
+        {!done || (!summary && !run.error) ? (
+          <span className={done ? "text-muted-foreground" : cn("font-medium", tone)}>{runStatusLabel(run.status)}</span>
+        ) : null}
+        {run.error ? (
+          <span className="line-clamp-2 text-destructive/90">{run.error}</span>
+        ) : summary ? (
+          <span className="line-clamp-2 text-foreground/85">
+            <InlineMarkdown text={summary} />
           </span>
         ) : null}
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-0.5 text-meta tabular-nums text-muted-foreground">
-        <span>{formatRunTimestamp(run.scheduledFor || run.startedAt, now)}</span>
-        <span className="text-muted-foreground/70">{took ? `took ${took}` : "\u00a0"}</span>
+      {run.trigger === "manual" ? (
+        <span className="mt-0.5 shrink-0 rounded-sm bg-secondary px-1.5 py-px text-micro text-muted-foreground">manual</span>
+      ) : null}
+      <span className="mt-px flex shrink-0 items-baseline text-meta tabular-nums text-muted-foreground">
+        <span className="w-14 text-right text-muted-foreground/70">
+          {isStarted(run) ? formatRunDuration(run.startedAt, run.endedAt) : ""}
+        </span>
+        <span className="w-[72px] text-right" title={formatRunTimestamp(due, now)}>
+          {formatClock12(due)}
+        </span>
       </span>
     </button>
   );

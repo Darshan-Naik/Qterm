@@ -1,9 +1,9 @@
 import { formatNextRun } from "./format.ts";
 import type { Schedule, ScheduleRun } from "./types.ts";
 
-export type ScheduleState = "running" | "waiting" | "scheduled" | "paused" | "done";
+export type ScheduleState = "running" | "waiting" | "scheduled" | "paused" | "done" | "expired";
 
-type Clocked = Pick<Schedule, "enabled"> & Partial<Pick<Schedule, "timing" | "nextRunAt">>;
+type Clocked = Pick<Schedule, "enabled"> & Partial<Pick<Schedule, "timing" | "nextRunAt" | "expiresAt">>;
 
 /** A one-off whose time has been: there is nothing left to pause or resume. */
 export function isOver(item: Clocked, now = Date.now()): boolean {
@@ -15,7 +15,8 @@ export function scheduleState(item: Pick<Schedule, "runs"> & Clocked, now = Date
   if (latest?.status === "running") return "running";
   if (latest?.status === "waiting") return "waiting";
   if (isOver(item, now)) return "done";
-  return item.enabled ? "scheduled" : "paused";
+  if (item.enabled) return "scheduled";
+  return item.expiresAt && item.expiresAt <= now ? "expired" : "paused";
 }
 
 /** The short hint at the end of its row. */
@@ -32,6 +33,8 @@ export function scheduleHint(
       return "Paused";
     case "done":
       return "Done";
+    case "expired":
+      return "Expired";
     default:
       return formatNextRun(item.nextRunAt, now);
   }

@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { BOT_TEMPLATES } from "@/features/bots";
-import { SetupRow } from "./SetupRow";
+import { FormRow } from "@/components/form/FormRow";
 
 // Loads with the face renderer, when the bot kind is first picked.
 const BotFacePicker = lazy(() => import("@/features/bots/BotFacePicker"));
@@ -36,7 +36,7 @@ type BotSetupProps = {
 export function BotSetup({ value, onChange, onTemplate }: BotSetupProps) {
   return (
     <div className="flex flex-col gap-3">
-      <SetupRow label="Start">
+      <FormRow label="Start">
         <NativeSelect
           wrapperClassName="max-w-xs"
           value={value.templateId}
@@ -49,24 +49,24 @@ export function BotSetup({ value, onChange, onTemplate }: BotSetupProps) {
             </option>
           ))}
         </NativeSelect>
-      </SetupRow>
-      <SetupRow label="Name">
+      </FormRow>
+      <FormRow label="Name">
         <Input
           value={value.name}
           onChange={(e) => onChange({ name: e.target.value })}
           placeholder="Reviewer"
           aria-label="Name"
         />
-      </SetupRow>
-      <SetupRow label="Purpose">
+      </FormRow>
+      <FormRow label="Purpose">
         <Input
           value={value.purpose}
           onChange={(e) => onChange({ purpose: e.target.value })}
           placeholder="One line: what this bot is for"
           aria-label="Purpose"
         />
-      </SetupRow>
-      <SetupRow label="Face">
+      </FormRow>
+      <FormRow label="Face">
         <Suspense fallback={<div className="h-[88px]" />}>
           <BotFacePicker
             name={value.name}
@@ -74,8 +74,8 @@ export function BotSetup({ value, onChange, onTemplate }: BotSetupProps) {
             onChange={(icon, faceColor) => onChange({ icon, faceColor })}
           />
         </Suspense>
-      </SetupRow>
-      <SetupRow label="Bubble">
+      </FormRow>
+      <FormRow label="Bubble">
         <label className="flex items-center gap-3 pt-1.5">
           <Switch
             checked={value.showBubble}
@@ -84,7 +84,7 @@ export function BotSetup({ value, onChange, onTemplate }: BotSetupProps) {
           />
           <span className="text-sm text-muted-foreground">Floating face on the desktop</span>
         </label>
-      </SetupRow>
+      </FormRow>
     </div>
   );
 }

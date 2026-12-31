@@ -26,6 +26,7 @@ const ICONS: Record<ScheduleState, typeof Clock> = {
   scheduled: Clock,
   paused: Pause,
   done: Check,
+  expired: Pause,
 };
 
 /** One schedule in the sidebar, under its project or the bot it runs in. */
@@ -57,9 +58,14 @@ export function ScheduleRow({
             type="button"
             data-nav-row=""
             onClick={open}
-            title={`${schedule.name} · ${timingLabel(schedule.timing, now)} · ${
-              schedule.enabled ? `next ${formatRunTimestamp(schedule.nextRunAt, now)}` : state
-            }`}
+            title={[
+              schedule.name,
+              timingLabel(schedule.timing, now),
+              schedule.runsWith?.permissionMode === "full-access" ? "Full access" : "",
+              schedule.enabled ? `next ${formatRunTimestamp(schedule.nextRunAt, now)}` : state,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             className={cn(
               "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-3 py-1 text-left text-xs transition-colors",
               "outline-none focus-ring-inset",
@@ -68,7 +74,7 @@ export function ScheduleRow({
                 : state === "waiting"
                   ? "text-status-waiting"
                   : "text-foreground/75 hover:text-foreground",
-              (state === "paused" || state === "done") && !active && "opacity-65",
+              (state === "paused" || state === "done" || state === "expired") && !active && "opacity-65",
               className
             )}
           >

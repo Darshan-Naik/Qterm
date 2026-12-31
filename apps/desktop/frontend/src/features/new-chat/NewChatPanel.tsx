@@ -20,7 +20,7 @@ import { useComposerAttachments } from "@/features/chat/composer/useComposerAtta
 import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
 import { Doodle, useDoodle } from "@/features/doodle";
 import { PromptInput, usePromptInput, usePromptMenu, usePromptStash } from "@/features/prompt";
-import { timingFromDraft, useTimingPreview } from "@/features/schedules";
+import { timingFromDraft, useScheduleExecution, useTimingPreview } from "@/features/schedules";
 import { BOT_TEMPLATES } from "@/features/bots";
 import type { GitWorktree } from "@/features/git/types";
 import { hireableRoles, rosterRoleIds, useOrchestratorRolesOff, useOrchestratorsData } from "@/features/orchestrators";
@@ -113,6 +113,10 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const roleIds = rosterRoleIds(draft.orchestrator.roster, hireable, useOrchestratorRolesOff(projectId, kind === "orchestrator"));
   const timing = useMemo(() => timingFromDraft(draft.schedule.timing), [draft.schedule.timing]);
   const preview = useTimingPreview(timing, kind === "schedule");
+  const execution = useScheduleExecution(
+    { adapterId: agent?.id, sessionMode: draft.schedule.sessionMode, chat: choices },
+    kind === "schedule"
+  );
 
   const applyTemplate = (templateId: string) => {
     const t = BOT_TEMPLATES.find((x) => x.id === templateId);
@@ -343,6 +347,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                   onChange={(patch) => setDraft({ schedule: { ...draft.schedule, ...patch } })}
                   namePlaceholder={titleFromText(text)}
                   preview={preview}
+                  execution={execution}
                 />
               ) : (
                 <BotSetup

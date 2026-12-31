@@ -18,6 +18,19 @@ export type ScheduleRun = {
 /** Model, effort and mode a run's chat uses, for that run only. */
 export type ScheduleChat = { model?: string; effort?: string; permissionMode?: string };
 
+/** What its next run will really run with (internal/schedules/execution.go). */
+export type ScheduleExecution = {
+  adapterId: string;
+  agentName: string;
+  /** Runs answer in a chat, where the permission modes apply. */
+  chat: boolean;
+  /** The mode in force; none in a terminal. */
+  permissionMode?: string;
+  model?: string;
+  modelLabel?: string;
+  effort?: string;
+};
+
 export type Schedule = {
   id: string;
   projectId: string;
@@ -38,6 +51,7 @@ export type Schedule = {
   runCount?: number;
   chat?: ScheduleChat | null;
   archivedAt?: number;
+  runsWith?: ScheduleExecution | null;
 };
 
 export type ScheduleInput = {

@@ -7,7 +7,7 @@ import {
   type OrchestratorRoleOpt,
   type OrchestratorRoster,
 } from "@/features/orchestrators";
-import { SetupRow } from "./SetupRow";
+import { FormRow } from "@/components/form/FormRow";
 
 export type OrchestratorSetupState = { roster: OrchestratorRoster; approvalMode: OrchestratorApprovalMode };
 
@@ -25,7 +25,7 @@ type OrchestratorSetupProps = {
 export function OrchestratorSetup({ roles, roleIds, value, onChange }: OrchestratorSetupProps) {
   return (
     <div className="flex flex-col gap-3.5">
-      <SetupRow label="Roles">
+      <FormRow label="Roles">
         <div className="pt-0.5">
           <OrchestratorRosterField
             roles={roles}
@@ -34,14 +34,14 @@ export function OrchestratorSetup({ roles, roleIds, value, onChange }: Orchestra
             onChange={(roster) => onChange({ roster })}
           />
         </div>
-      </SetupRow>
-      <SetupRow label="Approval">
+      </FormRow>
+      <FormRow label="Approval">
         <PillSelect
           value={value.approvalMode}
           options={ORCHESTRATOR_APPROVAL_OPTIONS}
           onChange={(v) => onChange({ approvalMode: v as OrchestratorApprovalMode })}
         />
-      </SetupRow>
+      </FormRow>
     </div>
   );
 }

@@ -43,6 +43,7 @@ export function formatRunDuration(startedAt?: number, endedAt?: number): string 
   if (secs < 60) return `${secs}s`;
   const mins = Math.floor(secs / 60);
   const rem = secs % 60;
+  if (mins >= 60) return `${Math.floor(mins / 60)}h ${mins % 60}m`;
   return rem ? `${mins}m ${rem}s` : `${mins}m`;
 }
 
@@ -51,17 +52,17 @@ export function runStatusLabel(status: string): string {
     case "running":
       return "Running";
     case "completed":
-      return "Completed";
+      return "Finished";
     case "failed":
       return "Failed";
     case "cancelled":
       return "Stopped";
     case "skipped-busy":
-      return "Skipped (busy)";
+      return "Skipped: the session was busy";
     case "missed":
-      return "Missed";
+      return "Missed: the app was closed or asleep";
     case "waiting":
-      return "Waiting";
+      return "Waiting on you";
     default:
       return status || "Unknown";
   }

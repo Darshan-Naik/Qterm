@@ -19,12 +19,12 @@ export type TimingDraft = {
 };
 
 export const TIMING_PRESETS: ReadonlyArray<readonly [TimingPreset, string]> = [
-  ["interval", "Every…"],
+  ["interval", "Every"],
   ["daily", "Daily"],
   ["weekdays", "Weekdays"],
   ["weekly", "Weekly"],
   ["once", "Once"],
-  ["cron", "Cron"],
+  ["cron", "Custom (cron)"],
 ];
 
 export const WEEKDAYS = [

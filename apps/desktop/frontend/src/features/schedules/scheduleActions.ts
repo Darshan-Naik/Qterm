@@ -39,10 +39,12 @@ export const scheduleActions = {
   stop: (a: Ref) => attempt(() => CancelScheduleRun(a.id), "Could not stop the run"),
   togglePaused: (a: Ref) => attempt(() => SetScheduleEnabled(a.id, !a.enabled), "Could not update schedule"),
   archive: (a: Ref) => attempt(() => SetScheduleArchived(a.id, true), "Could not archive schedule"),
+  /** Back on the list, paused. */
+  restore: (a: Ref) => attempt(() => SetScheduleArchived(a.id, false), "Could not restore schedule"),
   async remove(a: Ref): Promise<boolean> {
     const ok = await confirm({
       title: `Delete “${a.name}”?`,
-      description: "The schedule and its run history will be removed.",
+      description: "Its run history goes too. Sessions it ran in are kept.",
       confirmLabel: "Delete",
       destructive: true,
     });
