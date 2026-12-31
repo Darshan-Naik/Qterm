@@ -31,7 +31,7 @@ export function NotchReplyBox({ inputRef, text, menu, onChange, onPress, onBlur,
           {...menu.inputProps}
           ref={inputRef}
           value={text}
-          placeholder="Reply to the agent"
+          placeholder="Reply to the agent: / commands, @ files"
           ariaLabel="Reply to the agent"
           onChange={(next, field) => {
             onChange(next);

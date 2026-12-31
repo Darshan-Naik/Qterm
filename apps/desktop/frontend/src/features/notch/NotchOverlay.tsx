@@ -53,7 +53,9 @@ export function NotchOverlay({ displayId }: { displayId: number }) {
             borderBottomRightRadius: shape.radius,
           }}
         >
-          {snap && view === "compact" ? <NotchCompact snap={snap} /> : null}
+          <div className={cn("notch-fade absolute inset-x-0 top-0", view !== "compact" && "pointer-events-none opacity-0")}>
+            {snap && view === "compact" ? <NotchCompact snap={snap} /> : null}
+          </div>
           <div
             className={cn(
               "notch-fade absolute left-1/2 top-0 -translate-x-1/2",
