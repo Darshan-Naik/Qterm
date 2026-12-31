@@ -27,8 +27,6 @@ jobs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
       skip: ${{ steps.resolve.outputs.skip }}
-      runner: ${{ steps.pick-runner.outputs.runner }}
-      self_hosted: ${{ steps.pick-runner.outputs.self_hosted }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -74,35 +72,10 @@ jobs:
             echo "Releasing $TAG"
           fi
 
-      - name: Pick macOS runner
-        id: pick-runner
-        if: steps.resolve.outputs.skip != 'true'
-        env:
-          RUNNER_CHECK_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
-        run: |
-          set -euo pipefail
-          RUNNER='["macos-15"]'
-          SELF_HOSTED='false'
-          if [[ -n "${RUNNER_CHECK_TOKEN}" ]]; then
-            ONLINE="$(
-              GH_TOKEN="${RUNNER_CHECK_TOKEN}" gh api \
-                "/repos/${GITHUB_REPOSITORY}/actions/runners?per_page=100" \
-                --jq '[.runners[] | select(.status == "online" and (.labels | map(.name) | index("self-hosted") and index("macOS") and index("ARM64")))] | length' \
-                2>/dev/null || echo "0"
-            )"
-            if [[ "${ONLINE:-0}" -gt 0 ]]; then
-              RUNNER='["self-hosted","macOS","ARM64"]'
-              SELF_HOSTED='true'
-            fi
-          fi
-          echo "Selected macOS runner: ${RUNNER}"
-          echo "runner=${RUNNER}" >> "$GITHUB_OUTPUT"
-          echo "self_hosted=${SELF_HOSTED}" >> "$GITHUB_OUTPUT"
-
   build-macos:
     needs: meta
     if: needs.meta.outputs.skip != 'true'
-    runs-on: ${{ fromJSON(needs.meta.outputs.runner) }}
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -112,7 +85,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: apps/desktop/go.mod
-          cache: ${{ needs.meta.outputs.self_hosted != 'true' }}
+          cache: true
           cache-dependency-path: apps/desktop/go.sum
 
       - name: Set up Node
@@ -126,7 +99,6 @@ jobs:
           corepack prepare pnpm@10.33.4 --activate
 
       - name: Cache pnpm store
-        if: needs.meta.outputs.self_hosted != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.local/share/pnpm/store
@@ -135,7 +107,6 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-pnpm-
 
       - name: Cache Wails CLI
-        if: needs.meta.outputs.self_hosted != 'true'
         uses: actions/cache@v4
         with:
           path: ~/go/bin/wails3
