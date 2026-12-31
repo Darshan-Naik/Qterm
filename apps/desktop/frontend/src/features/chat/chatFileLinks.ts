@@ -1,6 +1,6 @@
 import { GetGitSnapshot } from "../../../wailsjs/go/main/App";
 import { openAbsoluteFile, openDiffViewer } from "@/features/files/open";
-import { diffTargetFor } from "./diffTarget";
+import { diffTargetFor } from "@/features/git/diffTarget";
 import { splitPathAndLine } from "./markdownHelpers";
 import { relativeTo } from "./toolInput";
 import { findMentionedFile } from "./useMentionedFile";
