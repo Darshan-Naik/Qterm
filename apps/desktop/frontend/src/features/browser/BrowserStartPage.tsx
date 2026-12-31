@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
 import { Globe } from "lucide-react";
-import { displayUrl } from "./address";
-import { recentHistory } from "./actions";
-import type { BrowserHistoryEntry } from "./types";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useBrowserHistory } from "./history";
+import { HistoryRow } from "./HistoryRow";
+
+const SHOWN = 12;
 
 type BrowserStartPageProps = {
   onOpen: (url: string) => void;
@@ -10,36 +11,24 @@ type BrowserStartPageProps = {
 
 /** An empty tab: recent pages to go back to. */
 export function BrowserStartPage({ onOpen }: BrowserStartPageProps) {
-  const [rows, setRows] = useState<BrowserHistoryEntry[]>(() => recentHistory(() => {}));
-  useEffect(() => {
-    setRows(recentHistory(setRows));
-  }, []);
-  const recent = rows.slice(0, 12);
+  const recent = useBrowserHistory(true).slice(0, SHOWN);
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-sidebar px-3 py-4">
+    <div className="absolute inset-0 overflow-y-auto bg-panel">
       {recent.length === 0 ? (
-        <p className="px-1 text-xs text-muted-foreground">Type a URL or search above.</p>
+        <EmptyState
+          icon={Globe}
+          title="Open a page"
+          description="Type a URL, a localhost port or a search in the address bar."
+        />
       ) : (
-        <>
-          <div className="mb-2 px-1 text-meta font-medium uppercase tracking-wide text-muted-foreground">Recent</div>
-          <ul className="space-y-0.5">
+        <div className="mx-auto flex min-h-full w-full max-w-lg flex-col justify-center gap-1.5 px-4 py-6">
+          <h3 className="px-2 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">Recent</h3>
+          <ul>
             {recent.map((row) => (
-              <li key={row.url}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover"
-                  onClick={() => onOpen(row.url)}
-                >
-                  <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs leading-snug">{row.title || displayUrl(row.url)}</span>
-                    <span className="block truncate text-meta text-muted-foreground">{displayUrl(row.url)}</span>
-                  </span>
-                </button>
-              </li>
+              <HistoryRow key={row.url} row={row} onOpen={onOpen} />
             ))}
           </ul>
-        </>
+        </div>
       )}
     </div>
   );

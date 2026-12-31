@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import {
   ArrowUpRight,
   Circle,
@@ -13,13 +13,14 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 import {
   SKETCH_COLORS,
@@ -35,32 +36,6 @@ const SHAPE_TOOLS: { kind: SketchShapeKind; label: string; icon: typeof Square }
   { kind: "ellipse", label: "Ellipse", icon: Circle },
   { kind: "step", label: "Step", icon: Circle },
 ];
-
-const BAR_BUTTON =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
-
-function renderBarButton(opts: {
-  label: string;
-  active?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <WithTooltip label={opts.label}>
-      <button
-        type="button"
-        aria-label={opts.label}
-        aria-pressed={opts.active}
-        disabled={opts.disabled}
-        onClick={opts.onClick}
-        className={cn(BAR_BUTTON, opts.active && "bg-accent text-foreground")}
-      >
-        {opts.children}
-      </button>
-    </WithTooltip>
-  );
-}
 
 export type PageSketchBarProps = {
   tool: SketchTool;
@@ -139,23 +114,15 @@ export function PageSketchBar({
 
   if (confirmDiscard) {
     return (
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/80 px-2.5 text-xs">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/40 px-2.5 text-xs">
         <span className="truncate text-muted-foreground">Discard your unsaved markings?</span>
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onCancelDiscard}
-            className="h-6 rounded-md px-2 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-          >
+          <Button size="sm" variant="ghost" onClick={onCancelDiscard}>
             Keep
-          </button>
-          <button
-            type="button"
-            onClick={onConfirmDiscard}
-            className="h-6 rounded-md bg-destructive px-2 text-meta font-medium text-destructive-foreground transition-colors hover:bg-destructive/90"
-          >
+          </Button>
+          <Button size="sm" variant="destructive" onClick={onConfirmDiscard}>
             Discard
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -164,33 +131,20 @@ export function PageSketchBar({
   return (
     <div
       ref={barRef}
-      className="flex min-h-9 shrink-0 flex-wrap items-center gap-0.5 border-b border-border/60 bg-sidebar/80 px-2 py-1"
+      className="flex min-h-9 shrink-0 flex-wrap items-center gap-0.5 border-b border-border/60 bg-sidebar/40 px-2 py-1"
     >
-      {renderBarButton({
-        label: "Select an element to comment on",
-        active: tool === "pick",
-        onClick: () => onSelectTool("pick"),
-        children: <MousePointer2 className="size-3.5" />,
-      })}
-      {renderBarButton({
-        label: "Pen",
-        active: tool === "pen",
-        onClick: () => onSelectTool("pen"),
-        children: <Pencil className="size-3.5" />,
-      })}
+      <IconButton label="Select an element to comment on" active={tool === "pick"} aria-pressed={tool === "pick"} onClick={() => onSelectTool("pick")}>
+        <MousePointer2 />
+      </IconButton>
+      <IconButton label="Pen" active={tool === "pen"} aria-pressed={tool === "pen"} onClick={() => onSelectTool("pen")}>
+        <Pencil />
+      </IconButton>
       <DropdownMenu>
-        <WithTooltip label="Shapes">
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Shapes"
-              aria-pressed={isShapeTool}
-              className={cn(BAR_BUTTON, isShapeTool && "bg-accent text-foreground")}
-            >
-              <ShapeIcon className="size-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-        </WithTooltip>
+        <DropdownMenuTrigger asChild>
+          <IconButton label="Shapes" active={isShapeTool}>
+            <ShapeIcon />
+          </IconButton>
+        </DropdownMenuTrigger>
         <DropdownMenuContent side="bottom" align="start" className="w-36">
           {SHAPE_TOOLS.map(({ kind, label, icon: Icon }) => (
             <DropdownMenuItem
@@ -212,28 +166,23 @@ export function PageSketchBar({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      {renderBarButton({
-        label: "Text",
-        active: tool === "text",
-        onClick: () => onSelectTool("text"),
-        children: <Type className="size-3.5" />,
-      })}
+      <IconButton label="Text" active={tool === "text"} aria-pressed={tool === "text"} onClick={() => onSelectTool("text")}>
+        <Type />
+      </IconButton>
 
       {tool !== "pick" ? (
         <>
           <DropdownMenu>
-            <WithTooltip label="Color">
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label="Color" className={BAR_BUTTON}>
-                  <span className="size-3.5 rounded-full" style={{ background: `var(${color})` }} />
-                </button>
-              </DropdownMenuTrigger>
-            </WithTooltip>
+            <DropdownMenuTrigger asChild>
+              <IconButton label="Color">
+                <span className="size-3.5 rounded-full" style={{ background: `var(${color})` }} />
+              </IconButton>
+            </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="center" className="flex w-auto min-w-0 gap-0.5 p-1">
               {SKETCH_COLORS.map((name) => (
                 <DropdownMenuItem
                   key={name}
-                  aria-label="Color"
+                  aria-label={name.slice(2).replace("status-", "")}
                   onSelect={() => onSelectColor(name)}
                   className={cn("justify-center p-1.5", color === name && "bg-accent")}
                 >
@@ -245,16 +194,11 @@ export function PageSketchBar({
 
           {tool !== "text" && tool !== "step" ? (
             <DropdownMenu>
-              <WithTooltip label="Stroke width">
-                <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="Stroke width" className={BAR_BUTTON}>
-                    <span
-                      className="w-3.5 rounded-full bg-foreground/80"
-                      style={{ height: Math.max(1.5, width / 1.6) }}
-                    />
-                  </button>
-                </DropdownMenuTrigger>
-              </WithTooltip>
+              <DropdownMenuTrigger asChild>
+                <IconButton label="Stroke width">
+                  <span className="w-3.5 rounded-full bg-foreground/80" style={{ height: Math.max(1.5, width / 1.6) }} />
+                </IconButton>
+              </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="center" className="flex w-auto min-w-0 gap-0.5 p-1">
                 {SKETCH_WIDTHS.map((w) => (
                   <DropdownMenuItem
@@ -284,42 +228,25 @@ export function PageSketchBar({
       {hasShapes || canUndo || canRedo ? (
         <>
           <span className="mx-0.5 h-4 w-px bg-border" />
-          {renderBarButton({
-            label: "Undo",
-            disabled: !canUndo,
-            onClick: onUndo,
-            children: <Undo2 className="size-3.5" />,
-          })}
-          {renderBarButton({
-            label: "Redo",
-            disabled: !canRedo,
-            onClick: onRedo,
-            children: <Redo2 className="size-3.5" />,
-          })}
-          {renderBarButton({
-            label: "Clear drawing",
-            disabled: !hasShapes,
-            onClick: onClear,
-            children: <Trash2 className="size-3.5" />,
-          })}
-          <button
-            type="button"
-            onClick={onAdd}
-            disabled={adding || !hasShapes}
-            title="Add marked screenshot for the agent"
-            className="ml-0.5 inline-flex h-6 items-center gap-1 rounded-md bg-primary px-2 text-meta font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-          >
-            {adding ? <Loader2 className="size-3 animate-spin" /> : null}
+          <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
+            <Undo2 />
+          </IconButton>
+          <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}>
+            <Redo2 />
+          </IconButton>
+          <IconButton label="Clear drawing" disabled={!hasShapes} onClick={onClear}>
+            <Trash2 />
+          </IconButton>
+          <Button size="sm" className="ml-0.5" title="Add the drawing for the agent" disabled={adding || !hasShapes} onClick={onAdd}>
+            {adding ? <Loader2 className="size-3.5 animate-spin" /> : null}
             Add
-          </button>
+          </Button>
         </>
       ) : null}
 
-      {renderBarButton({
-        label: "Close (Esc)",
-        onClick: onRequestClose,
-        children: <X className="size-3.5" />,
-      })}
+      <IconButton label="Close (Esc)" onClick={onRequestClose}>
+        <X />
+      </IconButton>
     </div>
   );
 }

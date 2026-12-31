@@ -192,7 +192,8 @@ export async function openBrowserExtensionPage(key: string, kind: "popup" | "opt
 
 export function unsupportedExtensionNote(features?: string[]): string | null {
   if (!features || features.length === 0) return null;
-  return `Uses unsupported browser APIs: ${features.join(", ")}.`;
+  const list = features.length === 1 ? features[0] : `${features.slice(0, -1).join(", ")} and ${features.at(-1)}`;
+  return `Needs ${list}, which this browser doesn't have, so it may not work here.`;
 }
 
 export function reportExtensionInstall(result: ExtensionInstallResult): boolean {

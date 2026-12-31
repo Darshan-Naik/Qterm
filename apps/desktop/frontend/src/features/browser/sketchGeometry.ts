@@ -46,7 +46,7 @@ export function boxOf(from: SketchPoint, to: SketchPoint) {
 /** Paint vector sketch shapes onto a canvas over a captured screenshot. */
 export function drawSketchShapes(ctx: CanvasRenderingContext2D, shapes: SketchShape[]) {
   const css = getComputedStyle(document.documentElement);
-  const resolve = (name: string) => css.getPropertyValue(name).trim() || "#dc2626";
+  const resolve = (name: string) => css.getPropertyValue(name).trim() || css.getPropertyValue("--destructive").trim();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const shape of shapes) {

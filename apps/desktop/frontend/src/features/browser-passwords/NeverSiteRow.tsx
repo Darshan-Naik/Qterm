@@ -13,7 +13,6 @@ export function NeverSiteRow({ origin }: NeverSiteRowProps) {
       <Button
         size="sm"
         variant="ghost"
-        className="h-7 px-2 text-xs"
         onClick={() => void allowPasswordSite(origin).catch(() => toast.error("Couldn't change it"))}
       >
         Allow

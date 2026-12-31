@@ -18,6 +18,14 @@ type Held = { el: HTMLElement; title: string; hadTitle: boolean; named: boolean;
 const LISTEN = { capture: true, passive: true } as const;
 const USES = ["pointerdown", "keydown", "wheel", "focusout"] as const;
 
+/** A page of the browser is drawn over everything in the window, a hint too. */
+function underPage(bottom: number, left: number, right: number): boolean {
+  const el = document.querySelector<HTMLElement>("[data-native-page]");
+  if (!el) return false;
+  const page = viewportRect(el);
+  return bottom > page.top && bottom < page.bottom && right > page.left && left < page.right;
+}
+
 /**
  * One tooltip for the whole window: anything with a `title` gets the app's own
  * instead of the system's, which is slow, ignores the theme and can't draw a
@@ -139,11 +147,14 @@ export function HintLayer() {
     const el = bubble.current;
     if (!el || !hint) return;
     const { offsetWidth: width, offsetHeight: height } = el;
+    const left = Math.max(GAP, Math.min(hint.x - width / 2, window.innerWidth - width - GAP));
     const below = hint.rect.bottom + GAP;
-    const top = below + height + GAP > window.innerHeight ? hint.rect.top - GAP - height : below;
-    const left = Math.min(hint.x - width / 2, window.innerWidth - width - GAP);
+    const top =
+      below + height + GAP > window.innerHeight || underPage(below + height, left, left + width)
+        ? hint.rect.top - GAP - height
+        : below;
     el.style.top = `${Math.max(GAP, top)}px`;
-    el.style.left = `${Math.max(GAP, left)}px`;
+    el.style.left = `${left}px`;
   }, [hint]);
 
   if (!hint) return null;

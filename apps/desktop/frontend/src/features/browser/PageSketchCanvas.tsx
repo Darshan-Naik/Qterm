@@ -199,7 +199,7 @@ export function PageSketchCanvas({
           }}
           onBlur={onCommitText}
           placeholder="Type, then Enter"
-          className="pointer-events-auto absolute rounded border border-primary/70 bg-background/85 px-1.5 py-0.5 font-semibold shadow-sm outline-none"
+          className="pointer-events-auto absolute rounded-md border border-primary/70 bg-background/85 px-1.5 py-0.5 font-semibold shadow-menu outline-none"
           style={{
             left: textDraft.at.x,
             top: Math.max(4, textDraft.at.y - TEXT_SIZE - 4),

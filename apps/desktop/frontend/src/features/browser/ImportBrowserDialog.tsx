@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Globe, Loader2, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogBody,
@@ -10,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { importExternalPasswords, importSummary } from "@/features/browser-passwords";
 import { errorText } from "./address";
 import {
@@ -20,6 +20,7 @@ import {
   type ExternalBrowserProfile,
   type ExternalBrowserProfiles,
 } from "./browserExtrasApi";
+import { ImportProfileRow, type ImportKind } from "./ImportProfileRow";
 
 type ImportBrowserDialogProps = {
   open: boolean;
@@ -28,220 +29,121 @@ type ImportBrowserDialogProps = {
   onCookiesImported?: () => void;
 };
 
+const WHAT: Record<ImportKind, string> = { cookies: "sign-ins", history: "history", passwords: "passwords" };
+
+const counted = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
+
+/** Copies one kind of thing and says what came over: a title, and a note when there is one. */
+async function copyFrom(profile: ExternalBrowserProfile, kind: ImportKind): Promise<[string, string?]> {
+  const { browserId, dir, browserName } = profile;
+  const failed = `Couldn't import ${WHAT[kind]}`;
+  if (kind === "passwords") {
+    const res = await importExternalPasswords(browserId, dir);
+    if (!res.ok) throw new Error(res.error || failed);
+    return [importSummary(res, browserName)];
+  }
+  if (kind === "history") {
+    const res = await importExternalHistory(browserId, dir);
+    if (!res.ok) throw new Error(res.error || failed);
+    return [`Imported ${counted(res.imported ?? 0, "visited page")} from ${browserName}`];
+  }
+  const res = await importExternalCookies(browserId, dir);
+  if (!res.ok) throw new Error(res.error || failed);
+  const notes = [
+    res.googleSkipped ? "Google logins aren't imported. Sign in to Google here." : "",
+    res.undecryptable ? `${res.undecryptable} could not be read.` : "",
+  ].filter(Boolean);
+  return [`Imported ${counted(res.imported ?? 0, "cookie")} from ${browserName}`, notes.join(" ") || undefined];
+}
+
 /**
- * Imports sign-in cookies and browsing history from installed macOS Chromium
- * browsers (Chrome, Arc, Brave, Edge, Chromium) without modifying them.
+ * Copies sign-ins, history and passwords from the Chromium browsers on this Mac
+ * (Chrome, Arc, Brave, Edge, Chromium) without changing them.
  */
-export function ImportBrowserDialog({
-  open,
-  onOpenChange,
-  onCookiesImported,
-}: ImportBrowserDialogProps) {
+export function ImportBrowserDialog({ open, onOpenChange, onCookiesImported }: ImportBrowserDialogProps) {
   const [data, setData] = useState<ExternalBrowserProfiles | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ profile: ExternalBrowserProfile; kind: ImportKind } | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setData(null);
-    let cancelled = false;
-    void listExternalBrowserProfiles()
-      .then((res) => {
-        if (!cancelled) setData(res);
-      })
-      .catch(() => {
-        if (!cancelled) setData({ profiles: [], blocked: false });
-      });
+    let alive = true;
+    void listExternalBrowserProfiles().then(
+      (res) => alive && setData(res),
+      () => alive && setData({ profiles: [], blocked: false })
+    );
     return () => {
-      cancelled = true;
+      alive = false;
     };
   }, [open]);
 
-  const handleImportCookies = async (profile: ExternalBrowserProfile) => {
-    const key = `${profile.browserId}:${profile.dir}:cookies`;
-    setBusyKey(key);
-    const pending = toast.loading(`Importing sign-ins from ${profile.browserName} (${profile.name})…`);
+  const run = async (profile: ExternalBrowserProfile, kind: ImportKind) => {
+    setBusy({ profile, kind });
+    const pending = toast.loading(`Importing ${WHAT[kind]} from ${profile.browserName} (${profile.name})…`);
     try {
-      const res = await importExternalCookies(profile.browserId, profile.dir);
-      toast.dismiss(pending);
-      if (!res.ok) {
-        toast.error(res.error || "Couldn't import sign-ins");
-        return;
-      }
-      const imported = res.imported ?? 0;
-      const details: string[] = [];
-      if (res.googleSkipped) details.push("Google accounts need direct sign-in here");
-      toast.success(
-        `Imported ${imported} cookie${imported === 1 ? "" : "s"} from ${profile.browserName}`,
-        details.length ? { description: details.join(". ") } : undefined
-      );
-      onCookiesImported?.();
+      const [title, description] = await copyFrom(profile, kind);
+      toast.success(title, { id: pending, description });
+      if (kind === "cookies") onCookiesImported?.();
       onOpenChange(false);
     } catch (e) {
-      toast.dismiss(pending);
-      toast.error(errorText(e, "Couldn't import sign-ins"));
+      toast.error(errorText(e, `Couldn't import ${WHAT[kind]}`), { id: pending });
     } finally {
-      setBusyKey(null);
-    }
-  };
-
-  const handleImportHistory = async (profile: ExternalBrowserProfile) => {
-    const key = `${profile.browserId}:${profile.dir}:history`;
-    setBusyKey(key);
-    const pending = toast.loading(`Importing history from ${profile.browserName} (${profile.name})…`);
-    try {
-      const res = await importExternalHistory(profile.browserId, profile.dir);
-      toast.dismiss(pending);
-      if (!res.ok) {
-        toast.error(res.error || "Couldn't import history");
-        return;
-      }
-      const imported = res.imported ?? 0;
-      toast.success(
-        `Imported ${imported} visited page${imported === 1 ? "" : "s"} from ${profile.browserName}`
-      );
-      onOpenChange(false);
-    } catch (e) {
-      toast.dismiss(pending);
-      toast.error(errorText(e, "Couldn't import history"));
-    } finally {
-      setBusyKey(null);
-    }
-  };
-
-  const handleImportPasswords = async (profile: ExternalBrowserProfile) => {
-    setBusyKey(`${profile.browserId}:${profile.dir}:passwords`);
-    const pending = toast.loading(`Importing passwords from ${profile.browserName} (${profile.name})…`);
-    try {
-      const res = await importExternalPasswords(profile.browserId, profile.dir);
-      toast.dismiss(pending);
-      if (!res.ok) {
-        toast.error(res.error || "Couldn't import passwords");
-        return;
-      }
-      toast.success(importSummary(res, profile.browserName));
-      onOpenChange(false);
-    } catch (e) {
-      toast.dismiss(pending);
-      toast.error(errorText(e, "Couldn't import passwords"));
-    } finally {
-      setBusyKey(null);
+      setBusy(null);
     }
   };
 
   const profiles = data?.profiles ?? [];
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Import from browser</DialogTitle>
-          <DialogDescription>
-            Copy sign-ins, passwords or history from Chrome, Arc, Brave, or Edge. Your external
-            browser isn’t modified.
-          </DialogDescription>
+          <DialogDescription>Copy sign-ins, history or passwords from another browser on this Mac.</DialogDescription>
         </DialogHeader>
-
-        <DialogBody className="text-sm">
+        <DialogBody>
           {data === null ? (
-            <div className="flex items-center gap-2 py-2 text-muted-foreground">
+            <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />
-              <span>Looking for browser profiles…</span>
+              Looking for browser profiles…
             </div>
           ) : profiles.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {profiles.map((profile) => {
-                const cookieKey = `${profile.browserId}:${profile.dir}:cookies`;
-                const historyKey = `${profile.browserId}:${profile.dir}:history`;
-                const passwordsKey = `${profile.browserId}:${profile.dir}:passwords`;
-                const anyBusy = busyKey !== null;
-                return (
-                  <li
+            <div className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-2">
+                {profiles.map((profile) => (
+                  <ImportProfileRow
                     key={`${profile.browserId}:${profile.dir}`}
-                    className="flex items-center gap-3 rounded-md border border-border/50 bg-background/40 px-3 py-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate font-medium">{profile.name}</span>
-                        <span className="shrink-0 rounded bg-muted px-1.5 py-px text-meta text-muted-foreground">
-                          {profile.browserName}
-                        </span>
-                      </div>
-                      {profile.email ? (
-                        <div className="truncate text-xs text-muted-foreground">
-                          {profile.email}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    {profile.hasCookies ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={anyBusy}
-                        onClick={() => void handleImportCookies(profile)}
-                      >
-                        {busyKey === cookieKey ? (
-                          <Loader2 className="size-3 animate-spin" />
-                        ) : null}
-                        Sign-ins
-                      </Button>
-                    ) : null}
-
-                    {profile.hasHistory ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={anyBusy}
-                        onClick={() => void handleImportHistory(profile)}
-                      >
-                        {busyKey === historyKey ? (
-                          <Loader2 className="size-3 animate-spin" />
-                        ) : null}
-                        History
-                      </Button>
-                    ) : null}
-
-                    {profile.hasPasswords ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={anyBusy}
-                        onClick={() => void handleImportPasswords(profile)}
-                      >
-                        {busyKey === passwordsKey ? (
-                          <Loader2 className="size-3 animate-spin" />
-                        ) : null}
-                        Passwords
-                      </Button>
-                    ) : null}
-                  </li>
-                );
-              })}
-              <li className="pt-1 text-xs text-muted-foreground">
-                macOS may ask to read your browser’s Keychain key for sign-ins and passwords. Choose Allow.
-                Google logins aren’t carried over. Sign in to Google directly here.
-              </li>
-            </ul>
-          ) : data.blocked ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-sm text-muted-foreground">
-                macOS is blocking access to your external browser’s data. Enable Full Disk Access
-                for Qterm, then quit and reopen the app.
+                    profile={profile}
+                    busy={busy?.profile === profile ? busy.kind : null}
+                    disabled={busy !== null}
+                    onImport={(kind) => void run(profile, kind)}
+                  />
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                If macOS asks for your keychain, choose Allow. Google logins aren't copied.
               </p>
-              <Button
-                size="sm"
-                onClick={() => void openFullDiskAccessSettings().catch(() => {})}
-              >
-                Open Full Disk Access settings
-              </Button>
             </div>
+          ) : data.blocked ? (
+            <EmptyState
+              look="compact"
+              icon={ShieldOff}
+              title="macOS is blocking access"
+              description="Allow Qterm under Full Disk Access, then reopen it."
+              actions={[
+                {
+                  id: "settings",
+                  label: "Open Full Disk Access",
+                  primary: true,
+                  onClick: () => void openFullDiskAccessSettings().catch(() => {}),
+                },
+              ]}
+            />
           ) : (
-            <p className="text-sm text-muted-foreground">
-              No Chrome, Arc, Brave, or Edge profiles were found on this Mac.
-            </p>
+            <EmptyState
+              look="compact"
+              icon={Globe}
+              title="No browser profiles found"
+              description="Looked for Chrome, Arc, Brave and Edge."
+            />
           )}
         </DialogBody>
       </DialogContent>

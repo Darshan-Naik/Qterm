@@ -1,73 +1,39 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Call } from "@wailsio/runtime";
-import { X } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { readDeviceList, writeDeviceJSON } from "@/lib/deviceStore";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { FIELD, FLOATING } from "@/components/ui/surfaces";
 import { displayUrl, matchHistory } from "./address";
-import { recentHistory } from "./actions";
+import { useAddressFocus } from "./addressFocus";
+import { useBrowserHistory } from "./history";
+import { HistoryRow } from "./HistoryRow";
 import { notifyOcclusionChange } from "./occlusion";
-import type { BrowserHistoryEntry } from "./types";
-
-const REMOVED_HISTORY_KEY = "qterm.browser.removedHistory";
-
-function loadRemovedHistory(): Set<string> {
-  return new Set(readDeviceList(REMOVED_HISTORY_KEY));
-}
-
-function saveRemovedHistory(urls: Set<string>) {
-  writeDeviceJSON(REMOVED_HISTORY_KEY, [...urls].slice(-200));
-}
 
 type BrowserAddressBarProps = {
   url: string;
-  focusToken: number;
   onSubmit: (input: string) => void;
 };
 
-/** The address field: a URL or words to search, with removable history suggestions. */
-export function BrowserAddressBar({ url, focusToken, onSubmit }: BrowserAddressBarProps) {
-  const [draft, setDraft] = useState(url);
+/** The address field: a URL or words to search, with pages visited to pick from. */
+export function BrowserAddressBar({ url, onSubmit }: BrowserAddressBarProps) {
+  const address = url === "about:blank" ? "" : url;
+  const [draft, setDraft] = useState(address);
   const [editing, setEditing] = useState(false);
-  const [history, setHistory] = useState<BrowserHistoryEntry[]>([]);
-  const [removed, setRemoved] = useState<Set<string>>(() => loadRemovedHistory());
   const [pick, setPick] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const history = useBrowserHistory(editing);
+  useAddressFocus(inputRef);
 
   useEffect(() => {
-    if (!editing) setDraft(url === "about:blank" ? "" : url);
-  }, [url, editing]);
+    if (!editing) setDraft(address);
+  }, [address, editing]);
 
-  useEffect(() => {
-    if (focusToken > 0) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    }
-  }, [focusToken]);
-
-  const visibleHistory = useMemo(
-    () => (removed.size === 0 ? history : history.filter((row) => !removed.has(row.url))),
-    [history, removed]
-  );
-
-  const suggestions = editing && draft !== url ? matchHistory(visibleHistory, draft) : [];
+  // Only once something is typed: the page's own address isn't a search.
+  const suggestions = editing && draft !== address ? matchHistory(history, draft) : [];
   const open = suggestions.length > 0;
+  const picked = Math.min(pick, suggestions.length - 1);
 
   useEffect(() => {
     notifyOcclusionChange();
   }, [open]);
-
-  const removeHistoryEntry = (entryUrl: string) => {
-    setRemoved((prev) => {
-      const next = new Set(prev);
-      next.add(entryUrl);
-      saveRemovedHistory(next);
-      return next;
-    });
-    setHistory((prev) => prev.filter((row) => row.url !== entryUrl));
-    setPick((p) => Math.min(p, Math.max(-1, suggestions.length - 2)));
-    void Call.ByName("main.App.BrowserDeleteHistory", entryUrl).catch(() => undefined);
-  };
 
   const submit = (value: string) => {
     const text = value.trim();
@@ -78,18 +44,17 @@ export function BrowserAddressBar({ url, focusToken, onSubmit }: BrowserAddressB
   };
 
   return (
-    <div className="relative min-w-0 flex-1">
-      <Input
+    <div className="relative min-w-24 flex-1">
+      <input
         ref={inputRef}
-        value={editing ? draft : displayUrl(url) || draft}
+        value={editing ? draft : displayUrl(url)}
         onChange={(e) => {
           setDraft(e.target.value);
           setPick(-1);
         }}
         onFocus={(e) => {
           setEditing(true);
-          setDraft(url === "about:blank" ? "" : url);
-          setHistory(recentHistory(setHistory));
+          setDraft(address);
           const target = e.currentTarget;
           requestAnimationFrame(() => target.select());
         }}
@@ -98,66 +63,33 @@ export function BrowserAddressBar({ url, focusToken, onSubmit }: BrowserAddressB
           setPick(-1);
         }}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter") {
             e.preventDefault();
-            submit(pick >= 0 && suggestions[pick] ? suggestions[pick].url : draft);
+            submit(suggestions[picked]?.url ?? draft);
           } else if (e.key === "Escape") {
             e.preventDefault();
-            setDraft(url);
+            setDraft(address);
             e.currentTarget.blur();
           } else if (e.key === "ArrowDown" && open) {
             e.preventDefault();
-            setPick((p) => Math.min(suggestions.length - 1, p + 1));
+            setPick(Math.min(suggestions.length - 1, picked + 1));
           } else if (e.key === "ArrowUp" && open) {
             e.preventDefault();
-            setPick((p) => Math.max(-1, p - 1));
+            setPick(Math.max(-1, picked - 1));
           }
         }}
         placeholder="Search or type a URL"
-        className="h-7 w-full rounded-md border border-input bg-transparent px-2.5 text-xs placeholder:text-muted-foreground focus-ring"
+        className={cn(FIELD, "block h-6 w-full px-2 font-mono text-xs placeholder:font-sans")}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
         aria-label="Address"
       />
       {open ? (
-        <ul
-          data-native-occluder=""
-          className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-border/60 bg-popover py-1 shadow-lg"
-        >
+        <ul data-native-occluder="" className={cn(FLOATING, "absolute inset-x-0 top-full z-30 mt-1 overflow-hidden p-1")}>
           {suggestions.map((row, i) => (
-            <li
-              key={row.url}
-              className={cn(
-                "group/sug flex items-center",
-                i === pick ? "bg-accent" : "hover:bg-hover"
-              )}
-            >
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 flex-col px-2.5 py-1 text-left"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  submit(row.url);
-                }}
-              >
-                <span className="truncate text-xs">{row.title || displayUrl(row.url)}</span>
-                <span className="truncate text-meta text-muted-foreground">{displayUrl(row.url)}</span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Remove ${displayUrl(row.url)} from suggestions`}
-                title="Remove from history"
-                className="mr-1.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground group-hover/sug:opacity-100 focus-visible:opacity-100"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  removeHistoryEntry(row.url);
-                }}
-              >
-                <X className="size-3" />
-              </button>
-            </li>
+            <HistoryRow key={row.url} row={row} picked={i === picked} onOpen={submit} />
           ))}
         </ul>
       ) : null}

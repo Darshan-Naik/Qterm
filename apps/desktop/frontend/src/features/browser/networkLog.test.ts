@@ -16,9 +16,9 @@ test("only requests that went wrong count as failed", () => {
   const cases: [object, boolean, string][] = [
     [{}, false, "200"],
     [{ status: 404 }, true, "404"],
-    [{ status: 0, error: "Load failed" }, true, "ERR"],
+    [{ status: 0, error: "Load failed" }, true, "failed"],
     [{ status: 0, pending: true }, false, "…"],
-    [{ status: 0, error: "cancelled" }, false, "CANCEL"],
+    [{ status: 0, error: "cancelled" }, false, "cancelled"],
   ];
   for (const [over, failed, status] of cases) {
     assert.equal(isFailedRequest(entry(over)), failed, status);

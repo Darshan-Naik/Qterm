@@ -305,10 +305,10 @@ export function BrowserAnswerPermission(id: string, allow: boolean, remember: bo
 }
 
 /**
- * BrowserClearLogs empties the captured console and network buffers for a tab.
+ * BrowserClearLogs empties one of a tab's logs, "console" or "network".
  */
-export function BrowserClearLogs(tabID: string): $CancellablePromise<void> {
-    return $Call.ByID(4103935339, tabID);
+export function BrowserClearLogs(tabID: string, log: string): $CancellablePromise<void> {
+    return $Call.ByID(4103935339, tabID, log);
 }
 
 /**

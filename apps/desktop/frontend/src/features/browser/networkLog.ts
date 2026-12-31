@@ -3,13 +3,6 @@ import type { NetworkDetail, NetworkEntry } from "../../../bindings/qterm/intern
 
 export type { NetworkDetail, NetworkEntry };
 
-const MAX_ROWS = 400;
-
-/** The rows to show: the latest, whatever the log holds. */
-export function networkRows(log: NetworkEntry[] | null | undefined): NetworkEntry[] {
-  return (log ?? []).slice(-MAX_ROWS);
-}
-
 /** A request with no answer or an error status. Not one still waiting, nor one the page gave up on. */
 export function isFailedRequest(entry: NetworkEntry): boolean {
   if (entry.pending || entry.error === "cancelled") return false;
@@ -18,19 +11,8 @@ export function isFailedRequest(entry: NetworkEntry): boolean {
 
 export function requestStatus(entry: NetworkEntry): string {
   if (entry.pending) return "…";
-  if (entry.error === "cancelled") return "CANCEL";
-  return entry.error || entry.status === 0 ? "ERR" : String(entry.status);
-}
-
-export function requestStatusClass(entry: NetworkEntry): string {
-  if (entry.pending || entry.error === "cancelled") return "bg-muted text-muted-foreground";
-  if (entry.error || entry.status === 0 || entry.status >= 500) {
-    return "bg-destructive/15 text-destructive";
-  }
-  if (entry.status >= 400) return "bg-status-error/15 text-status-error";
-  if (entry.status >= 300) return "bg-status-waiting/15 text-status-waiting";
-  if (entry.status >= 200) return "bg-status-success/15 text-status-success";
-  return "bg-muted text-muted-foreground";
+  if (entry.error === "cancelled") return "cancelled";
+  return entry.error || entry.status === 0 ? "failed" : String(entry.status);
 }
 
 export function matchesRequest(entry: NetworkEntry, needle: string): boolean {

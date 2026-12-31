@@ -4,6 +4,7 @@ import { BrowserFocus } from "../../../wailsjs/go/main/App";
 /** Open the dedicated browser surface (independent of the right tools panel). */
 export function openBrowserPanel(projectId: string) {
   uiStore.set({
+    appMode: "workspace",
     browserPanel: { projectId },
     paletteOpen: false,
     quickOpen: false,

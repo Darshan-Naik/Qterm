@@ -561,12 +561,12 @@ func (a *App) BrowserGetConsoleLog(tabID string) []browser.ConsoleEntry {
 	return entries
 }
 
-// BrowserClearLogs empties the captured console and network buffers for a tab.
-func (a *App) BrowserClearLogs(tabID string) {
+// BrowserClearLogs empties one of a tab's logs, "console" or "network".
+func (a *App) BrowserClearLogs(tabID, log string) {
 	if a.browser == nil {
 		return
 	}
-	a.browser.ClearLogs(strings.TrimSpace(tabID))
+	a.browser.ClearLog(strings.TrimSpace(tabID), log)
 }
 
 func extractBrowserHost(raw string) string {

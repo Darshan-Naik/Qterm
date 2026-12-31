@@ -4,15 +4,15 @@ import {
   BrowserCommand,
   BrowserDock,
   BrowserFocus,
-  BrowserHistory,
   BrowserNavigate,
   BrowserOpen,
   BrowserPopOut,
 } from "../../../wailsjs/go/main/App";
 import { errorText } from "./address";
+import { focusAddress } from "./addressFocus";
 import { activeTabOf, refreshBrowserTabs, selectTabLocally } from "./tabsStore";
 import { uiStore } from "@/store/store";
-import type { BrowserHistoryEntry, BrowserTab } from "./types";
+import type { BrowserTab } from "./types";
 
 // Panel actions shared by the toolbar, the menu, shortcuts and links.
 
@@ -22,6 +22,12 @@ export async function openInBrowserTab(projectId: string, input: string) {
   } catch (e) {
     toast.error(errorText(e, "Couldn't open that page"));
   }
+}
+
+/** A tab with nothing in it, ready to type an address. */
+export async function openBlankTab(projectId: string) {
+  await openInBrowserTab(projectId, "about:blank");
+  focusAddress();
 }
 
 export async function navigateTab(tabId: string, input: string) {
@@ -62,15 +68,3 @@ export async function popOutActiveTab(projectId: string) {
   else if (!uiStore.get().browserPanel) toast.message("No page to open in a window");
 }
 
-let historyCache: BrowserHistoryEntry[] = [];
-
-/** Recent visits: answers from the last fetch and refreshes behind it. */
-export function recentHistory(onFresh: (rows: BrowserHistoryEntry[]) => void): BrowserHistoryEntry[] {
-  void BrowserHistory(80)
-    .then((rows) => {
-      historyCache = ((rows as BrowserHistoryEntry[] | null) ?? []).slice();
-      onFresh(historyCache);
-    })
-    .catch(() => {});
-  return historyCache;
-}

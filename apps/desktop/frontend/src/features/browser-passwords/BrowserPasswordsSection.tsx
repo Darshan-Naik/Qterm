@@ -57,7 +57,7 @@ export function BrowserPasswordsSection() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search"
-                  className="h-7 text-xs"
+                  controlSize="sm"
                   aria-label="Search saved passwords"
                 />
               </div>

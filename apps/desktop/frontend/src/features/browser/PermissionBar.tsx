@@ -1,7 +1,8 @@
-import { Mic, Video, X } from "lucide-react";
+import { Mic, Video } from "lucide-react";
 import { BrowserAnswerPermission } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { displayUrl } from "./address";
+import { PageAskBar } from "./PageAskBar";
 import { usePermissionRequests } from "./permissionsStore";
 import { permissionQuestion } from "./sitePermissions";
 
@@ -12,37 +13,28 @@ export function PermissionBar({ tabId }: { tabId: string }) {
 
   const answer = (allow: boolean, remember: boolean) =>
     void BrowserAnswerPermission(request.id, allow, remember);
-  const Icon = request.permissions.includes("camera") ? Video : Mic;
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border/40 px-3 text-xs">
-      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">
-        <span className="font-medium">{displayUrl(request.origin)}</span> {permissionQuestion(request)}
-      </span>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-6 px-2 text-xs text-muted-foreground"
-        onClick={() => answer(false, true)}
-      >
+    <PageAskBar
+      icon={request.permissions.includes("camera") ? Video : Mic}
+      question={
+        <>
+          <span className="font-medium">{displayUrl(request.origin)}</span> {permissionQuestion(request)}
+        </>
+      }
+    >
+      <Button size="sm" variant="ghost" onClick={() => answer(false, false)}>
+        Not now
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => answer(false, true)}>
         Block
       </Button>
-      <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => answer(true, false)}>
+      <Button size="sm" variant="outline" onClick={() => answer(true, false)}>
         Allow once
       </Button>
-      <Button size="sm" className="h-6 px-2.5 text-xs" onClick={() => answer(true, true)}>
+      <Button size="sm" onClick={() => answer(true, true)}>
         Always allow
       </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="size-6"
-        aria-label="Not now"
-        onClick={() => answer(false, false)}
-      >
-        <X className="size-3.5" />
-      </Button>
-    </div>
+    </PageAskBar>
   );
 }

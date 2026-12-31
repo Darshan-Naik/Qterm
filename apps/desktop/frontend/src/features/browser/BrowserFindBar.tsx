@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { BrowserFind } from "../../../wailsjs/go/main/App";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { IconButton } from "@/components/ui/icon-button";
+import { FIELD } from "@/components/ui/surfaces";
+import { cn } from "@/lib/utils";
 
 type BrowserFindBarProps = {
   tabId: string;
@@ -10,7 +11,11 @@ type BrowserFindBarProps = {
   onClose: () => void;
 };
 
-/** Find in page, on the page's own find (matches highlight in the page). */
+/**
+ * Find in page, on the page's own find. A row of its own, not the bar the other
+ * views float: a page is drawn over anything on top of it. Matches aren't
+ * counted, as the page doesn't say.
+ */
 export function BrowserFindBar({ tabId, focusToken = 0, onClose }: BrowserFindBarProps) {
   const [text, setText] = useState("");
   const [missing, setMissing] = useState(false);
@@ -29,8 +34,8 @@ export function BrowserFindBar({ tabId, focusToken = 0, onClose }: BrowserFindBa
   };
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-1 border-t border-border/40 px-2">
-      <Input
+    <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border/60 px-2">
+      <input
         ref={inputRef}
         value={text}
         onChange={(e) => {
@@ -38,6 +43,7 @@ export function BrowserFindBar({ tabId, focusToken = 0, onClose }: BrowserFindBa
           setMissing(false);
         }}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter") {
             e.preventDefault();
             find(e.shiftKey);
@@ -47,19 +53,21 @@ export function BrowserFindBar({ tabId, focusToken = 0, onClose }: BrowserFindBa
           }
         }}
         placeholder="Find in page"
-        className="h-6 min-w-0 flex-1 rounded-md border-border/50 bg-background/70 px-2 text-xs"
         aria-label="Find in page"
+        className={cn(FIELD, "h-6 min-w-0 flex-1 px-2 text-xs")}
       />
-      {missing ? <span className="shrink-0 text-meta text-muted-foreground">No matches</span> : null}
-      <Button type="button" size="icon" variant="ghost" className="size-6" aria-label="Previous match" onClick={() => find(true)}>
-        <ChevronUp className="size-3.5" />
-      </Button>
-      <Button type="button" size="icon" variant="ghost" className="size-6" aria-label="Next match" onClick={() => find(false)}>
-        <ChevronDown className="size-3.5" />
-      </Button>
-      <Button type="button" size="icon" variant="ghost" className="size-6" aria-label="Close find" onClick={onClose}>
-        <X className="size-3.5" />
-      </Button>
+      <span aria-live="polite" className="shrink-0 text-meta text-muted-foreground">
+        {missing ? "No results" : ""}
+      </span>
+      <IconButton label="Previous match (⇧↵)" disabled={!text.trim()} onClick={() => find(true)}>
+        <ChevronUp />
+      </IconButton>
+      <IconButton label="Next match (↵)" disabled={!text.trim()} onClick={() => find(false)}>
+        <ChevronDown />
+      </IconButton>
+      <IconButton label="Close (Esc)" onClick={onClose}>
+        <X />
+      </IconButton>
     </div>
   );
 }

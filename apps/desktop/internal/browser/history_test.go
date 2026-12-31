@@ -44,7 +44,7 @@ func TestHistoryDeletePersists(t *testing.T) {
 	}
 }
 
-func TestClearLogsEmptiesConsoleAndNetwork(t *testing.T) {
+func TestClearLogEmptiesOneOfTheTwo(t *testing.T) {
 	m, _ := newTestManager(t)
 	tab, err := m.Open("p1", "https://example.com", true)
 	if err != nil {
@@ -60,11 +60,14 @@ func TestClearLogsEmptiesConsoleAndNetwork(t *testing.T) {
 		t.Fatalf("expected 1 network entry, got %d", len(n))
 	}
 
-	m.ClearLogs(tab.ID)
-
+	m.ClearLog(tab.ID, "console")
 	if c, _ := m.Console(tab.ID, false); len(c) != 0 {
 		t.Fatalf("expected 0 console entries after clear, got %d", len(c))
 	}
+	if n, _ := m.Network(tab.ID, NetworkQuery{}); len(n) != 1 {
+		t.Fatalf("the other log stays, got %d", len(n))
+	}
+	m.ClearLog(tab.ID, "network")
 	if n, _ := m.Network(tab.ID, NetworkQuery{}); len(n) != 0 {
 		t.Fatalf("expected 0 network entries after clear, got %d", len(n))
 	}

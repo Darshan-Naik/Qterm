@@ -1,6 +1,7 @@
-import { KeyRound, X } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PageAskBar } from "@/features/browser/PageAskBar";
 import { clearPasswordOffer, usePasswordOffer } from "./offersStore";
 import { offerQuestion } from "./passwordsModel";
 import { answerPasswordOffer } from "./passwordsApi";
@@ -23,34 +24,26 @@ export function PasswordOfferBar({ tabId }: PasswordOfferBarProps) {
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border/40 px-3 text-xs">
-      <KeyRound className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">
-        {offerQuestion(offer.origin, offer.update)}
-        {offer.username ? <span className="text-muted-foreground"> {offer.username}</span> : null}
-      </span>
-      <Button size="sm" className="h-6 px-2.5 text-xs" onClick={() => answer("save")}>
-        {offer.update ? "Update" : "Save"}
+    <PageAskBar
+      icon={KeyRound}
+      question={
+        <>
+          {offerQuestion(offer.origin, offer.update)}
+          {offer.username ? <span className="text-muted-foreground"> {offer.username}</span> : null}
+        </>
+      }
+    >
+      <Button size="sm" variant="ghost" onClick={() => answer("dismiss")}>
+        Not now
       </Button>
       {offer.update ? null : (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-6 px-2 text-xs text-muted-foreground"
-          onClick={() => answer("never")}
-        >
-          Never
+        <Button size="sm" variant="ghost" onClick={() => answer("never")}>
+          Never for this site
         </Button>
       )}
-      <Button
-        size="icon"
-        variant="ghost"
-        className="size-6"
-        aria-label="Not now"
-        onClick={() => answer("dismiss")}
-      >
-        <X className="size-3.5" />
+      <Button size="sm" onClick={() => answer("save")}>
+        {offer.update ? "Update" : "Save"}
       </Button>
-    </div>
+    </PageAskBar>
   );
 }

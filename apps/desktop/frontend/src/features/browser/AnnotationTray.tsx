@@ -3,6 +3,7 @@ import { Call } from "@wailsio/runtime";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { ChatSend, SendPromptToSession } from "../../../wailsjs/go/main/App";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +15,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { projectAccent } from "@/lib/projectColors";
 import { createAgentChat, focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -189,7 +191,7 @@ export function AnnotationTray({
   };
 
   return (
-    <div className="shrink-0 border-t border-border/60 bg-sidebar/80 text-xs">
+    <div className="shrink-0 border-t border-border/60 bg-sidebar/40 text-xs">
       {expanded ? (
         <ul className="max-h-52 overflow-y-auto border-b border-border/40 py-1">
           {notes.map((note, index) => {
@@ -223,15 +225,13 @@ export function AnnotationTray({
                     {meta}
                   </div>
                 </div>
-                <button
-                  type="button"
+                <IconButton
+                  label="Remove comment"
+                  className="opacity-0 focus-visible:opacity-100 group-hover/item:opacity-100"
                   onClick={() => onRemove(note.id)}
-                  aria-label="Remove comment"
-                  title="Remove comment"
-                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/item:opacity-100"
                 >
-                  <X className="size-3" />
-                </button>
+                  <X />
+                </IconButton>
               </li>
             );
           })}
@@ -325,7 +325,7 @@ export function AnnotationTray({
               </>
             ) : null}
 
-            <DropdownMenuLabel className="text-meta font-medium text-muted-foreground">
+            <DropdownMenuLabel>
               Send annotations to
             </DropdownMenuLabel>
             {candidates.map((session) => (
@@ -347,31 +347,21 @@ export function AnnotationTray({
                 setTargetTouched(true);
               }}
             >
-              <Plus className="size-3.5 shrink-0 opacity-70" />
+              <Plus className="size-3.5 shrink-0" />
               <span className="min-w-0 flex-1 truncate">New session</span>
               {target === "new" ? <Check className="size-3.5 shrink-0" /> : null}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <button
-          type="button"
-          onClick={onClear}
-          disabled={sending}
-          className="h-6 rounded-md px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-50"
-        >
+        <Button size="sm" variant="ghost" disabled={sending} onClick={onClear}>
           Clear
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          onClick={() => void handleSend()}
-          disabled={sending}
-          className="inline-flex h-6 items-center gap-1 rounded-md bg-primary px-2 text-meta font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {sending ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}
+        <Button size="sm" disabled={sending} onClick={() => void handleSend()}>
+          {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send />}
           Send
-        </button>
+        </Button>
       </div>
     </div>
   );

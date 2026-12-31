@@ -1,10 +1,11 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { AppWindow } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AppWindow, ExternalLink } from "lucide-react";
 import { useUI } from "@/store/ui";
+import { BrowserLoadError } from "./BrowserLoadError";
 import { BrowserStartPage } from "./BrowserStartPage";
 import { dockTab } from "./actions";
 import { captureTabSnapshot, clearTabSnapshot, useTabSnapshot } from "./snapshot";
+import { PagePlaceholder } from "./PagePlaceholder";
 import { useNativePageView } from "./useNativePageView";
 import type { BrowserTab } from "./types";
 
@@ -26,7 +27,8 @@ export function BrowserPageHost({ tab, undocked, frozen = false, overlay, onOpen
   const hostRef = useRef<HTMLDivElement>(null);
   const appMode = useUI((s) => s.appMode);
   const blank = !tab || (tab.url === "about:blank" && !tab.loading);
-  const live = !!tab && tab.inApp && !tab.poppedOut && !undocked && !blank;
+  const failed = !!tab?.error && !tab.loading;
+  const live = !!tab && tab.inApp && !tab.poppedOut && !undocked && !blank && !failed;
   const tabId = live ? tab.id : null;
   const snapshotUrl = useTabSnapshot(tabId);
 
@@ -52,9 +54,10 @@ export function BrowserPageHost({ tab, undocked, frozen = false, overlay, onOpen
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted/30">
       <div
         ref={hostRef}
+        data-native-page={live && !frozen ? "" : undefined}
         className={
           device
-            ? "relative shrink-0 overflow-hidden bg-background shadow-sm ring-1 ring-border/60"
+            ? "relative shrink-0 overflow-hidden bg-background shadow-dialog ring-1 ring-border/60"
             : "relative h-full w-full overflow-hidden bg-background"
         }
         style={device ? { width: `min(${device.width}px, 100%)`, height: `min(${device.height}px, 100%)` } : undefined}
@@ -78,25 +81,17 @@ export function BrowserPageHost({ tab, undocked, frozen = false, overlay, onOpen
           {device.label} · {device.width}×{device.height}
         </div>
       ) : null}
-      {blank ? <BrowserStartPage onOpen={onOpen} /> : null}
-      {tab && tab.poppedOut ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sidebar text-xs text-muted-foreground">
-          <AppWindow className="size-5" />
-          <span>Open in its own window</span>
-          <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => dockTab(tab.id)}>
-            Bring back
-          </Button>
-        </div>
-      ) : null}
-      {tab && !tab.inApp ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-sidebar px-6 text-center text-xs text-muted-foreground">
-          Opened in your system browser.
-        </div>
-      ) : null}
-      {undocked && tab && !tab.poppedOut && tab.inApp ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-sidebar px-6 text-center text-xs text-muted-foreground">
-          Pages show in the main window.
-        </div>
+      {failed && tab ? <BrowserLoadError tab={tab} /> : blank ? <BrowserStartPage onOpen={onOpen} /> : null}
+      {tab?.poppedOut ? (
+        <PagePlaceholder
+          icon={AppWindow}
+          title="Open in its own window"
+          actions={[{ id: "dock", label: "Bring back", onClick: () => dockTab(tab.id) }]}
+        />
+      ) : tab && !tab.inApp ? (
+        <PagePlaceholder icon={ExternalLink} title="Opened in your default browser" />
+      ) : tab && undocked && !blank ? (
+        <PagePlaceholder icon={AppWindow} title="Pages show in the main window" />
       ) : null}
     </div>
   );

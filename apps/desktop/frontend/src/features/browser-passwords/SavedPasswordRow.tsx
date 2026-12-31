@@ -1,6 +1,6 @@
 import { Copy, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { siteLabel } from "./passwordsModel";
 import { copyBrowserPassword, removeBrowserPassword } from "./passwordsApi";
 import type { PasswordAccount } from "./types";
@@ -27,12 +27,12 @@ export function SavedPasswordRow({ account }: SavedPasswordRowProps) {
           {account.username || "No username"}
         </div>
       </div>
-      <Button size="icon" variant="ghost" className="size-7" aria-label="Copy password" title="Copy password" onClick={copy}>
-        <Copy className="size-3.5" />
-      </Button>
-      <Button size="icon" variant="ghost" className="size-7" aria-label="Remove" title="Remove" onClick={remove}>
-        <Trash2 className="size-3.5" />
-      </Button>
+      <IconButton size="md" label="Copy password" onClick={copy}>
+        <Copy />
+      </IconButton>
+      <IconButton size="md" tone="danger" label="Remove" onClick={remove}>
+        <Trash2 />
+      </IconButton>
     </div>
   );
 }

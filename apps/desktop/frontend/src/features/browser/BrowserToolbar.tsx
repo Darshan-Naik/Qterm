@@ -1,7 +1,5 @@
 import { ArrowLeft, ArrowRight, MousePointerClick, RotateCw, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
+import { IconButton } from "@/components/ui/icon-button";
 import { BrowserAddressBar } from "./BrowserAddressBar";
 import { BrowserMenu } from "./BrowserMenu";
 import { runTabCommand } from "./actions";
@@ -9,92 +7,82 @@ import type { BrowserTab } from "./types";
 
 type BrowserToolbarProps = {
   tab: BrowserTab | null;
-  picking: boolean;
-  focusToken: number;
+  annotating: boolean;
+  inspecting: boolean;
   undocked: boolean;
   onSubmit: (input: string) => void;
   onNewTab: () => void;
   onFind: () => void;
-  onTogglePick: () => void;
+  onAnnotate: () => void;
+  onInspect: () => void;
   onCloseBrowser: () => void;
 };
 
-/** Back, forward, reload or stop, the address, annotate and the overflow menu. */
+/** Back, forward, reload or stop, the address, annotate and the menu. */
 export function BrowserToolbar({
   tab,
-  picking,
-  focusToken,
+  annotating,
+  inspecting,
   undocked,
   onSubmit,
   onNewTab,
   onFind,
-  onTogglePick,
+  onAnnotate,
+  onInspect,
   onCloseBrowser,
 }: BrowserToolbarProps) {
   const blank = !tab || tab.url === "about:blank";
   const live = !!tab && tab.inApp && !tab.poppedOut && !blank;
-  const icon = "size-7 shrink-0 text-muted-foreground";
+  const back = live && tab.canGoBack;
+  const forward = live && tab.canGoForward;
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-panel px-2">
-      <WithTooltip label="Back">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className={icon}
-          aria-label="Back"
-          disabled={!live || !tab?.canGoBack}
-          onClick={() => tab && runTabCommand(tab.id, "back")}
-        >
-          <ArrowLeft className="size-3.5" />
-        </Button>
-      </WithTooltip>
-      <WithTooltip label="Forward">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className={icon}
-          aria-label="Forward"
-          disabled={!live || !tab?.canGoForward}
-          onClick={() => tab && runTabCommand(tab.id, "forward")}
-        >
-          <ArrowRight className="size-3.5" />
-        </Button>
-      </WithTooltip>
-      <WithTooltip label={tab?.loading ? "Stop" : "Reload"}>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className={icon}
-          aria-label={tab?.loading ? "Stop" : "Reload"}
-          disabled={!live && !tab?.loading}
-          onClick={() => tab && runTabCommand(tab.id, tab.loading ? "stop" : "reload")}
-        >
-          {tab?.loading ? <X className="size-3.5" /> : <RotateCw className="size-3.5" />}
-        </Button>
-      </WithTooltip>
-      <BrowserAddressBar url={tab?.url ?? ""} focusToken={focusToken} onSubmit={onSubmit} />
-      <WithTooltip label={picking ? "Stop annotating" : "Annotate for the agent"}>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Annotate for the agent"
-          aria-pressed={picking}
-          className={cn(icon, picking && "bg-accent text-foreground")}
-          disabled={!live}
-          onClick={onTogglePick}
-        >
-          <MousePointerClick className="size-3.5" />
-        </Button>
-      </WithTooltip>
+    <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border/60 bg-sidebar/40 px-2">
+      <IconButton
+        label="Back"
+        disabled={!back}
+        className={!back ? "hidden @[260px]/browser:inline-flex" : undefined}
+        onClick={() => tab && runTabCommand(tab.id, "back")}
+      >
+        <ArrowLeft />
+      </IconButton>
+      <IconButton
+        label="Forward"
+        disabled={!forward}
+        className={!forward ? "hidden @xs/browser:inline-flex" : "hidden @[240px]/browser:inline-flex"}
+        onClick={() => tab && runTabCommand(tab.id, "forward")}
+      >
+        <ArrowRight />
+      </IconButton>
+      <IconButton
+        label={tab?.loading ? "Stop" : "Reload"}
+        disabled={!live && !tab?.loading}
+        onClick={() => tab && runTabCommand(tab.id, tab.loading ? "stop" : "reload")}
+      >
+        {tab?.loading ? <X /> : <RotateCw />}
+      </IconButton>
+      <BrowserAddressBar url={tab?.url ?? ""} onSubmit={onSubmit} />
+      <IconButton
+        label={annotating ? "Stop annotating" : "Annotate for the agent"}
+        aria-pressed={annotating}
+        className={
+          annotating
+            ? "bg-primary/15 text-primary ring-1 ring-inset ring-primary/40 hover:bg-primary/20 hover:text-primary"
+            : "hidden @[220px]/browser:inline-flex"
+        }
+        disabled={!live}
+        onClick={onAnnotate}
+      >
+        <MousePointerClick />
+      </IconButton>
       <BrowserMenu
         tab={tab}
+        annotating={annotating}
+        inspecting={inspecting}
         undocked={undocked}
         onNewTab={onNewTab}
         onFind={onFind}
+        onAnnotate={onAnnotate}
+        onInspect={onInspect}
         onCloseBrowser={onCloseBrowser}
       />
     </div>
