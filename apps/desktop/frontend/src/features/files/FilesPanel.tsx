@@ -8,13 +8,13 @@ import {
   FolderPlus,
   FolderTree,
   LayoutList,
+  MoreVertical,
   RefreshCw,
   Search,
   SlidersHorizontal,
   WholeWord,
   X,
 } from "lucide-react";
-import { ProjectDot } from "@/components/project";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { checkoutFolder, splitCheckoutId } from "@/lib/checkout";
 import { createPathIndex } from "@/lib/fuzzy";
@@ -50,7 +49,6 @@ export function FilesPanel({
   checkout: string;
 }) {
   const { projectId, worktree } = splitCheckoutId(checkout);
-  const project = useUI((s) => s.projects.find((p) => p.id === projectId) ?? null);
   const folder = useUI((s) => checkoutFolder(checkout, s.projects));
   // The file in front, when it belongs to this checkout.
   const openPath = useUI((s) => {
@@ -112,8 +110,6 @@ export function FilesPanel({
   );
   const text = useTextSearch(checkout, query, searchOptions, hasQuery);
 
-  const title = project?.name || "Files";
-  const place = worktree ? gitStatus?.branch || worktree.split("/").pop() : "";
   const open = (path: string, opts?: { preview?: boolean; line?: number }) =>
     openFileViewer({
       projectId,
@@ -140,12 +136,6 @@ export function FilesPanel({
     requestAnimationFrame(() => treeRef.current?.create(kind));
   };
 
-  const iconButton = (label: string, onClick: () => void, icon: ReactNode) => (
-    <IconButton label={label} onClick={onClick}>
-      {icon}
-    </IconButton>
-  );
-
   return (
     <aside
       className={
@@ -154,25 +144,7 @@ export function FilesPanel({
           : "flex h-full w-[260px] shrink-0 flex-col border-r border-border/60 bg-sidebar text-sidebar-foreground"
       }
     >
-      <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 text-xs font-medium">
-          {project ? <ProjectDot color={project.color} /> : null}
-          <span className="truncate">{title}</span>
-          {place ? (
-            <span title={worktree} className="flex min-w-0 items-center gap-1 font-normal text-muted-foreground">
-              <FolderTree className="size-3 shrink-0" />
-              <span className="truncate">{place}</span>
-            </span>
-          ) : null}
-        </span>
-        {iconButton("New file", () => create("file"), <FilePlus />)}
-        {iconButton("New folder", () => create("dir"), <FolderPlus />)}
-        {iconButton("Collapse all folders", () => treeRef.current?.collapseAll(), <ChevronsDownUp />)}
-        {iconButton("Refresh", () => treeRef.current?.refresh(), <RefreshCw />)}
-        {iconButton("Close", () => closeFilesPanel(), <X />)}
-      </div>
-
-      <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/50 px-2 pb-1.5">
+      <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/50 px-2 py-1.5">
         <div className="flex items-center gap-1">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/70" />
@@ -260,6 +232,44 @@ export function FilesPanel({
                 checked={filtersOpen}
                 onToggle={() => updateSearch({ filtersOpen: !filtersOpen })}
               />
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <DropdownMenu>
+            <WithTooltip label="More options">
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="More options"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
+                >
+                  <MoreVertical className="size-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+            </WithTooltip>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onSelect={() => create("file")}>
+                <FilePlus className="size-3.5" />
+                New file
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => create("dir")}>
+                <FolderPlus className="size-3.5" />
+                New folder
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => treeRef.current?.collapseAll()}>
+                <ChevronsDownUp className="size-3.5" />
+                Collapse all folders
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => treeRef.current?.refresh()}>
+                <RefreshCw className="size-3.5" />
+                Refresh
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => closeFilesPanel()}>
+                <X className="size-3.5" />
+                Close panel
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

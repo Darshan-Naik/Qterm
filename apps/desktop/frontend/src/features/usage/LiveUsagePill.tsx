@@ -6,7 +6,7 @@ import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
 import { workingSession } from "@/lib/workingSession";
 import { uiStore, useUI } from "@/store/ui";
-import { hasLimits, hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline";
+import { hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline";
 import { useLiveUsage } from "./liveUsage";
 import { hideLiveUsage } from "./liveUsagePref";
 import { LiveUsagePanel } from "./LiveUsagePanel";
@@ -35,7 +35,6 @@ export function LiveUsagePill() {
   const primary = useMemo(() => primaryReport(reports, currentId), [reports, currentId]);
   const headline = headlineWindow(primary?.limits?.windows);
   const percent = Math.round(headline?.usedPercent ?? 0);
-  const others = ordered.filter(hasLimits).length - 1;
   const label = primary && headline ? `${primary.name}: ${headline.label}, ${percent}% used` : "Live usage";
 
   return (
@@ -53,7 +52,6 @@ export function LiveUsagePill() {
             <AgentIcon agent={primary.adapterId} className="size-3.5" />
             <UsageBar percent={percent} className="w-7" />
             <span className={cn("tabular-nums", USAGE_TEXT[usageTone(percent)])}>{percent}%</span>
-            {others > 0 ? <span className="text-meta tabular-nums opacity-70">+{others}</span> : null}
           </>
         ) : (
           <BarChart3 className="size-4" />

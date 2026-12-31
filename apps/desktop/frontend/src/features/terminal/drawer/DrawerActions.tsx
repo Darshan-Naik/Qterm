@@ -1,9 +1,9 @@
-import { ChevronDown, Columns2, PanelRight, Plus } from "lucide-react";
+import { ChevronDown, PanelRight, Plus } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { withKeys } from "@/components/ui/hint";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { closeTerminalDrawer } from "@/lib/terminalPanel";
-import { newTerminalIn, splitTerminalIn } from "./drawerCommands";
+import { newTerminalIn } from "./drawerCommands";
 import { railShown } from "./railShown";
 
 /** The controls at the end of the bottom panel's strip. */
@@ -25,9 +25,6 @@ export function DrawerActions({
     <div className="flex shrink-0 items-center gap-0.5 border-l border-border/60 px-1.5">
       <IconButton label="New terminal" onClick={() => newTerminalIn(scope)}>
         <Plus />
-      </IconButton>
-      <IconButton label="Split terminal" onClick={() => splitTerminalIn(scope)}>
-        <Columns2 />
       </IconButton>
       <IconButton
         label={shown ? "Hide terminal list" : "Show terminal list"}

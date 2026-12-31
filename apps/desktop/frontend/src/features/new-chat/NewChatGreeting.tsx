@@ -13,6 +13,14 @@ export function NewChatGreeting() {
   const headline = useDoodle()?.headline;
   return (
     <div className="flex flex-col items-center gap-1.5 text-center">
+      <img
+        src="/icon.svg"
+        alt=""
+        width={56}
+        height={56}
+        draggable={false}
+        className="mb-1 size-14 select-none"
+      />
       <h1 className="text-xl font-medium tracking-tight text-foreground">
         {headline || (name ? `Hi ${name}.` : "Hi there.")}
       </h1>

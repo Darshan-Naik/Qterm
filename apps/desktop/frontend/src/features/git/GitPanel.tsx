@@ -14,7 +14,6 @@ import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
 import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { createAgentChat } from "@/lib/sessions";
 import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
-import { ProjectDot } from "@/components/project";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
   GitAbortOperation,
@@ -76,14 +75,13 @@ export function GitPanel({
   projectId,
   path,
   rootPath,
-  projectName,
   open,
   scope = "root",
 }: {
   projectId: string;
   path: string;
   rootPath?: string;
-  projectName: string;
+  projectName?: string;
   open: boolean;
   scope?: GitToolkitScope;
 }) {
@@ -95,7 +93,6 @@ export function GitPanel({
   const [error, setError] = useState<GitResult | null>(null);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
-  const projectColor = useUI((s) => s.projects.find((p) => p.id === resolvedProjectId)?.color);
 
   const snapQuery = useGitSnapshot(path, open);
   useLiveFolder(path, () => void snapQuery.refetch(), { enabled: open && !!path && !busy, pollMs: SNAPSHOT_POLL_MS });
@@ -311,38 +308,32 @@ export function GitPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-sidebar">
-      <div className="relative z-20 flex min-w-0 shrink-0 items-start gap-1 border-b border-sidebar-border/80 bg-sidebar px-2 py-1.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-0.5">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <DropdownMenu open={branchMenuOpen} onOpenChange={setBranchMenuOpen}>
-              <DropdownMenuTrigger
-                aria-label="Switch branch"
-                title={snap?.branch || "HEAD"}
-                className="-ml-1 inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-foreground transition-colors hover:bg-hover focus-ring data-[state=open]:bg-accent"
-              >
-                {loading ? (
-                  <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-                ) : (
-                  <PlaceIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                )}
-                <span className="min-w-0 truncate">{snap?.branch || "HEAD"}</span>
-                <ChevronDown className="size-3 shrink-0 opacity-60" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="flex max-h-80 w-72 flex-col">
-                <BranchPickerMenu
-                  projectId={resolvedProjectId}
-                  path={path}
-                  open={branchMenuOpen}
-                  onClose={() => setBranchMenuOpen(false)}
-                  onAfterCheckout={() => void snapQuery.refetch()}
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          <p className="flex min-w-0 items-center gap-1.5 pl-5 text-meta text-muted-foreground">
-            <ProjectDot color={projectColor} />
-            <span className="truncate">{linked ? `${projectName} · worktree` : projectName}</span>
-          </p>
+      <div className="relative z-20 flex min-w-0 shrink-0 items-center gap-1 border-b border-sidebar-border/80 bg-sidebar px-2 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5">
+          <DropdownMenu open={branchMenuOpen} onOpenChange={setBranchMenuOpen}>
+            <DropdownMenuTrigger
+              aria-label="Switch branch"
+              title={snap?.branch || "HEAD"}
+              className="-ml-1 inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-foreground transition-colors hover:bg-hover focus-ring data-[state=open]:bg-accent"
+            >
+              {loading ? (
+                <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+              ) : (
+                <PlaceIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
+              <span className="min-w-0 truncate">{snap?.branch || "HEAD"}</span>
+              <ChevronDown className="size-3 shrink-0 opacity-60" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="flex max-h-80 w-72 flex-col overflow-hidden">
+              <BranchPickerMenu
+                projectId={resolvedProjectId}
+                path={path}
+                open={branchMenuOpen}
+                onClose={() => setBranchMenuOpen(false)}
+                onAfterCheckout={() => void snapQuery.refetch()}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <GitActionRow
           ahead={snap?.ahead ?? 0}
