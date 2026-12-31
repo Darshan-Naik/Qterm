@@ -174,7 +174,7 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 	if a.chat != nil {
 		// Bots, their workers and team members run unattended.
 		if a.runsUnattended(sessionID) {
-			a.chat.SyncMeta(sessionID, chat.ModeAuto, "", "")
+			a.chat.SyncMeta(sessionID, a.unattendedMode(sessionID), "", "")
 		}
 		if a.chatCatalog != nil && a.chatCatalog.HasRun(adapterID) {
 			a.chat.CarryEffort(sessionID, a.levelsOf(adapterID, a.chat.Model(sessionID)))

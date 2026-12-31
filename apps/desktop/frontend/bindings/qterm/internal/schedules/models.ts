@@ -12,6 +12,32 @@ export interface ChatChoices {
 }
 
 /**
+ * Execution is what the next run will really run with. The app works it out the
+ * way it starts a run, so whatever shows a schedule says what will happen.
+ */
+export interface Execution {
+    "adapterId": string;
+    "agentName": string;
+
+    /**
+     * Chat: runs answer in a chat, where the permission modes apply.
+     */
+    "chat": boolean;
+
+    /**
+     * PermissionMode is the mode in force, "" in a terminal.
+     */
+    "permissionMode"?: string;
+
+    /**
+     * Model is "" for the agent's default.
+     */
+    "model"?: string;
+    "modelLabel"?: string;
+    "effort"?: string;
+}
+
+/**
  * Input is create payload from UI or control tools.
  */
 export interface Input {
@@ -92,6 +118,22 @@ export interface Schedule {
      * ArchivedAt keeps it off the live list, paused (0 = not archived).
      */
     "archivedAt"?: number;
+
+    /**
+     * RunsWith is filled in for whoever shows it, never kept.
+     */
+    "runsWith"?: Execution | null;
+}
+
+/**
+ * Target is the part of a schedule that decides what its runs run with. A form
+ * asks with what it holds so far.
+ */
+export interface Target {
+    "adapterId"?: string;
+    "sessionMode"?: string;
+    "sessionId"?: string;
+    "chat"?: ChatChoices | null;
 }
 
 /**

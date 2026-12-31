@@ -68,6 +68,11 @@ func (h *scheduleHost) StartSession(a schedules.Schedule) (string, error) {
 	return dto.ID, nil
 }
 
+func (h *scheduleHost) IsBot(sessionID string) bool {
+	_, ok := h.app.botForOwnSession(sessionID)
+	return ok
+}
+
 func (h *scheduleHost) Deliver(sessionID, prompt string) error {
 	h.app.noteBotPrompt(sessionID)
 	return h.app.submitPromptWhenUp(sessionID, prompt)
@@ -180,7 +185,12 @@ func (a *App) ListSchedules() []schedules.Schedule {
 	if a.schedules == nil {
 		return nil
 	}
-	return a.schedules.List()
+	list := a.schedules.List()
+	for i := range list {
+		runs := a.scheduleExecution(list[i].Target())
+		list[i].RunsWith = &runs
+	}
+	return list
 }
 
 // CreateSchedule adds a user-authored schedule.

@@ -2837,6 +2837,13 @@ export function ResolvePullRequestThread(path: string, $number: number, threadID
 }
 
 /**
+ * ResolveScheduleExecution is what a schedule set up like this would run with.
+ */
+export function ResolveScheduleExecution(target: schedules$0.Target): $CancellablePromise<schedules$0.Execution> {
+    return $Call.ByID(1957656448, target);
+}
+
+/**
  * RestartSession closes any dead or existing PTY for sessionID and spawns a
  * fresh shell PTY under the same sessionID and working directory while keeping
  * session metadata and scrollback intact.

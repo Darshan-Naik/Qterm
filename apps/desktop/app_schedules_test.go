@@ -21,6 +21,7 @@ type stubAutoHost struct {
 
 func (s *stubAutoHost) IsBusy(string) bool                                { return false }
 func (s *stubAutoHost) OpenSession(string) bool                           { return true }
+func (s *stubAutoHost) IsBot(string) bool                                 { return false }
 func (s *stubAutoHost) RetireSession(string)                              {}
 func (s *stubAutoHost) StartSession(a schedules.Schedule) (string, error) { return "s-new", nil }
 func (s *stubAutoHost) Deliver(string, string) error                      { return nil }

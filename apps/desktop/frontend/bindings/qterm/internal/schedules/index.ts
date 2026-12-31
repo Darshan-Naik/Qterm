@@ -3,10 +3,12 @@
 
 export type {
     ChatChoices,
+    Execution,
     Input,
     Patch,
     Run,
     Schedule,
+    Target,
     Timing,
     TimingPreview
 } from "./models.js";

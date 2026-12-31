@@ -136,6 +136,7 @@ func (a *App) updateChatChoices(sessionID string, change func(*config.ChatChoice
 			return
 		}
 	})
+	a.noteScheduledSession(sessionID)
 }
 
 // autoCompactAgent marks a session that leaves it to the agent, where the

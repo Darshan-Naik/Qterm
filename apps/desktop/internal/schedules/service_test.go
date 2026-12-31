@@ -38,6 +38,8 @@ func (f *fakeAutoHost) OpenSession(string) bool {
 	defer f.mu.Unlock()
 	return f.alive
 }
+func (f *fakeAutoHost) IsBot(string) bool { return false }
+
 func (f *fakeAutoHost) RetireSession(sid string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

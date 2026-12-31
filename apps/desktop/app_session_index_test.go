@@ -56,7 +56,7 @@ func hitIDs(a *App, query string) string {
 func TestSessionIndexFollowsConversations(t *testing.T) {
 	a := testLifecycleApp(t)
 	putTranscript(t, "c1", "fix the flaky login", "the retry was racing the redirect")
-	putTranscript(t, "c2", schedules.FormatScheduledPrompt("Nightly", "check the redirect", ""), "nothing new")
+	putTranscript(t, "c2", schedules.FormatScheduledPrompt("Nightly", "check the redirect", "", false), "nothing new")
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{
 			{ID: "live", Name: "One", Kind: "agent", AgentCLI: "claude", AgentSessionID: "c1"},

@@ -91,6 +91,8 @@ type Schedule struct {
 	Chat        *ChatChoices `json:"chat,omitempty"`
 	// ArchivedAt keeps it off the live list, paused (0 = not archived).
 	ArchivedAt int64 `json:"archivedAt,omitempty"`
+	// RunsWith is filled in for whoever shows it, never kept.
+	RunsWith *Execution `json:"runsWith,omitempty"`
 }
 
 // over reports a one-off whose time has been.

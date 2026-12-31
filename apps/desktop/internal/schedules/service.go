@@ -24,6 +24,8 @@ type Host interface {
 	// RetireSession puts away the session a finished run had to itself. One
 	// the user pinned, or pointed the schedule at, stays.
 	RetireSession(sessionID string)
+	// IsBot: the session is a bot's own chat.
+	IsBot(sessionID string) bool
 	Deliver(sessionID, prompt string) error
 	// WaitTurn waits for the session's agent to finish the turn started
 	// after since, and returns its reply (or stops promptly when ctx cancels).
@@ -386,7 +388,7 @@ func (s *Service) execute(ctx context.Context, ar *activeRun, id string, schedul
 
 	since := time.Now()
 	reply := ""
-	err := s.host.Deliver(run.SessionID, FormatScheduledPrompt(a.Name, a.Prompt, a.Notify))
+	err := s.host.Deliver(run.SessionID, FormatScheduledPrompt(a.Name, a.Prompt, a.Notify, s.host.IsBot(run.SessionID)))
 	if err == nil {
 		reply, err = s.host.WaitTurn(ctx, run.SessionID, since, MaxRunWait)
 	}
