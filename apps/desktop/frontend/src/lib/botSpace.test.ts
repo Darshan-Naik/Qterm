@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { botOfTab, botSessionIds, type BotSpace } from "./botSpace.ts";
+import { botOfTab, botSessionForTab, botSessionIds, type BotSpace } from "./botSpace.ts";
 import { panelTabId } from "./panelTabs.ts";
 import { orchestratorTabId, scheduleTabId } from "./workspaceTabs.ts";
 
@@ -34,4 +34,12 @@ test("the user's own tabs are nobody's", () => {
 
 test("a bot's sessions are its chat and what works for it", () => {
   assert.deepEqual([...botSessionIds(bob, space)].sort(), ["chat2", "worker"]);
+});
+
+test("opening a bot's file keeps the inspector on that bot", () => {
+  const bobFile = panelTabId({ kind: "file", projectId: null, path: "/x/bots/b2/MEMORY.md" });
+  assert.equal(botSessionForTab(bobFile, "mine", space), "chat2");
+  assert.equal(botSessionForTab(bobFile, "worker", space), "worker");
+  assert.equal(botSessionForTab(bobFile, null, space), "chat2");
+  assert.equal(botSessionForTab(panelTabId({ kind: "file", projectId: "p", path: "src/a.ts" }), "mine", space), null);
 });

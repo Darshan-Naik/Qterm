@@ -1,3 +1,4 @@
+import { parseFileTab } from "@/lib/panelTabs";
 import { isUnbound } from "@/lib/sessions";
 import { revealSidebar, toggledOpen } from "@/lib/sidebars";
 import { workingSessionId } from "@/lib/workingSession";
@@ -17,6 +18,9 @@ export { isToolsSidebarOpen, rememberToolsView } from "./toolsViewMemory";
 export function resolveToolsProjectId(state = uiStore.get()): string | null {
   const session = state.sessions.find((x) => x.id === state.focusedSessionId);
   if (session) return !isUnbound(session.projectId) ? session.projectId : null;
+  // A file in a bot's folder belongs to that bot, not the active project.
+  const file = parseFileTab(state.focusedSessionId);
+  if (file && !file.projectId && `/${file.path}`.includes("/bots/")) return null;
   if (
     state.activeScope &&
     !isUnbound(state.activeScope) &&

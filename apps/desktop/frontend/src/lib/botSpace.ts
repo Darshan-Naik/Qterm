@@ -50,3 +50,19 @@ export function botSessionIds(bot: BotLike, { sessions }: Pick<BotSpace<BotLike>
   for (const s of sessions) if (s.botId === bot.id || s.keptBy === bot.id) ids.add(s.id);
   return ids;
 }
+
+/**
+ * The session to inspect while a tab in a bot's space is in front (a file in
+ * its folder, a schedule on its chat, or a team it keeps): the last session
+ * viewed in that bot's space, else the bot's own conversation.
+ */
+export function botSessionForTab<B extends BotLike>(
+  tabId: string | null,
+  lastSessionId: string | null,
+  space: BotSpace<B>
+): string | null {
+  const bot = botOfTab(tabId, space);
+  if (!bot) return null;
+  if (lastSessionId && botSessionIds(bot, space).has(lastSessionId)) return lastSessionId;
+  return bot.sessionId ?? null;
+}
