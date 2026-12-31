@@ -226,7 +226,7 @@ func checkError(err error) string {
 	if errors.As(err, &he) {
 		return "GitHub did not answer. Try again in a few minutes."
 	}
-	return "Could not reach GitHub. Check your network, then try again."
+	return "Couldn't reach GitHub. Check your network, then try again."
 }
 
 // Download fetches the release last found, unless one is on its way already.

@@ -246,13 +246,13 @@ func UserDownloadError(err error) string {
 	case strings.Contains(msg, "no such host"),
 		strings.Contains(msg, "network is unreachable"),
 		strings.Contains(msg, "connection refused"):
-		return "Could not reach GitHub. Check your network, then try again."
+		return "Couldn't reach GitHub. Check your network, then try again."
 	}
 	var he downloadHTTPError
 	if errors.As(err, &he) || strings.Contains(msg, "http ") {
 		return "GitHub did not send the installer. Try again in a bit."
 	}
-	return "Could not download the update. Try again."
+	return "Couldn't download the update. Try again."
 }
 
 type countWriter struct {

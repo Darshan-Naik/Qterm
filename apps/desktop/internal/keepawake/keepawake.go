@@ -202,7 +202,7 @@ func startLocked() error {
 		return err
 	}
 	if err := c.Start(); err != nil {
-		return fmt.Errorf("Could not keep the machine awake: %w", err)
+		return fmt.Errorf("Couldn't keep the machine awake: %w", err)
 	}
 	cmd = c
 	go func(proc *exec.Cmd) {

@@ -30,7 +30,7 @@ func AuthorizeLidClosed() (ok bool, message string) {
 	}
 	uid := os.Getuid()
 	if uid < 0 {
-		return false, "Could not determine the current user."
+		return false, "Couldn't determine the current user."
 	}
 	// Rule names the user by uid so no username escaping is needed.
 	rule := fmt.Sprintf("#%d ALL=(root) NOPASSWD: %s -a disablesleep 0, %s -a disablesleep 1", uid, pmsetBin, pmsetBin)
@@ -50,7 +50,7 @@ func AuthorizeLidClosed() (ok bool, message string) {
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
 		if msg == "" {
-			msg = "Could not allow lid-closed keep awake."
+			msg = "Couldn't allow lid-closed keep awake."
 		}
 		return false, msg
 	}
