@@ -93,5 +93,8 @@ func (a *App) resumesByItself(meta config.SessionMeta) bool {
 	if _, _, onTeam := a.orchestratorSeat(meta.ID); onTeam {
 		return true
 	}
+	if _, _, isJob := a.jobForSession(meta.ID); isJob {
+		return true
+	}
 	return a.store.Get().ResumeAfterLimit
 }

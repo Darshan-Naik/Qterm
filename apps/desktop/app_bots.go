@@ -72,7 +72,11 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	}
 	color := strings.TrimSpace(input.Color)
 	if color == "" {
-		color = defaultBotColor
+		if n := len(project.ProjectColors); n > 0 {
+			color = project.ProjectColors[len(a.ListBots())%n]
+		} else {
+			color = defaultBotColor
+		}
 	}
 	showBubble := input.ShowBubble == nil || *input.ShowBubble
 	bot := config.BotMeta{

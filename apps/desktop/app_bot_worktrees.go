@@ -139,6 +139,11 @@ func (a *App) worktreesInUse() map[string]bool {
 	for _, j := range cfg.BotJobs {
 		used[j.Cwd] = true
 	}
+	for _, o := range cfg.Orchestrators {
+		if o.ArchivedAt == 0 && o.Cwd != "" {
+			used[o.Cwd] = true
+		}
+	}
 	for _, p := range cfg.Projects {
 		used[p.Path] = true
 	}

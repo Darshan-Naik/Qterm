@@ -285,5 +285,10 @@ func HiddenWorktrees(cfg config.AppConfig, kept func(sessionID string) bool) map
 			delete(hidden, s.Cwd)
 		}
 	}
+	for _, o := range cfg.Orchestrators {
+		if o.ArchivedAt == 0 && o.Cwd != "" && !kept(o.LeadSessionID) {
+			delete(hidden, o.Cwd)
+		}
+	}
 	return hidden
 }

@@ -130,6 +130,21 @@ func TestHiddenWorktrees(t *testing.T) {
 	if h := HiddenWorktrees(cfg, func(string) bool { return false }); h["/wt/a"] || !h["/wt/b"] {
 		t.Fatalf("hidden %v", h)
 	}
+	// A non-archived user orchestrator in a worktree also brings it into view.
+	cfg.Orchestrators = []config.OrchestratorMeta{
+		{ID: "o1", LeadSessionID: "lead-1", Cwd: "/wt/b"},
+	}
+	if h := HiddenWorktrees(cfg, kept); h["/wt/b"] {
+		t.Fatalf("user orchestrator should unhide /wt/b: %v", h)
+	}
+	// An orchestrator kept by a bot, or archived, leaves its worktree hidden.
+	if h := HiddenWorktrees(cfg, func(id string) bool { return id == "w1" || id == "lead-1" }); !h["/wt/b"] {
+		t.Fatalf("bot-kept orchestrator should keep /wt/b hidden: %v", h)
+	}
+	cfg.Orchestrators[0].ArchivedAt = 1
+	if h := HiddenWorktrees(cfg, kept); !h["/wt/b"] {
+		t.Fatalf("archived orchestrator should keep /wt/b hidden: %v", h)
+	}
 }
 
 func TestAJobOutlivesTheProjectItWasAbout(t *testing.T) {

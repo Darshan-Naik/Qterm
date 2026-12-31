@@ -71,12 +71,15 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 	}
 	a.shareSessionName(ev.SessionID)
 	a.noteMemberTurn(ev.SessionID, false, ev.Failed != "")
+	// Asked now: what the user queued goes out as soon as this returns.
+	queued := a.chat != nil && a.chat.HasQueued(ev.SessionID)
 	if says := a.botSays(ev.SessionID, ev.Reply); !a.shuttingDown && !stopped && news && says != "" {
 		a.wakeBotBubbleForSession(ev.SessionID)
-		a.noteBotTurnEnd(ev.SessionID, says)
+		if !queued {
+			a.noteBotTurnEnd(ev.SessionID, says)
+		}
 	}
-	// Asked now: what the user queued goes out as soon as this returns.
-	more := a.chat != nil && a.chat.HasQueued(ev.SessionID) || a.hasOpenTasks(ev.SessionID)
+	more := queued || a.hasOpenTasks(ev.SessionID)
 	a.taskMaybeOver(ev.SessionID)
 	go func() {
 		if ev.Failure != nil {

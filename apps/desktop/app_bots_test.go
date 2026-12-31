@@ -279,3 +279,27 @@ func TestStoppedWorkerFailsItsJob(t *testing.T) {
 		t.Fatalf("job %+v", j)
 	}
 }
+
+func TestBotWorkerResumesByItselfAndOrchestratorWorktreeProtected(t *testing.T) {
+	a, _, _ := newTestBotHarness(t)
+	// Even without CreatedBy="bot", a session bound to a bot job waits out usage limits.
+	if !a.resumesByItself(config.SessionMeta{ID: "worker-s1"}) {
+		t.Fatal("expected bot job worker to resume after limit")
+	}
+	if a.resumesByItself(config.SessionMeta{ID: "user-s1"}) {
+		t.Fatal("ordinary user session should not auto-resume when setting is off")
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Orchestrators = []config.OrchestratorMeta{
+			{ID: "o1", Cwd: "/wt/live"},
+			{ID: "o2", Cwd: "/wt/archived", ArchivedAt: 100},
+		}
+	})
+	used := a.worktreesInUse()
+	if !used["/wt/live"] {
+		t.Fatal("non-archived orchestrator worktree must be protected from sweep")
+	}
+	if used["/wt/archived"] {
+		t.Fatal("archived orchestrator worktree should not block sweep")
+	}
+}
