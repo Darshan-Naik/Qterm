@@ -62,7 +62,6 @@ type PromptInputProps = PromptBoxProps & {
   ariaLabel: string;
   autoFocus?: boolean;
   disabled?: boolean;
-  spellCheck?: boolean;
   /** The least it is tall, in lines. */
   rows?: number;
   /** On the box: its size and its type. It grows to its max height, then scrolls. */
@@ -125,7 +124,6 @@ export function PromptInput({
   ariaLabel,
   autoFocus,
   disabled = false,
-  spellCheck = false,
   rows = 1,
   className,
   placeholderClassName,
@@ -192,7 +190,7 @@ export function PromptInput({
         ],
       }),
       editable: () => !props.current.disabled,
-      attributes: { role: "textbox", "aria-multiline": "true", spellcheck: String(spellCheck) },
+      attributes: { role: "textbox", "aria-multiline": "true", spellcheck: "true" },
       nodeViews: {
         token: (node: DocNode) => {
           const dom = document.createElement("span");
