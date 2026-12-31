@@ -8,7 +8,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { ArrowUp, ArrowUpRight, Loader2, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowUpRight, Loader2, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   ChatInterrupt,
@@ -52,7 +52,7 @@ import { botPose } from "@/features/bots/botPose";
 import { BotUnreadJumpPill } from "@/features/bots/BotUnreadJumpPill";
 import { useBotReading } from "@/features/bots/useBotReading";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
-import { GetBotOverlay, HideBotOverlayChat, PickBotBubbleMenu } from "./botOverlayApi";
+import { BackToBotPicker, GetBotOverlay, HideBotOverlayChat, PickBotBubbleMenu } from "./botOverlayApi";
 import { snapshotFaceBot } from "./snapshotFaceBot";
 import { useTransparentWindow } from "./useTransparentWindow";
 import type { BotOverlayChatAnchor, BotOverlaySnapshot } from "./types";
@@ -292,6 +292,11 @@ export function BotOverlayChat() {
     <div className="relative h-full bg-transparent p-4">
       <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-foreground shadow-[0_6px_16px_rgba(0,0,0,0.28),0_2px_6px_rgba(0,0,0,0.16)] ring-1 ring-white/[0.04]">
         <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2">
+        {snap?.others ? (
+          <IconButton label="All bots" className="-ml-1.5" onClick={() => void BackToBotPicker(botID)}>
+            <ArrowLeft />
+          </IconButton>
+        ) : null}
         <BotFace
           bot={snapshotFaceBot(snap)}
           pose={botPose({

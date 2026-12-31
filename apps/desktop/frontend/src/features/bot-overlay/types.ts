@@ -27,6 +27,8 @@ export type BotOverlaySnapshot = {
   icon?: string;
   /** How many of its replies haven't been on screen yet. */
   unread?: number;
+  /** There are more bots to go to than this one. */
+  others?: boolean;
   bubbleX: number;
   bubbleY: number;
   liveJobs: number;

@@ -250,6 +250,13 @@ export function AuthorizeKeepAwakeLid(): $CancellablePromise<sysperm$0.AuthResul
 }
 
 /**
+ * BackToBotPicker goes from a bot's chat to the list of them all.
+ */
+export function BackToBotPicker(botID: string): $CancellablePromise<void> {
+    return $Call.ByID(2109879246, botID);
+}
+
+/**
  * BotBubbleVisible reports whether a bubble window is showing.
  */
 export function BotBubbleVisible(botID: string): $CancellablePromise<boolean> {
@@ -2219,7 +2226,8 @@ export function ListBotJobs(): $CancellablePromise<config$0.BotJobMeta[] | null>
 }
 
 /**
- * ListBotPicker returns every bot's face and status for the picker.
+ * ListBotPicker returns every bot's face and status for the picker, those
+ * waiting on the user first.
  */
 export function ListBotPicker(): $CancellablePromise<$models.BotOverlaySnapshot[] | null> {
     return $Call.ByID(770431352);
@@ -2453,6 +2461,13 @@ export function NavFollowLazy(checkout: string, at: codenav$0.Target, text: stri
  */
 export function NavResolveImport(checkout: string, path: string, text: string, line: number, column: number): $CancellablePromise<codenav$0.Target | null> {
     return $Call.ByID(29419543, checkout, path, text, line, column);
+}
+
+/**
+ * NewBotFromPicker goes on to the app's window, where bots are made.
+ */
+export function NewBotFromPicker(): $CancellablePromise<void> {
+    return $Call.ByID(3308280308);
 }
 
 /**

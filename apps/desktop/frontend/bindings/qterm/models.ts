@@ -159,6 +159,11 @@ export interface BotOverlaySnapshot {
     "unread"?: number;
 
     /**
+     * Others says there are more bots to go to than this one.
+     */
+    "others"?: boolean;
+
+    /**
      * MoodUntil (ms) is when Mood wears off.
      */
     "moodUntil"?: number;

@@ -1,5 +1,6 @@
 import { BotFace } from "@/features/bots/BotFace";
 import { botPose } from "@/features/bots/botPose";
+import { BotUnread } from "@/features/bots/BotUnread";
 import { cn } from "@/lib/utils";
 import { snapshotFaceBot } from "./snapshotFaceBot";
 import type { BotOverlaySnapshot } from "./types";
@@ -56,6 +57,7 @@ export function BotPickerRow({
           </span>
         ) : null}
       </span>
+      <BotUnread count={bot.unread} />
       {index < 9 ? (
         <kbd className="shrink-0 rounded border border-border/70 px-1 font-mono text-micro text-muted-foreground">
           {index + 1}

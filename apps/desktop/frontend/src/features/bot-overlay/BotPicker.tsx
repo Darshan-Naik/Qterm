@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { Kbd } from "@/components/ui/kbd";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { BotPickerRow } from "./BotPickerRow";
-import { HideBotPicker, ListBotPicker, PickBot, ToggleBotBubbles } from "./botOverlayApi";
+import { HideBotPicker, ListBotPicker, NewBotFromPicker, PickBot, ToggleBotBubbles } from "./botOverlayApi";
 import { useTransparentWindow } from "./useTransparentWindow";
 import type { BotOverlaySnapshot } from "./types";
 
@@ -11,8 +13,11 @@ import type { BotOverlaySnapshot } from "./types";
  */
 export function BotPicker() {
   useTransparentWindow();
-  const [bots, setBots] = useState<BotOverlaySnapshot[]>([]);
-  const [active, setActive] = useState(0);
+  // Null until they have been read: nothing is offered before.
+  const [bots, setBots] = useState<BotOverlaySnapshot[] | null>(null);
+  // By id: a bot that starts waiting on the user moves up under the highlight.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const active = Math.max(0, bots?.findIndex((b) => b.id === activeId) ?? 0);
 
   const load = useCallback(async () => {
     try {
@@ -26,7 +31,7 @@ export function BotPicker() {
     void load();
     const offs = [
       EventsOn("bot-picker:shown", () => {
-        setActive(0);
+        setActiveId(null);
         void load();
       }),
       EventsOn("bots:changed", () => void load()),
@@ -46,13 +51,19 @@ export function BotPicker() {
         void HideBotPicker();
         return;
       }
-      if (bots.length === 0) return;
+      if (!bots) return;
+      if (bots.length === 0) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        void NewBotFromPicker();
+        return;
+      }
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActive((i) => (i + 1) % bots.length);
+        setActiveId(bots[(active + 1) % bots.length].id);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setActive((i) => (i <= 0 ? bots.length - 1 : i - 1));
+        setActiveId(bots[(active - 1 + bots.length) % bots.length].id);
       } else if (e.key === "Enter") {
         e.preventDefault();
         pick(bots[active]);
@@ -72,8 +83,21 @@ export function BotPicker() {
           Bots
         </div>
         <div role="listbox" aria-label="Bots" className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
-          {bots.length === 0 ? (
-            <p className="px-2 py-3 text-xs text-muted-foreground">No bots yet.</p>
+          {!bots ? null : bots.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => void NewBotFromPicker()}
+              className="flex w-full items-center gap-2.5 rounded-lg bg-accent px-2 py-1.5 text-left text-accent-foreground outline-none"
+            >
+              <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+                <Plus className="size-3.5" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium leading-tight">New bot</span>
+                <span className="truncate text-meta leading-tight text-muted-foreground">Opens Qterm to set it up</span>
+              </span>
+              <Kbd>↵</Kbd>
+            </button>
           ) : (
             bots.map((bot, i) => (
               <BotPickerRow
@@ -81,14 +105,14 @@ export function BotPicker() {
                 bot={bot}
                 index={i}
                 active={i === active}
-                onHover={() => setActive(i)}
+                onHover={() => setActiveId(bot.id)}
                 onPick={() => pick(bot)}
               />
             ))
           )}
         </div>
         <div className="flex items-center justify-between border-t border-border/60 px-3 py-1.5 text-meta text-muted-foreground">
-          <span>Enter or 1-9 to open</span>
+          <span>{bots?.length ? "Enter or 1-9 to open" : "Esc to close"}</span>
           <button
             type="button"
             className="rounded px-1.5 py-0.5 hover:bg-hover hover:text-foreground"

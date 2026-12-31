@@ -133,3 +133,13 @@ export function HideBotPicker(): Promise<void> {
 export function PickBot(botID: string): Promise<void> {
   return $Call.ByName(app("PickBot"), botID);
 }
+
+/** From a bot's chat to the list of them all. */
+export function BackToBotPicker(botID: string): Promise<void> {
+  return $Call.ByName(app("BackToBotPicker"), botID);
+}
+
+/** On to the app's window, where bots are made. */
+export function NewBotFromPicker(): Promise<void> {
+  return $Call.ByName(app("NewBotFromPicker"));
+}

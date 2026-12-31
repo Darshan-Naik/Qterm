@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 
 	"qterm/internal/appwin"
@@ -8,16 +9,29 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// The bots shortcut opens a keyboard-driven list of bots from any app.
-// Pressing it again steps back: from a bot's chat to the list, from the list
-// to nothing.
+// The bots shortcut opens a keyboard-driven list of bots from any app, or the
+// chat of the only one there is. Pressing it again steps back: from a bot's
+// chat to the list, from the list (or a lone bot's chat) to nothing.
 
 const (
 	botPickerWidth  = 300
 	botPickerHeight = 380
 )
 
-// ListBotPicker returns every bot's face and status for the picker.
+// botPickerOrder puts the bots waiting on the user first; the rest keep the
+// order the app lists them in.
+func botPickerOrder(bots []BotOverlaySnapshot) {
+	rank := func(b BotOverlaySnapshot) int {
+		if b.NeedsYou {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(bots, func(a, b BotOverlaySnapshot) int { return rank(a) - rank(b) })
+}
+
+// ListBotPicker returns every bot's face and status for the picker, those
+// waiting on the user first.
 func (a *App) ListBotPicker() []BotOverlaySnapshot {
 	out := []BotOverlaySnapshot{}
 	if a == nil || a.store == nil {
@@ -26,7 +40,24 @@ func (a *App) ListBotPicker() []BotOverlaySnapshot {
 	for i, b := range a.ListBots() {
 		out = append(out, a.snapshotBot(b, i))
 	}
+	botPickerOrder(out)
 	return out
+}
+
+// botsHotkeyStep is what the shortcut shows next: the list, one bot's chat, or
+// neither, which closes what is up. chatUp is the bot whose chat has the
+// keyboard, listUp whether the list has it.
+func botsHotkeyStep(botIDs []string, listUp bool, chatUp string) (list bool, chat string) {
+	switch {
+	case listUp:
+		return false, ""
+	case len(botIDs) == 1:
+		if chatUp != "" {
+			return false, ""
+		}
+		return false, botIDs[0]
+	}
+	return true, ""
 }
 
 func (a *App) botPickerWindow() (application.Window, bool) {
@@ -42,17 +73,29 @@ func (a *App) onBotsHotkey() {
 	if a == nil || a.windows == nil || a.app == nil {
 		return
 	}
-	if w, ok := a.botPickerWindow(); ok && w.IsVisible() && w.IsFocused() {
-		a.HideBotPicker()
-		return
+	inFront := func(w application.Window, ok bool) bool {
+		return ok && w != nil && w.IsVisible() && w.IsFocused()
 	}
+	listUp := inFront(a.botPickerWindow())
+	ids, chatUp := []string{}, ""
 	for _, b := range a.ListBots() {
-		if w, ok := a.windows.Get(appwin.BotChat(b.ID)); ok && w != nil && w.IsVisible() && w.IsFocused() {
-			a.HideBotOverlayChat(b.ID)
-			break
+		ids = append(ids, b.ID)
+		if chatUp == "" && inFront(a.windows.Get(appwin.BotChat(b.ID))) {
+			chatUp = b.ID
 		}
 	}
-	_ = a.ShowBotPicker()
+	list, chat := botsHotkeyStep(ids, listUp, chatUp)
+	if listUp {
+		a.HideBotPicker()
+	}
+	if chatUp != "" {
+		a.HideBotOverlayChat(chatUp)
+	}
+	if list {
+		_ = a.ShowBotPicker()
+	} else if chat != "" {
+		_ = a.OpenBotOverlayChat(chat)
+	}
 }
 
 // ShowBotPicker opens the bot list near the top of the screen under the cursor.
@@ -93,6 +136,18 @@ func (a *App) PickBot(botID string) error {
 		return nil
 	}
 	return a.OpenBotOverlayChat(botID)
+}
+
+// BackToBotPicker goes from a bot's chat to the list of them all.
+func (a *App) BackToBotPicker(botID string) error {
+	a.HideBotOverlayChat(botID)
+	return a.ShowBotPicker()
+}
+
+// NewBotFromPicker goes on to the app's window, where bots are made.
+func (a *App) NewBotFromPicker() {
+	a.HideBotPicker()
+	a.sendMenuCommand("new-bot")
 }
 
 func (a *App) ensureBotPickerWindow() (application.Window, error) {

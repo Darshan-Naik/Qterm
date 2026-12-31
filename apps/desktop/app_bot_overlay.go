@@ -60,6 +60,8 @@ type BotOverlaySnapshot struct {
 	Icon string `json:"icon,omitempty"`
 	// Unread is how many of its replies haven't been on screen yet.
 	Unread int `json:"unread,omitempty"`
+	// Others says there are more bots to go to than this one.
+	Others bool `json:"others,omitempty"`
 	// MoodUntil (ms) is when Mood wears off.
 	MoodUntil int64 `json:"moodUntil,omitempty"`
 	// Note is what the bot wants to say beside its face, if anything.
@@ -215,7 +217,7 @@ func (a *App) snapshotBot(b config.BotMeta, index int) BotOverlaySnapshot {
 		SessionID: b.SessionID, ShowBubble: botWantsBubble(b),
 		Mood: a.botMood(b), BubbleX: x, BubbleY: y,
 		LiveJobs: live, NeedsYou: needs > 0, NeedsYouJobs: needs,
-		Icon: b.Icon, Unread: b.Unread,
+		Icon: b.Icon, Unread: b.Unread, Others: len(a.ListBots()) > 1,
 	}
 	if snap.Mood != "" && b.Expression != nil {
 		snap.MoodUntil = b.Expression.Until
