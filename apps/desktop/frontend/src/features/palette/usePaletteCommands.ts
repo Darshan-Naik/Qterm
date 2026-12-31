@@ -963,7 +963,7 @@ export function usePaletteCommands(
         group: "Agents",
         icon: Clock,
         keywords: ["automation", "cron", "manage"],
-        run: () => dispatchManageSchedules(resolveProjectId() || undefined),
+        run: () => dispatchManageSchedules(),
       },
 
       // ── Settings pages ────────────────────────────────────────────────────

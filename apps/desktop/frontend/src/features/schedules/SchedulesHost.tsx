@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { HOME_PROJECT_ID, isUnbound } from "@/lib/sessions";
 import { invalidateSchedules, useSchedules } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -63,7 +62,8 @@ export function SchedulesHost() {
     const onManage = (e: Event) => {
       const detail = (e as CustomEvent<{ projectId?: string }>).detail;
       setSessionEditor(null);
-      setProjectId(resolveProjectId(detail?.projectId));
+      // Only scope to a project when asked for one; from the palette, show every schedule.
+      setProjectId(detail?.projectId ? resolveProjectId(detail.projectId) : null);
       setMode("manage");
       setOpen(true);
     };
@@ -74,16 +74,12 @@ export function SchedulesHost() {
         ? null
         : schedules.find((a) => a.sessionId === detail.sessionId && !isOver(a)) ?? null;
       const session = sessions.find((s) => s.id === detail.sessionId);
-      // A bot belongs to no project: its schedules are filed under Home, with it.
+      // A bot or Home session belongs to no project: its schedules are filed under Home.
       const targetProjectId =
         existing?.projectId ||
-        (session?.botId
+        (session?.botId || isUnbound(detail.projectId || session?.projectId || "")
           ? HOME_PROJECT_ID
-          : resolveProjectId(detail.projectId || session?.projectId) || projects[0]?.id || "");
-      if (!targetProjectId) {
-        toast.error("Add a project first.");
-        return;
-      }
+          : resolveProjectId(detail.projectId || session?.projectId) || HOME_PROJECT_ID);
       setOpen(false);
       setSessionEditor({
         sessionId: detail.sessionId,

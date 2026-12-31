@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, Plus } from "lucide-react";
-import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HOME_PROJECT_ID } from "@/lib/sessions";
 import { invalidateSchedules, useSchedules } from "@/queries";
 import { useUI } from "@/store/ui";
 import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
@@ -46,9 +46,9 @@ export function SchedulesManagerDialog({
       return preferredProjectId;
     }
     if (projects.some((p) => p.id === activeScope)) return activeScope;
-    return projects[0]?.id || "";
+    return projects[0]?.id || HOME_PROJECT_ID;
   }, [preferredProjectId, activeScope, projects]);
-  const current = projects.find((p) => p.id === projectId);
+  const scopedProject = preferredProjectId ? projects.find((p) => p.id === preferredProjectId) : undefined;
 
   const visible = useMemo(() => {
     if (!preferredProjectId) return items;
@@ -60,12 +60,8 @@ export function SchedulesManagerDialog({
   }, []);
 
   const onCreate = useCallback(() => {
-    if (!projectId) {
-      toast.error("Add a project first.");
-      return;
-    }
     setEditorOpen(true);
-  }, [projectId]);
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -105,12 +101,17 @@ export function SchedulesManagerDialog({
 
           <div className="flex shrink-0 items-center justify-between gap-2 px-5 py-2">
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              {current ? <ProjectDot color={current.color} /> : null}
-              <span className="truncate">{current?.name || "No project"}</span>
+              {scopedProject ? (
+                <>
+                  <ProjectDot color={scopedProject.color} />
+                  <span className="truncate">{scopedProject.name}</span>
+                </>
+              ) : (
+                <span className="truncate">All schedules</span>
+              )}
             </div>
             <Button
               size="sm"
-              disabled={!projectId}
               onClick={onCreate}
             >
               <Plus /> New schedule
