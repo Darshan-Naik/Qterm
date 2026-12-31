@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -19,21 +19,18 @@ export function ChatMessageAction({
   onClick: () => void;
 }) {
   return (
-    <WithTooltip label={blocked || label} side="top">
-      <button
-        type="button"
-        aria-label={label}
-        aria-disabled={blocked ? true : undefined}
-        onClick={() => {
-          if (!blocked) onClick();
-        }}
-        className={cn(
-          "flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors",
-          blocked ? "cursor-not-allowed opacity-50" : "hover:bg-hover hover:text-foreground"
-        )}
-      >
-        <Icon className="size-3.5" />
-      </button>
-    </WithTooltip>
+    <IconButton
+      label={label}
+      title={blocked || label}
+      aria-disabled={blocked ? true : undefined}
+      onClick={() => {
+        if (!blocked) onClick();
+      }}
+      className={cn(
+        blocked && "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-muted-foreground active:scale-100"
+      )}
+    >
+      <Icon />
+    </IconButton>
   );
 }

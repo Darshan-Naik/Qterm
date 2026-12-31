@@ -14,7 +14,7 @@ import { AUTO_COMPACT_AGENT, AUTO_COMPACT_WINDOWS, compactLabel, compactNote } f
 import type { ChatAutoCompact } from "./types";
 
 const BUTTON_CLASS =
-  "inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-accent/60 px-2 text-xs transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-45";
+  "inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-accent/60 px-2 text-xs transition-colors focus-ring hover:bg-accent disabled:pointer-events-none disabled:opacity-45";
 
 type AutoCompactControlsProps = {
   sessionId: string;

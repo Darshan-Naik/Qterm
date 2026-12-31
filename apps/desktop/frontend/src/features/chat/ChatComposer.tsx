@@ -13,6 +13,7 @@ import {
 } from "react";
 import { ArrowUp, MessagesSquare, Plus, Square } from "lucide-react";
 import { toast } from "sonner";
+import { IconButton } from "@/components/ui/icon-button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
 import { AgentModelPicker, useModelPicker, type AgentPick, type ChatBoosts, type PickedPart } from "@/features/agent-choices";
@@ -56,9 +57,6 @@ import type {
 
 /** The box's rounding (rounded-2xl), for the glow to follow. */
 const BOX_RADIUS = 16;
-
-const ICON_BUTTON_CLASS =
-  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
 
 const NO_COMMANDS: ChatCommand[] = [];
 const NO_APP_COMMANDS: PromptCommand[] = [];
@@ -624,17 +622,9 @@ export function ChatComposer({
       {/* Clicks on the controls shouldn't pull focus into the text. */}
       <div className="@container flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
         {canAttach ? (
-          <WithTooltip label="Attach images or files" side="top">
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label="Attach images or files"
-              onClick={pick}
-              className={cn(ICON_BUTTON_CLASS, "-ml-1")}
-            >
-              <Plus className="size-4" />
-            </button>
-          </WithTooltip>
+          <IconButton label="Attach images or files" size="md" disabled={disabled} className="-ml-1" onClick={pick}>
+            <Plus />
+          </IconButton>
         ) : null}
 
         {stash.button}
@@ -683,17 +673,16 @@ export function ChatComposer({
         ) : null}
 
         {!compact && onToggleSide ? (
-          <WithTooltip label={sideOpen ? "Close side chat" : "Open side chat"} side="top">
-            <button
-              type="button"
-              aria-pressed={sideOpen}
-              aria-label={sideOpen ? "Close side chat" : "Open side chat"}
-              onClick={onToggleSide}
-              className={cn(ICON_BUTTON_CLASS, sideOpen && "bg-accent/70 text-foreground")}
-            >
-              <MessagesSquare className="size-3.5" />
-            </button>
-          </WithTooltip>
+          <IconButton
+            label={sideOpen ? "Close side chat" : "Open side chat"}
+            size="md"
+            active={sideOpen}
+            aria-pressed={sideOpen}
+            onClick={onToggleSide}
+            className="[&_svg]:size-3.5"
+          >
+            <MessagesSquare />
+          </IconButton>
         ) : null}
 
         <DictateButton inputRef={elementRef} disabled={disabled} className="ml-1" />
@@ -706,7 +695,7 @@ export function ChatComposer({
               type="button"
               aria-label="Stop the agent"
               onClick={onInterrupt}
-              className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85"
+              className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,scale] focus-ring hover:opacity-85 active:scale-[0.96]"
             >
               <Square className="size-3 fill-current" />
             </button>
@@ -720,7 +709,7 @@ export function ChatComposer({
               type="submit"
               aria-label="Send message"
               disabled={sendDisabled}
-              className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:opacity-30"
+              className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,scale] focus-ring hover:opacity-85 active:scale-[0.96] disabled:opacity-30"
             >
               <ArrowUp className="size-4" />
             </button>

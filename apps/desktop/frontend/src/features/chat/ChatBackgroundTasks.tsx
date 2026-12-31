@@ -74,7 +74,7 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
               disabled={!onOpen}
               onClick={() => onOpen?.(task)}
               title={onOpen ? "Show what it has done" : undefined}
-              className="flex min-w-0 items-center gap-2 rounded-md py-0.5 text-left transition-colors enabled:hover:text-foreground disabled:cursor-default"
+              className="focus-ring flex min-w-0 items-center gap-2 rounded-md py-0.5 text-left transition-colors enabled:hover:text-foreground disabled:cursor-default"
             >
               <ChatOrb kind={orbKind} size={15} className="shrink-0" />
               <span className="min-w-0 truncate text-foreground/85">{task.description || "Background task"}</span>
@@ -92,7 +92,7 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
                 type="button"
                 disabled={stopping.has(task.id)}
                 onClick={() => stop(task)}
-                className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 disabled:opacity-60 group-hover/task:opacity-100"
+                className="focus-ring shrink-0 rounded px-1.5 py-0.5 text-xs font-medium opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 disabled:opacity-60 group-hover/task:opacity-100"
               >
                 {stopping.has(task.id) ? "Stopping" : "Stop"}
               </button>

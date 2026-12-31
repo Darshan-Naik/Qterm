@@ -6,7 +6,7 @@ import { formatTime } from "@/lib/formatTime";
 import { useUI } from "@/store/ui";
 import { ChatResumeNow, ChatSetAutoContinue } from "../../../wailsjs/go/main/App";
 
-const ACTION = "shrink-0 rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover";
+const ACTION = "shrink-0 rounded-md px-1.5 py-0.5 transition-colors focus-ring hover:bg-hover";
 
 /**
  * Over the message box while the agent waits for its usage limit to reset. The

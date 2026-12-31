@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { splitBotReply } from "./botMessages";
 import { ChatExtensionActions } from "./ChatExtensionActions";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { ChatMessageAction } from "./ChatMessageAction";
 import type { ChatItem } from "./types";
 import { useKeptOpen } from "./useKeptOpen";
 
@@ -34,7 +35,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({
         <button
           type="button"
           aria-expanded={show}
-          className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="focus-ring rounded-sm flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           onClick={() => setThoughtOpen((v) => !v)}
         >
           {streaming ? (
@@ -78,19 +79,10 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({
       data-chat-reply=""
       data-chat-message="assistant"
     >
+      {/* In the margin; a narrow chat has none, so there they lie over the corner. */}
       {!streaming && copySource ? (
-        <button
-          type="button"
-          title="Copy reply"
-          aria-label="Copy reply"
-          onClick={copyReply}
-          className="absolute -left-6 top-0 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground group-hover/reply:opacity-100 focus-visible:opacity-100"
-        >
-          {copied ? <Check className="size-3.5 text-status-success" /> : <Copy className="size-3.5" />}
-        </button>
-      ) : null}
-      {!streaming && copySource ? (
-        <div className="absolute -left-6 top-6 !mt-0 flex flex-col opacity-0 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100">
+        <div className="absolute -left-6 top-0 z-10 !mt-0 flex flex-col rounded-md opacity-0 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100 @max-md/chat-panel:left-auto @max-md/chat-panel:right-0 @max-md/chat-panel:bg-chat">
+          <ChatMessageAction label={copied ? "Copied" : "Copy reply"} icon={copied ? Check : Copy} onClick={copyReply} />
           <ChatExtensionActions role="assistant" itemId={item.id} text={copySource} />
         </div>
       ) : null}

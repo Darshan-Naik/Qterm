@@ -5,7 +5,7 @@ import { useChatTimeline } from "../chatTimelineContext";
 import { parseMarkdownFileHref } from "../markdownHelpers";
 import { safeWebUrl, sessionIdOfHref } from "./hrefs";
 
-const LINK_CLASS = "cursor-pointer text-primary underline underline-offset-2 hover:opacity-80";
+const LINK_CLASS = "cursor-pointer rounded-sm text-primary focus-ring underline underline-offset-2 hover:opacity-80";
 
 /** A link in a reply: to a session, a page, or a file the agent names. Anything else is just its text. */
 export function MarkdownLink({ href, children }: { href: string; children: ReactNode }) {

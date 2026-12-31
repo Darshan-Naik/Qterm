@@ -68,7 +68,7 @@ export function ChatChartCard({
           aria-expanded={showTable}
           onClick={() => setShowTable((v) => !v)}
           className={cn(
-            "ml-auto inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-meta transition-colors",
+            "focus-ring ml-auto inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-meta transition-colors",
             showTable
               ? "bg-accent text-accent-foreground"
               : "text-muted-foreground hover:bg-hover hover:text-foreground"
