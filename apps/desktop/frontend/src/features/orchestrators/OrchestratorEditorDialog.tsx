@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import { CreateOrchestrator } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import { PromptField } from "@/features/prompt";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { checkoutId } from "@/lib/checkout";
 import { focusSession, isUnbound } from "@/lib/sessions";
-import { useGitWorktrees } from "@/queries";
+import { useGitStatus, useGitWorktrees } from "@/queries";
 import { useUI } from "@/store/ui";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { openOrchestratorView } from "./openOrchestratorView";
@@ -36,6 +37,8 @@ export type OrchestratorRoleOpt = {
   enabled: boolean;
   icon?: string;
   description?: string;
+  /** May change files; the others only read them. */
+  writes?: boolean;
 };
 
 /**
@@ -90,6 +93,8 @@ export function OrchestratorEditorDialog({
 
   const project = projects.find((p) => p.id === projectId);
   const { data: worktrees } = useGitWorktrees(project?.path, open && !!project);
+  const { data: git } = useGitStatus(open ? project?.path : undefined);
+  const branch = (git as { branch?: string } | undefined)?.branch;
   const linked = (worktrees ?? []).filter((w) => !w.main && !w.bare);
 
   const ready = brief.trim().length > 0 && hireRoles.length > 0 && !busy;
@@ -183,11 +188,19 @@ export function OrchestratorEditorDialog({
                     className="min-w-0 flex-1"
                     value={worktree}
                     options={[
-                      { value: "", label: "Project folder" },
+                      { value: "", label: branch ? `Project folder (${branch})` : "Project folder" },
                       ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
                     ]}
                     onChange={setWorktree}
                   />
+                ) : branch ? (
+                  <span
+                    title="The branch the team works on"
+                    className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+                  >
+                    <GitBranch className="size-3.5 shrink-0" />
+                    <span className="truncate">{branch}</span>
+                  </span>
                 ) : null}
               </div>
             </FormRow>

@@ -32,6 +32,7 @@ export function OrchestratorRolesField({ roles, value, onChange }: OrchestratorR
             key={role.id}
             type="button"
             aria-pressed={on}
+            title={role.description || undefined}
             onClick={() => toggle(role.id)}
             className={cn(
               "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs transition-colors",
@@ -42,6 +43,7 @@ export function OrchestratorRolesField({ roles, value, onChange }: OrchestratorR
           >
             {on ? <Check className="size-3" /> : null}
             {role.label}
+            {role.writes ? <span className="text-micro text-muted-foreground">writes</span> : null}
           </button>
         );
       })}
