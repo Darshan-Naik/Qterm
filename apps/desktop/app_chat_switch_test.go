@@ -428,17 +428,17 @@ func TestSwitchingAgentPicksUpItsSavedEffort(t *testing.T) {
 	}
 	a.chatCatalog = chat.NewCatalog("")
 	a.chatCatalog.RememberModels("fake2", []chat.ModelInfo{{ID: "big", Efforts: []string{"low", "high"}}, {ID: "small", Efforts: []string{"low"}}})
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		cfg.ChatDefaults = map[string]config.ChatChoices{"fake2": {Effort: "high"}}
-	})
-	for id, tc := range map[string]struct{ model, effort string }{"c1": {"big", "high"}, "c2": {"small", "low"}} {
-		if _, err := a.ChatSwitchAdapter(id, "fake2", tc.model, ""); err != nil {
+	for _, tc := range []struct{ id, model, effort string }{{"c1", "big", "high"}, {"c2", "small", "low"}} {
+		_ = a.store.Update(func(cfg *config.AppConfig) {
+			cfg.ChatDefaults = map[string]config.ChatChoices{"fake2": {Effort: "high"}}
+		})
+		if _, err := a.ChatSwitchAdapter(tc.id, "fake2", tc.model, ""); err != nil {
 			t.Fatal(err)
 		}
-		if got := a.chat.Choices(id).Effort; got != tc.effort {
+		if got := a.chat.Choices(tc.id).Effort; got != tc.effort {
 			t.Errorf("on %s: effort %q, want %q", tc.model, got, tc.effort)
 		}
-		if meta, _ := a.sessionMeta(id); meta.Chat == nil || meta.Chat.Effort != tc.effort {
+		if meta, _ := a.sessionMeta(tc.id); meta.Chat == nil || meta.Chat.Effort != tc.effort {
 			t.Errorf("on %s: kept %+v", tc.model, meta.Chat)
 		}
 	}
