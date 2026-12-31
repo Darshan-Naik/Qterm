@@ -165,3 +165,17 @@ func (h *History) Delete(rawURL string) bool {
 	}
 	return true
 }
+
+// Clear forgets every visit, on disk too.
+func (h *History) Clear() {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	h.rows = nil
+	if h.saveT != nil {
+		h.saveT.Stop()
+	}
+	h.mu.Unlock()
+	h.flush()
+}

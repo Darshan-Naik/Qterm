@@ -3,8 +3,10 @@ import { toast } from "sonner";
 import {
   Activity,
   AppWindow,
+  BrushCleaning,
   Copy,
   ExternalLink,
+  KeyRound,
   LogIn,
   MoreHorizontal,
   MousePointerClick,
@@ -19,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  BrowserClearAllData,
   BrowserClearSiteData,
   BrowserHasPermissions,
   BrowserOpenDevTools,
@@ -34,6 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { confirm } from "@/lib/confirm";
+import { openSettings } from "@/store/ui";
 import { errorText } from "./address";
 import { dockTab, popOutTab, runTabCommand } from "./actions";
 import { copyText } from "./copyText";
@@ -106,6 +110,22 @@ export function BrowserMenu({
       toast.success("Site data cleared");
     } catch (e) {
       toast.error(errorText(e, "Couldn't clear site data"));
+    }
+  };
+  const clearAllData = async () => {
+    const sure = await confirm({
+      title: "Clear the data of all sites?",
+      description: "Cookies, sign-ins, cache and history go. Saved passwords stay.",
+      confirmLabel: "Clear all",
+      destructive: true,
+    });
+    if (!sure) return;
+    try {
+      await BrowserClearAllData();
+      reloadPage();
+      toast.success("Browser data cleared");
+    } catch (e) {
+      toast.error(errorText(e, "Couldn't clear the browser's data"));
     }
   };
   const reloadPage = () => {
@@ -202,6 +222,10 @@ export function BrowserMenu({
             <LogIn className="size-3.5" />
             Import from browser
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => openSettings("browser")}>
+            <KeyRound className="size-3.5" />
+            Saved passwords
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setExtensionsOpen(true)}>
             <Puzzle className="size-3.5" />
             Extensions
@@ -222,6 +246,10 @@ export function BrowserMenu({
           <DropdownMenuItem tone="danger" disabled={!live || !web} onSelect={() => void clearSiteData()}>
             <Trash2 className="size-3.5" />
             Clear site data
+          </DropdownMenuItem>
+          <DropdownMenuItem tone="danger" onSelect={() => void clearAllData()}>
+            <BrushCleaning className="size-3.5" />
+            Clear data of all sites
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -320,6 +320,14 @@ export function BrowserAnswerPermission(id: string, allow: boolean, remember: bo
 }
 
 /**
+ * BrowserClearAllData clears the cookies, storage and caches of every site, and
+ * the history. Saved passwords and extensions stay.
+ */
+export function BrowserClearAllData(): $CancellablePromise<void> {
+    return $Call.ByID(3578821075);
+}
+
+/**
  * BrowserClearLogs empties one of a tab's logs, "console" or "network".
  */
 export function BrowserClearLogs(tabID: string, log: string): $CancellablePromise<void> {

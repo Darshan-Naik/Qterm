@@ -44,6 +44,23 @@ func TestHistoryDeletePersists(t *testing.T) {
 	}
 }
 
+func TestHistoryClearIsOnDiskAtOnce(t *testing.T) {
+	dir := t.TempDir()
+	h := NewHistory(dir)
+	h.RecordVisit("https://alpha.example", "Alpha")
+	h.Clear()
+	if got := h.List(0); len(got) != 0 {
+		t.Fatalf("still has %+v", got)
+	}
+	if got := NewHistory(dir).List(0); len(got) != 0 {
+		t.Fatalf("still on disk: %+v", got)
+	}
+	h.RecordVisit("https://beta.example", "Beta")
+	if got := h.List(0); len(got) != 1 {
+		t.Fatalf("a visit after clearing gave %+v", got)
+	}
+}
+
 func TestClearLogEmptiesOneOfTheTwo(t *testing.T) {
 	m, _ := newTestManager(t)
 	tab, err := m.Open("p1", "https://example.com", true)

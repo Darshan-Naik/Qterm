@@ -3,6 +3,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { BrowserAddressBar } from "./BrowserAddressBar";
 import { BrowserMenu } from "./BrowserMenu";
 import { runTabCommand } from "./actions";
+import { StoreExtensionButton } from "./StoreExtensionButton";
+import { storeExtensionId } from "./webStore";
 import type { BrowserTab } from "./types";
 
 type BrowserToolbarProps = {
@@ -37,6 +39,7 @@ export function BrowserToolbar({
   const live = !!tab && tab.inApp && !tab.poppedOut && !blank;
   const back = live && tab.canGoBack;
   const forward = live && tab.canGoForward;
+  const storeId = storeExtensionId(tab?.url);
   return (
     <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border/60 bg-sidebar/40 px-2">
       <IconButton
@@ -63,6 +66,7 @@ export function BrowserToolbar({
         {tab?.loading ? <X /> : <RotateCw />}
       </IconButton>
       <BrowserAddressBar tabId={tab?.id} shown={shown} url={tab?.url ?? ""} onSubmit={onSubmit} />
+      {live && storeId ? <StoreExtensionButton key={storeId} tabId={tab.id} extensionId={storeId} /> : null}
       <IconButton
         label={annotating ? "Stop annotating" : "Annotate for the agent"}
         aria-pressed={annotating}

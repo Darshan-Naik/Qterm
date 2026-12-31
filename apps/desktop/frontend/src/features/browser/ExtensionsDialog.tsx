@@ -28,7 +28,6 @@ import {
   listExternalExtensions,
   pickUnpackedExtensionFolder,
   refreshBrowserExtensions,
-  reportExtensionInstall,
   useBrowserExtensions,
   type ExtensionInstallResult,
   type ExternalBrowserProfile,
@@ -36,6 +35,7 @@ import {
 } from "./browserExtrasApi";
 import { ExtensionRow } from "./ExtensionRow";
 import { ExternalExtensions } from "./ExternalExtensions";
+import { runExtensionInstall } from "./runExtensionInstall";
 
 type ExtensionsDialogProps = {
   open: boolean;
@@ -94,20 +94,10 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
 
   const install = async (label: string, fn: () => Promise<ExtensionInstallResult>): Promise<boolean> => {
     setBusy(true);
-    const pending = toast.loading(label);
-    try {
-      const res = await fn();
-      toast.dismiss(pending);
-      const added = reportExtensionInstall(res);
-      await refreshBrowserExtensions();
-      if (added) changed();
-      return added;
-    } catch (e) {
-      toast.error(errorText(e, "Couldn't install extension"), { id: pending });
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    const added = await runExtensionInstall(label, fn);
+    if (added) changed();
+    setBusy(false);
+    return added;
   };
 
   const installFromStore = async () => {

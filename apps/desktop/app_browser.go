@@ -588,35 +588,56 @@ func (a *App) BrowserClearSiteData(tabID string) error {
 			firstErr = err
 		}
 	}
-	// Best-effort in-page storage clear on open tabs matching the host so live
-	// pages drop in-memory localStorage/sessionStorage/CacheStorage immediately.
-	if m.HasSurface() {
-		const clearJS = `
-			try { localStorage.clear(); } catch {}
-			try { sessionStorage.clear(); } catch {}
-			try {
-				if (typeof caches !== 'undefined') {
-					const keys = await caches.keys();
-					await Promise.all(keys.map((k) => caches.delete(k)));
-				}
-			} catch {}
-			try {
-				document.cookie.split(';').forEach((c) => {
-					const eq = c.indexOf('=');
-					const name = (eq > -1 ? c.slice(0, eq) : c).trim();
-					if (name) document.cookie = name + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
-				});
-			} catch {}
-			return true;
-		`
-		for _, tab := range m.List(nil) {
-			if !m.IsPageCreated(tab.ID) || !hostMatches(extractBrowserHost(tab.URL), host) {
-				continue
-			}
-			_, _ = webkit.Eval(tab.ID, clearJS, true, 2*time.Second)
-		}
-	}
+	a.clearOpenPages(m, func(pageHost string) bool { return hostMatches(pageHost, host) })
 	return firstErr
+}
+
+// BrowserClearAllData clears the cookies, storage and caches of every site, and
+// the history. Saved passwords and extensions stay.
+func (a *App) BrowserClearAllData() error {
+	m, err := a.browserManager()
+	if err != nil {
+		return err
+	}
+	if webkit.Supported() {
+		err = webkit.ClearSiteData("", 20*time.Second)
+	}
+	a.clearOpenPages(m, func(string) bool { return true })
+	a.browserHist.Clear()
+	a.emit("browser:changed", nil)
+	return err
+}
+
+// clearOpenPages empties the storage of the open pages whose host matches, as
+// far as they let it: what a live page holds would otherwise be written back.
+func (a *App) clearOpenPages(m *browser.Manager, matches func(host string) bool) {
+	if !m.HasSurface() {
+		return
+	}
+	const clearJS = `
+		try { localStorage.clear(); } catch {}
+		try { sessionStorage.clear(); } catch {}
+		try {
+			if (typeof caches !== 'undefined') {
+				const keys = await caches.keys();
+				await Promise.all(keys.map((k) => caches.delete(k)));
+			}
+		} catch {}
+		try {
+			document.cookie.split(';').forEach((c) => {
+				const eq = c.indexOf('=');
+				const name = (eq > -1 ? c.slice(0, eq) : c).trim();
+				if (name) document.cookie = name + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+			});
+		} catch {}
+		return true;
+	`
+	for _, tab := range m.List(nil) {
+		if !m.IsPageCreated(tab.ID) || !matches(extractBrowserHost(tab.URL)) {
+			continue
+		}
+		_, _ = webkit.Eval(tab.ID, clearJS, true, 2*time.Second)
+	}
 }
 
 // BrowserGetNetworkLog returns the captured fetch/XHR entries for a tab.
