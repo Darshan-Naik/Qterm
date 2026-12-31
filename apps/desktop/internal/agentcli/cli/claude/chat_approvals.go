@@ -26,7 +26,7 @@ const (
 // The agent's own tools that only look something up.
 var readOnlyTools = map[string]bool{
 	"Read": true, "Glob": true, "Grep": true, "LS": true, "NotebookRead": true,
-	"WebSearch": true, "WebFetch": true, "TodoWrite": true,
+	"WebSearch": true, "WebFetch": true,
 }
 
 func (c *connection) answerRequest(id string, req jsonObj) {
@@ -196,7 +196,12 @@ func (c *connection) answerPermission(id string, req jsonObj, g *gate) {
 		Reason:         strings.Join(reasons, "\n"),
 		Input:          input,
 		CanAlwaysAllow: !isTrue(req["suppress_always_allow_rule"]) && tool != planTool && tool != questionTool,
-		ReadOnly:       c.readsOnly(tool),
+		ItemID:         toolUseID,
+		// Only a side chat is decided on this, so only it pays for finding out.
+		// A tool server vouches for its tool whatever it is given; for the
+		// agent's own, every field has to be one that can't do more than look.
+		ReadOnly: c.opts.SideChat && c.readsOnly(tool) &&
+			(strings.HasPrefix(tool, "mcp__") || chat.LooksOnly(tool, input)),
 	}
 	if tool == planTool && strings.TrimSpace(str(input["plan"])) != "" {
 		file := str(input["planFilePath"])
@@ -479,6 +484,7 @@ func (c *connection) answerHookCallback(id string, req jsonObj, g *gate) {
 		}
 		resp, ok := c.ask(id, core.ChatApproval{
 			ID:             approvalID,
+			ItemID:         approvalID,
 			ToolName:       toolName,
 			Title:          title,
 			Reason:         reason,

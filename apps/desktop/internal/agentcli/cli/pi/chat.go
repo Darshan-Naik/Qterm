@@ -310,10 +310,7 @@ func (c *connection) answerUI(event map[string]any) {
 	title := str(event["title"])
 	switch str(event["method"]) {
 	case "confirm":
-		if title == "" {
-			title = "Confirm action"
-		}
-		res, ok := c.ask(core.ChatApproval{ID: id, ToolName: "Pi", Title: title, Reason: str(event["message"])})
+		res, ok := c.ask(confirmApproval(id, event))
 		if !ok {
 			reply["cancelled"] = true
 			return
@@ -336,6 +333,29 @@ func (c *connection) answerUI(event map[string]any) {
 	default:
 		reply["cancelled"] = true
 	}
+}
+
+// confirmApproval is a yes or no one of Pi's extensions asks for: its title,
+// its message as the reason, and every other field it came with.
+func confirmApproval(id string, event map[string]any) core.ChatApproval {
+	out := core.ChatApproval{ID: id, ToolName: "Pi", Title: str(event["title"]), Reason: str(event["message"])}
+	if out.Title == "" {
+		out.Title = "Confirm action"
+	}
+	input := map[string]any{}
+	for key, value := range event {
+		switch key {
+		case "id", "type", "method", "title", "message":
+		default:
+			if value != nil {
+				input[key] = value
+			}
+		}
+	}
+	if len(input) > 0 {
+		out.Input = input
+	}
+	return out
 }
 
 func (c *connection) ask(req core.ChatApproval) (core.ChatApprovalResponse, bool) {

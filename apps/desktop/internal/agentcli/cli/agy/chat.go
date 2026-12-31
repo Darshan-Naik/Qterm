@@ -85,7 +85,8 @@ func (adapter) Chat() core.ChatProvider {
 		IsQuestion: func(toolCallID string) bool {
 			return strings.HasPrefix(toolCallID, "interaction_")
 		},
-		Steers: true,
+		HarmlessFields: []string{"WaitMsBeforeAsync"},
+		Steers:         true,
 		// It says only the levels of the model in force.
 		EffortsPerModel: true,
 		Subagents:       subagents{},

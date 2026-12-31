@@ -150,10 +150,10 @@ func lastReplyLocked(c *chat) string {
 }
 
 type chat struct {
-	sessionID string
-	items     []Item
-	index     map[string]int
-	working   bool
+	sessionID  string
+	items      []Item
+	index      map[string]int
+	working    bool
 	mode       string
 	model      string
 	modelLabel string
@@ -187,7 +187,9 @@ type chat struct {
 	side        bool // true when this timeline is a side (lookup) chat
 	bgTasks     []BackgroundTask
 	approvals   []Approval
-	lastImages  []Image
+	// Calls the user said no to, by item id: their updates don't know it.
+	declined   map[string]bool
+	lastImages []Image
 	// Sent while the agent was busy: these go, in order, as turns end.
 	queue []queuedPrompt
 	// Set when the user stops a turn: the queue waits until they send again.
@@ -857,6 +859,7 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 	} else {
 		c = m.get(sessionID)
 	}
+	item.Declined = item.Declined || c.declined[item.ID]
 	item, look := m.serverCallFixesLocked(c, item)
 	_, shown := c.index[item.ID]
 	m.noteFailureLocked(c, item, !shown)

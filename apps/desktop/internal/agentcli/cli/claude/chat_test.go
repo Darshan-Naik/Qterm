@@ -371,10 +371,11 @@ func TestPermissionApproval(t *testing.T) {
 		t.Fatalf("approval = %+v", a)
 	}
 
-	// A read-only tool says so; a denial carries the user's words.
+	// A side chat is told when a tool only looks; a denial carries the user's words.
 	h.host.approve = func(core.ChatApproval, <-chan struct{}) (core.ChatApprovalResponse, error) {
 		return core.ChatApprovalResponse{Decision: "deny", Message: "Not that folder"}, nil
 	}
+	h.c.opts.SideChat = true
 	h.line(jsonObj{"type": "control_request", "request_id": "p2", "request": jsonObj{
 		"subtype": "can_use_tool", "tool_name": "Read", "tool_use_id": "toolu_r",
 		"input": jsonObj{"file_path": "/etc/hosts"}, "blocked_path": "/etc/hosts", "suppress_always_allow_rule": true,

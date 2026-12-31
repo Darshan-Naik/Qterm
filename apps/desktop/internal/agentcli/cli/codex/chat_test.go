@@ -438,7 +438,8 @@ func TestFileChangeDiffAndDecline(t *testing.T) {
 	if approval.Title != "Edit: /tmp/p/a.txt, /tmp/p/b.txt" || approval.ToolName != "Edit" || !approval.CanAlwaysAllow {
 		t.Fatalf("approval: %+v", approval)
 	}
-	if !strings.Contains(asString(asRecord(approval.Input)["diff"]), "+line 2") {
+	diffs := asArray(asRecord(approval.Input)["diffs"])
+	if len(diffs) != 2 || !strings.Contains(asString(asRecord(diffs[0])["diff"]), "+line 2") || asRecord(diffs[1])["kind"] != "add" {
 		t.Fatalf("approval shows no diff: %+v", approval.Input)
 	}
 	tool := host.item("fc-1")

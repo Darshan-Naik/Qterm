@@ -2,6 +2,7 @@ package codex
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -81,9 +82,11 @@ type connection struct {
 	streamed    map[string]string
 	summaryPart map[string]int
 	items       map[string]chat.Item
-	waiting     map[string]*gate
-	limits      map[string]any
-	mcpStatus   map[string]map[string]any
+	// changes are the edits still under way as the server sent them, by item.
+	changes   map[string]any
+	waiting   map[string]*gate
+	limits    map[string]any
+	mcpStatus map[string]map[string]any
 	// The last request's token counts, with the size of the window.
 	lastUsage     map[string]any
 	models        []core.ChatModel
@@ -294,6 +297,7 @@ func (c *connection) onNotification(method string, params map[string]any) {
 		if ok {
 			status = known.Status
 		}
+		c.noteChanges(id, params["changes"], status)
 		c.upsert(fileChangeItem(id, params["changes"], status))
 	case "turn/plan/updated":
 		if item, ok := planItem(asString(params["turnId"]), params); ok {
@@ -417,6 +421,9 @@ func (c *connection) onItem(method string, raw any) {
 	if !ok {
 		return
 	}
+	if sent := asRecord(raw); asString(sent["type"]) == "fileChange" {
+		c.noteChanges(item.ID, sent["changes"], item.Status)
+	}
 	c.mu.Lock()
 	output := c.streamed[item.ID]
 	if method == "item/completed" {
@@ -498,23 +505,10 @@ func (c *connection) onRequest(id any, method string, params map[string]any) {
 			c.client().Respond(id, map[string]any{"decision": "acceptForSession"})
 			return
 		}
-		command := asString(params["command"])
-		title := "Run a command"
-		if command != "" {
-			title = "Run: " + command
-		}
-		input := map[string]any{"command": command}
-		if cwd := asString(params["cwd"]); cwd != "" {
-			input["cwd"] = cwd
-		}
-		c.ask(id, chat.Approval{
-			ID:             approvalID("run", params),
-			ToolName:       "Bash",
-			Title:          title,
-			Reason:         asString(params["reason"]),
-			Input:          input,
-			CanAlwaysAllow: true,
-		}, decision, map[string]any{"decision": "cancel"})
+		c.mu.Lock()
+		known := c.items[asString(params["itemId"])]
+		c.mu.Unlock()
+		c.ask(id, commandApproval(params, known), decision, map[string]any{"decision": "cancel"})
 	case "item/fileChange/requestApproval":
 		// A read-only chat's sandbox can't write; asking to is refused.
 		if c.opts.ReadOnly {
@@ -526,34 +520,9 @@ func (c *connection) onRequest(id any, method string, params map[string]any) {
 			return
 		}
 		c.mu.Lock()
-		item, ok := c.items[asString(params["itemId"])]
+		changes := c.changes[asString(params["itemId"])]
 		c.mu.Unlock()
-		title := "Change files"
-		input := map[string]any{}
-		if ok && item.Kind == "tool" {
-			if item.Summary != "" {
-				title = "Edit: " + item.Summary
-			}
-			if in, isMap := item.Input.(map[string]any); isMap {
-				for k, v := range in {
-					input[k] = v
-				}
-			}
-			if item.Diff != "" {
-				input["diff"] = item.Diff
-			}
-		}
-		if root := asString(params["grantRoot"]); root != "" {
-			input["grantRoot"] = root
-		}
-		c.ask(id, chat.Approval{
-			ID:             approvalID("edit", params),
-			ToolName:       "Edit",
-			Title:          title,
-			Reason:         asString(params["reason"]),
-			Input:          input,
-			CanAlwaysAllow: true,
-		}, decision, map[string]any{"decision": "cancel"})
+		c.ask(id, fileChangeApproval(params, changes), decision, map[string]any{"decision": "cancel"})
 	case "item/permissions/requestApproval":
 		c.askPermissions(id, params)
 	case "item/tool/requestUserInput":
@@ -563,6 +532,21 @@ func (c *connection) onRequest(id any, method string, params map[string]any) {
 	default:
 		c.client().Reject(id, "Not supported here: "+method)
 	}
+}
+
+// noteChanges keeps an edit's changes until it is over, for an approval to
+// show them whole.
+func (c *connection) noteChanges(id string, changes any, status string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if status != "running" {
+		delete(c.changes, id)
+		return
+	}
+	if c.changes == nil {
+		c.changes = map[string]any{}
+	}
+	c.changes[id] = changes
 }
 
 func approvalID(kind string, params map[string]any) string {
@@ -632,12 +616,15 @@ func (c *connection) askPermissions(id any, params map[string]any) {
 	if len(parts) > 0 {
 		title = "Allow " + strings.Join(parts, " and ")
 	}
+	input := maps.Clone(asked)
+	addRest(input, params, "permissions", "reason")
 	c.ask(id, chat.Approval{
 		ID:             approvalID("access", params),
+		ItemID:         asString(params["itemId"]),
 		ToolName:       "Permissions",
 		Title:          title,
 		Reason:         asString(params["reason"]),
-		Input:          asked,
+		Input:          input,
 		CanAlwaysAllow: true,
 	}, func(resp chat.ApprovalResponse) any {
 		switch resp.Decision {

@@ -737,23 +737,11 @@ func (c *connection) answerPermission(id any, params jsonValue, child *childAgen
 	if item.ID != "" && child == nil && !c.relayed(item.ID) {
 		c.show(item)
 	}
-	title := asString(raw["title"])
-	switch {
-	case item.Name == "Bash":
-		title = "Run: " + item.Summary
-	case (item.Name == "Edit" || item.Name == "Write") && item.Summary != "":
-		title = "Edit: " + item.Summary
-	case title == "":
-		title = "Use a tool"
-	}
+	whose := ""
 	if child != nil {
-		title = child.label + ": " + title
+		whose = child.label
 	}
-	canAlways := slices.ContainsFunc(options, func(opt jsonValue) bool { return asString(opt["kind"]) == "allow_always" })
-	c.ask(id, core.ChatApproval{
-		ID: toolCallID, ToolName: item.Name, Title: title, Input: item.Input,
-		CanAlwaysAllow: canAlways, ReadOnly: IsReadOnlyKind(asString(raw["kind"])),
-	}, func(response core.ChatApprovalResponse) any {
+	c.ask(id, approvalFor(raw, options, whose, c.agent.HarmlessFields), func(response core.ChatApprovalResponse) any {
 		switch response.Decision {
 		case "allow-always":
 			return choose("allow_always", "allow_once")

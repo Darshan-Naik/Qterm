@@ -52,6 +52,26 @@ func (m *Manager) RemoveApproval(sessionID, approvalID string) bool {
 	return true
 }
 
+// Decline marks the call an approval was about as one the user said no to, so
+// it doesn't read as having run or failed.
+func (m *Manager) Decline(sessionID, itemID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.chats[sessionID]
+	if !ok || itemID == "" {
+		return
+	}
+	if c.declined == nil {
+		c.declined = map[string]bool{}
+	}
+	c.declined[itemID] = true
+	if i, shown := c.index[itemID]; shown && c.items[i].Kind == "tool" {
+		c.items[i].Declined = true
+		m.markDirty(c.sessionID, c.items[i])
+		m.scheduleFlush()
+	}
+}
+
 // Approvals returns the session's pending approvals.
 func (m *Manager) Approvals(sessionID string) []Approval {
 	m.mu.Lock()

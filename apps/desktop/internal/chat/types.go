@@ -53,6 +53,8 @@ type Item struct {
 	Input   any    `json:"input,omitempty"`
 	Diff    string `json:"diff,omitempty"`
 	AgentID string `json:"agentId,omitempty"` // sub-agent a tool call ran under
+	// Tool calls: the user said no to it.
+	Declined bool `json:"declined,omitempty"`
 	// Notices: info | error, and the actions that fix the problem.
 	Tone  string `json:"tone,omitempty"`
 	Fixes []Fix  `json:"fixes,omitempty"`
@@ -217,6 +219,36 @@ type Approval struct {
 	Questions      []Question `json:"questions,omitempty"`
 	Plan           *Plan      `json:"plan,omitempty"`
 	Form           *Form      `json:"form,omitempty"`
+	// Changes are values the user knows by name (the app's settings) that it
+	// would change.
+	Changes []ApprovalChange `json:"changes,omitempty"`
+	// Diff is what an edit changes, where the agent says so beside its input.
+	Diff string `json:"diff,omitempty"`
+	// ItemID is the timeline item it is about.
+	ItemID string `json:"itemId,omitempty"`
+	// Harmless are fields of the input its adapter vouches for as changing
+	// nothing about what runs. They stand among the details.
+	Harmless []string `json:"harmless,omitempty"`
+
+	// The rest is found out as it is put to the user (see Inspected).
+
+	// Unknown are the fields the app has no name for.
+	Unknown []string `json:"unknown,omitempty"`
+	// Odd is what in it can't be seen, or reads as something else.
+	Odd []OddText `json:"odd,omitempty"`
+	// Folder is where the session works and Home the user's own folder, for
+	// how paths are shown.
+	Folder string `json:"folder,omitempty"`
+	Home   string `json:"home,omitempty"`
+}
+
+// ApprovalChange is one named value, as it is and as it would be. Text is
+// free text, shown as a block; an empty From is nothing written yet.
+type ApprovalChange struct {
+	Name string `json:"name"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	Text bool   `json:"text,omitempty"`
 }
 
 // Plan is a plan the agent wants approved before it starts.

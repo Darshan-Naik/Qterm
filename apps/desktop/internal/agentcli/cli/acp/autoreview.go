@@ -32,7 +32,9 @@ func autoReview(raw jsonValue) bool {
 	input := asRecord(item.Input)
 	switch {
 	case item.Name == "Bash":
-		return !riskyCommand(asString(input["command"]))
+		// One that doesn't say what it runs is the user's to judge.
+		command := asString(input["command"])
+		return command != "" && !riskyCommand(command)
 	case strings.HasPrefix(item.Name, "mcp__"):
 		return !riskyServerTool(item.Name)
 	case isEditKind(kind):
@@ -56,7 +58,7 @@ var envSampleRE = regexp.MustCompile(`\.env\.(example|sample|template)$`)
 func sensitive(p string) bool { return sensitivePathRE.MatchString(p) && !envSampleRE.MatchString(p) }
 
 func touchedPaths(raw, input jsonValue) []string {
-	out := []string{asString(input["file_path"])}
+	out := []string{firstString(input, pathKeys)}
 	for _, loc := range mapRecords(asArray(raw["locations"])) {
 		out = append(out, asString(loc["path"]))
 	}

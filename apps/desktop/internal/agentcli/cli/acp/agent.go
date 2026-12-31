@@ -34,6 +34,9 @@ type Agent struct {
 	// AutoApprove lets a call through in `auto` mode, where the agent has no
 	// native one, ahead of the app's own review (see autoReview).
 	AutoApprove func(toolCall map[string]any) bool
+	// HarmlessFields are what it sends with a command that changes nothing about
+	// what the command runs (see chat.Approval).
+	HarmlessFields []string
 	// Subagents finds the sub-agents the agent runs as conversations of their
 	// own without saying so over the protocol. Nil when it has none to follow.
 	Subagents Subagents

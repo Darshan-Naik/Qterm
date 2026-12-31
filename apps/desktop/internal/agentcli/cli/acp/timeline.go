@@ -2,7 +2,6 @@ package acp
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 
@@ -241,10 +240,8 @@ func (t *timeline) planFromTool(raw jsonValue) (chat.Item, bool) {
 // toToolItem is one tool call, as it stands, as a timeline item. Tools take
 // the names the timeline already has verbs and icons for.
 func toToolItem(raw jsonValue) chat.Item {
-	title := asString(raw["title"])
-	input := asRecord(raw["rawInput"])
 	content := mapRecords(asArray(raw["content"]))
-	item := chat.Item{Kind: "tool", ID: asString(raw["toolCallId"]), Status: "running", Input: raw["rawInput"]}
+	item := chat.Item{Kind: "tool", ID: asString(raw["toolCallId"]), Status: "running"}
 	switch {
 	case asString(raw["status"]) == "failed" || (asString(raw["status"]) == "completed" && failedExit(raw)):
 		item.Status = "error"
@@ -254,99 +251,16 @@ func toToolItem(raw jsonValue) chat.Item {
 	item.Result = tail(outputOf(raw, content))
 	item.Images = resultImages(content)
 
-	if mcp := mcpToolOf(raw, input); mcp != nil {
-		item.Name = mcp.name
-		item.Input = mcp.input
-		return item
+	shape := shapeOf(raw)
+	item.Name, item.Summary = shape.name, shape.summary
+	if len(asRecord(shape.input)) > 0 {
+		item.Input = shape.input
 	}
-	if subagentRE.MatchString(title) {
-		prompt := firstString(input, []string{"Prompt", "prompt", "Task", "task", "Message", "message"})
-		item.Name, item.Summary = agentTool, title
-		if prompt != "" {
-			item.Summary, _, _ = strings.Cut(prompt, "\n")
-			item.Input = map[string]any{"prompt": prompt}
-		}
-		return item
-	}
-	path := firstString(input, pathKeys)
-	for _, loc := range mapRecords(asArray(raw["locations"])) {
-		if p := asString(loc["path"]); p != "" {
-			path = p
-			break
-		}
-	}
-	or := func(a, b string) string {
-		if a != "" {
-			return a
-		}
-		return b
-	}
-	switch asString(raw["kind"]) {
-	case "execute":
-		command := or(firstString(input, commandKeys), title)
-		item.Name, item.Summary, item.Input = "Bash", command, map[string]any{"command": command}
-	case "edit":
-		return editItem(item, content, path, title)
-	case "read":
-		item.Name, item.Summary = "Read", or(path, title)
-		if path != "" {
-			item.Input = map[string]any{"file_path": path}
-		}
-	case "search":
-		pattern := or(firstString(input, []string{"pattern", "Pattern", "query", "Query", "SearchPattern"}), title)
-		item.Name, item.Summary, item.Input = "Grep", or(title, pattern), map[string]any{"pattern": pattern}
-	case "fetch":
-		url := or(firstString(input, []string{"url", "Url", "URL", "query"}), title)
-		item.Name, item.Summary, item.Input = "WebFetch", url, map[string]any{"url": url}
-	default:
-		item.Name = or(title, "Tool")
-	}
-	return item
-}
-
-// editItem shows an edit as its change rather than its output, unless it
-// failed: then the output says why.
-func editItem(item chat.Item, content []jsonValue, path, title string) chat.Item {
-	var diffs []jsonValue
-	var paths []string
-	for _, entry := range content {
-		if asString(entry["type"]) != "diff" {
-			continue
-		}
-		diffs = append(diffs, entry)
-		if p := asString(entry["path"]); p != "" && !slices.Contains(paths, p) {
-			paths = append(paths, p)
-		}
-	}
-	if len(paths) > 0 {
-		path = paths[0]
-	}
-	item.Name, item.Summary = "Edit", title
-	if item.Status != "error" {
+	// An edit is shown as its change rather than its output, unless it failed:
+	// then the output says why.
+	if shape.edit && item.Status != "error" {
 		item.Result = ""
 	}
-	if len(paths) > 0 {
-		item.Summary = strings.Join(paths, ", ")
-	} else if path != "" {
-		item.Summary = path
-	}
-	input := map[string]any{"file_path": path}
-	switch {
-	case len(paths) > 1:
-		input["files"] = paths
-	case len(diffs) == 1 && diffs[0]["oldText"] == nil:
-		item.Name = "Write"
-		input["content"] = asString(diffs[0]["newText"])
-	case len(diffs) == 1:
-		input["old_string"], input["new_string"] = asString(diffs[0]["oldText"]), asString(diffs[0]["newText"])
-	case len(diffs) > 1:
-		edits := make([]any, len(diffs))
-		for i, d := range diffs {
-			edits[i] = map[string]any{"old_string": asString(d["oldText"]), "new_string": asString(d["newText"])}
-		}
-		input["edits"] = edits
-	}
-	item.Input = input
 	return item
 }
 
@@ -359,12 +273,6 @@ func resultImages(content []jsonValue) []string {
 		}
 	}
 	return chatimage.FromContent(blocks)
-}
-
-var commandKeys = []string{"command", "CommandLine", "commandLine", "command_line", "cmd"}
-var pathKeys = []string{
-	"file_path", "path", "Path", "TargetFile", "target_file",
-	"AbsolutePath", "absolute_path", "File", "file", "DirectoryPath",
 }
 
 func failedExit(raw jsonValue) bool {
@@ -516,37 +424,6 @@ func (t *timeline) applyIncrementalTask(raw, input jsonValue) ([]chat.PlanStep, 
 		}
 	}
 	return nil, false
-}
-
-type mcpRef struct {
-	name  string
-	input any
-}
-
-func mcpToolOf(raw, input jsonValue) *mcpRef {
-	server := asString(input["ServerName"])
-	if server == "" {
-		server = asString(input["serverName"])
-	}
-	tool := asString(input["ToolName"])
-	if tool == "" {
-		tool = asString(input["toolName"])
-	}
-	if server != "" && tool != "" {
-		args := input["Arguments"]
-		if args == nil {
-			args = input["arguments"]
-		}
-		return &mcpRef{name: "mcp__" + server + "__" + tool, input: args}
-	}
-	title := asString(raw["title"])
-	if strings.HasPrefix(title, "Run mcp_") {
-		rest := strings.TrimPrefix(title, "Run mcp_")
-		if i := strings.IndexByte(rest, '_'); i > 0 {
-			return &mcpRef{name: "mcp__" + rest[:i] + "__" + rest[i+1:], input: raw["rawInput"]}
-		}
-	}
-	return nil
 }
 
 func outputOf(raw jsonValue, content []jsonValue) string {
