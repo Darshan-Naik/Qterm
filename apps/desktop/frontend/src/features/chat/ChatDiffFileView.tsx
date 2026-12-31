@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, FileDiff } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { changedWordsByRow } from "@/features/diff/wordDiff";
 import { cn } from "@/lib/utils";
 import { ChatDiffRow } from "./ChatDiffRow";
 import type { ChatDiffFile } from "./chatDiff";
@@ -28,6 +29,7 @@ export function ChatDiffFileView({
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? file.lines : file.lines.slice(0, MAX_ROWS);
   const hidden = file.lines.length - shown.length;
+  const words = useMemo(() => changedWordsByRow(shown), [shown]);
   const width = useMemo(
     () => String(file.lines.reduce((max, l) => Math.max(max, l.oldNo ?? 0, l.newNo ?? 0), 0)).length,
     [file.lines]
@@ -70,7 +72,7 @@ export function ChatDiffFileView({
       {open ? (
         <pre className="max-h-96 overflow-auto pb-1 font-mono text-meta leading-[1.5]">
           {shown.map((line, i) => (
-            <ChatDiffRow key={i} line={line} numbered={numbered} width={width} />
+            <ChatDiffRow key={i} line={line} numbered={numbered} width={width} words={words.get(i)} />
           ))}
           {hidden > 0 ? (
             <button
