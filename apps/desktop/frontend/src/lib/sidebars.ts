@@ -80,7 +80,7 @@ export function followSidebarRoom(): () => void {
   const off = uiStore.subscribe((s, prev) => {
     if (s.sidebarView !== prev.sidebarView) rememberToolsView(s.sidebarView);
     if (ROOM.every((key) => s[key] === prev[key]) || dragging()) return;
-    if (s.zenMode && !prev.zenMode) return settle(null);
+    if (s.zenMode && !prev.zenMode) return settleSidebars(null);
     // Just opened, or on another view: shown whatever the room.
     const asked: Side | null = !prev.uiReady
       ? null
