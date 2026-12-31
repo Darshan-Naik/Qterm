@@ -10,7 +10,7 @@ import { refreshOrchestrators } from "@/features/orchestrators";
 import { errorMessage } from "@/lib/errorMessage";
 import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { revealSessionInSidebar } from "@/lib/revealSession";
-import { createAgentChat } from "@/lib/sessions";
+import { createAgentChat, HOME_PROJECT_ID } from "@/lib/sessions";
 import { scheduleTabId, orchestratorTabId } from "@/lib/workspaceTabs";
 import { invalidateSchedules, invalidateBots } from "@/queries";
 import { titleFromText } from "./newChatMemory";
@@ -108,8 +108,9 @@ export async function createSchedule(opts: {
   choices: ChatChoices;
 }): Promise<boolean> {
   const name = opts.setup.name.trim() || titleFromText(opts.prompt) || "Schedule";
+  const projectId = opts.projectId || HOME_PROJECT_ID;
   const schedule = (await Call.ByName("main.App.CreateSchedule", {
-    projectId: opts.projectId,
+    projectId,
     name,
     prompt: opts.prompt,
     timing: timingFromDraft(opts.setup.timing),
@@ -122,7 +123,7 @@ export async function createSchedule(opts: {
   invalidateSchedules();
   if (schedule?.id) {
     toast.success(`Scheduled "${name}"`);
-    openWorkspaceTab(scheduleTabId(schedule.id), opts.projectId, { replaceTabId: NEW_CHAT_TAB_ID });
+    openWorkspaceTab(scheduleTabId(schedule.id), projectId, { replaceTabId: NEW_CHAT_TAB_ID });
     return true;
   }
   toast.success(`Scheduled "${name}"`, {

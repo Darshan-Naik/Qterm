@@ -183,3 +183,68 @@ func TestSchedulesAnswerToTheirFormerToolNames(t *testing.T) {
 		}
 	}
 }
+
+func TestScheduleCreateAtHomeAndScheduleOfSelection(t *testing.T) {
+	a := &App{
+		schedules: schedules.NewService([]schedules.Schedule{
+			{
+				ID: "older-done", ProjectID: project.HomeID, Name: "Older", Prompt: "p",
+				Runs: []schedules.Run{{ID: "r1", SessionID: "bot-s", StartedAt: 100, EndedAt: 200, Status: schedules.StatusCompleted}},
+			},
+			{
+				ID: "newer-done", ProjectID: project.HomeID, Name: "Newer", Prompt: "p",
+				Runs: []schedules.Run{{ID: "r2", SessionID: "bot-s", StartedAt: 300, EndedAt: 400, Status: schedules.StatusCompleted}},
+			},
+		}, &stubAutoHost{}),
+	}
+
+	// Empty projectId defaults to Home.
+	created, err := a.CreateSchedule(schedules.Input{
+		Name:   "Home check",
+		Prompt: "Check status",
+		Timing: schedules.Timing{Kind: schedules.KindInterval, EveryMinutes: 30},
+	})
+	if err != nil {
+		t.Fatalf("CreateSchedule at Home: %v", err)
+	}
+	if created.ProjectID != project.HomeID {
+		t.Fatalf("expected projectId=%q, got %q", project.HomeID, created.ProjectID)
+	}
+
+	// Among completed runs on the same session, pick the most recently started.
+	sched, run, ok := a.scheduleOf("bot-s")
+	if !ok || sched.ID != "newer-done" || run.ID != "r2" {
+		t.Fatalf("expected newer-done/r2, got %q/%q (ok=%v)", sched.ID, run.ID, ok)
+	}
+
+	// An active run (EndedAt == 0) always wins over completed runs, even if earlier in the list.
+	block := make(chan struct{})
+	t.Cleanup(func() { close(block) })
+	a.schedules = schedules.NewService([]schedules.Schedule{
+		{
+			ID: "newer-done", ProjectID: project.HomeID, Name: "Newer", Prompt: "p",
+			Runs: []schedules.Run{{ID: "r2", SessionID: "bot-s", StartedAt: time.Now().Add(time.Hour).UnixMilli(), EndedAt: time.Now().Add(2 * time.Hour).UnixMilli(), Status: schedules.StatusCompleted}},
+		},
+		{
+			ID: "active-run", ProjectID: project.HomeID, Name: "Active", Prompt: "p",
+			Timing:      schedules.Timing{Kind: schedules.KindInterval, EveryMinutes: 30},
+			SessionMode: schedules.SessionSame,
+			SessionID:   "bot-s",
+			Enabled:     true,
+		},
+	}, &stubAutoHost{block: block})
+	if err := a.schedules.RunNow("active-run"); err != nil {
+		t.Fatalf("RunNow: %v", err)
+	}
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if got, ok := a.schedules.Get("active-run"); ok && len(got.Runs) > 0 && got.Runs[0].SessionID == "bot-s" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	sched, run, ok = a.scheduleOf("bot-s")
+	if !ok || sched.ID != "active-run" || run.EndedAt != 0 {
+		t.Fatalf("expected active-run with EndedAt=0, got %q/%q (ended=%d, ok=%v)", sched.ID, run.ID, run.EndedAt, ok)
+	}
+}

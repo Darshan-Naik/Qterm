@@ -204,7 +204,10 @@ func (a *App) createSchedule(input schedules.Input, by string) (schedules.Schedu
 	if a.schedules == nil {
 		return schedules.Schedule{}, fmt.Errorf("Schedules are not ready.")
 	}
-	if id := strings.TrimSpace(input.ProjectID); id != "" && id != project.HomeID && a.projects != nil {
+	if strings.TrimSpace(input.ProjectID) == "" {
+		input.ProjectID = project.HomeID
+	}
+	if id := strings.TrimSpace(input.ProjectID); id != project.HomeID && a.projects != nil {
 		if _, ok := a.projects.Get(id); !ok {
 			return schedules.Schedule{}, fmt.Errorf("That project is no longer in the app.")
 		}
@@ -276,10 +279,19 @@ func (a *App) scheduleOf(sessionID string) (schedules.Schedule, schedules.Run, b
 	if a.schedules == nil {
 		return schedules.Schedule{}, schedules.Run{}, false
 	}
+	var bestSched schedules.Schedule
+	var bestRun schedules.Run
+	var found bool
+	var bestActive bool
 	for _, item := range a.schedules.List() {
-		if len(item.Runs) > 0 && item.Runs[0].SessionID == sessionID {
-			return item, item.Runs[0], true
+		if len(item.Runs) == 0 || item.Runs[0].SessionID != sessionID {
+			continue
+		}
+		run := item.Runs[0]
+		active := run.EndedAt == 0
+		if !found || (active && !bestActive) || (active == bestActive && run.StartedAt > bestRun.StartedAt) {
+			bestSched, bestRun, found, bestActive = item, run, true, active
 		}
 	}
-	return schedules.Schedule{}, schedules.Run{}, false
+	return bestSched, bestRun, found
 }
