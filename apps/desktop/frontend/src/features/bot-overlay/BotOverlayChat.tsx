@@ -28,6 +28,7 @@ import { ChatNextStepCard } from "@/features/chat/ChatNextStepCard";
 import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
 import { showsInBotPopover } from "@/features/chat/botMessages";
 import { repeatedWarningIds } from "@/features/chat/botReplies";
+import { computeTurnSummaries } from "@/features/chat/markdownHelpers";
 import { findDockedPlan } from "@/features/chat/planSteps";
 import type { ChatApprovalResponse } from "@/features/chat/types";
 import { useChatSession } from "@/features/chat/useChatSession";
@@ -42,6 +43,7 @@ import {
   useInlineDictation,
 } from "@/features/dictation";
 import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
+import { formatDateTime, formatMessageTime } from "@/lib/formatTime";
 import { inkOf } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { BotFace } from "@/features/bots/BotFace";
@@ -145,7 +147,7 @@ export function BotOverlayChat() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
         void HideBotOverlayChat(botID);
       }
@@ -250,6 +252,17 @@ export function BotOverlayChat() {
   const messages = useMemo(() => state.items.filter(showsInBotPopover), [state.items]);
   const visibleItems = messages.length > MAX_MESSAGES ? messages.slice(-MAX_MESSAGES) : messages;
   const repeatedWarnings = useMemo(() => repeatedWarningIds(visibleItems), [visibleItems]);
+  const turnSummaries = useMemo(
+    () =>
+      computeTurnSummaries(
+        state.items,
+        state.working,
+        "",
+        true,
+        new Set(visibleItems.map((it) => it.id))
+      ),
+    [state.items, state.working, visibleItems]
+  );
 
   // Newest in view, unless the reader scrolled up or opened on unread replies.
   useLayoutEffect(() => {
@@ -352,39 +365,52 @@ export function BotOverlayChat() {
             Earlier messages are in Qterm
           </button>
         ) : null}
-        {visibleItems.map((item) => (
-          <Fragment key={item.id}>
-            {item.id === reading.newFrom ? <BotNewLine /> : null}
-            <ChatItemView
-              item={item}
-              botReply
-              warned={repeatedWarnings.has(item.id)}
-              disabled={false}
-            onPermission={(itemId, approved) => {
-              void ChatRespondPermission(sessionId, itemId, approved).catch((e) =>
-                toast.error(String((e as { message?: string })?.message || e || "Failed"))
-              );
-            }}
-            onRecovery={(itemId, action) => {
-              void ChatRespondRecovery(sessionId, itemId, action).catch((e) =>
-                toast.error(String((e as { message?: string })?.message || e || "Failed"))
-              );
-            }}
-            onForm={(itemId, approved) => {
-              void ChatRespondForm(sessionId, itemId, approved).catch((e) =>
-                toast.error(String((e as { message?: string })?.message || e || "Failed"))
-              );
-            }}
-            onRunShell={async (command) => {
-              try {
-                await ChatRunShell(sessionId, command);
-              } catch (e) {
-                toast.error(String((e as { message?: string })?.message || e || "Could not run command"));
-              }
-            }}
-            />
-          </Fragment>
-        ))}
+        {visibleItems.map((item) => {
+          const replyAt = turnSummaries.get(item.id)?.at;
+          return (
+            <Fragment key={item.id}>
+              {item.id === reading.newFrom ? <BotNewLine /> : null}
+              <div>
+                <ChatItemView
+                  item={item}
+                  botReply
+                  warned={repeatedWarnings.has(item.id)}
+                  disabled={false}
+                  onPermission={(itemId, approved) => {
+                    void ChatRespondPermission(sessionId, itemId, approved).catch((e) =>
+                      toast.error(String((e as { message?: string })?.message || e || "Failed"))
+                    );
+                  }}
+                  onRecovery={(itemId, action) => {
+                    void ChatRespondRecovery(sessionId, itemId, action).catch((e) =>
+                      toast.error(String((e as { message?: string })?.message || e || "Failed"))
+                    );
+                  }}
+                  onForm={(itemId, approved) => {
+                    void ChatRespondForm(sessionId, itemId, approved).catch((e) =>
+                      toast.error(String((e as { message?: string })?.message || e || "Failed"))
+                    );
+                  }}
+                  onRunShell={async (command) => {
+                    try {
+                      await ChatRunShell(sessionId, command);
+                    } catch (e) {
+                      toast.error(String((e as { message?: string })?.message || e || "Could not run command"));
+                    }
+                  }}
+                />
+                {replyAt !== undefined ? (
+                  <div
+                    className="mt-1 px-0.5 text-meta tabular-nums text-muted-foreground/75"
+                    title={formatDateTime(replyAt)}
+                  >
+                    {formatMessageTime(replyAt)}
+                  </div>
+                ) : null}
+              </div>
+            </Fragment>
+          );
+        })}
         {nextStep ? (
           <ChatNextStepCard
             item={nextStep}
@@ -440,6 +466,12 @@ export function BotOverlayChat() {
         </div>
       ) : null}
 
+      {(state.queued?.length ?? 0) > 0 ? (
+        <div className="shrink-0 border-t border-border/50 px-3 py-1 text-meta text-muted-foreground">
+          {state.queued!.length} {state.queued!.length === 1 ? "message" : "messages"} queued
+        </div>
+      ) : null}
+
       <div
         ref={boxRef}
         onKeyDownCapture={onBoxKey}
@@ -470,7 +502,7 @@ export function BotOverlayChat() {
               onSelect={menu.track}
               onKeyDown={(e) => {
                 if (menu.handleKey(e)) return;
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void sendDraft();
                 }
