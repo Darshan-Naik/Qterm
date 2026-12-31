@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
+import { CHEVRON_TURN } from "@/lib/motion";
 import { shortTokens } from "@/lib/formatTokens";
 import { cn } from "@/lib/utils";
 import type { ChatContextBreakdown } from "./types";
@@ -93,7 +95,7 @@ export function ContextBreakdownList({ breakdown }: { breakdown: ChatContextBrea
         const expanded = open.has(group.label);
         const items = group.items ?? [];
         return (
-          <div key={group.label} className="flex flex-col gap-1">
+          <div key={group.label} className="flex flex-col">
             <button
               type="button"
               aria-expanded={expanded}
@@ -105,24 +107,22 @@ export function ContextBreakdownList({ breakdown }: { breakdown: ChatContextBrea
                   return next;
                 })
               }
-              className="-mx-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs transition-colors hover:bg-hover"
+              className="-mx-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs transition-colors focus-ring hover:bg-hover"
             >
               <ChevronRight
-                className={cn("size-3 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-90")}
+                className={cn("size-3 shrink-0 text-muted-foreground", CHEVRON_TURN, expanded && "rotate-90")}
               />
               <span className="min-w-0 flex-1 truncate">{group.label}</span>
               <span className="shrink-0 tabular-nums text-muted-foreground">{items.length}</span>
             </button>
-            {expanded ? (
-              <div className="flex flex-col gap-1 pl-[18px]">
-                {items.map((item) => (
-                  <div key={item.name} title={item.name} className="flex items-center gap-2 text-xs">
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.name}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">{shortTokens(item.tokens)}</span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            <Reveal open={expanded} className="flex flex-col gap-1 pl-[18px] pt-1">
+              {items.map((item) => (
+                <div key={item.name} title={item.name} className="flex items-center gap-2 text-xs">
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.name}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{shortTokens(item.tokens)}</span>
+                </div>
+              ))}
+            </Reveal>
           </div>
         );
       })}
