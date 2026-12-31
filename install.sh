@@ -87,13 +87,21 @@ ART
   printf 'One calm Mac workspace for every coding agent.\n\n'
 }
 
+# /bin/test, not bash's own: bash goes by the groups it started with. macOS also
+# remembers who is in which group, and goes on refusing for a minute or more
+# after admin rights are turned on, unless it is told to forget.
+writable() {
+  dsmemberutil flushcache 2>/dev/null || true
+  /bin/test -w "$1"
+}
+
 # Everyone's copy goes in the same place. Adding an app there takes admin
 # rights, so without them it goes in the user's own folder.
 # QTERM_INSTALL_DIR is for trying this out.
 folder() {
   if [[ -n "${QTERM_INSTALL_DIR:-}" ]]; then
     echo "$QTERM_INSTALL_DIR"
-  elif [[ -d "/Applications/$NAME/Contents" || -w /Applications ]]; then
+  elif [[ -d "/Applications/$NAME/Contents" ]] || writable /Applications; then
     echo /Applications
   else
     echo "$HOME/Applications"
