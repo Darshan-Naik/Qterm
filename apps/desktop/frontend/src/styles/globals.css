@@ -828,7 +828,7 @@ html:is([data-motion="reduced"], [data-motion="off"]) {
   pointer-events: none;
 }
 
-@keyframes motion-dialog-overlay-in {
+@keyframes motion-fade-in {
   from {
     opacity: 0;
   }
@@ -836,7 +836,7 @@ html:is([data-motion="reduced"], [data-motion="off"]) {
     opacity: 1;
   }
 }
-@keyframes motion-dialog-overlay-out {
+@keyframes motion-fade-out {
   from {
     opacity: 1;
   }
@@ -865,10 +865,10 @@ html:is([data-motion="reduced"], [data-motion="off"]) {
   }
 }
 .motion-dialog-overlay[data-state="open"] {
-  animation: motion-dialog-overlay-in var(--motion-quick) var(--ease-snappy) both;
+  animation: motion-fade-in var(--motion-quick) var(--ease-snappy) both;
 }
 .motion-dialog-overlay[data-state="closed"] {
-  animation: motion-dialog-overlay-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
+  animation: motion-fade-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
 }
 .motion-dialog-content[data-state="open"] {
   animation: motion-dialog-content-in var(--motion-quick) var(--ease-snappy) both;
@@ -877,103 +877,55 @@ html:is([data-motion="reduced"], [data-motion="off"]) {
   animation: motion-dialog-content-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
 }
 
-@keyframes motion-popover-in {
+/* What floats grows out of what opened it, from the side it is on. */
+@keyframes motion-float-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translate(var(--float-x, 0), var(--float-y, 0)) scale(0.97);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-@keyframes motion-popover-out {
+@keyframes motion-float-out {
   from {
     opacity: 1;
     transform: none;
   }
   to {
     opacity: 0;
-    transform: translateY(-3px) scale(0.97);
-  }
-}
-.motion-popover[data-state="open"] {
-  animation: motion-popover-in var(--motion-quick) var(--ease-snappy) both;
-}
-.motion-popover[data-state="closed"] {
-  animation: motion-popover-out 100ms cubic-bezier(0.4, 0, 1, 1) both;
-}
-
-@keyframes motion-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--menu-shift-y, -4px)) translateX(var(--menu-shift-x, 0px)) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes motion-menu-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(var(--menu-shift-y, -3px)) scale(0.97);
+    transform: translate(var(--float-x, 0), var(--float-y, 0)) scale(0.97);
   }
 }
 .motion-menu {
   transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-context-menu-content-transform-origin, top left));
 }
-.motion-menu[data-side="top"] {
-  --menu-shift-y: 4px;
+.motion-popover {
+  transform-origin: var(--radix-popover-content-transform-origin);
 }
-.motion-menu[data-side="bottom"] {
-  --menu-shift-y: -4px;
+.motion-tooltip {
+  transform-origin: var(--radix-tooltip-content-transform-origin);
 }
-.motion-menu[data-side="left"] {
-  --menu-shift-x: 4px;
-  --menu-shift-y: 0px;
-}
-.motion-menu[data-side="right"] {
-  --menu-shift-x: -4px;
-  --menu-shift-y: 0px;
-}
-.motion-menu[data-state="open"] {
-  animation: motion-menu-in var(--motion-quick) var(--ease-snappy) both;
-}
-.motion-menu[data-state="closed"] {
-  animation: motion-menu-out 95ms cubic-bezier(0.4, 0, 1, 1) both;
-}
-
-@keyframes motion-tooltip-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
+:is(.motion-menu, .motion-popover, .motion-tooltip) {
+  &[data-side="top"] {
+    --float-y: 4px;
   }
-  to {
-    opacity: 1;
-    transform: none;
+  &[data-side="bottom"] {
+    --float-y: -4px;
   }
-}
-@keyframes motion-tooltip-out {
-  from {
-    opacity: 1;
-    transform: none;
+  &[data-side="left"] {
+    --float-x: 4px;
   }
-  to {
-    opacity: 0;
-    transform: scale(0.97);
+  &[data-side="right"] {
+    --float-x: -4px;
   }
-}
-.motion-tooltip[data-state="delayed-open"],
-.motion-tooltip[data-state="instant-open"] {
-  animation: motion-tooltip-in var(--motion-quick) var(--ease-snappy) both;
-}
-.motion-tooltip[data-state="closed"] {
-  animation: motion-tooltip-out 80ms ease-in both;
+  &:is([data-state="open"], [data-state="delayed-open"], [data-state="instant-open"]) {
+    animation: motion-float-in var(--motion-quick) var(--ease-snappy) both;
+  }
+  &[data-state="closed"] {
+    animation: motion-float-out 95ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
 }
 
 /* The window's one tooltip (components/ui/HintLayer). */
@@ -1038,6 +990,14 @@ html[data-motion="reduced"]
   ) {
   animation-duration: 80ms !important;
 }
+/* And it stays where it is: a fade is all that is left of it. */
+html[data-motion="reduced"]
+  :is(.motion-dialog-content, .motion-popover, .motion-menu, .motion-tooltip, .motion-crumb, .hint:not([data-instant])) {
+  animation-name: motion-fade-in;
+  &[data-state="closed"] {
+    animation-name: motion-fade-out;
+  }
+}
 /* What repeats would only go round faster for being shorter. */
 html[data-motion="reduced"] .animate-spin {
   animation-duration: 2s !important;
@@ -1059,6 +1019,44 @@ html[data-transparent],
 html[data-transparent] body,
 html[data-transparent] #root {
   background: transparent !important;
+}
+
+/* The editor's own find box, looking like the app's (components/ui/find-bar). Its
+   own rules are as specific and come later, hence the importants. */
+.monaco-editor .find-widget {
+  top: 8px !important;
+  right: 12px !important;
+  padding-inline: 4px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-lg) !important;
+  background: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+  box-shadow: var(--elevation-menu) !important;
+
+  & .monaco-inputbox {
+    border: 1px solid var(--input) !important;
+    border-radius: var(--radius-sm) !important;
+    background: var(--background) !important;
+    color: var(--foreground) !important;
+  }
+  & .monaco-inputbox.synthetic-focus {
+    border-color: transparent !important;
+    outline: 2px solid color-mix(in oklab, var(--ring) 75%, transparent) !important;
+    outline-offset: -1px !important;
+  }
+  & .button {
+    border-radius: var(--radius-sm) !important;
+    color: var(--muted-foreground) !important;
+  }
+  & .button:not(.disabled):hover {
+    background: var(--hover) !important;
+    color: var(--foreground) !important;
+  }
+  & .monaco-custom-toggle.checked {
+    border-color: color-mix(in oklab, var(--primary) 45%, transparent) !important;
+    background: color-mix(in oklab, var(--primary) 18%, transparent) !important;
+    color: var(--primary) !important;
+  }
 }
 
 /* Find in chat: every match, and the one being looked at. */
