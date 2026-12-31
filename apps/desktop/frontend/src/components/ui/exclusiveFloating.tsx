@@ -1,19 +1,26 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { floatingRegistry } from "./floatingRegistry";
 
-type Listener = (kept: ReadonlySet<string>) => void;
-
-const listeners = new Set<Listener>();
-const openIds = new Set<string>();
 const FloatingAncestors = createContext<readonly string[]>([]);
+const FloatingIdContext = createContext<string | null>(null);
 
-/** True while any Popover or DropdownMenu is open (used to stop a closing animation from stealing focus). */
+/** True while any Popover, DropdownMenu or ContextMenu is open. */
 export function hasOpenFloating(): boolean {
-  return openIds.size > 0;
+  return floatingRegistry.hasOpen();
 }
 
-function claim(ancestors: readonly string[]) {
-  const kept = new Set(ancestors);
-  for (const listener of listeners) listener(kept);
+/** Close every open Popover and DropdownMenu (e.g. when a Dialog or ContextMenu opens). */
+export function dismissAllFloating(byDialog = false) {
+  floatingRegistry.dismissAll(byDialog);
+}
+
+/** True when a closing surface must not restore focus to its trigger. */
+export function useShouldSuppressCloseFocus(): () => boolean {
+  const id = useContext(FloatingIdContext);
+  return useCallback(
+    () => floatingRegistry.hasOpen() || (id ? floatingRegistry.consumeClosedByDialog(id) : false),
+    [id],
+  );
 }
 
 /**
@@ -41,36 +48,32 @@ export function useExclusiveFloating(
   onOpenChangeRef.current = onOpenChange;
 
   useEffect(() => {
-    const listener: Listener = (kept) => {
+    return floatingRegistry.addListener(id, (kept) => {
       if (kept.has(id) || !openRef.current) return;
       if (!controlled) setOwnOpen(false);
       onOpenChangeRef.current?.(false);
-    };
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
+    });
   }, [id, controlled]);
 
   useEffect(() => {
     if (open) {
-      openIds.add(id);
-      claim(ancestorsRef.current);
+      floatingRegistry.markOpen(id);
+      floatingRegistry.claim(ancestorsRef.current);
     } else {
-      openIds.delete(id);
+      floatingRegistry.markClosed(id);
     }
     return () => {
-      openIds.delete(id);
+      floatingRegistry.markClosed(id);
     };
   }, [id, open]);
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
       if (next) {
-        openIds.add(id);
-        claim(ancestorsRef.current);
+        floatingRegistry.markOpen(id);
+        floatingRegistry.claim(ancestorsRef.current);
       } else {
-        openIds.delete(id);
+        floatingRegistry.markClosed(id);
       }
       if (!controlled) setOwnOpen(next);
       onOpenChangeRef.current?.(next);
@@ -78,5 +81,39 @@ export function useExclusiveFloating(
     [id, controlled],
   );
 
-  return { open, onOpenChange: handleOpenChange, ancestors, Provider: FloatingAncestors.Provider };
+  return {
+    id,
+    open,
+    onOpenChange: handleOpenChange,
+    ancestors,
+    Provider: FloatingAncestors.Provider,
+    IdProvider: FloatingIdContext.Provider,
+  };
+}
+
+/**
+ * Registers an uncontrolled ContextMenu so opening it closes any open Popover
+ * or DropdownMenu and prevents closing surfaces from stealing its focus.
+ */
+export function useExclusiveContextMenu(onOpenChange: ((open: boolean) => void) | undefined) {
+  const id = useId();
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+
+  useEffect(() => () => floatingRegistry.markClosed(id), [id]);
+
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (next) {
+        floatingRegistry.markOpen(id);
+        floatingRegistry.claim([id]);
+      } else {
+        floatingRegistry.markClosed(id);
+      }
+      onOpenChangeRef.current?.(next);
+    },
+    [id],
+  );
+
+  return { id, onOpenChange: handleOpenChange, IdProvider: FloatingIdContext.Provider };
 }

@@ -4,6 +4,7 @@ import { X } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
 import { DialogGuardContext, useDialogGuard } from "./dialogGuard"
+import { dismissAllFloating } from "./exclusiveFloating"
 import { IconButton } from "./icon-button"
 
 export const DialogTrigger = DialogPrimitive.Trigger
@@ -27,7 +28,13 @@ export function Dialog({
   }
   const guard = useDialogGuard({ dirty, close: () => setOpen(false) })
   useEffect(() => {
-    if (!isOpen) guard.reset()
+    if (isOpen) {
+      // Popovers and menus sit at z-[60] above z-50 dialogs: dismiss any open
+      // surface when a dialog opens so it never lingers over the modal.
+      dismissAllFloating(true)
+    } else {
+      guard.reset()
+    }
   }, [isOpen, guard])
 
   return (

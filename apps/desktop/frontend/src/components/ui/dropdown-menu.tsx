@@ -3,7 +3,7 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { ChevronRight } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
-import { hasOpenFloating, useExclusiveFloating } from "./exclusiveFloating"
+import { useExclusiveFloating, useShouldSuppressCloseFocus } from "./exclusiveFloating"
 import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
 import {
   MENU_CHEVRON,
@@ -34,9 +34,11 @@ export function DropdownMenu({
   const floating = useExclusiveFloating(open, onOpenChange)
   return (
     <floating.Provider value={floating.ancestors}>
-      <DropdownMenuPrimitive.Root open={floating.open} onOpenChange={floating.onOpenChange} {...props}>
-        {children}
-      </DropdownMenuPrimitive.Root>
+      <floating.IdProvider value={floating.id}>
+        <DropdownMenuPrimitive.Root open={floating.open} onOpenChange={floating.onOpenChange} {...props}>
+          {children}
+        </DropdownMenuPrimitive.Root>
+      </floating.IdProvider>
     </floating.Provider>
   )
 }
@@ -52,13 +54,14 @@ export function DropdownMenuContent({
   children,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  const suppressCloseFocus = useShouldSuppressCloseFocus()
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         sideOffset={sideOffset}
         collisionPadding={8}
         onCloseAutoFocus={(e) => {
-          if (hasOpenFloating()) {
+          if (suppressCloseFocus()) {
             e.preventDefault()
             return
           }

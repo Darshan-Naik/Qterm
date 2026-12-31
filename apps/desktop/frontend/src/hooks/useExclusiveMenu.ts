@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { dismissAllFloating } from "@/components/ui/exclusiveFloating";
 
 type Listener = (id: string | null) => void;
 
@@ -9,8 +10,9 @@ function emit() {
   for (const listener of listeners) listener(openId);
 }
 
-/** Close every exclusive dropdown (e.g. when a dialog / context menu opens). */
+/** Close every exclusive dropdown and popover (e.g. when a dialog / context menu opens). */
 export function dismissExclusiveMenus() {
+  dismissAllFloating();
   if (openId == null) return;
   openId = null;
   emit();

@@ -2,7 +2,7 @@ import type { ComponentProps } from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
-import { hasOpenFloating, useExclusiveFloating } from "./exclusiveFloating"
+import { useExclusiveFloating, useShouldSuppressCloseFocus } from "./exclusiveFloating"
 import { FLOATING, POPOVER_PLACED } from "./surfaces"
 
 export function Popover({
@@ -14,9 +14,11 @@ export function Popover({
   const floating = useExclusiveFloating(open, onOpenChange)
   return (
     <floating.Provider value={floating.ancestors}>
-      <PopoverPrimitive.Root open={floating.open} onOpenChange={floating.onOpenChange} {...props}>
-        {children}
-      </PopoverPrimitive.Root>
+      <floating.IdProvider value={floating.id}>
+        <PopoverPrimitive.Root open={floating.open} onOpenChange={floating.onOpenChange} {...props}>
+          {children}
+        </PopoverPrimitive.Root>
+      </floating.IdProvider>
     </floating.Provider>
   )
 }
@@ -32,6 +34,7 @@ export function PopoverContent({
   children,
   ...props
 }: ComponentProps<typeof PopoverPrimitive.Content>) {
+  const suppressCloseFocus = useShouldSuppressCloseFocus()
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
@@ -39,8 +42,8 @@ export function PopoverContent({
         sideOffset={sideOffset}
         collisionPadding={10}
         onCloseAutoFocus={(e) => {
-          // Another popover or menu opened while this one was animating out: don't steal its focus.
-          if (hasOpenFloating()) {
+          // Another popover, menu or dialog opened while this one was closing: don't steal its focus.
+          if (suppressCloseFocus()) {
             e.preventDefault()
             return
           }

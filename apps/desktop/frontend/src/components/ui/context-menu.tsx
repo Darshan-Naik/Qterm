@@ -3,6 +3,7 @@ import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
 import { ChevronRight } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
+import { useExclusiveContextMenu, useShouldSuppressCloseFocus } from "./exclusiveFloating"
 import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
 import {
   MENU_CHEVRON,
@@ -18,19 +19,47 @@ import {
 
 const PLACED = `${MENU_PLACED} max-h-[var(--radix-context-menu-content-available-height)]`
 
-export const ContextMenu = ContextMenuPrimitive.Root
+/** Opening a context menu closes any open popover or dropdown. */
+export function ContextMenu({
+  onOpenChange,
+  children,
+  ...props
+}: ComponentProps<typeof ContextMenuPrimitive.Root>) {
+  const floating = useExclusiveContextMenu(onOpenChange)
+  return (
+    <floating.IdProvider value={floating.id}>
+      <ContextMenuPrimitive.Root onOpenChange={floating.onOpenChange} {...props}>
+        {children}
+      </ContextMenuPrimitive.Root>
+    </floating.IdProvider>
+  )
+}
+
 export const ContextMenuTrigger = ContextMenuPrimitive.Trigger
 export const ContextMenuGroup = ContextMenuPrimitive.Group
 export const ContextMenuSub = ContextMenuPrimitive.Sub
 
 export function ContextMenuContent({
   className,
+  onCloseAutoFocus,
   children,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  const suppressCloseFocus = useShouldSuppressCloseFocus()
   return (
     <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Content collisionPadding={8} className={PLACED} {...props}>
+      <ContextMenuPrimitive.Content
+        collisionPadding={8}
+        onCloseAutoFocus={(e) => {
+          if (suppressCloseFocus()) {
+            e.preventDefault()
+            return
+          }
+          onCloseAutoFocus?.(e)
+        }}
+        className={PLACED}
+        {...props}
+      >
         <PortalZoom className={cn(MENU_POPUP, className)}>
           <MenuHighlightOverlay />
           {children}
