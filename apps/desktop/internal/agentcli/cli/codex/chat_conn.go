@@ -151,6 +151,10 @@ func (c *connection) open() error {
 	if err := handshake(rpc); err != nil {
 		return err
 	}
+	// Its models are the server's to say, without a conversation.
+	if c.opts.Probe {
+		return nil
+	}
 	method := "thread/start"
 	if c.opts.ResumeID != "" {
 		method = "thread/resume"

@@ -58,6 +58,9 @@ type ChatStartOptions struct {
 	NewInstructions bool
 	// SideChat marks an ephemeral side conversation forked from a session.
 	SideChat bool
+	// Probe: started only to be asked for its models, then closed. No tool servers,
+	// nothing kept, and none of the user's choices put to it.
+	Probe bool
 	// AskWhenBlocked asks the user when auto-mode's safety check denies a call.
 	AskWhenBlocked bool
 	// MCPServers are ACP mcpServers entries (name/command/args/env).

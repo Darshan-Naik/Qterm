@@ -278,7 +278,7 @@ func (chatProvider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (c
 	// would fail the whole start.
 	resume := opts.ResumeID != "" && transcriptPath(opts.Cwd, opts.ResumeID) != ""
 	servers := mcpConfig(opts.MCPServers, pluginInstalled())
-	if opts.SideChat {
+	if opts.SideChat || opts.Probe {
 		servers = nil
 	}
 

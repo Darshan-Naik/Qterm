@@ -47,6 +47,9 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 		c.Close()
 		return nil, openFailure(err)
 	}
+	if opts.Probe {
+		return c, nil
+	}
 	// The user's choices, once the conversation is open. One the agent turns
 	// down leaves its own in place, and says so.
 	if err := c.applyMode(c.mode()); err != nil {

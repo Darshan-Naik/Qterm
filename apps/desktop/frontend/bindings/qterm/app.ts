@@ -768,6 +768,14 @@ export function ChatDefaults(): $CancellablePromise<{ [_ in string]?: config$0.C
 }
 
 /**
+ * ChatDiscoverModels is what an agent offers, asked of the agent where it hasn't
+ * said yet.
+ */
+export function ChatDiscoverModels(adapterID: string): $CancellablePromise<chat$0.ModelInfo[] | null> {
+    return $Call.ByID(531723434, adapterID);
+}
+
+/**
  * ChatGroupQueued has a queued message go with the one before it as one prompt,
  * or takes one made of several apart again.
  */

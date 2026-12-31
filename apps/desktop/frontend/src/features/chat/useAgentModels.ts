@@ -1,8 +1,12 @@
+import { invalidateQuery } from "qortex-query-react";
 import { ChatSessionModels } from "../../../wailsjs/go/main/App";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import type { ChatModelOption } from "./types";
 import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type AgentModels = Record<string, ChatModelOption[]>;
+
+const KNOWN_MODELS_KEY = ["chat-known-models"];
 
 const NO_MODELS: AgentModels = {};
 
@@ -25,9 +29,19 @@ export async function fetchAgentModels(): Promise<AgentModels> {
   return out;
 }
 
+let subscribed = false;
+
+/** An agent asked what it offers has answered. */
+function ensureSubscribed() {
+  if (subscribed) return;
+  subscribed = true;
+  EventsOn("chat:known-models", () => invalidateQuery(KNOWN_MODELS_KEY));
+}
+
 /** Models per agent for pickers that run before a chat exists. */
 export function useAgentModels(enabled = true): AgentModels {
-  const { data } = useQueryWhen(["chat-known-models"], {
+  ensureSubscribed();
+  const { data } = useQueryWhen(KNOWN_MODELS_KEY, {
     fetcher: fetchAgentModels,
     enabled,
     staleTime: 30_000,

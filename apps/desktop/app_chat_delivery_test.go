@@ -16,6 +16,7 @@ import (
 )
 
 type fakeConn struct {
+	listed      []core.ChatModel
 	effort      string
 	modes       []string
 	models      []string
@@ -52,7 +53,7 @@ func (c *fakeConn) SetBoosts(boosts chat.Boosts) error {
 	c.mu.Unlock()
 	return nil
 }
-func (c *fakeConn) ListModels() ([]core.ChatModel, error)     { return nil, nil }
+func (c *fakeConn) ListModels() ([]core.ChatModel, error)     { return c.listed, nil }
 func (c *fakeConn) ListCommands() ([]core.ChatCommand, error) { return nil, nil }
 func (c *fakeConn) SetModel(model string) error {
 	c.mu.Lock()
@@ -105,6 +106,7 @@ type fakeProvider struct {
 	history   []chat.Item
 	beforeRet func()
 	modes     []string // the ones it can be held to; nil for all
+	listed    []core.ChatModel
 }
 
 func (p *fakeProvider) PermissionModes() []string { return p.modes }
@@ -117,7 +119,7 @@ func (p *fakeProvider) StartChat(opts core.ChatStartOptions, _ core.ChatHost) (c
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	c := &fakeConn{}
+	c := &fakeConn{listed: p.listed}
 	p.conns[opts.SessionID] = c
 	p.opts[opts.SessionID] = opts
 	return c, nil

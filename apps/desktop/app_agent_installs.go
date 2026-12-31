@@ -145,6 +145,7 @@ func (a *App) agentInstallsChanged() {
 	a.health().SetupChanged()
 	a.usageProvidersChanged()
 	go a.providerUpdates().Check("", false)
+	go a.lookForMissingModels()
 	installed := make(map[string]bool, len(list))
 	for _, it := range list {
 		installed[it.AdapterID] = it.Installed

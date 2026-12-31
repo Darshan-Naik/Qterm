@@ -89,6 +89,7 @@ type App struct {
 	nudgeTimers      map[string][]*time.Timer // sessionID → 10s/20s/50s checks
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
+	modelLooks       modelLooks
 	acpStarts        map[string]*acpStart // in-flight starts later callers wait on
 	media            localmedia.Server    // pictures, video and sound shown in chats
 	pendingOnce      sync.Once
@@ -299,6 +300,7 @@ func (a *App) startup() {
 	go a.runIdleSweep()
 	a.startTalkIndex()
 	go a.runLimitClock()
+	a.startModelLooks()
 }
 
 // prewarmWorkspace populates file indexes, FSEvents watchers, git status,

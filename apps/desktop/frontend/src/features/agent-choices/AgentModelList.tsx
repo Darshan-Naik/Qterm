@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { nearestEffort } from "@/lib/effort";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { AgentRail } from "./AgentRail";
@@ -8,6 +8,7 @@ import { EffortColumn } from "./EffortColumn";
 import { ManageAgentsButton } from "./ManageAgentsButton";
 import { ModelOption } from "./ModelOption";
 import type { AgentModelPickerProps } from "./AgentModelPicker";
+import { useModelLook } from "./useModelLook";
 import { pickRow, rowsOf, searchRows, type ModelRow, type PickerModel } from "./modelRows";
 
 type AgentModelListProps = Pick<
@@ -87,6 +88,8 @@ export function AgentModelList({
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const levelsRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const looking = useModelLook(shownId, !!shown?.chat && shown.installed && !inTerminal?.(shownId));
   useEffect(() => {
     listRef.current?.querySelector('[data-highlighted="true"]')?.scrollIntoView({ block: "nearest" });
   }, [active]);
@@ -122,6 +125,14 @@ export function AgentModelList({
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
+    const search = searchRef.current;
+    if (event.key === "ArrowLeft" && event.target === search && search.selectionEnd === 0) {
+      const tab = railRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!tab) return;
+      event.preventDefault();
+      tab.focus();
+      return;
+    }
     if (event.key === "ArrowRight" && event.target === searchRef.current && searchRef.current.selectionStart === query.length) {
       const levels = levelsRef.current;
       const level =
@@ -167,6 +178,8 @@ export function AgentModelList({
             agents={agents}
             shownId={shownId}
             pickedId={value?.adapterId}
+            railRef={railRef}
+            onLeave={() => searchRef.current?.focus()}
             onShow={(id) => {
               setShownId(id);
               setQuery("");
@@ -223,6 +236,12 @@ export function AgentModelList({
                 />
               ))
             )}
+            {looking && !searching && modelsOf(shownId).length === 0 ? (
+              <div className="flex items-center gap-1.5 px-2 py-2 text-meta text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" />
+                Loading models…
+              </div>
+            ) : null}
           </div>
         </div>
         <EffortColumn

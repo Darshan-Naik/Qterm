@@ -255,6 +255,9 @@ func (a *App) SetProviderEnabled(id string, enabled bool) (map[string]bool, erro
 	}
 	if a.app != nil && !a.shuttingDown {
 		a.providersChanged()
+		if enabled {
+			go a.lookForMissingModels()
+		}
 	}
 	return a.DisabledProviders(), nil
 }

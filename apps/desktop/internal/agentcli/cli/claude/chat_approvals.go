@@ -409,7 +409,7 @@ func jsonText(v any) string {
 }
 
 func initPayload(opts core.ChatStartOptions, servers map[string]any) map[string]any {
-	init := map[string]any{"promptSuggestions": !opts.SideChat}
+	init := map[string]any{"promptSuggestions": !opts.SideChat && !opts.Probe}
 	if instructions := strings.TrimSpace(opts.Instructions); instructions != "" {
 		init["appendSystemPrompt"] = instructions
 	}

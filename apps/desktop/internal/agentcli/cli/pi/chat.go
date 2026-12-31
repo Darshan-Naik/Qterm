@@ -62,7 +62,9 @@ func (provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (core.
 
 func launchArgs(opts core.ChatStartOptions) []string {
 	args := []string{"--mode", "rpc"}
-	if opts.ResumeID != "" {
+	if opts.Probe {
+		args = append(args, "--no-session")
+	} else if opts.ResumeID != "" {
 		if _, err := os.Stat(opts.ResumeID); err == nil {
 			args = append(args, "--session", opts.ResumeID)
 		}
