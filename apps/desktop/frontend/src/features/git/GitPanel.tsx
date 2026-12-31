@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
 import { confirm } from "@/lib/confirm";
 import { prompt } from "@/lib/prompt";
 import { removeWorktree } from "@/lib/removeWorktree";
@@ -45,18 +46,18 @@ import { BranchPickerMenu } from "./BranchPickerMenu";
 import { GitActionRow } from "./GitActionRow";
 import { GitBranchSwitcher } from "./GitBranchSwitcher";
 import { GitCommitBox } from "./GitCommitBox";
-import { setCommitDraft } from "./commitDraft";
+import { commitDraftStore, setCommitDraft } from "./commitDraft";
 import { ConflictsSection } from "./ConflictsSection";
 import { CreateWorktreeDialog } from "./CreateWorktreeDialog";
 import { GitEmptyState } from "./GitEmptyState";
 import { DevToolProblems } from "@/features/dev-tools";
 import { GitFileList } from "./GitFileList";
-import { GitGraphView } from "./GitGraphView";
+import { GraphSection } from "./GraphSection";
 import { GitOverflowMenu } from "./GitOverflowMenu";
 import { GitWorktreeList } from "./GitWorktreeList";
 import { runGitInTerminal, type GitToolkitScope } from "./gitScope";
 import { StashesSection } from "./StashesSection";
-import { asSnapshot, asWorktrees, type GitResult, type GitStash as Stash } from "./types";
+import { asSnapshot, asWorktrees, fileParts, type GitResult, type GitStash as Stash } from "./types";
 
 function asResult(raw: unknown): GitResult {
   const r = (raw || {}) as Partial<GitResult>;
@@ -126,7 +127,12 @@ export function GitPanel({
     if (was && branch && was !== branch) void branchChanged(path);
   }, [path, branch]);
 
-  const run = async (op: string, fn: () => Promise<unknown>): Promise<boolean> => {
+  /** `done` is what to say once it worked, where the panel alone doesn't show it. */
+  const run = async (
+    op: string,
+    fn: () => Promise<unknown>,
+    done?: string | ((result: GitResult) => string)
+  ): Promise<boolean> => {
     setBusy(op);
     setError(null);
     try {
@@ -139,6 +145,7 @@ export function GitPanel({
         setError(result);
         return false;
       }
+      if (done) toast.success(typeof done === "string" ? done : done(result));
       return true;
     } catch (err) {
       setError({
@@ -153,24 +160,29 @@ export function GitPanel({
     }
   };
 
-  const push = async (): Promise<boolean> => {
-    const ok = await run("push", () => GitPush(path));
+  const push = async (done = snap?.upstream ? "Pushed" : "Branch published"): Promise<boolean> => {
+    const ok = await run("push", () => GitPush(path), done);
     if (ok) void branchChanged(path);
     return ok;
   };
 
+  const pull = (done: string | undefined = "Pulled") =>
+    run("pull", () => GitPull(path), done && ((r) => (/already up to date/i.test(r.stdout) ? "Already up to date" : done)));
+
   // Pull first: a push is refused while the branch is behind.
   const sync = async () => {
     if (!snap) return;
-    if (snap.upstream && snap.behind > 0 && !(await run("pull", () => GitPull(path)))) return;
-    if (!snap.upstream || snap.ahead > 0) await push();
+    const pushes = !snap.upstream || snap.ahead > 0;
+    if (snap.upstream && snap.behind > 0 && !(await pull(pushes ? "" : "Pulled"))) return;
+    if (pushes) await push(snap.behind > 0 ? "Pulled and pushed" : undefined);
   };
 
   const commit = async (message: string, andPush: boolean) => {
-    const ok = await run(andPush ? "commit-push" : "commit", () => GitCommit(path, message));
+    const ok = await run(andPush ? "commit-push" : "commit", () => GitCommit(path, message), andPush ? "" : "Committed");
     if (!ok) return;
-    setCommitDraft(path, "");
-    if (andPush) await push();
+    // Unless the next one is being written already.
+    if (commitDraftStore.get().drafts[path] === message) setCommitDraft(path, "");
+    if (andPush) await push("Committed and pushed");
   };
 
   const stash = async () => {
@@ -180,19 +192,8 @@ export function GitPanel({
       confirmLabel: "Stash",
     });
     if (name === null) return;
-    await run("stash", () => GitStash(path, name.trim()));
+    await run("stash", () => GitStash(path, name.trim()), "Changes stashed");
   };
-
-  if (view === "graph") {
-    return (
-      <GitGraphView
-        projectId={resolvedProjectId}
-        path={path}
-        refreshKey={`${snap?.head}:${snap?.branch}:${snap?.ahead}:${snap?.behind}:${snap?.inProgress}`}
-        onBack={() => setView("main")}
-      />
-    );
-  }
 
   if (view === "branches") {
     const set = branchQuery.data;
@@ -210,15 +211,15 @@ export function GitPanel({
         error={branchError || (!error?.ok ? error?.stderr : undefined)}
         onBack={() => setView("main")}
         onCheckout={async (name) => {
-          const ok = await run(`checkout:${name}`, () => GitCheckout(path, name));
+          const ok = await run(`checkout:${name}`, () => GitCheckout(path, name), `Checked out ${name}`);
           if (ok) setView("main");
         }}
         onCheckoutRemote={async (name) => {
-          const ok = await run(`checkout:${name}`, () => GitCheckoutRemoteBranch(path, name));
+          const ok = await run(`checkout:${name}`, () => GitCheckoutRemoteBranch(path, name), `Checked out ${name}`);
           if (ok) setView("main");
         }}
         onCreate={async (name) => {
-          const ok = await run("create", () => GitCreateBranch(path, name));
+          const ok = await run("create", () => GitCreateBranch(path, name), `Created branch ${name}`);
           if (ok) setView("main");
         }}
         onDelete={async (name) => {
@@ -245,6 +246,7 @@ export function GitPanel({
               return;
             }
             invalidateGit(path);
+            toast.success(`Deleted ${name}`);
           } catch (err) {
             setError({
               ok: false,
@@ -283,7 +285,7 @@ export function GitPanel({
           else if (failed === "") void worktreeQuery.refetch();
           setBusy(null);
         }}
-        onPrune={() => void run("prune", () => GitPruneWorktrees(repoFolder))}
+        onPrune={() => void run("prune", () => GitPruneWorktrees(repoFolder), "Worktrees pruned")}
       />
       {resolvedProjectId ? (
         <CreateWorktreeDialog
@@ -341,7 +343,7 @@ export function GitPanel({
           canPush={canPush}
           canPublish={canPublish}
           busy={busy}
-          onPull={() => void run("pull", () => GitPull(path))}
+          onPull={() => void pull()}
           onPush={() => void push()}
         />
         <GitOverflowMenu
@@ -350,11 +352,10 @@ export function GitPanel({
           stashCount={snap?.stashCount ?? 0}
           busy={busy}
           onSwitchBranch={() => setView("branches")}
-          onFetch={() => void run("fetch", () => GitFetch(path))}
+          onFetch={() => void run("fetch", () => GitFetch(path), "Fetched")}
           onStash={() => void stash()}
-          onPop={() => void run("stash-pop", () => GitStashPop(path, ""))}
+          onPop={() => void run("stash-pop", () => GitStashPop(path, ""), "Stash popped")}
           onOpenWorktrees={() => setView("worktrees")}
-          onOpenGraph={() => setView("graph")}
           onOpenPullRequests={() => openPullRequests(resolvedProjectId, path)}
         />
       </div>
@@ -372,7 +373,8 @@ export function GitPanel({
               path,
               files.map((f) => f.path),
               side
-            )
+            ),
+            files.length === 1 ? `Resolved ${fileParts(files[0].path).name}` : `Resolved ${files.length} files`
           )
         }
         onMarkResolved={(files) =>
@@ -383,8 +385,8 @@ export function GitPanel({
             )
           )
         }
-        onContinue={() => void run("continue", () => GitContinueOperation(path))}
-        onAbort={() => void run("abort", () => GitAbortOperation(path))}
+        onContinue={() => void run("continue", () => GitContinueOperation(path), "Continued")}
+        onAbort={() => void run("abort", () => GitAbortOperation(path), "Aborted")}
       />
 
       <DevToolProblems
@@ -441,19 +443,23 @@ export function GitPanel({
                   path,
                   files.map((f) => f.path),
                   staged
-                )
+                ),
+                files.length === 1 ? `Discarded ${fileParts(files[0].path).name}` : `Discarded ${files.length} files`
               )
             }
-            onDiscardAll={() => void run("discard-all", () => GitDiscardAll(path))}
+            onDiscardAll={() => void run("discard-all", () => GitDiscardAll(path), "Changes discarded")}
             onReview={() => openReview(projectId || resolvedProjectId, path, "uncommitted")}
-            onOpenFile={(file, staged) =>
-              openDiffViewer({
-                projectId: projectId || resolvedProjectId,
-                repoPath: path,
-                path: file.path,
-                oldPath: file.oldPath,
-                staged,
-              })
+            onOpenFile={(file, staged, keep) =>
+              openDiffViewer(
+                {
+                  projectId: projectId || resolvedProjectId,
+                  repoPath: path,
+                  path: file.path,
+                  oldPath: file.oldPath,
+                  staged,
+                },
+                { keep }
+              )
             }
             onOpenSourceFile={(file) =>
               openFileViewer({
@@ -488,10 +494,18 @@ export function GitPanel({
       <StashesSection
         stashes={stashes}
         busy={busy}
-        onApply={(ref) => void run(`stash-apply:${ref}`, () => GitStashApply(path, ref))}
-        onPop={(ref) => void run(`stash-pop:${ref}`, () => GitStashPop(path, ref))}
-        onDrop={(ref) => void run(`stash-drop:${ref}`, () => GitStashDrop(path, ref))}
+        onApply={(ref) => void run(`stash-apply:${ref}`, () => GitStashApply(path, ref), "Stash applied")}
+        onPop={(ref) => void run(`stash-pop:${ref}`, () => GitStashPop(path, ref), "Stash popped")}
+        onDrop={(ref) => void run(`stash-drop:${ref}`, () => GitStashDrop(path, ref), "Stash dropped")}
       />
+
+      {snap?.head ? (
+        <GraphSection
+          projectId={resolvedProjectId}
+          path={path}
+          refreshKey={`${snap.head}:${snap.branch}:${snap.ahead}:${snap.behind}:${snap.inProgress}`}
+        />
+      ) : null}
 
       <ReviewNotesTray scopeKey={path} projectId={projectId || resolvedProjectId} />
 

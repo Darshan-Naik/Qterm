@@ -321,7 +321,7 @@ export type TabState = {
   sideBySide?: boolean;
 };
 
-export type GitPanelView = "main" | "branches" | "worktrees" | "graph";
+export type GitPanelView = "main" | "branches" | "worktrees";
 
 export type GitPanelTarget = {
   projectId: string;

@@ -38,7 +38,7 @@ export function GitFileList({
   onDiscard: (files: GitFile[], staged: boolean, busyId?: string) => void;
   onDiscardAll: () => void;
   onReview: () => void;
-  onOpenFile: (file: GitFile, staged: boolean) => void;
+  onOpenFile: (file: GitFile, staged: boolean, keep: boolean) => void;
   onOpenSourceFile: (file: GitFile) => void;
 }) {
   const [mode, setMode] = useState<GitFilesViewMode>(loadGitFilesViewMode);
@@ -105,7 +105,7 @@ export function GitFileList({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-auto flex-col">
-      <div className="flex shrink-0 items-center gap-1 px-2 pt-1">
+      <div className="flex shrink-0 items-center gap-1 bg-sidebar px-2 pt-1" data-vt-cover="git-bar">
         {filtering ? (
           <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-secondary/70 px-2">
             <Search className="size-3 shrink-0 text-muted-foreground" />
@@ -168,7 +168,7 @@ export function GitFileList({
                   changeAction === "stage" ? onStage(list, busyId) : onUnstage(list, busyId)
                 }
                 onDiscard={(list, what, busyId) => void discard(list, changeAction === "unstage", what, busyId)}
-                onOpenFile={(file) => onOpenFile(file, changeAction === "unstage")}
+                onOpenFile={(file, keep) => onOpenFile(file, changeAction === "unstage", keep)}
                 onOpenSourceFile={onOpenSourceFile}
               />
               {split ? (
@@ -187,7 +187,7 @@ export function GitFileList({
                   ]}
                   onToggle={(list, busyId) => onUnstage(list, busyId)}
                   onDiscard={(list, what, busyId) => void discard(list, true, what, busyId)}
-                  onOpenFile={(file) => onOpenFile(file, true)}
+                  onOpenFile={(file, keep) => onOpenFile(file, true, keep)}
                   onOpenSourceFile={onOpenSourceFile}
                 />
               ) : null}

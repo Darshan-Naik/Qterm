@@ -36,7 +36,7 @@ export function StashesSection({
   };
 
   return (
-    <div className="shrink-0 border-t border-sidebar-border/80">
+    <div className="shrink-0 border-t border-sidebar-border/80 bg-sidebar" data-vt-cover="git-stashes">
       <button
         type="button"
         aria-expanded={open}

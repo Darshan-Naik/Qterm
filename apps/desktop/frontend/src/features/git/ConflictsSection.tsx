@@ -1,6 +1,7 @@
 import { ArrowDownToLine, ArrowUpToLine, Check, GitMerge } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { FileIcon } from "@/features/files/FileIcon";
 import { confirm } from "@/lib/confirm";
 import { RowActions } from "./RowActions";
 import { StatusMark } from "./StatusMark";
@@ -121,6 +122,7 @@ export function ConflictsSection({
                     className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left text-xs leading-tight focus-ring"
                     onClick={() => onOpenFile(file)}
                   >
+                    <FileIcon path={file.path} />
                     <span className="truncate">{name}</span>
                     {dir ? <span className="min-w-0 truncate text-muted-foreground">{dir}</span> : null}
                   </button>

@@ -29,7 +29,8 @@ export function GitFileGroup({
   /** busyId: what to spin while it runs (a folder's row). */
   onToggle: (files: GitFile[], busyId?: string) => void;
   onDiscard: (files: GitFile[], what: string, busyId?: string) => void;
-  onOpenFile: (file: GitFile) => void;
+  /** `keep`: in a tab that stays, not only to be looked at. */
+  onOpenFile: (file: GitFile, keep: boolean) => void;
   onOpenSourceFile: (file: GitFile) => void;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -77,7 +78,7 @@ export function GitFileGroup({
         busy={busy}
         onToggle={() => onToggle([file])}
         onDiscard={() => onDiscard([file], file.path)}
-        onOpen={() => onOpenFile(file)}
+        onOpen={(keep) => onOpenFile(file, keep)}
         onOpenFile={() => onOpenSourceFile(file)}
       />
     </div>

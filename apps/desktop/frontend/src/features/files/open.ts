@@ -135,11 +135,11 @@ setDocumentReveal(openAbsoluteFile);
 
 /**
  * Opens a diff as a tab. Going through a list of changes shows each in the
- * same tab, until one is kept (a double-click on it).
+ * same tab, until one is kept: `keep` opens one that stays.
  */
-export function openDiffViewer(diff: Omit<DiffTab, "kind">) {
+export function openDiffViewer(diff: Omit<DiffTab, "kind">, { keep = false }: { keep?: boolean } = {}) {
   const tab: DiffTab = { kind: "diff", ...diff, repoPath: elsewhere(diff) };
-  openWorkspaceTab(panelTabId(tab), diff.projectId || null, { preview: true });
+  openWorkspaceTab(panelTabId(tab), diff.projectId || null, { preview: !keep });
 }
 
 /** Opens the review of a checkout's changes: one tab each. */

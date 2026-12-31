@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronLeft, History, Loader2, RefreshCw } from "lucide-react";
+import { History, Loader2 } from "lucide-react";
 import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconButton } from "@/components/ui/icon-button";
-import { cn } from "@/lib/utils";
 import { GRAPH_PAGE, useGitGraph } from "@/queries";
 import { GitCommitFiles } from "./GitCommitFiles";
-import { GitGraphRow } from "./GitGraphRow";
+import { GitGraphRow, GRAPH_ROW_HEIGHT } from "./GitGraphRow";
 import { buildGraphRows } from "./graphLayout";
 import type { GitGraphCommit } from "./types";
-
-const GRAPH_ROW_ESTIMATE = 28;
 
 function asCommits(raw: unknown): GitGraphCommit[] {
   const g = (raw || {}) as { commits?: unknown };
@@ -36,17 +32,16 @@ function asCommits(raw: unknown): GitGraphCommit[] {
   });
 }
 
-export function GitGraphView({
+/** A repository's commits, across its branches. Opening one lists the files it changed. */
+export function GitGraphList({
   projectId,
   path,
   refreshKey,
-  onBack,
 }: {
   projectId: string;
   path: string;
   /** Changes when the repo may have moved (branch, ahead/behind), to refetch. */
   refreshKey: string;
-  onBack: () => void;
 }) {
   const [limit, setLimit] = useState(GRAPH_PAGE);
   const [openHash, setOpenHash] = useState<string | null>(null);
@@ -65,7 +60,7 @@ export function GitGraphView({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => listRef.current,
-    estimateSize: (index) => (rows[index]?.commit.hash === openHash ? 180 : GRAPH_ROW_ESTIMATE),
+    estimateSize: (index) => (rows[index]?.commit.hash === openHash ? 180 : GRAPH_ROW_HEIGHT),
     overscan: 20,
   });
 
@@ -121,16 +116,7 @@ export function GitGraphView({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-sidebar">
-      <div className="flex shrink-0 items-center gap-1 border-b border-sidebar-border/80 px-2 py-1.5">
-        <IconButton size="md" label="Back (Esc)" onClick={onBack}>
-          <ChevronLeft />
-        </IconButton>
-        <span className="flex-1 text-sm font-medium">History</span>
-        <IconButton size="md" label="Refresh" onClick={() => void refetch()}>
-          <RefreshCw className={cn(q.isFetching && commits.length > 0 && "animate-spin")} />
-        </IconButton>
-      </div>
+    <>
       {q.error && commits.length === 0 ? (
         <div className="px-3 py-2 text-meta text-destructive">{String(q.error)}</div>
       ) : null}
@@ -160,11 +146,10 @@ export function GitGraphView({
               e.preventDefault();
               const row = rows[selected];
               if (row) toggle(row.commit.hash);
-            } else if (e.key === "Escape") {
+            } else if (e.key === "Escape" && openHash) {
               e.preventDefault();
               e.stopPropagation();
-              if (openHash) setOpenHash(null);
-              else onBack();
+              setOpenHash(null);
             }
           }}
         >
@@ -210,6 +195,6 @@ export function GitGraphView({
           ) : null}
         </div>
       )}
-    </div>
+    </>
   );
 }

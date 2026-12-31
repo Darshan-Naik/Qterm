@@ -49,6 +49,18 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
         const slash = file.path.lastIndexOf("/");
         const name = slash === -1 ? file.path : file.path.slice(slash + 1);
         const dir = file.oldPath ? `${file.oldPath} →` : slash === -1 ? "" : file.path.slice(0, slash);
+        const open = (keep: boolean) =>
+          openDiffViewer(
+            {
+              projectId,
+              repoPath: path,
+              path: file.path,
+              oldPath: file.oldPath || undefined,
+              staged: false,
+              commit: hash,
+            },
+            { keep }
+          );
         return (
           <li
             key={file.path}
@@ -60,16 +72,8 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
               type="button"
               title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
               className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 pl-2 text-left text-xs focus-visible:outline-none"
-              onClick={() =>
-                openDiffViewer({
-                  projectId,
-                  repoPath: path,
-                  path: file.path,
-                  oldPath: file.oldPath || undefined,
-                  staged: false,
-                  commit: hash,
-                })
-              }
+              onClick={(e) => open(e.metaKey)}
+              onDoubleClick={() => open(true)}
             >
               <FileIcon path={file.path} />
               <span className="truncate">{name}</span>

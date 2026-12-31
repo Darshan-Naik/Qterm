@@ -25,7 +25,8 @@ export function GitFileRow({
   busy: string | null;
   onToggle: () => void;
   onDiscard: () => void;
-  onOpen: () => void;
+  /** `keep`: in a tab that stays, not only to be looked at. */
+  onOpen: (keep: boolean) => void;
   onOpenFile: () => void;
 }) {
   const letter = statusLetter(file.code);
@@ -40,7 +41,8 @@ export function GitFileRow({
         type="button"
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xs leading-tight focus-visible:outline-none"
         title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
-        onClick={onOpen}
+        onClick={(e) => onOpen(e.metaKey)}
+        onDoubleClick={() => onOpen(true)}
       >
         <FileIcon path={file.path} />
         <span className={cn("truncate text-foreground", letter === "D" && "line-through decoration-muted-foreground/60")}>

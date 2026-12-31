@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -23,17 +24,30 @@ export function GitCommitBox({
   // Told what is missing where it can be read; ⌘↵ only once it would do something.
   const placeholder = generating ? "Writing message…" : canCommit ? "Commit message (⌘↵ to commit)" : "Stage files to commit";
 
+  // As tall as what is written, up to five lines.
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = fieldRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    if (message) el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [message]);
+
   return (
-    <div className="relative z-20 shrink-0 border-t border-sidebar-border/80 bg-sidebar px-2.5 pb-2.5 pt-2">
+    <div
+      className="relative z-20 shrink-0 border-t border-sidebar-border/80 bg-sidebar px-2.5 pb-2.5 pt-2"
+      data-vt-cover="git-commit"
+    >
       <div className="relative">
         <Textarea
+          ref={fieldRef}
           value={message}
           onChange={(e) => setCommitDraft(path, e.target.value)}
           placeholder={placeholder}
           rows={2}
-          disabled={!!busy || generating}
+          disabled={generating}
           aria-label="Commit message"
-          className="min-h-0 resize-none py-1.5 pr-9 text-xs"
+          className="max-h-[calc(5lh+--spacing(3)+2px)] min-h-0 resize-none py-1.5 pr-9 text-xs"
           onKeyDown={(e) => {
             if (!(e.metaKey || e.ctrlKey) || e.key !== "Enter") return;
             e.preventDefault();

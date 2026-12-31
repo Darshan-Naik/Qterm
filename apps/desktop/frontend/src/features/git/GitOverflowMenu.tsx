@@ -4,7 +4,6 @@ import {
   FolderTree,
   GitBranch,
   GitPullRequest,
-  History,
   Loader2,
   MoreHorizontal,
   RefreshCw,
@@ -28,7 +27,6 @@ export function GitOverflowMenu({
   onStash,
   onPop,
   onOpenWorktrees,
-  onOpenGraph,
   onOpenPullRequests,
 }: {
   branch: string;
@@ -40,7 +38,6 @@ export function GitOverflowMenu({
   onStash: () => void;
   onPop: () => void;
   onOpenWorktrees: () => void;
-  onOpenGraph?: () => void;
   onOpenPullRequests?: () => void;
 }) {
   const spinning = busy === "fetch" || busy === "stash" || busy === "stash-pop";
@@ -90,12 +87,6 @@ export function GitOverflowMenu({
           <FolderTree className="size-3.5" />
           Worktrees
         </DropdownMenuItem>
-        {onOpenGraph ? (
-          <DropdownMenuItem disabled={!!busy} onClick={onOpenGraph}>
-            <History className="size-3.5" />
-            History
-          </DropdownMenuItem>
-        ) : null}
         {onOpenPullRequests ? (
           <DropdownMenuItem disabled={!!busy} onClick={onOpenPullRequests}>
             <GitPullRequest className="size-3.5" />
