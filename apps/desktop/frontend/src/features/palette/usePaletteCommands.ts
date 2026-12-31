@@ -102,7 +102,7 @@ import { jumpSessionCommand } from "@/features/terminal/terminalEntries";
 import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 import { runExtensionCommand } from "@/features/extensions/commands";
 import { applyIconTheme, useIconThemes } from "@/features/extensions/iconThemes";
-import { resolveExtensionIcon } from "@/features/extensions/icons";
+import { extensionLucideIcon } from "@/features/extensions/icons";
 import { useActiveExtensions } from "@/features/extensions/store";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script/RunScriptPaletteHost";
 import { NAV } from "@/features/settings/nav";
@@ -1044,7 +1044,7 @@ export function usePaletteCommands(
             id: `extension-${ext.id}-${cmd.id}`,
             label: cmd.title,
             group: ext.name,
-            icon: resolveExtensionIcon(cmd.icon),
+            icon: extensionLucideIcon(cmd.icon || "puzzle"),
             hotkey: cmd.keybinding,
             keywords: [ext.name, "extension", cmd.id],
             run: () => runExtensionCommand(ext, cmd.id),
