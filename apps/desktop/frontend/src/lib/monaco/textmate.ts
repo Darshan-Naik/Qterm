@@ -236,3 +236,8 @@ export function setTokenTheme(name: TokenThemeName): void {
     monaco.languages.setTokensProvider(languageId, provider);
   }
 }
+
+/** Starts the TextMate highlighter ahead of the first open file. */
+export async function warmTextMate(): Promise<void> {
+  await start();
+}

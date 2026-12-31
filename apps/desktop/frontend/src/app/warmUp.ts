@@ -42,6 +42,7 @@ function warmUp(): () => void {
     loaded(3, () =>
       import("@/features/terminal/sessionTerminals").then((m) => m.terminalWarmUp(uiStore.get().fontSize)),
     ),
+    loaded(3, () => import("@/lib/monaco/warmUp").then((m) => m.editorWarmUp())),
   ];
   let onInput = () => {};
   const handle = scheduleWarmUp(
