@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type DragEvent,
 } from "react";
 import { Paperclip, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -36,7 +35,6 @@ import {
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { BotJobsPanel, BotWorkerPane } from "@/features/bots";
 import { doodlePlace, useDoodle } from "@/features/doodle";
-import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import { rememberSessionAgent } from "@/features/new-chat";
 import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
@@ -83,6 +81,8 @@ import { HandoffDivider } from "./HandoffDivider";
 import { useComposerActions } from "./composer/useComposerActions";
 import { LimitResumeBar } from "./LimitResumeBar";
 import { findDockedPlan } from "./planSteps";
+import { isDelegateTool } from "./timeline";
+import { useChatDrop } from "./useChatDrop";
 import { useChatSession } from "./useChatSession";
 import { useNextStep } from "./useNextStep";
 import { toggleSessionBeside, useSessionBeside } from "./useSessionBeside";
@@ -128,8 +128,6 @@ export function ChatPanel({
   const [handoff, setHandoff] = useState<PendingHandoff | null>(null);
   // The background task whose work is open beside the chat.
   const [openTask, setOpenTask] = useState<ChatBackgroundTask | null>(null);
-  const [dragActive, setDragActive] = useState(false);
-  const dragDepthRef = useRef(0);
   const panelRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<ChatComposerHandle>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -288,6 +286,7 @@ export function ChatPanel({
   }, [paneId, sessionId, focusId]);
 
   const readOnly = !!manager?.readOnly;
+  const drop = useChatDrop(composerRef, readOnly);
   // The open task as it runs now (live usage), until it leaves the list.
   const liveTask = useMemo(
     () => (openTask ? (state.backgroundTasks || []).find((t) => t.id === openTask.id) ?? null : null),
@@ -416,8 +415,7 @@ export function ChatPanel({
       try {
         const result = await ChatRewindToWithFiles(sessionId, item.id, restoreFiles);
         if (result?.text) {
-          composerRef.current?.setText(result.text);
-          composerRef.current?.focus();
+          composerRef.current?.putBack(result.text);
         }
         if (result?.files && !result.files.ok) {
           toast.warning("Conversation rewound, files not restored", {
@@ -691,100 +689,6 @@ export function ChatPanel({
     return proj?.color ? projectAccent(proj.color) : undefined;
   });
 
-  const isAttachableDrag = useCallback((e: DragEvent<HTMLElement>): boolean => {
-    if (readOnly) return false;
-    const types = e.dataTransfer?.types;
-    if (!types) return false;
-    return (
-      types.includes(TREE_MOVE_MIME) ||
-      types.includes("Files") ||
-      types.includes("text/uri-list")
-    );
-  }, [readOnly]);
-
-  const handleDragEnter = useCallback(
-    (e: DragEvent<HTMLElement>) => {
-      if (!isAttachableDrag(e)) return;
-      e.preventDefault();
-      dragDepthRef.current += 1;
-      setDragActive(true);
-    },
-    [isAttachableDrag]
-  );
-
-  const handleDragOver = useCallback(
-    (e: DragEvent<HTMLElement>) => {
-      if (!isAttachableDrag(e)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      if (!dragActive) setDragActive(true);
-    },
-    [isAttachableDrag, dragActive]
-  );
-
-  const handleDragLeave = useCallback(
-    (e: DragEvent<HTMLElement>) => {
-      if (dragDepthRef.current <= 0) return;
-      e.preventDefault();
-      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-      if (dragDepthRef.current === 0) setDragActive(false);
-    },
-    []
-  );
-
-  const handleDrop = useCallback(
-    (e: DragEvent<HTMLElement>) => {
-      dragDepthRef.current = 0;
-      setDragActive(false);
-      if (readOnly) return;
-
-      const treeMove = readTreeMove(e);
-      if (treeMove) {
-        e.preventDefault();
-        e.stopPropagation();
-        composerRef.current?.attachPaths([treeMovePath(treeMove, uiStore.get().projects)]);
-        composerRef.current?.focus();
-        return;
-      }
-
-      const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
-      if (files.length > 0) {
-        e.preventDefault();
-        e.stopPropagation();
-        composerRef.current?.dropFiles(files);
-        composerRef.current?.focus();
-        return;
-      }
-
-      const uriList = e.dataTransfer?.getData("text/uri-list") || "";
-      const plain = e.dataTransfer?.getData("text/plain") || "";
-      const rawLines = (uriList || plain)
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line && !line.startsWith("#"));
-      const extractedPaths = rawLines
-        .map((line) => {
-          if (/^file:\/\//i.test(line)) {
-            try {
-              return decodeURIComponent(line.replace(/^file:\/\//i, ""));
-            } catch {
-              return line.replace(/^file:\/\//i, "");
-            }
-          }
-          if (line.startsWith("/") || line.startsWith("./") || line.startsWith("../")) return line;
-          return null;
-        })
-        .filter((p): p is string => !!p);
-      if (extractedPaths.length > 0) {
-        e.preventDefault();
-        e.stopPropagation();
-        composerRef.current?.attachPaths(extractedPaths);
-        composerRef.current?.focus();
-      }
-    },
-    [readOnly]
-  );
-
   return (
     <div
       ref={panelRef}
@@ -793,13 +697,10 @@ export function ChatPanel({
       className="flex h-full min-h-0 w-full bg-chat"
       style={orbColor ? ({ "--chat-orb-color": orbColor } as CSSProperties) : undefined}
       onMouseDown={focusPane}
-      onDragEnter={handleDragEnter}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      {...drop.handlers}
     >
       <div className="relative flex min-w-0 flex-1 flex-col">
-        {dragActive ? (
+        {drop.dragging ? (
           <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-background/85 backdrop-blur-xs">
             <div className="flex items-center gap-2 rounded-full border border-border/70 bg-popover px-4 py-2 text-sm font-medium text-foreground shadow-md">
               <Paperclip className="size-4 text-primary" />

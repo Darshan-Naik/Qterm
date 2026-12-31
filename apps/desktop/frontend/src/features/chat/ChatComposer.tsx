@@ -82,7 +82,8 @@ const ORCHESTRATE_COMMAND = /^\/orchestrate(?:\s+([\s\S]*))?$/i;
 const CHROME_COMMAND = /^\/chrome(?:\s+([\s\S]*))?$/i;
 
 export type ChatComposerHandle = {
-  setText: (next: string) => void;
+  /** A message as it was sent, back to be reworded: before what is typed there already. */
+  putBack: (sent: string) => void;
   getText: () => string;
   focus: () => void;
   /** With the comments on a diff its tags stand for, if any. */
@@ -328,10 +329,7 @@ export function ChatComposer({
   );
 
   useImperativeHandle(composerRef, () => ({
-    setText: (next: string) => {
-      setText(toDraft(next));
-      setRecallIdx(-1);
-    },
+    putBack: (sent: string) => putBack({ text: sent, attachments: [] }),
     getText: () => text,
     focus: () => inputRef.current?.focus(),
     insertText,
