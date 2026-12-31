@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import { focusTerminal } from "@/features/terminal";
+import { focusTerminal } from "@/features/terminal/terminalEntries";
 import { registerPanelFocus } from "@/lib/panelFocus";
 
 /** What takes the keyboard in a tab, best first. Never a button: Return would press it. */

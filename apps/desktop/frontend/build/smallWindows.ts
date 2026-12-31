@@ -4,7 +4,7 @@ import type { Plugin } from "vite";
 // terminal as it opens. Each is one more process, up all day for a word and a
 // dot, and one import too many costs it a full editor's worth of memory without
 // anything looking different. What needs either imports it when it is used.
-const SMALL_WINDOWS = [
+export const SMALL_WINDOWS = [
   // What every window but the notch starts with.
   "src/main.tsx",
   "src/notch.tsx",
