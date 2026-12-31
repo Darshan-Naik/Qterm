@@ -63,6 +63,16 @@ test("showing the left one again needs no override when it fits alone", () => {
   assert.deepEqual(toggleSidebar(narrow, "left"), { open: true, override: null });
 });
 
+test("zen mode shows neither, but the one asked for", () => {
+  assert.equal(places({ zen: true }), "hidden hidden");
+  const { open, override } = toggleSidebar(wants({ zen: true }), "left");
+  assert.deepEqual([open, override], [true, { side: "left", fromClosed: false }]);
+  assert.equal(places({ zen: true, override }), "inline hidden");
+  // Put away again, it is still open for when zen mode is left.
+  assert.deepEqual(toggleSidebar(wants({ zen: true, override }), "left"), { open: true, override: null });
+  assert.equal(placeSidebars(wants({ override })).override, null);
+});
+
 test("an override ends once everything fits, or its sidebar is closed", () => {
   const override = { side: "right" as const, fromClosed: false };
   assert.equal(placeSidebars(wants({ override })).override, null);

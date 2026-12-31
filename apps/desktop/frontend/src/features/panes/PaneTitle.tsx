@@ -52,9 +52,9 @@ export function PaneTitle({
     const onRename = (e: Event) => {
       const targetId = (e as CustomEvent<string>).detail;
       if (targetId !== sessionId) return;
-      // Edit inline in the pane header when the left sidebar is hidden or in Zen mode.
+      // Edit inline in the pane header while the left sidebar is hidden.
       const st = uiStore.get();
-      if (st.zenMode || st.sidebars.left === "hidden") {
+      if (st.sidebars.left === "hidden") {
         setDraft(st.sessions.find((x) => x.id === sessionId)?.name || "Session");
         setEditing(true);
       }

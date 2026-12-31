@@ -15,6 +15,7 @@ function wants(s: UIState, override: SidebarOverride | null = s.sidebars.overrid
     rightWidth: s.toolsWidth,
     leftOpen: s.sidebarOpen,
     rightOpen: isToolsSidebarOpen(s.sidebarView),
+    zen: s.zenMode,
     override,
   };
 }
@@ -64,6 +65,7 @@ const ROOM: (keyof UIState)[] = [
   "sidebarLayout",
   "projectRailWidth",
   "uiZoom",
+  "zenMode",
 ];
 
 /** Follows the window's size and what is opened. Returns how to stop. */
@@ -76,6 +78,7 @@ export function followSidebarRoom(): () => void {
   settle();
   const off = uiStore.subscribe((s, prev) => {
     if (ROOM.every((key) => s[key] === prev[key]) || dragging()) return;
+    if (s.zenMode && !prev.zenMode) return settle(null);
     // Just opened, or on another view: shown whatever the room.
     const asked: Side | null = !prev.uiReady
       ? null

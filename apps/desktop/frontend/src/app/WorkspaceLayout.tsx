@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { AnimatePresence } from "motion/react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
@@ -21,7 +21,8 @@ export function WorkspaceLayout() {
   const usageModalOpen = useUI((s) => s.usageModalOpen);
   // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
   const zenMode = useUI((s) => s.zenMode);
-  useEffect(followSidebarRoom, []);
+  // Before the first paint, so a sidebar that starts out hidden isn't seen sliding away.
+  useLayoutEffect(followSidebarRoom, []);
 
   return (
     <BarsProvider>
@@ -32,24 +33,19 @@ export function WorkspaceLayout() {
         <ExtensionStyles scope="app" />
         <TitleBarSlot zen={zenMode} />
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-          {/* Keep the sidebar mounted (hidden) so project/session rows do not remount on zen exit. */}
-          <div className={zenMode ? "hidden" : "contents"}>
-            <AppSidebar />
-            <ExtensionSidebar />
-          </div>
+          <AppSidebar />
+          <ExtensionSidebar />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-region="workspace">
               <SplitGrid />
               <ExtensionPanelHost />
             </div>
-            {zenMode ? null : <TerminalDrawer />}
+            <TerminalDrawer />
           </div>
-          <div className={zenMode ? "hidden" : "contents"}>
-            <ErrorBoundary name="The tools panel">
-              <ToolSidebar />
-            </ErrorBoundary>
-          </div>
-          {zenMode ? null : <SidebarDrawer />}
+          <ErrorBoundary name="The tools panel">
+            <ToolSidebar />
+          </ErrorBoundary>
+          <SidebarDrawer />
         </div>
         {zenMode ? null : <WorkspaceBottomBar />}
         <AnimatePresence>{usageModalOpen ? <UsageModal /> : null}</AnimatePresence>

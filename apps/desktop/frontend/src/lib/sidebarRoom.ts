@@ -23,6 +23,8 @@ export type SidebarWants = {
   rightWidth: number;
   leftOpen: boolean;
   rightOpen: boolean;
+  /** Zen mode: neither is shown but the one asked for, however much room there is. */
+  zen?: boolean;
   override: SidebarOverride | null;
 };
 
@@ -47,8 +49,8 @@ export function placeSidebars(w: SidebarWants): SidebarPlaces {
   const spare = w.window - MIN_WORKSPACE_PX;
   const left = w.leftOpen ? w.leftWidth : 0;
   const right = w.rightOpen ? w.rightWidth : 0;
-  const rightFits = left + right <= spare;
-  const leftFits = left <= spare;
+  const rightFits = !w.zen && left + right <= spare;
+  const leftFits = !w.zen && left <= spare;
 
   let { override } = w;
   const asked = override && (override.side === "left" ? w.leftOpen : w.rightOpen);
