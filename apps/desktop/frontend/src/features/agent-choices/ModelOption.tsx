@@ -39,7 +39,7 @@ export function ModelOption({
       onMouseMove={onHover}
       onClick={onPick}
       className={cn(
-        "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-45",
+        "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors focus-ring-inset disabled:pointer-events-none disabled:opacity-45",
         highlighted && "bg-accent",
         // The highlight follows the pointer where there is one.
         !onHover && "hover:bg-hover"

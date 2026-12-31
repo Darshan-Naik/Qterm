@@ -56,7 +56,7 @@ export type AgentModelPickerProps = {
 const LOOKS = {
   bare: "h-7 rounded-md px-1.5 hover:bg-hover aria-expanded:bg-accent",
   field:
-    "h-9 rounded-lg border border-input/90 bg-background/60 px-2.5 shadow-xs hover:border-foreground/20 hover:bg-background/80",
+    "h-8 rounded-md border border-input px-2.5 hover:bg-hover aria-expanded:bg-accent",
 };
 
 const NO_MODELS: readonly PickerModel[] = [];

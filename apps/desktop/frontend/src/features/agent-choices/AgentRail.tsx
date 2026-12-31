@@ -1,5 +1,4 @@
 import type { KeyboardEvent, Ref } from "react";
-import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { cn } from "@/lib/utils";
@@ -48,39 +47,35 @@ export function AgentRail({ agents, shownId, pickedId, onShow, onLeave, railRef,
         className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {agents.map((agent) => (
-          <WithTooltip
+          <button
             key={agent.id}
-            side="left"
-            label={[agent.name, agent.status.label, agent.chat ? "" : "Terminal only"].filter(Boolean).join(" · ")}
+            type="button"
+            role="tab"
+            data-agent-id={agent.id}
+            tabIndex={agent.id === shownId ? 0 : -1}
+            aria-selected={agent.id === shownId}
+            aria-label={agent.name}
+            title={[agent.name, agent.status.label, agent.chat ? "" : "Terminal only"].filter(Boolean).join(" · ")}
+            onClick={() => onShow(agent.id)}
+            className={cn(
+              "relative flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover focus-ring-inset",
+              agent.id === shownId ? "bg-accent" : "opacity-70"
+            )}
           >
-            <button
-              type="button"
-              role="tab"
-              data-agent-id={agent.id}
-              tabIndex={agent.id === shownId ? 0 : -1}
-              aria-selected={agent.id === shownId}
-              aria-label={agent.name}
-              onClick={() => onShow(agent.id)}
-              className={cn(
-                "relative flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover focus-ring-inset",
-                agent.id === shownId ? "bg-accent" : "opacity-70"
-              )}
-            >
-              <AgentIcon agent={agent.id} className="size-4" />
-              {agent.id === pickedId ? (
-                <span
-                  aria-hidden
-                  className="absolute -left-1 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
-                />
-              ) : null}
-              {agent.status.tone === "warn" ? (
-                <span aria-hidden className="absolute bottom-1 right-1 size-1.5 rounded-full bg-status-waiting" />
-              ) : null}
-            </button>
-          </WithTooltip>
+            <AgentIcon agent={agent.id} className="size-4" />
+            {agent.id === pickedId ? (
+              <span
+                aria-hidden
+                className="absolute -left-1 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
+              />
+            ) : null}
+            {agent.status.tone === "warn" ? (
+              <span aria-hidden className="absolute bottom-1 right-1 size-1.5 rounded-full bg-status-waiting" />
+            ) : null}
+          </button>
         ))}
       </div>
-      {onManage ? <ManageAgentsButton side="left" className="size-8" onManage={onManage} /> : null}
+      {onManage ? <ManageAgentsButton size="lg" onManage={onManage} /> : null}
     </div>
   );
 }

@@ -190,7 +190,7 @@ export function AgentModelList({
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-2 border-b border-border/60 px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 border-b border-border/60 px-2.5 py-1.5">
             <Search className="size-3.5 shrink-0 text-muted-foreground" />
             <input
               ref={searchRef}
@@ -199,9 +199,9 @@ export function AgentModelList({
               onChange={(event) => look(event.target.value)}
               placeholder={soleAgent ? "Search models" : "Search all models"}
               aria-label="Search models"
-              className="h-6 min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+              className="h-6 min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground/70"
             />
-            {soleAgent && canManage ? <ManageAgentsButton side="top" className="size-6" onManage={onDone} /> : null}
+            {soleAgent && canManage ? <ManageAgentsButton size="sm" onManage={onDone} /> : null}
           </div>
           {!searching && !mine && value && switchBlocked ? (
             <div className="px-3 pt-2 text-meta text-muted-foreground">{switchBlocked}</div>

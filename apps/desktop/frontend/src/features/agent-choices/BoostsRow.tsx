@@ -1,4 +1,4 @@
-import { Zap } from "lucide-react";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { DoubleSpark } from "./DoubleSpark";
 import type { ChatBoosts, PickerModel } from "./modelRows";
@@ -10,14 +10,10 @@ type BoostsRowProps = {
   onChange: (next: ChatBoosts) => void;
 };
 
+const STANDARD = "";
+const COSTS_MORE = "Faster answers at a higher cost";
 /** Stands in where the model has no faster speed. */
-const NO_SPEEDS = [{ id: "", label: "Fast" }];
-
-const segment = (on: boolean) =>
-  cn(
-    "inline-flex h-6 items-center gap-1 rounded px-2 text-meta transition-colors hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-45",
-    on ? "bg-accent text-foreground" : "text-muted-foreground"
-  );
+const NO_SPEEDS = [{ id: "fast", label: "Fast" }];
 
 /**
  * Along the bottom of the picker, for an agent that has any of these: how fast
@@ -36,40 +32,27 @@ export function BoostsRow({ model, boosts, onChange }: BoostsRowProps) {
       }}
       className="flex shrink-0 items-center gap-2 border-t border-border/60 px-2.5 py-1.5"
     >
-      <div role="radiogroup" aria-label="Speed" className="flex rounded-md bg-muted/40 p-0.5">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!speed}
-          onClick={() => onChange({ ...boosts, speed: undefined })}
-          className={segment(!speed)}
-        >
-          Standard
-        </button>
-        {(speeds.length > 0 ? speeds : NO_SPEEDS).map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={Boolean(id) && speed === id}
-            disabled={!id}
-            title="Faster answers at a higher cost"
-            onClick={() => onChange({ ...boosts, speed: id })}
-            className={segment(Boolean(id) && speed === id)}
-          >
-            <Zap className="size-3 fill-current" />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="flex rounded-md bg-muted/40 p-0.5">
+      <Segmented
+        label="Speed"
+        value={speed ?? STANDARD}
+        disabled={speeds.length === 0}
+        options={[
+          { value: STANDARD, label: "Standard" },
+          ...(speeds.length > 0 ? speeds : NO_SPEEDS).map(({ id, label }) => ({ value: id, label, hint: COSTS_MORE })),
+        ]}
+        onChange={(next) => onChange({ ...boosts, speed: next || undefined })}
+      />
+      <div className="flex rounded-lg border border-border/80 bg-muted/60 p-0.5">
         <button
           type="button"
           aria-pressed={ultracode}
           disabled={!model?.ultracode}
           title="Splits work over many agents; uses much more of your limit"
           onClick={() => onChange({ ...boosts, ultracode: !ultracode })}
-          className={segment(ultracode)}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-medium transition-colors hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-45",
+            ultracode ? "bg-accent text-foreground ring-1 ring-border/70" : "text-muted-foreground"
+          )}
         >
           <DoubleSpark className="size-3" />
           Ultracode
