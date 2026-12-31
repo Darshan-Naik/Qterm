@@ -342,9 +342,20 @@ export interface MessageAction {
 }
 
 /**
- * OrbsContribute replaces activity orb art per state.
+ * OrbsContribute is a way of drawing what agents are doing: an image per
+ * state. It is a choice beside the app's own, used once the user picks it.
  */
 export interface OrbsContribute {
+    /**
+     * Label is what the choice is called; the extension's name without one.
+     */
+    "label"?: string;
+
+    /**
+     * Tint takes only the images' shape and draws it in the colour an orb
+     * would have.
+     */
+    "tint"?: boolean;
     "states": { [_ in string]?: string } | null;
 }
 

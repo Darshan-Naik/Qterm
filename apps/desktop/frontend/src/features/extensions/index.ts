@@ -65,6 +65,7 @@ export {
   useActiveExtensionThemeKey,
 } from "./themes";
 export { extensionLucideIcon } from "./icons";
+export { listActivityStyles, useExtensionActivityStyles } from "./activityStyles";
 export { runExtensionCommand } from "./commands";
 export {
   listExtensionBotFaces,

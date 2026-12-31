@@ -335,8 +335,14 @@ type BotFace struct {
 	States map[string]string `json:"states,omitempty"`
 }
 
-// OrbsContribute replaces activity orb art per state.
+// OrbsContribute is a way of drawing what agents are doing: an image per
+// state. It is a choice beside the app's own, used once the user picks it.
 type OrbsContribute struct {
+	// Label is what the choice is called; the extension's name without one.
+	Label string `json:"label,omitempty"`
+	// Tint takes only the images' shape and draws it in the colour an orb
+	// would have.
+	Tint   bool              `json:"tint,omitempty"`
 	States map[string]string `json:"states"`
 }
 
@@ -472,8 +478,8 @@ type SessionInfo struct {
 	Doing string `json:"doing"`
 	// Worktree is the name of the worktree it works in, when that isn't the
 	// project's own folder.
-	Worktree string `json:"worktree,omitempty"`
-	IsBot    bool   `json:"isBot"`
+	Worktree  string `json:"worktree,omitempty"`
+	IsBot     bool   `json:"isBot"`
 	CreatedAt int64  `json:"createdAt"`
 	// ExtensionID is the extension that started it, if one did.
 	ExtensionID string `json:"extensionId,omitempty"`

@@ -717,7 +717,15 @@ func parseOrbs(value any) (*OrbsContribute, error) {
 		}
 		clean[k] = path
 	}
-	return &OrbsContribute{States: clean}, nil
+	label, err := optTextField(raw, "label", "contributes.orbs", 40)
+	if err != nil {
+		return nil, err
+	}
+	tint, err := optBoolField(raw, "tint", "contributes.orbs")
+	if err != nil {
+		return nil, err
+	}
+	return &OrbsContribute{Label: label, Tint: tint != nil && *tint, States: clean}, nil
 }
 
 func parseContributes(value any) (Contributes, error) {

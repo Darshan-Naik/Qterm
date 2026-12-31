@@ -40,6 +40,29 @@ func TestParseManifestValid(t *testing.T) {
 	}
 }
 
+func TestActivityArtKeepsItsNameAndTint(t *testing.T) {
+	parse := func(orbs string) (*OrbsContribute, error) {
+		var raw any
+		if err := json.Unmarshal([]byte(orbs), &raw); err != nil {
+			t.Fatal(err)
+		}
+		return parseOrbs(raw)
+	}
+	got, err := parse(`{"label":"Bits","tint":true,"states":{"waiting":"a/w.svg"}}`)
+	if err != nil || got.Label != "Bits" || !got.Tint || got.States["waiting"] != "a/w.svg" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	// Written before there was a name or a tint.
+	if got, err := parse(`{"states":{"idle":"i.svg"}}`); err != nil || got.Label != "" || got.Tint {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, bad := range []string{`{"tint":"red","states":{"idle":"i.svg"}}`, `{"states":{"idle":"../../i.svg"}}`} {
+		if _, err := parse(bad); err == nil {
+			t.Errorf("took %s", bad)
+		}
+	}
+}
+
 func TestParseManifestRejectsBadIdMessage(t *testing.T) {
 	raw := map[string]any{
 		"manifestVersion": float64(1),

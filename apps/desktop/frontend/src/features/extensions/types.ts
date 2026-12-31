@@ -188,6 +188,10 @@ export type ExtensionBots = {
 };
 
 export type ExtensionOrbs = {
+  /** What the choice is called in Settings; the extension's name without one. */
+  label?: string;
+  /** Take only the images' shape, in the colour an orb would have. */
+  tint?: boolean;
   states: Record<string, string>;
 };
 

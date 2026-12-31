@@ -229,7 +229,7 @@ against class names, which change between versions:
 | `[data-chat="composer"]` | its input |
 | `[data-chat-message="user\|assistant"]` | a message |
 | `[data-bot-state="…"]` | a bot's face (pose or mood name, `portrait` at rest in a list) |
-| `[data-orb-state="…"]` | an activity orb |
+| `[data-orb-state="…"]` | an agent's activity, by state, however it is drawn |
 | `[data-extension-item]`, `[data-extension-section]`, `[data-extension-block]`, `[data-extension-action]`, `[data-extension-timeline]` | extension-drawn parts |
 
 Use the tokens (`var(--primary)`, `var(--border)`) so every theme keeps
@@ -451,7 +451,7 @@ a timeline.
 ```json
 "bots": {
   "faces": [{ "id": "cat", "label": "Cat", "image": "faces/cat.svg", "color": "#e58be0",
-              "states": { "working": "faces/cat-working.gif", "sleeping": "faces/cat-asleep.svg", "happy": "faces/cat-happy.svg" } }],
+              "states": { "working": "faces/cat-working.gif", "idle": "faces/cat-asleep.svg", "happy": "faces/cat-happy.svg" } }],
   "poses": { "working": { "speed": 2, "hat": "party" } },
   "moods": { "cool": { "glasses": "shades", "turn": 0.2 } }
 }
@@ -465,20 +465,37 @@ a timeline.
   `whirl`, `turn`, `hat`, `glasses`, `headphones`, `bowTie`, `face`,
   `pose: { pitch, roll }`).
 
-State names. Poses: `needs-you` `thinking` `searching` `command` `using`
-`working` `sleeping` `idle`. Moods: `happy` `excited` `celebrating` `proud`
+State names. Poses: `error` `needs-you` `thinking` `searching` `command`
+`using` `working` `idle` (asleep; `sleeping` works too). Moods: `happy` `excited` `celebrating` `proud`
 `grateful` `playful` `surprised` `curious` `confused` `focused` `creative`
 `cool` `relaxed` `worried` `sorry` `sad` `sleepy`.
 
 ### `orbs`
 
 ```json
-"orbs": { "states": { "working": "orbs/working.gif", "waiting": "orbs/waiting.svg", "idle": "orbs/idle.svg" } }
+"orbs": {
+  "label": "Pixel",
+  "tint": true,
+  "states": { "connecting": "orbs/thinking.svg", "waiting": "orbs/waiting.svg", "idle": "orbs/idle.svg" }
+}
 ```
 
-Images that take the place of the activity orb per state: `idle` `done`
-`waiting` `compacting` `using` `working` `searching` `connecting`. States left
-out keep the built-in orb.
+A way of drawing what agents are doing, wherever it shows: an image (SVG, GIF,
+WebP, PNG) per state. It is a choice beside the app's Orbs and Loaders in
+Settings → Appearance → Activity, and used once the user picks it there. Say so
+when you hand one over: installing it changes nothing by itself.
+
+- `states`: `connecting` (thinking, the usual one while an agent works),
+  `searching`, `using` (running a command), `working` (agents or commands in the
+  background), `compacting`, `waiting` (needs the user), `done`, `idle`. States
+  left out are drawn as orbs.
+- `tint`: draw the images' shape in the project's colour, which is how the app
+  says whose a session is. Their own colours are dropped, so draw them in one
+  colour on a clear background. Without it they are shown as they are.
+- `label`: what it is called there; the extension's name without one.
+
+They are drawn at 12 to 20px. Animate inside the file (SMIL or CSS in an SVG): the
+app turns nothing for you. Keep `idle` and `done` still.
 
 ### `tools`
 
