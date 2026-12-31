@@ -51,6 +51,7 @@ import { isUnbound } from "@/lib/sessions";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { forkSessionFrom } from "@/lib/sessionArchive";
 import { useBots } from "@/queries";
+import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import {
   ApprovalKeysContext,
@@ -95,6 +96,12 @@ import type {
 
 /** Sessions whose side chat drawer is currently open (survives tab switches until closed). */
 const openSideSessions = new Set<string>();
+
+/** What is under the conversation, as wide as it. */
+const FOOT = "mx-auto w-full max-w-5xl shrink-0 px-2.5 pb-5 pt-1 @md/chat-panel:px-6";
+/** Never pushed out of a short panel by what stands over the message box. */
+const SHORT =
+  "[@container_chat-panel_(height<560px)]:max-h-[calc(100%-1.5rem)] [@container_chat-panel_(height<560px)]:pb-2";
 
 export function ChatPanel({
   sessionId,
@@ -156,6 +163,10 @@ export function ChatPanel({
     },
     [sessionId]
   );
+  const closeBeside = useCallback(() => {
+    setOpenTask(null);
+    setBesideId(null);
+  }, [setBesideId]);
   // The composer is set up with whoever answers the next message; the rest is the
   // agent's the chat has.
   const answeringId = modelsSnap?.adapterId || sessionAdapterId;
@@ -165,16 +176,25 @@ export function ChatPanel({
   const openSide = useCallback(() => {
     openSideSessions.add(sessionId);
     setSideOpen(true);
+    closeBeside();
+  }, [sessionId, closeBeside]);
+
+  const putSideAway = useCallback(() => {
+    openSideSessions.delete(sessionId);
+    setSideOpen(false);
   }, [sessionId]);
 
   const closeSide = useCallback(() => {
-    openSideSessions.delete(sessionId);
-    setSideOpen(false);
+    putSideAway();
     void ChatSideClose(sessionId).catch(() => undefined);
-  }, [sessionId]);
+  }, [sessionId, putSideAway]);
 
   const hasOwnApproval = approvals.length > 0;
   const hasSideApproval = sideApprovals.length > 0;
+  // One pane at a time. A side chat isn't discarded for another: it waits behind it,
+  // unless its agent is waiting on the user.
+  const besideOpen = !!openTask || !!besideId;
+  const sideShown = sideOpen && canBranch && (!besideOpen || hasSideApproval);
   const revealWaitingCard = useCallback(() => {
     if (!hasOwnApproval && !hasSideApproval) return false;
     const targetSide = !hasOwnApproval && hasSideApproval;
@@ -238,12 +258,12 @@ export function ChatPanel({
   }, [sessionId]);
 
   // Reopen the drawer if a live side chat is already running for this session.
+  const sideLive = side.items.length > 0 || side.working;
   useEffect(() => {
-    if (side.items.length > 0 || side.working) {
-      openSideSessions.add(sessionId);
-      setSideOpen(true);
-    }
-  }, [sessionId, side.items.length, side.working]);
+    if (!sideLive) return;
+    openSideSessions.add(sessionId);
+    setSideOpen(true);
+  }, [sessionId, sideLive]);
 
   // Keyboard shortcut toggles the side chat drawer (closing discards it).
   useEffect(() => {
@@ -251,7 +271,7 @@ export function ChatPanel({
       const detail = (ev as CustomEvent<{ sessionId?: string }>).detail;
       if (detail?.sessionId && detail.sessionId !== sessionId) return;
       if (!canBranch) return;
-      if (openSideSessions.has(sessionId)) {
+      if (sideShown) {
         closeSide();
       } else {
         openSide();
@@ -259,7 +279,7 @@ export function ChatPanel({
     };
     window.addEventListener("qterm:toggle-side-chat", onToggle);
     return () => window.removeEventListener("qterm:toggle-side-chat", onToggle);
-  }, [sessionId, canBranch, openSide, closeSide]);
+  }, [sessionId, canBranch, sideShown, openSide, closeSide]);
 
   // A snippet inserted (not sent) while this chat is in front.
   useEffect(() => {
@@ -475,9 +495,9 @@ export function ChatPanel({
   );
 
   const handleToggleSide = useCallback(() => {
-    if (sideOpen) closeSide();
+    if (sideShown) closeSide();
     else openSide();
-  }, [sideOpen, closeSide, openSide]);
+  }, [sideShown, closeSide, openSide]);
 
   const availableModels = modelsSnap?.models || [];
   const availableProviders = modelsSnap?.providers || [];
@@ -520,36 +540,43 @@ export function ChatPanel({
   });
 
   const composerBlock = (
-    <div className="mx-auto w-full max-w-5xl px-6 pb-5 pt-1">
-      {dockedPlan ? (
-        <ChatPlanCard
-          key={dockedPlan.item.id}
-          item={dockedPlan.item}
-          steps={dockedPlan.steps}
-          docked
-          className="mb-2"
-        />
-      ) : null}
-      {approvalBanners}
-      {nextAgent ? null : <LimitResumeBar sessionId={sessionId} />}
-      <ApprovalKeysContext.Provider value={approvalKeys}>
-        <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
-      </ApprovalKeysContext.Provider>
-      {state.canUndoRewind && !locked ? (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-sm text-muted-foreground">
-          <span>Conversation rewound.</span>
-          <button
-            type="button"
-            onClick={() => void handleUndoRewind()}
-            disabled={state.working || approvals.length > 0}
-            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-foreground transition-colors hover:bg-hover disabled:opacity-50 disabled:hover:bg-transparent"
-          >
-            <Undo2 className="size-3.5" />
-            Undo rewind
-          </button>
-        </div>
-      ) : null}
-      <div ref={boxRef} onKeyDownCapture={onBoxKey}>
+    <div className={cn(FOOT, SHORT, "flex flex-col")}>
+      {/* In a short panel this scrolls, not the box, which stays in reach. */}
+      <div className="min-h-0 [@container_chat-panel_(height<560px)]:overflow-y-auto">
+        {locked ? (
+          <ManagedBar manager={manager!} sessionId={sessionId} note="You can still message or stop it." className="mb-2" />
+        ) : null}
+        {dockedPlan ? (
+          <ChatPlanCard
+            key={dockedPlan.item.id}
+            item={dockedPlan.item}
+            steps={dockedPlan.steps}
+            docked
+            live={state.working}
+            className="mb-2"
+          />
+        ) : null}
+        {approvalBanners}
+        {nextAgent ? null : <LimitResumeBar sessionId={sessionId} />}
+        <ApprovalKeysContext.Provider value={approvalKeys}>
+          <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
+        </ApprovalKeysContext.Provider>
+        {state.canUndoRewind && !locked ? (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-sm text-muted-foreground">
+            <span>Conversation rewound.</span>
+            <button
+              type="button"
+              onClick={() => void handleUndoRewind()}
+              disabled={state.working || approvals.length > 0}
+              className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-foreground transition-colors focus-ring hover:bg-hover disabled:opacity-50 disabled:hover:bg-transparent"
+            >
+              <Undo2 className="size-3.5" />
+              Undo rewind
+            </button>
+          </div>
+        ) : null}
+      </div>
+      <div ref={boxRef} onKeyDownCapture={onBoxKey} className="shrink-0">
         <ChatComposer
           composerRef={composerRef}
           onEmptyChange={setBoxEmpty}
@@ -584,7 +611,7 @@ export function ChatPanel({
           agents={agents}
           contextUsed={state.contextUsed}
           contextMax={state.contextMax}
-          sideOpen={sideOpen && canBranch}
+          sideOpen={sideShown}
           onPermissionMode={(mode) => {
             const agentModes = agents.find((a) => a.id === answeringId)?.permissionModes;
             const curModel = availableModels.find((m) => m.id === (state.model || modelsSnap?.currentModel));
@@ -702,7 +729,7 @@ export function ChatPanel({
       ref={panelRef}
       data-chat="panel"
       data-session-id={sessionId}
-      className="flex h-full min-h-0 w-full bg-chat"
+      className="relative flex h-full min-h-0 w-full bg-chat [container:chat-panel/size]"
       style={orbColor ? ({ "--chat-orb-color": orbColor } as CSSProperties) : undefined}
       onMouseDown={focusPane}
       {...drop.handlers}
@@ -773,39 +800,36 @@ export function ChatPanel({
         </div>
 
         {ownBot ? (
-          <BotJobsPanel botId={ownBot.id} botName={ownBot.name} openWorkerId={besideId} onOpenWorker={setBesideId} />
+          <BotJobsPanel botId={ownBot.id} botName={ownBot.name} openWorkerId={besideId} onOpenWorker={openStarted} />
         ) : null}
         {locked && readOnly ? (
-          <div className="mx-auto w-full max-w-5xl space-y-2 px-6 pb-5 pt-1">
+          <div className={cn(FOOT, SHORT, "space-y-2 [@container_chat-panel_(height<560px)]:overflow-y-auto")}>
             {dockedPlan ? (
               <ChatPlanCard
                 key={dockedPlan.item.id}
                 item={dockedPlan.item}
                 steps={dockedPlan.steps}
                 docked
+                live={state.working}
               />
             ) : null}
             {approvalBanners}
             <LimitResumeBar sessionId={sessionId} readOnly />
             <ManagedBar manager={manager!} sessionId={sessionId} />
           </div>
-        ) : locked && !readOnly ? (
-          <div className="space-y-2">
-            <div className="mx-auto w-full max-w-5xl px-6">
-              <ManagedBar
-                manager={manager!}
-                sessionId={sessionId}
-                note="You can still message or stop it."
-              />
-            </div>
-            {composerBlock}
-          </div>
         ) : (
           composerBlock
         )}
       </div>
 
-      {openTask ? (
+      {besideOpen || sideShown ? (
+        <div
+          aria-hidden
+          onClick={sideShown ? putSideAway : closeBeside}
+          className="absolute inset-0 z-30 bg-scrim/40 @2xl/chat-panel:hidden"
+        />
+      ) : null}
+      {sideShown ? null : openTask ? (
         <ChatTaskPane
           sessionId={sessionId}
           task={liveTask ?? openTask}
@@ -820,7 +844,7 @@ export function ChatPanel({
       ) : null}
 
       <ChatSidePanel
-        open={sideOpen && canBranch}
+        open={sideShown}
         sessionId={sessionId}
         state={side}
         approvals={sideApprovals}

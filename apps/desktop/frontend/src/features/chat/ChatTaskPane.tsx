@@ -7,6 +7,7 @@ import { ChatOrb } from "@/features/orb";
 import { errorMessage } from "@/lib/errorMessage";
 import { useUI } from "@/store/ui";
 import { ChatReadTask, ChatStopTask } from "../../../wailsjs/go/main/App";
+import { ChatBeside } from "./ChatBeside";
 import { ChatItemView } from "./ChatItemView";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
@@ -118,7 +119,7 @@ export function ChatTaskPane({
   };
 
   return (
-    <aside className="flex h-full w-[min(28rem,45%)] shrink-0 flex-col border-l border-border/60 bg-panel">
+    <ChatBeside width="session" label="Task">
       <div className="flex items-start gap-2 border-b border-border/60 px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-foreground" title={task.description}>
@@ -126,7 +127,7 @@ export function ChatTaskPane({
           </p>
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {running ? <ChatOrb kind={kind === "agent" ? "agent" : "command"} size={14} /> : null}
-            {kind === "agent" ? "Background agent" : "Background command"} · {running ? "running" : "finished"}
+            {kind === "agent" ? "Agent" : "Background command"} · {running ? "running" : "finished"}
           </p>
           {stats.length > 0 ? (
             <p className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground">{stats.join(" · ")}</p>
@@ -187,6 +188,6 @@ export function ChatTaskPane({
           <p className="text-xs text-muted-foreground">Nothing recorded yet.</p>
         )}
       </div>
-    </aside>
+    </ChatBeside>
   );
 }

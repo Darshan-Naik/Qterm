@@ -43,7 +43,7 @@ export function BotJobsPanel({
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl shrink-0 px-6 pt-1">
+    <div className="mx-auto w-full max-w-5xl shrink-0 px-2.5 pt-1 @md/chat-panel:px-6">
       <div className="rounded-lg border border-border/60 bg-muted/20">
       <div className="flex w-full items-center gap-2 px-3 py-1.5">
         <button

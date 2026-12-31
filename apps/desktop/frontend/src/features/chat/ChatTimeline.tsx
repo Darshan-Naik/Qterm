@@ -541,7 +541,7 @@ export function ChatTimeline({
           ) : isChatUnstarted(state) ? (
             <div className="flex min-h-full flex-col">
               {state.items.length > 0 ? (
-                <div className="mx-auto w-full max-w-[1024px] space-y-3 px-6 pt-6">
+                <div className="mx-auto w-full max-w-[1024px] space-y-3 px-2.5 pt-6 @md/chat-panel:px-6">
                   {state.items.map((item) => (
                     <ChatItemView key={item.id} item={item} />
                   ))}
@@ -559,7 +559,7 @@ export function ChatTimeline({
                 if (e.target.closest("button[aria-expanded]")) holdForFold();
               }}
               className={cn(
-                "mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-6 pt-6",
+                "mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-2.5 pt-6 @md/chat-panel:px-6",
                 underDoodle ? "pb-14" : "pb-6"
               )}
             >

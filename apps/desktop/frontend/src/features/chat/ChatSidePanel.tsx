@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { ApprovalKeysContext, useApprovalKeys } from "@/features/approvals";
 import { ChatOrb } from "@/features/orb";
-import { useDragResize } from "@/hooks/useDragResize";
-import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
-import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
+import { ChatBeside } from "./ChatBeside";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatItemView } from "./ChatItemView";
 import { ChatStepGroup } from "./ChatStepGroup";
@@ -17,15 +15,6 @@ import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
 import type { ChatApproval, ChatApprovalResponse, ChatState } from "./types";
 import { useWaitingCalls } from "./useWaitingCalls";
-
-const WIDTH_KEY = "qterm.chatSidePaneWidth";
-const DEFAULT_WIDTH = 380;
-const MIN_WIDTH = 280;
-const MAX_WIDTH = 760;
-
-function readSavedWidth(): number {
-  return readDeviceNumber(WIDTH_KEY, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH);
-}
 
 const NO_APPROVALS: ChatApproval[] = [];
 
@@ -58,7 +47,6 @@ export function ChatSidePanel({
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const adapterId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || "");
-  const [width, setWidth] = useState(readSavedWidth);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
   const composerRef = useRef<ChatComposerHandle>(null);
@@ -111,38 +99,10 @@ export function ChatSidePanel({
     [sessionId, cwd, projectId, onOpenFile, onOpenDiff, waitingCalls]
   );
 
-  const widthRef = useRef(width);
-  widthRef.current = width;
-  const { onPointerDown: onResizeStart, resizing } = useDragResize({
-    axis: "x",
-    direction: -1,
-    min: MIN_WIDTH,
-    max: MAX_WIDTH,
-    getValue: () => widthRef.current,
-    onChange: setWidth,
-    onEnd: (latest) => writeDevice(WIDTH_KEY, String(latest)),
-  });
-
   if (!open) return null;
 
   return (
-    <aside
-      data-chat="side-panel"
-      className="relative flex h-full shrink-0 flex-col border-l border-border/60 bg-panel"
-      style={{ width, maxWidth: "70%" }}
-    >
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize side chat"
-        onPointerDown={onResizeStart}
-        className={cn(
-          "absolute left-0 top-0 z-10 h-full w-1 cursor-col-resize transition-colors",
-          "hover:bg-primary/40",
-          resizing && "bg-primary/60"
-        )}
-      />
-
+    <ChatBeside width="side" label="Side chat" name="side-panel">
       <div className="flex items-start gap-2 border-b border-border/60 px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-foreground">Side chat</p>
@@ -150,17 +110,9 @@ export function ChatSidePanel({
             Doesn’t affect the main conversation
           </p>
         </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-6 shrink-0 text-muted-foreground"
-          onClick={onClose}
-          title="Close and discard the side chat"
-          aria-label="Close side chat"
-        >
-          <X className="size-3.5" />
-        </Button>
+        <IconButton label="Close and discard the side chat" onClick={onClose}>
+          <X />
+        </IconButton>
       </div>
 
       <ChatTimelineContext.Provider value={actions}>
@@ -244,6 +196,6 @@ export function ChatSidePanel({
           onInterrupt={onInterrupt}
         />
       </div>
-    </aside>
+    </ChatBeside>
   );
 }
