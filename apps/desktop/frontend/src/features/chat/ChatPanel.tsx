@@ -488,6 +488,9 @@ export function ChatPanel({
   const userHistory = useMemo(() => typedMessages(state.items), [state.items]);
 
   const nextAgent = state.nextAgent;
+  const ownName = ownAdapterId
+    ? availableProviders.find((p) => p.adapterId === ownAdapterId)?.name || providerLabel(ownAdapterId)
+    : undefined;
   const nextName = nextAgent && (availableProviders.find((p) => p.adapterId === nextAgent)?.name || providerLabel(nextAgent));
   const nextModel = availableModels.find((m) => m.id === state.model)?.label || state.model;
 
@@ -809,6 +812,8 @@ export function ChatPanel({
               nextAgent ? (
                 <HandoffDivider
                   pending
+                  fromId={ownAdapterId || undefined}
+                  fromName={ownName}
                   agentId={nextAgent}
                   agentName={nextName || nextAgent}
                   model={nextModel}

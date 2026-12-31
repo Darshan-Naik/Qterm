@@ -258,10 +258,10 @@ export function ChatTimeline({
     [items, state.working]
   );
 
-  // Files changed and time taken, keyed by the last item id of each completed turn.
+  // Files changed and time taken (or when the bot spoke), keyed by the last item id of each completed turn.
   const turnSummaries = useMemo(
-    () => computeTurnSummaries(items, state.working, cwd),
-    [items, state.working, cwd]
+    () => computeTurnSummaries(items, state.working, cwd, !!botChat),
+    [items, state.working, cwd, botChat]
   );
 
   const jumpToMessage = useCallback(

@@ -6,7 +6,7 @@ import type { PromptTokenKind } from "./tokens";
 export type ChipFaceProps = {
   kind: PromptTokenKind;
   label: string;
-  /** In place of the kind's own icon. */
+  /** In place of the kind's own icon; pass null to omit it. */
   icon?: ReactNode;
   /** The project it belongs to; colours its icon. */
   color?: string;
@@ -26,7 +26,7 @@ export function ChipFace({ kind, label, icon, color }: ChipFaceProps) {
   const { Icon } = CHIP_LOOK[kind];
   return (
     <>
-      {icon ?? <Icon className="size-3 shrink-0" style={color ? { color } : undefined} aria-hidden />}
+      {icon === undefined ? <Icon className="size-3 shrink-0" style={color ? { color } : undefined} aria-hidden /> : icon}
       {/* Said here too: a button around it has a weight of its own. */}
       <span className="truncate font-medium">{label}</span>
     </>

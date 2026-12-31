@@ -102,14 +102,14 @@ export const ChatToolCard = memo(function ChatToolCard({
           <look.Icon
             className={cn(
               "pointer-events-none size-3.5 shrink-0",
-              isError && "text-status-error"
+              isError ? "text-status-error" : look.tone
             )}
           />
         )}
         {own ? <OwnToolBadge /> : null}
         <span className={cn("pointer-events-none shrink-0", isError && "text-status-error")}>{look.verb}</span>
         {invocation ? (
-          <PromptChip {...invocation} className="pointer-events-none shrink-0" />
+          <PromptChip {...invocation} icon={null} className="pointer-events-none shrink-0" />
         ) : null}
         {filePath && onOpenFile && summary ? (
           <>

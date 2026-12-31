@@ -18,7 +18,7 @@ export function ChatDivider({ children, pending = false }: ChatDividerProps) {
       <div className={line} />
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-0.5",
+          "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-0.5",
           pending ? "border-dashed" : "bg-muted/30 text-foreground/80"
         )}
       >

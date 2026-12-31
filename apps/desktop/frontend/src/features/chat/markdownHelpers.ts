@@ -219,6 +219,8 @@ export function splitPathAndLine(raw: string): FileTarget {
 export type TurnSummary = {
   files: string[];
   durationMs: number;
+  /** When the turn's last reply was said (epoch ms), for bot conversations. */
+  at?: number;
 };
 
 const EDIT_TOOL_NAMES = new Set([
@@ -263,7 +265,8 @@ function editedFilesFromItem(item: ChatItem, cwd: string): string[] {
 export function computeTurnSummaries(
   items: readonly ChatItem[],
   working: boolean,
-  cwd: string
+  cwd: string,
+  clock = false
 ): Map<string, TurnSummary> {
   const out = new Map<string, TurnSummary>();
   let turnStart = -1;
@@ -273,18 +276,20 @@ export function computeTurnSummaries(
     const files = new Set<string>();
     const took = items[turnStart].durationMs ?? 0;
     let anchorId: string | null = null;
+    let at: number | undefined;
 
     for (let i = turnStart + 1; i < endExclusive; i++) {
       const it = items[i];
       // A sub-agent's steps are drawn inside the call that started it.
       const nested = !!it.agentId && !isDelegateTool(it);
       if (it.kind !== "user" && !nested) anchorId = it.id;
+      if (clock && it.kind === "assistant" && it.at !== undefined) at = it.at;
       for (const f of editedFilesFromItem(it, cwd)) files.add(f);
     }
 
-    const durationMs = took >= 1000 ? took : 0;
-    if (anchorId && (files.size > 0 || durationMs > 0)) {
-      out.set(anchorId, { files: [...files], durationMs });
+    const durationMs = !clock && took >= 1000 ? took : 0;
+    if (anchorId && (files.size > 0 || durationMs > 0 || at !== undefined)) {
+      out.set(anchorId, at !== undefined ? { files: [...files], durationMs, at } : { files: [...files], durationMs });
     }
   };
 

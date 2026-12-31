@@ -63,6 +63,16 @@ describe("computeTurnSummaries & closingReplyPreview", () => {
     assert.deepEqual([...done], [["a2", { files: [], durationMs: 9000 }]]);
   });
 
+  it("records when the bot spoke instead of duration in bot chats", () => {
+    const items: ChatItem[] = [
+      { kind: "user", id: "u1", text: "Status?", durationMs: 12_000 },
+      { kind: "assistant", id: "a1", text: "Checking.", at: 1_700_000_000_000 },
+      { kind: "assistant", id: "a2", text: "All green.", at: 1_700_000_060_000 },
+    ];
+    const done = computeTurnSummaries(items, false, "/repo", true);
+    assert.deepEqual([...done], [["a2", { files: [], durationMs: 0, at: 1_700_000_060_000 }]]);
+  });
+
   it("previews a reply by how it ended, without its markup", () => {
     const preview = closingReplyPreview("## Done\n```ts\nconst x = 1;\n```\nUpdated **three** files.");
     assert.equal(preview, "Updated three files.");

@@ -12,6 +12,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { CHIP_LOOK } from "../prompt/chipLook.ts";
 import { appToolName, parseMcpToolName } from "../prompt/invocations.ts";
 import { ownToolWords } from "./ownTools.ts";
 import { asRecord } from "./toolInput.ts";
@@ -21,7 +22,7 @@ export type ToolPhase = "running" | "waiting" | "done" | "failed" | "declined";
 
 // How a call reads in the timeline: under way, over or failed, so a run of calls
 // scans as "Read x, Edited y, Running z" and none claims to have run before it has.
-type Look = { done: string; running: string; failed: string; waiting?: string; Icon: LucideIcon };
+type Look = { done: string; running: string; failed: string; waiting?: string; Icon: LucideIcon; tone?: string };
 
 const EDIT: Look = { done: "Edited", running: "Editing", failed: "Failed to edit", Icon: PencilLine };
 const COMMAND: Look = { done: "Ran", running: "Running", failed: "Command failed", Icon: SquareTerminal };
@@ -43,7 +44,7 @@ const TOOL_LOOK: Record<string, Look> = {
   WebSearch: { done: "Searched the web", running: "Searching the web", failed: "Web search failed", Icon: Globe },
   Agent: DELEGATE,
   Task: DELEGATE,
-  Skill: { done: "Used skill", running: "Running skill", failed: "Skill failed", Icon: Sparkles },
+  Skill: { done: "Used skill", running: "Running skill", failed: "Skill failed", Icon: Sparkles, tone: CHIP_LOOK.skill.tone },
   TodoWrite: { done: "Updated tasks", running: "Updating tasks", failed: "Failed to update tasks", Icon: ListChecks },
   AskUserQuestion: {
     done: "Asked a question",
@@ -82,11 +83,23 @@ export function toolWords(name: string): string {
 }
 
 /** How a call reads: its words for where it stands, and its icon. */
-export function toolLook(name: string | undefined, phase: ToolPhase, input?: unknown): { verb: string; Icon: LucideIcon } {
+export function toolLook(
+  name: string | undefined,
+  phase: ToolPhase,
+  input?: unknown
+): { verb: string; Icon: LucideIcon; tone?: string } {
   const known = TOOL_LOOK[name || ""];
-  if (known) return { verb: phase === "declined" ? "Declined" : phase === "waiting" ? (known.waiting ?? WAITING) : known[phase], Icon: known.Icon };
-  const Icon = parseMcpToolName(name) ? Plug : Wrench;
-  if (phase === "waiting") return { verb: WAITING, Icon };
+  if (known) {
+    return {
+      verb: phase === "declined" ? "Declined" : phase === "waiting" ? (known.waiting ?? WAITING) : known[phase],
+      Icon: known.Icon,
+      tone: known.tone,
+    };
+  }
+  const mcp = parseMcpToolName(name);
+  const Icon = mcp ? Plug : Wrench;
+  const tone = mcp ? CHIP_LOOK.mcp.tone : undefined;
+  if (phase === "waiting") return { verb: WAITING, Icon, tone };
   const own = appToolName(name);
   const words = toolWords(name || "Tool");
   const verb =
@@ -95,7 +108,7 @@ export function toolLook(name: string | undefined, phase: ToolPhase, input?: unk
       : phase === "failed"
         ? `${words} failed`
         : ((own && ownToolWords(own, input, phase === "running")) ?? words);
-  return { verb: verb || words, Icon };
+  return { verb: verb || words, Icon, tone };
 }
 
 /** The skill or MCP server a call went to, shown as a chip on its row. The app's own tools carry its badge instead. */

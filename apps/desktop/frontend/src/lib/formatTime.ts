@@ -30,6 +30,14 @@ export function formatDateTime(ts: number | Date): string {
   return `${day}, ${formatClock(ts)}`;
 }
 
+/** When a message was said: the time alone today, with its date before that. */
+export function formatMessageTime(ts: number, now = Date.now()): string {
+  const d = new Date(ts);
+  const n = new Date(now);
+  const sameDay = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+  return sameDay ? formatClock(d) : formatDateTime(d);
+}
+
 /** A running clock: "42s", "3m", "3m 5s". */
 export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
