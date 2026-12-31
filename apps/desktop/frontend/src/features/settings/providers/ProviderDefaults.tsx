@@ -10,9 +10,9 @@ import { SettingSegmented } from "../ui/SettingSegmented";
 
 type SessionView = "chat" | "cli";
 
-const VIEWS: readonly { value: SessionView; label: string }[] = [
-  { value: "chat", label: "Chat" },
-  { value: "cli", label: "Terminal" },
+const VIEWS: readonly { value: SessionView; label: string; hint: string }[] = [
+  { value: "chat", label: "Chat", hint: "The conversation in the app’s own view" },
+  { value: "cli", label: "Terminal", hint: "The agent’s own interface in a terminal" },
 ];
 
 /** Choices every agent shares. */

@@ -32,7 +32,10 @@ export function ProviderUpdatesSection() {
 
   return (
     <>
-      <SettingsGroup title="Providers">
+      <SettingsGroup
+        title="Providers"
+        action={<span className="text-meta text-muted-foreground">Running sessions pick up updates when they next start.</span>}
+      >
         {providers.length > 0 ? (
           providers.map((p) => <ProviderUpdateRow key={p.adapterId} provider={p} />)
         ) : (

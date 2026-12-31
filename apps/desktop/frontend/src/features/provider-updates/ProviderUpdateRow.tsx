@@ -34,6 +34,7 @@ export function ProviderUpdateRow({
   const behind = isBehind(p);
   const running = isRunning(p);
   const manualBehind = p.installed && behind && !p.canAutoUpdate;
+  const command = p.installed ? p.updateCommand : p.installCommand;
 
   return (
     <div className={cn("px-5 py-3.5", !p.enabled && "opacity-60")}>
@@ -125,6 +126,10 @@ export function ProviderUpdateRow({
               <Copy />
               Copy command
             </Button>
+          ) : command ? (
+            <IconButton size="md" label={`Copy command: ${command}`} onClick={() => copy(command)}>
+              <Copy />
+            </IconButton>
           ) : null}
           <IconButton
             size="md"

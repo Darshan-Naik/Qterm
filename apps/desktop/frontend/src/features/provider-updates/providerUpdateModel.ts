@@ -15,8 +15,8 @@ const METHOD_LABEL: Record<string, string> = {
 };
 
 export const CHANNEL_OPTIONS = [
-  { value: "stable", label: "Stable" },
-  { value: "latest", label: "Latest" },
+  { value: "stable", label: "Stable", hint: "Releases that have been out for a while" },
+  { value: "latest", label: "Latest", hint: "Every release as soon as it is out" },
 ];
 
 export function methodLabel(method: string): string {

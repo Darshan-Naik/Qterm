@@ -87,7 +87,7 @@ export function KeepAwakeButton() {
             />
             <span className="flex flex-col leading-tight">
               <span>{option.label}</span>
-              <span className="text-meta text-muted-foreground">{option.description}</span>
+              <span className="text-meta text-muted-foreground">{option.hint}</span>
             </span>
           </DropdownMenuItem>
         ))}

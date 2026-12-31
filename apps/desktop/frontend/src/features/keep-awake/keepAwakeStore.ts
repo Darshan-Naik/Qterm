@@ -13,10 +13,10 @@ export type KeepAwakeState = {
   lidSupported: boolean;
 };
 
-export const KEEP_AWAKE_OPTIONS: { value: KeepAwakeMode; label: string; description: string }[] = [
-  { value: "off", label: "Off", description: "Sleep as usual" },
-  { value: "agents", label: "While agents work", description: "Only while an agent is working" },
-  { value: "always", label: "Always", description: "While Qterm is open" },
+export const KEEP_AWAKE_OPTIONS: { value: KeepAwakeMode; label: string; hint: string }[] = [
+  { value: "off", label: "Off", hint: "Sleep as usual" },
+  { value: "agents", label: "While agents work", hint: "Only while an agent is working" },
+  { value: "always", label: "Always", hint: "While Qterm is open" },
 ];
 
 let state: KeepAwakeState = {
