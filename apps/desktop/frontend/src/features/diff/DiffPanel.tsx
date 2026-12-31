@@ -3,7 +3,7 @@ import { AppWindow, Columns2, FileSymlink } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { diffScopeLabel } from "@/lib/panelTabs";
 import { useUI } from "@/store/ui";
-import { openFileViewer } from "@/features/files/open";
+import { openFileViewer, patchTab } from "@/features/files/open";
 import { addReviewNote, useReviewNotes } from "@/features/review/reviewNotes";
 import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
 import { ViewerToolbar } from "./ViewerToolbar";
@@ -12,6 +12,7 @@ const DiffView = lazy(() => import("./DiffView").then((m) => ({ default: m.DiffV
 
 /** A file's diff: in a tab, or in a window of its own. */
 export function DiffPanel({
+  tabId,
   projectId,
   repoPath,
   path,
@@ -23,6 +24,7 @@ export function DiffPanel({
   isFront,
   onOpenWindow,
 }: {
+  tabId: string;
   projectId: string;
   repoPath?: string;
   path: string;
@@ -45,9 +47,7 @@ export function DiffPanel({
     () => notes.filter((n) => n.path === path),
     [notes, path],
   );
-  const [sideBySide, setSideBySide] = useState(
-    () => typeof window === "undefined" || window.innerWidth >= 900,
-  );
+  const sideBySide = useUI((s) => s.tabStates[tabId]?.sideBySide) ?? window.innerWidth >= 900;
   const [deleted, setDeleted] = useState(false);
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -75,7 +75,7 @@ export function DiffPanel({
           label={sideBySide ? "One column" : "Side by side"}
           aria-pressed={sideBySide}
           active={sideBySide}
-          onClick={() => setSideBySide((v) => !v)}
+          onClick={() => patchTab(tabId, { sideBySide: !sideBySide })}
         >
           <Columns2 />
         </IconButton>
@@ -91,6 +91,7 @@ export function DiffPanel({
             <DiffView
               // A new file starts fresh rather than showing the last one.
               key={`${effectivePath}:${path}:${staged}:${commit ?? ""}:${base ?? ""}:${oldPath ?? ""}`}
+              viewKey={tabId}
               projectPath={effectivePath}
               path={path}
               staged={staged}

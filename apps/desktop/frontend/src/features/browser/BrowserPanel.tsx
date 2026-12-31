@@ -142,7 +142,7 @@ export function BrowserPanel({
 
   // Keep native element picker synchronized with annotating + tool === "pick".
   useEffect(() => {
-    if (!activeId || !annotating || tool !== "pick" || picked) return;
+    if (!activeId || !shown || !annotating || tool !== "pick" || picked) return;
     let cancelled = false;
     void BrowserStartPick(activeId).catch((e) => {
       if (!cancelled) toast.error(errorText(e, "Couldn't start commenting"));
@@ -151,7 +151,7 @@ export function BrowserPanel({
       cancelled = true;
       void BrowserStopPick(activeId).catch(() => {});
     };
-  }, [activeId, annotating, tool, picked]);
+  }, [activeId, shown, annotating, tool, picked]);
 
   useEffect(() => {
     const offPicked = EventsOn("browser:picked", (p: { tabId?: string; element?: BrowserNoteElement }) => {
@@ -453,7 +453,7 @@ export function BrowserPanel({
         }
         onOpen={submitAddress}
       />
-      {inspecting && active ? <BrowserInspector tabId={active.id} onClose={() => setInspecting(false)} /> : null}
+      {inspecting && active ? <BrowserInspector tabId={active.id} shown={shown} onClose={() => setInspecting(false)} /> : null}
       <AnnotationTray
         tabId={activeId}
         projectId={projectId}

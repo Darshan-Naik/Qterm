@@ -315,6 +315,10 @@ export type TabState = {
   preview?: boolean;
   pinned?: boolean;
   reveal?: TabReveal;
+  /** A file that can be shown rendered, shown as text. */
+  source?: boolean;
+  /** A diff in one column or two; unset goes by the window's width. */
+  sideBySide?: boolean;
 };
 
 export type GitPanelView = "main" | "branches" | "worktrees" | "graph";

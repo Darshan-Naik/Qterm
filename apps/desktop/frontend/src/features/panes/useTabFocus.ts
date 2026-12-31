@@ -14,7 +14,10 @@ const FIELDS = [
 
 function fieldIn(root: HTMLElement): HTMLElement | null {
   for (const selector of FIELDS) {
-    const drawn = [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0);
+    const drawn = [...root.querySelectorAll<HTMLElement>(selector)].filter(
+      // A tab kept behind the front one has its place, but isn't seen.
+      (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"
+    );
     if (drawn.length > 0) return drawn[drawn.length - 1];
   }
   return null;

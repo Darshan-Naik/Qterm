@@ -6,17 +6,20 @@ import { MarkdownPreview } from "./MarkdownPreview";
 
 /** A markdown file rendered, with find in it. */
 export function MarkdownFile({
+  shown,
   isFront,
   onRestoreFocus,
   ...preview
 }: ComponentProps<typeof MarkdownPreview> & {
+  /** False while another tab of its pane is in front. */
+  shown: boolean;
   isFront: () => boolean;
   onRestoreFocus?: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(0);
-  const find = useChatFind(rootRef, open);
+  const find = useChatFind(rootRef, open, undefined, shown);
 
   useEffect(
     () =>

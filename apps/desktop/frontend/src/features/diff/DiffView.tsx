@@ -1,5 +1,5 @@
 import "@/lib/monaco/setup";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CircleAlert, FileDiff } from "lucide-react";
 import { Uri, type editor } from "monaco-editor";
 import { DelayedLoading } from "@/components/ui/delayed-loading";
@@ -10,6 +10,7 @@ import { registerFindHandler } from "@/lib/findController";
 import { useMonacoTheme } from "@/lib/monaco/setup";
 import { useGitFileVersions } from "@/queries";
 import { useUI } from "@/store/ui";
+import { keepDiffView, restoreDiffView } from "./diffViewState";
 import { DeletedFileView } from "./DeletedFileView";
 import { TextDiff } from "./TextDiff";
 import { useDiffNotes, type DiffNote, type DiffNotedRange } from "./useDiffNotes";
@@ -37,6 +38,7 @@ type ScrollPos = { top: number; left: number };
 
 /** A diff in Monaco. Without a `commit` it follows the files while `shown`. */
 export function DiffView({
+  viewKey,
   projectPath,
   path,
   staged,
@@ -50,6 +52,8 @@ export function DiffView({
   onDeleted,
   isFront,
 }: {
+  /** What its place is kept under while it isn't on the page. */
+  viewKey: string;
   projectPath: string;
   path: string;
   staged: boolean;
@@ -104,6 +108,8 @@ export function DiffView({
       }).toString(),
     };
   }, [oldPath, path]);
+
+  useLayoutEffect(() => () => keepDiffView(viewKey, editorRef.current), [viewKey]);
 
   const deleted = !!shown && !shown.binary && shown.modified === null && shown.original !== null;
   useEffect(() => onDeleted?.(deleted), [deleted, onDeleted]);
@@ -223,6 +229,7 @@ export function DiffView({
         onMount={(diff) => {
           notes.attach(diff.getOriginalEditor(), "original");
           notes.attach(diff.getModifiedEditor(), "modified");
+          restoreDiffView(viewKey, diff);
         }}
       />
       {notes.box}

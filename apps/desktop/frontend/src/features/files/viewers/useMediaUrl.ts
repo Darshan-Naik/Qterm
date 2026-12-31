@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { FsMediaURL, FsReadMediaAbsolute } from "../../../../wailsjs/go/main/App";
 
@@ -22,12 +22,19 @@ export function mediaBlob(base64: string, mime: string): Blob {
  * streamed from disk, so a long one starts at once whatever its size; a PDF is
  * read whole. One written again shows as it is now. `root` is the folder watched.
  */
-export function useMediaUrl(absPath: string, root: string | undefined): MediaState {
+export function useMediaUrl(absPath: string, root: string | undefined, shown: boolean): MediaState {
   const [state, setState] = useState<MediaState>({ kind: "loading" });
   const [asked, setAsked] = useState(0);
   // A streamed file's address changes with it; a PDF read whole stays as read.
   const [streamed, setStreamed] = useState(false);
-  useLiveFolder(root, () => setAsked((n) => n + 1), { enabled: streamed, pollMs: DISK_CHECK_MS });
+  useLiveFolder(root, () => setAsked((n) => n + 1), { enabled: streamed && shown, pollMs: DISK_CHECK_MS });
+
+  // It may have been written while it was behind.
+  const wasShown = useRef(shown);
+  useEffect(() => {
+    if (shown && !wasShown.current && streamed) setAsked((n) => n + 1);
+    wasShown.current = shown;
+  }, [shown, streamed]);
 
   useEffect(() => {
     let alive = true;

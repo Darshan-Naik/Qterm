@@ -37,7 +37,10 @@ export function FileViewer({
   repoPath,
   path,
   reveal,
+  shown,
   isFront,
+  source,
+  onSource,
   onEdited,
   onClose,
 }: {
@@ -45,8 +48,13 @@ export function FileViewer({
   repoPath?: string;
   path: string;
   reveal: TabReveal | undefined;
+  /** False while another tab of its pane is in front. */
+  shown: boolean;
   /** Whether ⌘F and ⌘S are for this file: others may be open beside it. */
   isFront: () => boolean;
+  /** As text, for a file that can also be shown rendered. */
+  source: boolean;
+  onSource: (on: boolean) => void;
   /** Text was typed in it. */
   onEdited: () => void;
   onClose: () => void;
@@ -61,7 +69,7 @@ export function FileViewer({
   const elsewhere = !projectId || !!repoPath;
   const checkout = useFileCheckout(projectId, repoPath ?? "", absPath);
   const media = mediaKindOf(path);
-  const file = useFileDocument(absPath, !media, checkout?.root);
+  const file = useFileDocument(absPath, !media && shown, checkout?.root);
 
   const loaded = useFileValue(file, (f) => f.doc.getSnapshot().loaded);
   const disk = useFileValue(file, (f) => f.doc.getSnapshot().disk);
@@ -70,8 +78,7 @@ export function FileViewer({
   const lastRead = useFileValue(file, (f) => f.reads().last);
 
   const previewKind = previewKindOf(path);
-  const [previewOn, setPreviewOn] = useState(true);
-  const preview = previewKind && previewOn ? previewKind : null;
+  const preview = source ? null : previewKind;
   const [comparing, setComparing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [editor, setEditor] = useState<MonacoEditor.IStandaloneCodeEditor | null>(null);
@@ -153,7 +160,7 @@ export function FileViewer({
 
   if (media) {
     return (
-      <MediaViewer kind={media} path={path} absPath={absPath} gitTarget={gitTarget} checkout={checkout} />
+      <MediaViewer kind={media} path={path} absPath={absPath} gitTarget={gitTarget} checkout={checkout} shown={shown} />
     );
   }
 
@@ -184,7 +191,7 @@ export function FileViewer({
 
   const togglePreview = () => {
     toggledToCode.current = !!preview;
-    setPreviewOn((on) => !on);
+    onSource(!!preview);
   };
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (!previewKind || !isPreviewKey(e.nativeEvent)) return;
@@ -253,6 +260,7 @@ export function FileViewer({
             repoPath={repoPath && !path.startsWith("/") ? repoPath : undefined}
             path={path}
             bar={bar}
+            shown={shown}
             isFront={isFront}
             onRestoreFocus={() => rootRef.current?.focus({ preventScroll: true })}
           />

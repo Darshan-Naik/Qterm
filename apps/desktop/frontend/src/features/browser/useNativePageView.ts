@@ -78,7 +78,8 @@ export function useNativePageView(
 
   useLayoutEffect(() => {
     const el = host.current;
-    if (!el) return;
+    // Behind another tab there is nothing to follow.
+    if (!el || !enabled) return;
     let raf = 0;
     let follow = 0;
     let shownTab: string | null = null;
@@ -224,7 +225,7 @@ export function useNativePageView(
         shownTab = null;
       }
     };
-  }, [host]);
+  }, [host, enabled]);
 
   // A new tab, visibility, freeze, or pane change re-measures immediately.
   useLayoutEffect(() => {

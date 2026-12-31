@@ -73,9 +73,9 @@ function Panel({
   const onOpenWindow = undocked ? undefined : () => void undockTab(tabId);
   switch (tab.kind) {
     case "file":
-      return <FilePanel tabId={tabId} tab={tab} />;
+      return <FilePanel tabId={tabId} tab={tab} shown={shown} />;
     case "diff":
-      return <DiffPanel {...tab} shown={shown} isFront={isFront} onOpenWindow={onOpenWindow} />;
+      return <DiffPanel {...tab} tabId={tabId} shown={shown} isFront={isFront} onOpenWindow={onOpenWindow} />;
     case "review":
       return (
         <ChangesReviewPanel

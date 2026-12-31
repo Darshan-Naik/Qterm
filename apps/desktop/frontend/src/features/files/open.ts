@@ -111,7 +111,7 @@ export function openFileViewer(opts: OpenFileOptions) {
   requestPanelFocus(tabId);
 }
 
-function patchTab(tabId: string, patch: TabState) {
+export function patchTab(tabId: string, patch: TabState) {
   const { tabStates } = uiStore.get();
   uiStore.set({ tabStates: { ...tabStates, [tabId]: { ...tabStates[tabId], ...patch } } });
 }

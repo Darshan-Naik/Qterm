@@ -17,14 +17,17 @@ export function MediaViewer({
   absPath,
   gitTarget,
   checkout,
+  shown,
 }: {
   kind: MediaKind;
   path: string;
   absPath: string;
   gitTarget: FileGitTarget | null;
   checkout: FileCheckout | null;
+  /** False while another tab of its pane is in front. */
+  shown: boolean;
 }) {
-  const state = useMediaUrl(absPath, checkout?.root);
+  const state = useMediaUrl(absPath, checkout?.root, shown);
   // Some containers and codecs only other players take.
   const [failedUrl, setFailedUrl] = useState("");
   const [bar, setBar] = useState<HTMLElement | null>(null);

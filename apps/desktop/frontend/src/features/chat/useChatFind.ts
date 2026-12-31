@@ -50,7 +50,9 @@ export function useChatFind(
   rootRef: RefObject<HTMLElement | null>,
   open: boolean,
   /** Called before the view goes to a match. */
-  onGo?: () => void
+  onGo?: () => void,
+  /** False while it is kept behind something else: the marks are page-wide, so they wait. */
+  shown = true
 ) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -80,6 +82,7 @@ export function useChatFind(
   }, [open, rootRef]);
 
   useEffect(() => {
+    if (!shown) return;
     const root = rootRef.current;
     const reg = highlights();
     if (!open || !query || !root) {
@@ -99,11 +102,12 @@ export function useChatFind(
     }
     if (ranges.length > 0) reg?.set(ALL, new Highlight(...ranges));
     else reg?.delete(ALL);
-  }, [open, query, mutations, rootRef]);
+  }, [open, query, mutations, rootRef, shown]);
 
   const current = count > 0 ? Math.min(index, count - 1) : -1;
 
   useEffect(() => {
+    if (!shown) return;
     const range = rangesRef.current[current];
     shownRef.current = range ? { query, node: range.startContainer, offset: range.startOffset } : null;
     if (!range) {
@@ -111,7 +115,7 @@ export function useChatFind(
       return;
     }
     highlights()?.set(CURRENT, new Highlight(range));
-  }, [current, count, query, mutations]);
+  }, [current, count, query, mutations, shown]);
 
   // Once per jump asked for, however many renders its match takes to turn up.
   useEffect(() => {
@@ -143,8 +147,8 @@ export function useChatFind(
     clearMarks();
   }, [open]);
 
-  // Marks are page-wide, so they go with the panel.
-  useEffect(() => clearMarks, []);
+  // Marks are page-wide, so they go when the panel does.
+  useEffect(() => (shown ? clearMarks : undefined), [shown]);
 
   // `within` is where to start, for a search that means one place: the first
   // match there, else the place itself. Null until it is on the page.

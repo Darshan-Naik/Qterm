@@ -27,14 +27,16 @@ const loadConsole = async (tabId: string) => (await BrowserGetConsoleLog(tabId))
 
 type BrowserInspectorProps = {
   tabId: string;
+  /** False while another tab of its pane is in front. */
+  shown: boolean;
   onClose: () => void;
 };
 
 /** Under the page: what it asked the network for, and what it logged. */
-export function BrowserInspector({ tabId, onClose }: BrowserInspectorProps) {
+export function BrowserInspector({ tabId, shown, onClose }: BrowserInspectorProps) {
   const [view, setView] = useState<InspectorView>("network");
-  const network = useTabLog(tabId, loadNetwork);
-  const logged = useTabLog(tabId, loadConsole);
+  const network = useTabLog(tabId, loadNetwork, shown);
+  const logged = useTabLog(tabId, loadConsole, shown);
   const [filter, setFilter] = useState("");
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);

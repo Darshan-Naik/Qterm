@@ -21,7 +21,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TerminalView } from "@/features/terminal";
 import { ChatPanel } from "@/features/chat";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
-import { isPanelTab } from "@/lib/panelTabs";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { uiStore, useUI } from "@/store/ui";
 import { PaneChrome } from "./PaneChrome";
@@ -149,7 +148,7 @@ export function PaneLeaf({
               resetKey={id}
               fallback={(error, retry) => <CrashNote title="This tab couldn't be shown" error={error} onRetry={retry} />}
             >
-              <PanelTabBody paneId={paneId} tabId={id} shown={id === sessionId} />
+              <PanelTabBody paneId={paneId} tabId={id} shown={id === sessionId} undocked={undocked} />
             </ErrorBoundary>
           </div>
         ))}
@@ -163,10 +162,6 @@ export function PaneLeaf({
               <Suspense fallback={<div className="size-full bg-panel" />}>
                 <NewChatPanel paneId={paneId} />
               </Suspense>
-            ) : isPanelTab(sessionId) ? (
-              <div className="size-full" onMouseDown={focusThisTab}>
-                <PanelTabBody key={sessionId} paneId={paneId} tabId={sessionId} undocked={undocked} />
-              </div>
             ) : workspaceTab ? (
               // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
               <div className="size-full" onMouseDown={focusThisTab}>

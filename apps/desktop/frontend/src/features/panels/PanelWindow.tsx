@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
+import { panelTabId } from "@/lib/panelTabs";
 import { uiStore, useUI } from "@/store/ui";
 import { PanelWindowHeader } from "./PanelWindowHeader";
 import { readPanelParams, type PanelWindowKind } from "./panelParams";
@@ -101,17 +102,16 @@ function PanelBody({
     if (!params.projectId || !params.path) {
       return <Empty message="No diff selected." />;
     }
-    return (
-      <DiffPanel
-        projectId={params.projectId}
-        repoPath={params.repoPath || undefined}
-        path={params.path}
-        staged={params.staged === "1"}
-        commit={params.commit}
-        oldPath={params.oldPath}
-        base={params.base}
-      />
-    );
+    const diff = {
+      projectId: params.projectId,
+      repoPath: params.repoPath || undefined,
+      path: params.path,
+      staged: params.staged === "1",
+      commit: params.commit,
+      oldPath: params.oldPath,
+      base: params.base,
+    };
+    return <DiffPanel {...diff} tabId={panelTabId({ kind: "diff", ...diff })} />;
   }
 
   if (kind === "browser") {

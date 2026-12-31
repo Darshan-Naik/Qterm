@@ -13,6 +13,7 @@ export function FilePreview({
   repoPath,
   path,
   bar,
+  shown,
   isFront,
   onRestoreFocus,
 }: {
@@ -22,6 +23,8 @@ export function FilePreview({
   repoPath: string | undefined;
   path: string;
   bar: HTMLElement | null;
+  /** False while another tab of its pane is in front. */
+  shown: boolean;
   isFront: () => boolean;
   onRestoreFocus?: () => void;
 }) {
@@ -34,6 +37,7 @@ export function FilePreview({
           projectId={projectId}
           repoPath={repoPath}
           path={path}
+          shown={shown}
           isFront={isFront}
           onRestoreFocus={onRestoreFocus}
         />
