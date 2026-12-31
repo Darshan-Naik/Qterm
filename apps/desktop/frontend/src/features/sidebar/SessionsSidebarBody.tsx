@@ -3,11 +3,9 @@ import { BotsSection } from "@/features/bots";
 import { OrchestratorDialogs } from "@/features/orchestrators";
 import { useUI } from "@/store/ui";
 import { AppMenuContextItems } from "./AppMenuContextItems";
-import { SessionLocksProvider } from "./SessionLocks";
 import { InboxView } from "./InboxView";
 import { OneProjectColumn } from "./OneProjectColumn";
 import { ProjectsSection } from "./ProjectsSection";
-import { SidebarSessionNav } from "./SidebarSessionNav";
 import { useCurrentRailProject } from "./useCurrentRailProject";
 import { useSidebarAnyHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
 
@@ -21,7 +19,6 @@ export function SessionsSidebarBody() {
   const currentProjectId = useCurrentRailProject();
 
   return (
-    <SessionLocksProvider>
       <div
         className="relative flex h-full min-h-0 min-w-0 flex-col"
         data-sidebar-sessions=""
@@ -52,8 +49,6 @@ export function SessionsSidebarBody() {
           </ContextMenuContent>
         </ContextMenu>
         <OrchestratorDialogs />
-        <SidebarSessionNav />
       </div>
-    </SessionLocksProvider>
   );
 }

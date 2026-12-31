@@ -78,17 +78,6 @@ export function sessionRowTitle(name: string, detail: string): string {
   return detail ? `${name} · ${detail}` : name;
 }
 
-/** Text colour class for a row that needs attention. */
-export function statusTextClass(status: RollupStatus | null): string {
-  if (status === "waiting") {
-    return "text-status-waiting hover:text-status-waiting";
-  }
-  if (status === "done") {
-    return "text-status-success hover:text-status-success";
-  }
-  return "";
-}
-
 /**
  * Latest activity across sessions, in epoch ms. Falls back to each session's
  * start time so a quiet session still dates its row.

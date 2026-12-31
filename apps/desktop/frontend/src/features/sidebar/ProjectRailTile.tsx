@@ -3,11 +3,12 @@ import { Home } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
-import { isUnbound, setActiveScope } from "@/lib/sessions";
-import { isPanelTerminal } from "@/lib/terminalDrawerState";
-import { projectAccent } from "@/lib/projectColors";
+import { goToProject } from "@/lib/goToProject";
+import { inkOf, projectAccent } from "@/lib/projectColors";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { isProjectDragClick, startProjectDrag, useProjectDragging, useProjectDropMark } from "./projectDrag";
+import { useProjectSessions } from "./projectSessions";
+import { openRowMenu } from "./rowMenu";
 import { projectInitials } from "./projectRailModel";
 import { ROLLUP_LABEL, animForStatus, rollupStatus } from "./sidebarStatus";
 
@@ -31,14 +32,8 @@ export function ProjectRailTile({
   active: boolean;
   showName: boolean;
 }) {
-  const sessions = useUI((s) => s.sessions);
-  const ids = useMemo(
-    () =>
-      sessions
-        .filter((s) => !isPanelTerminal(s) && (isHome ? isUnbound(s.projectId) : s.projectId === id))
-        .map((s) => s.id),
-    [sessions, id, isHome]
-  );
+  const sessions = useProjectSessions(id);
+  const ids = useMemo(() => sessions.map((s) => s.id), [sessions]);
   const status = useUI((s) => rollupStatus(s.paneAnimations, ids));
   const dropMark = useProjectDropMark(id);
   const dragging = useProjectDragging(id);
@@ -52,15 +47,16 @@ export function ProjectRailTile({
         aria-label={label}
         aria-current={active ? "true" : undefined}
         data-project-row={isHome ? undefined : id}
+        onContextMenu={(e) => openRowMenu(e, "project", id)}
         onPointerDown={(e) => {
           if (!isHome) startProjectDrag(e, id);
         }}
         onClick={() => {
           if (isProjectDragClick()) return;
-          void setActiveScope(id);
+          void goToProject(id);
         }}
         className={cn(
-          "group/tile relative flex h-9 w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] text-left transition-colors",
+          "group/tile focus-ring relative flex h-9 w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] text-left transition-colors",
           showName ? "px-1" : "justify-center",
           active ? "bg-muted/70" : "hover:bg-hover",
           dragging && "opacity-50"
@@ -83,7 +79,7 @@ export function ProjectRailTile({
           style={
             isHome
               ? undefined
-              : { backgroundColor: `color-mix(in srgb, ${accent} 22%, transparent)`, color: accent }
+              : { backgroundColor: `color-mix(in srgb, ${accent} 22%, transparent)`, color: inkOf(accent) }
           }
         >
           {isHome ? <Home className="size-3.5 text-muted-foreground" aria-hidden /> : projectInitials(name)}

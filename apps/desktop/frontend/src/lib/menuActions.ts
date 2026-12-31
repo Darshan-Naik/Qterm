@@ -9,6 +9,7 @@ import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { settleFolders } from "@/lib/askUnsaved";
 import { closeProjectPanes, closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
+import { prompt } from "@/lib/prompt";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
 import { addProjects } from "@/lib/addProjects";
 import { errorMessage } from "@/lib/errorMessage";
@@ -112,7 +113,7 @@ export async function addProjectFolder(): Promise<ProjectInfo | null> {
 
 /** Project — rename by id (menu on a specific row). */
 export async function renameProjectById(id: string, currentName: string) {
-  const next = prompt("Rename project", currentName);
+  const next = await prompt({ title: "Rename project", defaultValue: currentName, confirmLabel: "Rename" });
   if (!next?.trim() || next.trim() === currentName) return;
   await RenameProject(id, next.trim());
   uiStore.set({

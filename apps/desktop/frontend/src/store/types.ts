@@ -1,5 +1,6 @@
 import type { Snippet } from "@/lib/snippets";
 import type { KeybindingOverrides } from "@/lib/shortcuts/types";
+import type { SessionSelection } from "@/lib/selectionRules";
 import type { SidebarPlaces } from "@/lib/sidebarRoom";
 import type { SidebarGroupBy, SidebarLayout } from "./defaults";
 import type { BarLayout } from "@/features/bars/barLayout";
@@ -293,8 +294,8 @@ export type UIState = {
   lastSessionId: string | null;
   /** Panel windows on screen, by key (browser, session:<id>, tab:<id>…). */
   undockedPanels: Record<string, boolean>;
-  /** Multi-selected live session ids (sidebar). */
-  selectedSessionIds: string[];
+  /** The sidebar rows selected, to act on several at once (lib/sessionSelection). */
+  selection: SessionSelection;
   /** Latest GitHub Release check. Null until the first check finishes. */
 };
 

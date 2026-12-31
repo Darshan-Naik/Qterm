@@ -23,7 +23,6 @@ export function OneProjectColumn({ projectId }: { projectId: string }) {
           name={project.name}
           path={project.path}
           color={project.color}
-          groupId={project.groupId}
           mode={mode}
         />
       ) : (

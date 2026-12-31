@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { uiStore, useUI, type ProjectGroupInfo } from "@/store/ui";
 import {
   CreateProjectGroup,
@@ -164,26 +164,21 @@ export function ProjectsSection() {
               <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
                 {bucket.label}
               </span>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                aria-label={`Rename group ${bucket.label}`}
-                className="size-5 shrink-0 text-muted-foreground opacity-0 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
+              <IconButton
+                label={`Rename group ${bucket.label}`}
+                className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
                 onClick={() => setGroupDialog({ mode: "rename", group: bucket.group! })}
               >
-                <Pencil className="size-3" />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                aria-label={`Delete group ${bucket.label}`}
-                className="size-5 shrink-0 text-muted-foreground opacity-0 hover:text-destructive group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
+                <Pencil />
+              </IconButton>
+              <IconButton
+                label={`Delete group ${bucket.label}`}
+                tone="danger"
+                className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
                 onClick={() => void removeGroup(bucket.group!)}
               >
-                <Trash2 className="size-3" />
-              </Button>
+                <Trash2 />
+              </IconButton>
             </div>
           ) : null}
           {bucket.projects.map((p) => (
@@ -193,7 +188,6 @@ export function ProjectsSection() {
               name={p.name}
               path={p.path}
               color={p.color}
-              groupId={p.groupId}
               revealAll={!!query && !!bucket.label && textMatchesQuery(bucket.label, query)}
             />
           ))}

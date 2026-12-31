@@ -151,45 +151,28 @@ export async function requestArchiveSessions(sessions: readonly SessionInfo[], s
     confirmLabel: "Archive all",
   });
   if (!ok) return;
+  await archiveSessions(sessions);
+}
+
+/** Archives several at once, without asking. One a bot or a team took over meanwhile stays. */
+export async function archiveSessions(sessions: readonly SessionInfo[]) {
+  const live = new Set(uiStore.get().sessions.map((s) => s.id));
   const done = new Set<string>();
   for (const session of sessions) {
+    if (!live.has(session.id)) continue;
     try {
       await closeSessionPanes(session.id);
       await ArchiveSession(session.id);
       done.add(session.id);
     } catch {
-      // Managed meanwhile: it stays.
+      // Refused: it isn't the user's to put away.
     }
   }
   if (!done.size) return;
   const st = uiStore.get();
   uiStore.set({
     sessions: st.sessions.filter((s) => !done.has(s.id)),
-    selectedSessionIds: st.selectedSessionIds.filter((id) => !done.has(id)),
     handoffSourceId: done.has(st.handoffSourceId || "") ? null : st.handoffSourceId,
-  });
-  await refreshArchivedSessions();
-}
-
-export async function archiveSelectedSessions() {
-  const ids = uiStore.get().selectedSessionIds.slice();
-  if (ids.length === 0) return;
-  for (const id of ids) {
-    try {
-      await closeSessionPanes(id);
-      await ArchiveSession(id);
-    } catch (e) {
-      toast.error(errMessage(e, "Could not archive session"));
-      return;
-    }
-  }
-  const selected = new Set(ids);
-  uiStore.set({
-    sessions: uiStore.get().sessions.filter((s) => !selected.has(s.id)),
-    selectedSessionIds: [],
-    handoffSourceId: selected.has(uiStore.get().handoffSourceId || "")
-      ? null
-      : uiStore.get().handoffSourceId,
   });
   await refreshArchivedSessions();
 }

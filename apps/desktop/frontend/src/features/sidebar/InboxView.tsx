@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MessageSquareText } from "lucide-react";
-import { collectSessionIds, useUI, type SessionInfo } from "@/store/ui";
+import { useUI, type SessionInfo } from "@/store/ui";
 import { isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { projectAccent } from "@/lib/projectColors";
@@ -36,6 +36,7 @@ import {
   type Placed,
   type PlacementTarget,
 } from "./inboxPlacement";
+import { useOpenTabs } from "./openTabs";
 import { InboxSectionHeader } from "./InboxSectionHeader";
 import { useBotOwnSessionIds } from "./SessionLocks";
 import { SessionProjectLine, type ProjectLineInfo } from "./SessionProjectLine";
@@ -84,8 +85,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
   const now = useSidebarNow();
   const folded = useFoldedSet();
   const listRef = useRef<HTMLDivElement>(null);
-  const layoutKey = useUI((s) => collectSessionIds(s.splitTree).join("\0"));
-  const openIds = useMemo(() => new Set(layoutKey.split("\0")), [layoutKey]);
+  const openIds = useOpenTabs();
 
   const inScope = useCallback(
     (pid: string) => {
@@ -258,6 +258,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
         <SessionRow
           key={row.session.id}
           session={row.session}
+          openInPane={openIds.has(row.session.id)}
           depth={row.depth}
           trail={row.trail}
           foldable={row.childCount}
@@ -272,7 +273,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
         />
       ));
     },
-    [folded, lineFor, projectById, roles, clis, openIds, now]
+    [folded, lineFor, projectById, roles, clis, openIds]
   );
 
   // Rows are built only when the arrangement, folds or rows themselves change,
@@ -363,7 +364,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
           })
         )}
         {searchHits.byTitle.map((s) => (
-          <SessionRow key={s.id} session={s} projectLine={lineFor(s.projectId, s.cwd)} />
+          <SessionRow key={s.id} session={s} openInPane={openIds.has(s.id)} projectLine={lineFor(s.projectId, s.cwd)} />
         ))}
         {searchHits.byConversation.length > 0 ? (
           <>
@@ -372,7 +373,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
               In conversation
             </div>
             {searchHits.byConversation.map((s) => (
-              <SessionRow key={s.id} session={s} projectLine={lineFor(s.projectId, s.cwd)} />
+              <SessionRow key={s.id} session={s} openInPane={openIds.has(s.id)} projectLine={lineFor(s.projectId, s.cwd)} />
             ))}
           </>
         ) : null}

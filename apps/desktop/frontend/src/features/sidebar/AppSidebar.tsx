@@ -2,9 +2,15 @@ import type { TransitionEvent } from "react";
 import { useLayoutSlide } from "@/hooks/useLayoutSlide";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
+import { ArchivedListMenu } from "./ArchivedListMenu";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
+import { ProjectListMenu } from "./ProjectListMenu";
 import { ProjectRail } from "./ProjectRail";
+import { SelectionBar } from "./SelectionBar";
+import { SessionListMenu } from "./SessionListMenu";
+import { SessionLocksProvider } from "./SessionLocks";
 import { SidebarFilterProvider } from "./SidebarFilter";
+import { SidebarKeys } from "./SidebarKeys";
 import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import { SidebarHeader } from "./SidebarHeader";
 import { SessionsSidebarBody } from "./SessionsSidebarBody";
@@ -42,6 +48,7 @@ export function AppSidebar() {
     >
       <div className="relative flex h-full min-w-0" style={{ width: shellWidth }}>
         <SidebarFilterProvider>
+          <SessionLocksProvider>
           {rail ? <ProjectRail /> : null}
           <aside
             style={{ width }}
@@ -58,7 +65,13 @@ export function AppSidebar() {
             </div>
 
             <ArchivedSessionsSection />
+            <SelectionBar />
           </aside>
+            <SessionListMenu />
+            <ArchivedListMenu />
+            <ProjectListMenu />
+            <SidebarKeys />
+          </SessionLocksProvider>
         </SidebarFilterProvider>
         <SidebarResizeHandle disabled={!open} offset={rail} />
       </div>

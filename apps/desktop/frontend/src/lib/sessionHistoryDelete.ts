@@ -8,7 +8,7 @@ import {
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
 import { deleteSession, forgetRemovedSessions } from "@/lib/panes";
-import type { SessionInfo } from "@/store/ui";
+import { uiStore, type SessionInfo } from "@/store/ui";
 
 /**
  * Deleting sessions together with the agent's own record of them, so they
@@ -97,7 +97,10 @@ export async function requestBulkDelete(
     destructive: true,
   });
   if (!ok) return;
-  const n = await deleteSessions(sessions, opts);
+  // One may have been archived, restored or deleted while the question was up.
+  const { sessions: live, archivedSessions } = uiStore.get();
+  const there = new Set((opts.archived ? archivedSessions : live).map((s) => s.id));
+  const n = await deleteSessions(sessions.filter((s) => there.has(s.id)), opts);
   if (n) {
     const unit = n === 1 ? "session" : "sessions";
     toast.message(opts.withHistory ? `Deleted ${n} ${unit} and history` : `Deleted ${n} ${unit}`);

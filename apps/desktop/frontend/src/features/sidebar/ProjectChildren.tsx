@@ -19,7 +19,7 @@ export function ProjectChildren({
   projectId?: string;
   projectPath?: string;
   tree: ProjectSessionTree;
-  openIds: Set<string>;
+  openIds: ReadonlySet<string>;
   color: string;
   orchestrators?: ReactNode;
 }) {

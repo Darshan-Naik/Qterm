@@ -61,6 +61,7 @@ export {
 } from "./defaults";
 
 import { isPanelTab } from "@/lib/panelTabs";
+import { NO_SELECTION } from "@/lib/selectionRules";
 import { SIDEBARS_AT_FIRST } from "@/lib/sidebarRoom";
 import {
   isPanelTerminal,
@@ -156,7 +157,7 @@ export const uiStore = createStore<UIState>({
   tabStates: {},
   lastSessionId: null,
   undockedPanels: {},
-  selectedSessionIds: [],
+  selection: NO_SELECTION,
 });
 
 export const useUI = createUseStore(uiStore);

@@ -53,7 +53,7 @@ export function WorktreeGroup({
   count: number;
   /** Project accent; lines, mark and orb wear it. */
   color: string;
-  openIds: Set<string>;
+  openIds: ReadonlySet<string>;
 }) {
   const { data } = useGitStatus(worktree.cwd);
   const git = data as { branch?: string; dirty?: boolean } | undefined;
@@ -204,7 +204,7 @@ export function WorktreeGroup({
                   onClick={() => void removeWorktree()}
                 >
                   <Trash2 className="size-3.5 opacity-70" />
-                  Remove worktree…
+                  Remove worktree
                 </ContextMenuItem>
               </>
             ) : null}
