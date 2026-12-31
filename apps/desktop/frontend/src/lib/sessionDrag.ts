@@ -87,6 +87,9 @@ export function finishSessionDragFromPoint(sessionId: string) {
   const row = el?.closest?.("[data-session-row]") as HTMLElement | null;
 
   const targetRow = row?.dataset?.sessionRow || "";
+  // Let go past a strip's tabs: at the end of it.
+  const strip = tab ? null : el?.closest?.("[data-tab-strip]");
+  const endTab = [...(strip?.querySelectorAll<HTMLElement>("[data-pane-tab]") ?? [])].pop()?.dataset.paneTab;
   const targetTab = tab?.dataset?.paneTab || "";
   if (row && targetRow && canReorderOnto(sessionId, targetRow)) {
     dropHandled = true;
@@ -95,6 +98,9 @@ export function finishSessionDragFromPoint(sessionId: string) {
   } else if (tab && targetTab && pane?.dataset?.paneId && targetTab !== sessionId) {
     dropHandled = true;
     void dropTabOnTab(sessionId, pane.dataset.paneId, targetTab, tabDropPlace(viewportRect(tab), x));
+  } else if (endTab && pane?.dataset?.paneId) {
+    dropHandled = true;
+    if (endTab !== sessionId) void dropTabOnTab(sessionId, pane.dataset.paneId, endTab, "after");
   } else if (pane?.dataset?.paneId) {
     const rect = viewportRect(pane);
     const edge = dropEdgeFromPoint(rect, x, y);

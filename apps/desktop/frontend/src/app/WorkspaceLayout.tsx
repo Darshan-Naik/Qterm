@@ -13,6 +13,7 @@ import {
   ExtensionSidebar,
   ExtensionStyles,
 } from "@/features/extensions";
+import { SessionLocksProvider } from "@/features/sidebar/SessionLocks";
 import { followSidebarRoom } from "@/lib/sidebars";
 import { useUI } from "@/store/ui";
 import { UsageModal } from "./lazyParts";
@@ -25,6 +26,7 @@ export function WorkspaceLayout() {
   useLayoutEffect(followSidebarRoom, []);
 
   return (
+    <SessionLocksProvider>
     <BarsProvider>
       <div
         className="relative flex h-full min-h-0 w-full min-w-0 flex-col bg-background text-foreground"
@@ -55,5 +57,6 @@ export function WorkspaceLayout() {
         <FocusFollowsTab />
       </div>
     </BarsProvider>
+    </SessionLocksProvider>
   );
 }

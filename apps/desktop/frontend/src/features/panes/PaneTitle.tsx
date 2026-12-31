@@ -12,6 +12,8 @@ import { ScheduleTabTitle } from "@/features/schedules/ScheduleTabTitle";
 import { OrchestratorTabTitle } from "@/features/orchestrators/OrchestratorTabTitle";
 import { parsePanelTab } from "@/lib/panelTabs";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
+import { LockMark } from "@/features/managed/LockMark";
+import { useSessionLocks } from "@/features/sidebar/SessionLocks";
 import { PanelTabTitle } from "./PanelTabTitle";
 
 export const RENAME_SESSION_EVENT = "qterm:rename-session";
@@ -142,6 +144,13 @@ export function PaneTitle({
       <span className={cn("min-w-0 flex-1 truncate", italic && "pr-0.5 italic text-muted-foreground")}>
         {name}
       </span>
+      <TabLock sessionId={sessionId} />
     </span>
   );
+}
+
+/** On a session a bot or a team runs. Its own chat, and a lead's, are how one talks to them. */
+function TabLock({ sessionId }: { sessionId: string }) {
+  const lock = useSessionLocks().get(sessionId);
+  return lock?.ownerSessionId ? <LockMark owner={lock.owner} color={lock.color} /> : null;
 }

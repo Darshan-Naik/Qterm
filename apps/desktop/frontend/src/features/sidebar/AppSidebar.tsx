@@ -9,7 +9,6 @@ import { ProjectListMenu } from "./ProjectListMenu";
 import { ProjectRail } from "./ProjectRail";
 import { SelectionBar } from "./SelectionBar";
 import { SessionListMenu } from "./SessionListMenu";
-import { SessionLocksProvider } from "./SessionLocks";
 import { SidebarFilterProvider } from "./SidebarFilter";
 import { SidebarKeys } from "./SidebarKeys";
 import { SidebarResizeHandle } from "./SidebarResizeHandle";
@@ -49,7 +48,6 @@ export function AppSidebar() {
     >
       <div className="relative flex h-full min-w-0" style={{ width: shellWidth }}>
         <SidebarFilterProvider>
-          <SessionLocksProvider>
           {rail ? <ProjectRail /> : null}
           <aside
             style={{ width }}
@@ -73,7 +71,6 @@ export function AppSidebar() {
             <ProjectListMenu />
             <ProjectDragChip />
             <SidebarKeys />
-          </SessionLocksProvider>
         </SidebarFilterProvider>
         <SidebarResizeHandle disabled={!open} offset={rail} />
       </div>

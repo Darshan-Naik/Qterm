@@ -1,11 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type DragEvent } from "react";
-import { motion, useAnimate } from "motion/react";
+import { useAnimate } from "motion/react";
 import { SetFocusedSession } from "../../../wailsjs/go/main/App";
-import { quick, follow } from "@/lib/motion";
+import { quick } from "@/lib/motion";
 import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import {
-  canMergeSessions,
   dropEdgeFromPoint,
   dropSessionOnPane,
   getActiveSessionDragId,
@@ -23,6 +22,7 @@ import { ChatPanel } from "@/features/chat";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { uiStore, useUI } from "@/store/ui";
+import { DropIndicator } from "./DropIndicator";
 import { PaneChrome } from "./PaneChrome";
 import { PanelTabBody } from "./PanelTabBody";
 import { useKeptTabs } from "./useKeptTabs";
@@ -175,10 +175,7 @@ export function PaneLeaf({
           </ErrorBoundary>
         )}
         {edge ? (
-          <DropIndicator
-            edge={edge}
-            merge={edge === "center" && canMergeSessions(getActiveSessionDragId() || "", sessionId)}
-          />
+          <DropIndicator edge={edge} dragged={getActiveSessionDragId() ?? ""} target={sessionId} />
         ) : null}
         {dragArmed && !undocked ? (
           <div
@@ -193,34 +190,6 @@ export function PaneLeaf({
           />
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function DropIndicator({ edge, merge }: { edge: DropEdge; merge: boolean }) {
-  return (
-    <div className="pointer-events-none absolute inset-0 z-20">
-      {merge ? (
-        <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <span className="rounded-md bg-background/85 px-2 py-1 text-meta text-foreground shadow-sm">
-            Merge context
-          </span>
-        </div>
-      ) : null}
-      <motion.div
-        layout
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ ...follow, opacity: { duration: 0.12 } }}
-        className={cn(
-          "absolute bg-primary/25 ring-1 ring-inset ring-primary/50",
-          edge === "center" && "inset-1 rounded-md",
-          edge === "left" && "inset-y-1 left-1 w-1/2 rounded-md",
-          edge === "right" && "inset-y-1 right-1 w-1/2 rounded-md",
-          edge === "top" && "inset-x-1 top-1 h-1/2 rounded-md",
-          edge === "bottom" && "inset-x-1 bottom-1 h-1/2 rounded-md"
-        )}
-      />
     </div>
   );
 }

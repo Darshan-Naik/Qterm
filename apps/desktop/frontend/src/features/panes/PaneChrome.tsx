@@ -82,6 +82,10 @@ export function PaneChrome({
   const tabStates = useUI((s) => s.tabStates);
   const { ordered: orderedTabs, pinned: pinnedIds } = pinnedFirst(rawTabs, sessions, tabStates);
 
+  const lastTab = orderedTabs[orderedTabs.length - 1];
+  const landsAtEnd = (e: DragEvent) =>
+    !(e.target as Element).closest("[data-pane-tab]") && (isSessionDrag(e) || !!getActiveSessionDragId());
+
   useTabStrip(stripRef, orderedTabs.join(" "), sessionId);
   const unpin = (tabId: string) => {
     if (sessions.some((s) => s.id === tabId)) void toggleSessionPin(tabId);
@@ -111,6 +115,23 @@ export function PaneChrome({
         aria-label="Tabs"
         onKeyDown={onStripKeyDown}
         onWheel={onStripWheel}
+        // Past its tabs, a tab lands at the end.
+        onDragOver={(e) => {
+          if (!landsAtEnd(e)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          trackSessionDragPoint(e.clientX, e.clientY);
+          setDropMark(getActiveSessionDragId() === lastTab ? null : { tabId: lastTab, place: "after" });
+        }}
+        onDrop={(e) => {
+          if (!landsAtEnd(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropMark(null);
+          markSessionDropHandled();
+          const dragged = readDraggedSessionId(e);
+          if (dragged && dragged !== lastTab) void dropTabOnTab(dragged, paneId, lastTab, "after");
+        }}
         onDragLeave={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropMark(null);
         }}

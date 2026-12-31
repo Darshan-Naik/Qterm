@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
-import { Archive, Lock, Pin } from "lucide-react";
+import { Archive, Pin } from "lucide-react";
 import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { inkOf, projectAccent } from "@/lib/projectColors";
@@ -30,6 +30,7 @@ import { isLiveAgentStatus } from "./AgentStatusOrb";
 import { ROW_ACTION, rowLook } from "./rowLook";
 import { openRowMenu, useRowMenuOpen } from "./rowMenu";
 import { SessionDisclosure } from "./SessionDisclosure";
+import { LockMark } from "@/features/managed/LockMark";
 import { useSessionLock } from "./SessionLocks";
 import { SessionNameField } from "./SessionNameField";
 import { SessionNestingGuides } from "./SessionNestingGuides";
@@ -268,15 +269,7 @@ export const SessionRow = memo(function SessionRow({
                 {session.name}
               </span>
             )}
-            {lock ? (
-              <span className="flex shrink-0" title={`Managed by ${lock.owner}`}>
-                <Lock
-                  className="size-3 text-muted-foreground/70"
-                  style={lock.color ? { color: inkOf(lock.color) } : undefined}
-                  aria-label={`Managed by ${lock.owner}`}
-                />
-              </span>
-            ) : null}
+            {lock ? <LockMark owner={lock.owner} color={lock.color} /> : null}
             <SessionPullRequestMark session={session} />
             {/* The orb already says it is live, so its time would only repeat it. */}
             {live || editing ? null : <SessionRowTail session={session} hideOnHover={!lock} />}

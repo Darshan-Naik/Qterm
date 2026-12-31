@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import {
   Archive,
   ClipboardCopy,
-  Columns2,
   ExternalLink,
   GitFork,
   MessageSquare,
@@ -10,7 +9,8 @@ import {
   Pin,
   PinOff,
   RotateCw,
-  Rows2,
+  SquareSplitHorizontal,
+  SquareSplitVertical,
   Terminal,
   Trash2,
 } from "lucide-react";
@@ -38,6 +38,7 @@ import { uiStore, useUI } from "@/store/ui";
 import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
 import { PanelTabMenu } from "./PanelTabMenu";
 import { requestSessionRename } from "./PaneTitle";
+import { SplitTabItems } from "./SplitTabItems";
 import { TabCloseItems, type TabStrip } from "./TabCloseItems";
 import { TabPlaceItems } from "./TabPlaceItems";
 import { switchSessionView } from "./switchSessionView";
@@ -68,6 +69,11 @@ export function PaneContextMenu({
 
   const startRename = () => {
     window.setTimeout(() => requestSessionRename(sessionId), 30);
+  };
+
+  const newTerminalBeside = (direction: "horizontal" | "vertical") => {
+    uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
+    void splitFocused(direction);
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -179,25 +185,14 @@ export function PaneContextMenu({
           Open in new window
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.splitRight.label}
-          onClick={() => {
-            uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-            void splitFocused("horizontal");
-          }}
-        >
-          <Columns2 className="size-3.5" />
-          Split right
+        <SplitTabItems paneId={paneId} tabId={sessionId} />
+        <ContextMenuItem shortcut={TerminalShortcuts.splitRight.label} onClick={() => newTerminalBeside("horizontal")}>
+          <SquareSplitHorizontal className="size-3.5" />
+          New terminal to the right
         </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.splitDown.label}
-          onClick={() => {
-            uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-            void splitFocused("vertical");
-          }}
-        >
-          <Rows2 className="size-3.5" />
-          Split down
+        <ContextMenuItem shortcut={TerminalShortcuts.splitDown.label} onClick={() => newTerminalBeside("vertical")}>
+          <SquareSplitVertical className="size-3.5" />
+          New terminal below
         </ContextMenuItem>
         <ContextMenuSeparator />
         <TabCloseItems paneId={paneId} tabId={sessionId} strip={strip} />
