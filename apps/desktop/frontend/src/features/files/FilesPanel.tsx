@@ -231,7 +231,7 @@ export function FilesPanel({
                 </button>
               </DropdownMenuTrigger>
             </WithTooltip>
-            <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuContent align="end" className="w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
               <DropdownMenuItem onSelect={() => create("file")}>
                 <FilePlus className="size-3.5" />
                 New file

@@ -71,7 +71,7 @@ export function DrawerTab({
           <TabCloseButton label="Close terminal" onClose={close} />
         </TabFrame>
       </ContextMenuTrigger>
-      <ContextMenuContent>
+      <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
         <ContextMenuItem onClick={() => newTerminalIn(scope)}>
           <Plus className="size-3.5" />
           New terminal

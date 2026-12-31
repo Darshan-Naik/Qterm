@@ -7,10 +7,17 @@ export function TerminalNameField({ terminal, onDone }: { terminal: SessionInfo;
   const [draft, setDraft] = useState(terminal.name);
   const inputRef = useRef<HTMLInputElement>(null);
   const done = useRef(false);
+  const ready = useRef(false);
 
   // After the menu that asked for it has given its focus back.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => inputRef.current?.select());
+    const frame = requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.select();
+      ready.current = true;
+    });
     return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -24,11 +31,12 @@ export function TerminalNameField({ terminal, onDone }: { terminal: SessionInfo;
   return (
     <input
       ref={inputRef}
-      autoFocus
       aria-label="Terminal name"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => finish(true)}
+      onBlur={() => {
+        if (ready.current) finish(true);
+      }}
       onMouseDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {

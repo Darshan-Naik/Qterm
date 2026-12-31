@@ -19,13 +19,19 @@ export function RenameInput({
   const [value, setValue] = useState(initialValue);
   const ref = useRef<HTMLInputElement>(null);
   const doneRef = useRef(false);
+  const readyRef = useRef(false);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.focus();
-    if (selectStem) el.setSelectionRange(0, stemEnd(initialValue));
-    else el.select();
+    // Wait a frame so a closing context or dropdown menu cannot steal focus and abort the edit.
+    const frame = requestAnimationFrame(() => {
+      const el = ref.current;
+      if (!el) return;
+      el.focus();
+      if (selectStem) el.setSelectionRange(0, stemEnd(initialValue));
+      else el.select();
+      readyRef.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [initialValue, selectStem]);
 
   const finish = (commit: boolean) => {
@@ -53,7 +59,9 @@ export function RenameInput({
           finish(false);
         }
       }}
-      onBlur={() => finish(true)}
+      onBlur={() => {
+        if (readyRef.current) finish(true);
+      }}
       onClick={(e) => e.stopPropagation()}
       className={cn(
         "h-5 min-w-0 flex-1 rounded-sm border border-primary/60 bg-background px-1 text-xs outline-none",

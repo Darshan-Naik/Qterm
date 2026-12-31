@@ -153,7 +153,7 @@ export const FileTreeNode = memo(function FileTreeNode({
           ) : null}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-[12rem]">
+      <ContextMenuContent className="min-w-[12rem]" onCloseAutoFocus={(e) => e.preventDefault()}>
         {isDir ? (
           <ContextMenuItem onSelect={act("toggle")}>
             {expanded ? (

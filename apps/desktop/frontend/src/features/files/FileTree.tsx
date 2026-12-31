@@ -538,7 +538,7 @@ export function FileTree({
           {body}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-[11rem]">
+      <ContextMenuContent className="min-w-[11rem]" onCloseAutoFocus={(e) => e.preventDefault()}>
         <ContextMenuItem onSelect={() => startCreate("file", "")}>
           <FilePlus className="size-3.5 opacity-70" />
           New file
