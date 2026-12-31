@@ -206,8 +206,14 @@ func (h *controlHost) SchedulesCreate(caller string, args map[string]any) (any, 
 		me, _ := h.app.sessionMeta(caller)
 		if in.ProjectID = argString(args, "projectId"); in.ProjectID == "" {
 			in.ProjectID = normProjectID(me.ProjectID)
+		} else if err := h.knownProject(in.ProjectID); err != nil {
+			return nil, err
 		}
-		if in.AdapterID, err = h.spawnAdapterID(argString(args, "adapterId"), me); err != nil {
+		reqAgent := argString(args, "adapterId")
+		if reqAgent == "" {
+			reqAgent = argString(args, "agent")
+		}
+		if in.AdapterID, err = h.spawnAdapterID(reqAgent, me); err != nil {
 			return nil, err
 		}
 	}

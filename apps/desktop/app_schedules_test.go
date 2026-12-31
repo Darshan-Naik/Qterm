@@ -152,6 +152,12 @@ func TestScheduleToolsRunOnceAndElsewhere(t *testing.T) {
 	refusal(t, h, "create_schedule", "me", with(map[string]any{"everyMinutes": 30.0, "session": "bot-s"}), "ask_bot")
 	refusal(t, h, "create_schedule", "me", with(map[string]any{"everyMinutes": 30.0, "session": "gone"}), "No session")
 	refusal(t, h, "create_schedule", "me", with(map[string]any{"everyMinutes": 30.0, "session": "fresh", "adapterId": "nobody"}), "No agent")
+	refusal(t, h, "create_schedule", "me", with(map[string]any{"everyMinutes": 30.0, "session": "fresh", "agent": "nobody"}), "No agent")
+	refusal(t, h, "create_schedule", "me", with(map[string]any{"everyMinutes": 30.0, "session": "fresh", "projectId": "no-such-project"}), "No project")
+	v = run("create_schedule", "me", with(map[string]any{"everyMinutes": 30.0, "session": "fresh", "agent": "codex"}))
+	if sched, ok := a.schedules.Get(v["scheduleId"].(string)); !ok || sched.AdapterID != "codex" {
+		t.Fatalf("fresh schedule with agent alias = %+v", sched)
+	}
 
 	// A bot belongs to no project: its own are filed under Home.
 	if v = run("create_schedule", "bot-s", with(every)); v["projectId"] != project.HomeID || v["sessionId"] != "bot-s" {

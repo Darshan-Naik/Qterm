@@ -150,7 +150,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "read_handoff",
-			Description: "Read a hand-off blob the app prepared for this session. Omit id to read the most recent hand-off.",
+			Description: "Read a hand-off blob the app prepared for this session (such as a conversation hand-off, review notes, or failing check details). Omit id to read the most recent hand-off.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
