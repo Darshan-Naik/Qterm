@@ -51,11 +51,16 @@ func (s *HandoffStore) Create(sessionID, content string) (string, error) {
 	if len(id) > 8 {
 		id = id[:8]
 	}
-	path := filepath.Join(s.dir, sessionID+"."+id+handoffExt)
+	path := s.Path(sessionID, id)
 	if err := os.WriteFile(path, []byte(content+"\n"), 0o600); err != nil {
 		return "", err
 	}
 	return id, nil
+}
+
+// Path returns the on-disk file path for a hand-off blob.
+func (s *HandoffStore) Path(sessionID, id string) string {
+	return filepath.Join(s.dir, strings.TrimSpace(sessionID)+"."+strings.TrimSpace(id)+handoffExt)
 }
 
 // Read loads a hand-off (from disk once, then memory) for the session.

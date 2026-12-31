@@ -256,12 +256,19 @@ func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
 	if !ok || tgt.Archived {
 		return "", fmt.Errorf("target session not found")
 	}
+	if _, seat, onTeam := a.orchestratorSeat(targetID); onTeam && seat.State == "dismissed" {
+		return "", fmt.Errorf("that team member has already been released")
+	}
+	if a.owners().Locked(targetID) || a.owners().IsBotSession(targetID) {
+		return "", fmt.Errorf("that session is managed and cannot receive a hand-off")
+	}
 	if a.handoffs == nil {
 		return "", fmt.Errorf("hand-offs are not ready")
 	}
 	// The receiver may be told where to read what was left out for length.
+	canReadTool := a.hasControlTools(sessionAdapterID(tgt.AdapterID, tgt.AgentCLI))
 	brief := a.briefFor(sourceID, sessionhandoff.Options{
-		CanLookUp: a.hasControlTools(sessionAdapterID(tgt.AdapterID, tgt.AgentCLI)),
+		CanLookUp: canReadTool,
 	})
 	if strings.TrimSpace(brief) == "" {
 		return "", fmt.Errorf("nothing to hand off yet. Chat a bit first.")
@@ -275,7 +282,10 @@ func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
 	if existing {
 		instructions = sessionhandoff.PromptExisting
 	}
-	prompt := sessionhandoff.ReadToolPrompt(hid, instructions)
+	prompt := sessionhandoff.ReadFilePrompt(a.handoffs.Path(targetID, hid), instructions)
+	if canReadTool {
+		prompt = sessionhandoff.ReadToolPrompt(hid, instructions)
+	}
 	go func(sid, p string) {
 		_ = a.submitPromptWhenUp(sid, p)
 	}(targetID, prompt)
@@ -334,7 +344,7 @@ func (a *App) HandoffToNewSessionWithAdapter(sourceID, targetAdapterID string) (
 		Cwd:       meta.Cwd,
 		AdapterID: adapter,
 		View:      view,
-		ParentID:  sourceID,
+		ParentID:  "",
 		CreatedBy: "",
 		ExtraArgs: extraArgs,
 	})

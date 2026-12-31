@@ -69,6 +69,21 @@ func ReadToolPrompt(handoffID, instructions string) string {
 	return b.String()
 }
 
+// ReadFilePrompt tells a receiver without control tools where to read the hand-off file.
+func ReadFilePrompt(path, instructions string) string {
+	path = strings.TrimSpace(path)
+	instructions = strings.TrimSpace(instructions)
+	if path == "" {
+		return instructions
+	}
+	var b strings.Builder
+	b.WriteString("Read the hand-off file at \"")
+	b.WriteString(path)
+	b.WriteString("\", then follow these instructions:\n\n")
+	b.WriteString(instructions)
+	return b.String()
+}
+
 func clip(text string, limit int) string {
 	if len(text) <= limit {
 		return text

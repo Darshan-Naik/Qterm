@@ -8,6 +8,7 @@ import {
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { collectOrchestratorSessionIds, useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { handOffToExistingSession, handOffToNewSession } from "@/lib/sessionArchive";
 import { useAgentAdapters } from "@/hooks/useAgentAdapters";
 import { useUI } from "@/store/ui";
@@ -19,6 +20,8 @@ import { useUI } from "@/store/ui";
 export function HandoffContextSubmenu({ sourceId }: { sourceId: string }) {
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
+  const { orchestrators } = useOrchestratorsData();
+  const teamSessions = useMemo(() => collectOrchestratorSessionIds(orchestrators), [orchestrators]);
   const agents = useAgentAdapters().filter((a) => a.installed);
   const source = sessions.find((s) => s.id === sourceId);
 
@@ -27,10 +30,14 @@ export function HandoffContextSubmenu({ sourceId }: { sourceId: string }) {
     return sessions.filter(
       (other) =>
         other.id !== source.id &&
+        !other.botId &&
+        !other.keptBy &&
+        !other.botRun?.readOnly &&
+        !teamSessions.has(other.id) &&
         (other.kind === "agent" || !!other.adapterId || !!other.agentCli) &&
         (other.projectId || "") === (source.projectId || "")
     );
-  }, [sessions, source]);
+  }, [sessions, source, teamSessions]);
 
   if (!source) return null;
 

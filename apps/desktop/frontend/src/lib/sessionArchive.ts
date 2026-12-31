@@ -228,7 +228,7 @@ export async function handOffToNewSession(sourceId: string, adapterId = "") {
       kind: dto.kind || "agent",
       view: dto.view === "chat" ? "chat" : "cli",
       adapterId: dto.adapterId,
-      parentSessionId: dto.parentSessionId || sourceId,
+      parentSessionId: dto.parentSessionId || undefined,
       createdBy: dto.createdBy,
       botId: dto.botId,
       agentCli: dto.agentCli,

@@ -235,6 +235,9 @@ func (a *App) modelLabel(adapterID, model string) string {
 
 // hasControlTools: whether an agent's chat is given the app's own tools.
 func (a *App) hasControlTools(adapterID string) bool {
+	if ad, ok := agentcli.Find(adapterID); ok && !agentcli.TakesAppTools(ad) {
+		return false
+	}
 	_, ok := a.chatProvider(adapterID)
 	return ok
 }

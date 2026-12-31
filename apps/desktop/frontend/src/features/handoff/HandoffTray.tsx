@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { collectOrchestratorSessionIds, useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { cn } from "@/lib/utils";
 import { closeHandoffTray } from "@/lib/sessionArchive";
 import { focusSession } from "@/lib/sessions";
@@ -33,6 +34,8 @@ export function HandoffTray() {
 function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
+  const { orchestrators } = useOrchestratorsData();
+  const teamSessions = useMemo(() => collectOrchestratorSessionIds(orchestrators), [orchestrators]);
   const source = sessions.find((s) => s.id === sourceId) || null;
   const [brief, setBrief] = useState("");
   const [briefError, setBriefError] = useState<string | null>(null);
@@ -46,10 +49,14 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
     return sessions.filter(
       (s) =>
         s.id !== source.id &&
+        !s.botId &&
+        !s.keptBy &&
+        !s.botRun?.readOnly &&
+        !teamSessions.has(s.id) &&
         (s.kind === "agent" || !!s.adapterId || !!s.agentCli) &&
         (s.projectId || "") === (source.projectId || "")
     );
-  }, [sessions, source]);
+  }, [sessions, source, teamSessions]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +98,7 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
         kind: dto.kind || "agent",
         view: dto.view === "chat" ? "chat" : "cli",
         adapterId: dto.adapterId,
-        parentSessionId: dto.parentSessionId || sourceId,
+        parentSessionId: dto.parentSessionId || undefined,
         createdBy: dto.createdBy,
         botId: dto.botId,
         agentCli: dto.agentCli,
