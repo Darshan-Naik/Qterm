@@ -232,6 +232,13 @@ export interface Handoff {
     "agentId": string;
     "agentName": string;
     "model"?: string;
+
+    /**
+     * Who it was handed over by, where that is known.
+     */
+    "fromId"?: string;
+    "fromName"?: string;
+    "fromModel"?: string;
 }
 
 /**
@@ -272,6 +279,12 @@ export interface Item {
     "language"?: string;
     "code"?: string;
     "imageCount"?: number;
+
+    /**
+     * User and assistant items: when it was said, epoch milliseconds. 0 where the
+     * agent's record doesn't say.
+     */
+    "at"?: number;
 
     /**
      * User items: a small data URL per attached image that has one, and
@@ -416,6 +429,15 @@ export interface ModelSpeed {
 }
 
 /**
+ * NewestItem is the item that came last to a timeline, and when (epoch
+ * milliseconds).
+ */
+export interface NewestItem {
+    "id": string;
+    "at": number;
+}
+
+/**
  * OddText is one of them, as it appears in the request.
  */
 export interface OddText {
@@ -479,6 +501,11 @@ export interface QueuedMessage {
     "id": string;
     "text": string;
     "imageCount"?: number;
+
+    /**
+     * Parts are the texts it was grouped from: they go together, as one prompt.
+     */
+    "parts"?: string[] | null;
 }
 
 /**
@@ -537,6 +564,13 @@ export interface State {
     "backgroundTasks"?: BackgroundTask[] | null;
     "queued"?: QueuedMessage[] | null;
     "canUndoRewind"?: boolean;
+
+    /**
+     * TurnStartedAt is when the turn under way began, epoch milliseconds, and
+     * Newest what came last: a chat opened mid-turn goes on counting from them.
+     */
+    "turnStartedAt"?: number;
+    "newest"?: NewestItem | null;
 
     /**
      * Steers: a message sent mid-turn joins that turn rather than waiting

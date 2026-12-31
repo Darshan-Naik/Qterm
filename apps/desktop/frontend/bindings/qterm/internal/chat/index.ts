@@ -22,6 +22,7 @@ export type {
     ModelInfo,
     ModelOption,
     ModelSpeed,
+    NewestItem,
     OddText,
     Plan,
     PlanStep,
