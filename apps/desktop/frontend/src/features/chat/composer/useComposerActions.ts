@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import { promotePreviewSession } from "@/lib/sessions";
 import {
+  ChatGroupQueued,
   ChatRemoveQueued,
+  ChatReorderQueue,
   ChatRetract,
   ChatSend,
   ChatSendQueuedNow,
@@ -39,6 +41,14 @@ export function useComposerActions(sessionId: string, onSent?: () => void) {
       },
       removeQueued: (id: string) => {
         void ChatRemoveQueued(sessionId, id).catch((err) => toast.error(errorText(err, "Could not remove")));
+      },
+      reorderQueue: (ids: string[]) => {
+        void ChatReorderQueue(sessionId, ids).catch((err) => toast.error(errorText(err, "Could not reorder")));
+      },
+      groupQueued: (id: string, grouped: boolean) => {
+        void ChatGroupQueued(sessionId, id, grouped).catch((err) =>
+          toast.error(errorText(err, grouped ? "Could not group" : "Could not ungroup"))
+        );
       },
       takeQueued: (id: string) => ChatTakeQueued(sessionId, id) as Promise<ChatTakenMessage | null>,
       retract: () => ChatRetract(sessionId) as Promise<ChatTakenMessage | null>,

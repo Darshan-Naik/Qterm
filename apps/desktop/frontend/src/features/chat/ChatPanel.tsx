@@ -662,6 +662,8 @@ export function ChatPanel({
           onSend={composerActions.send}
           onSendRecommended={recommended ? () => pickNextStep(recommended) : undefined}
           onSendQueuedNow={composerActions.sendQueuedNow}
+          onReorderQueued={composerActions.reorderQueue}
+          onGroupQueued={composerActions.groupQueued}
           onRemoveQueued={composerActions.removeQueued}
           onTakeQueued={composerActions.takeQueued}
           onRetract={composerActions.retract}

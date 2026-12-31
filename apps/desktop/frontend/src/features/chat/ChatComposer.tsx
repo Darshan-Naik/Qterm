@@ -163,6 +163,8 @@ type ChatComposerProps = {
   onSendRecommended?: () => void;
   onInterrupt?: () => void;
   onSendQueuedNow?: (id: string) => void;
+  onReorderQueued?: (ids: string[]) => void;
+  onGroupQueued?: (id: string, grouped: boolean) => void;
   onRemoveQueued?: (id: string) => void;
   onTakeQueued?: (id: string) => Promise<ChatTakenMessage | null>;
   /** Stops the agent and hands back its last message if it hadn't used it. */
@@ -214,6 +216,8 @@ export function ChatComposer({
   onSendRecommended,
   onInterrupt,
   onSendQueuedNow,
+  onReorderQueued,
+  onGroupQueued,
   onRemoveQueued,
   onTakeQueued,
   onRetract,
@@ -479,6 +483,8 @@ export function ChatComposer({
   );
   const sendQueuedNow = useCallback((id: string) => onSendQueuedNow?.(id), [onSendQueuedNow]);
   const removeQueued = useCallback((id: string) => onRemoveQueued?.(id), [onRemoveQueued]);
+  const reorderQueued = useCallback((ids: string[]) => onReorderQueued?.(ids), [onReorderQueued]);
+  const groupQueued = useCallback((id: string, grouped: boolean) => onGroupQueued?.(id, grouped), [onGroupQueued]);
 
   const onPaste = (e: ClipboardEvent<HTMLElement>) => {
     if (!canAttach) return;
@@ -745,6 +751,8 @@ export function ChatComposer({
         <ComposerQueue
           queued={queuedList}
           cwd={projectRoot}
+          onReorder={onReorderQueued ? reorderQueued : undefined}
+          onGroup={onGroupQueued ? groupQueued : undefined}
           onSendNow={sendQueuedNow}
           onEdit={editQueued}
           onRemove={removeQueued}
