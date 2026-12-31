@@ -450,6 +450,11 @@ func (h *controlHost) ListOrchestrators(caller string, args map[string]any) (any
 		if p, ok := h.projectMeta(t.ProjectID); ok {
 			view["projectName"] = p.Name
 		}
+		managedBy := "the user"
+		if keeper, ok := h.app.owners().KeeperOfTeam(t.ID); ok {
+			managedBy = keeper.Name
+		}
+		view["managedBy"] = managedBy
 		if t.Summary != "" {
 			view["summary"] = t.Summary
 		}

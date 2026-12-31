@@ -162,7 +162,7 @@ export function ScheduleEditorDialog({
         const created = await CreateSchedule(input as never);
         toast.success(`Scheduled “${input.name}”`);
         // It has no session until its first run: its tab is where it shows.
-        if (created?.id) openScheduleDetail(created.id, projectId);
+        if (created?.id) openScheduleDetail({ id: created.id, projectId, sessionMode, sessionId: input.sessionId });
       }
       onSaved();
       onClose();

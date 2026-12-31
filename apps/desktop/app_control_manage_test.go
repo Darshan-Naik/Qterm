@@ -162,6 +162,31 @@ func TestAnAgentManagesOrchestrators(t *testing.T) {
 	if o, _ := a.orchestratorMeta("t1"); o.ArchivedAt != 0 {
 		t.Fatal("not restored")
 	}
+
+	// A team a bot keeps is named as managed by it, and nobody else may steer it.
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == "lead-s" {
+				cfg.Sessions[i].BotRun = &config.BotRun{BotID: "b1", ReadOnly: true}
+			}
+		}
+		for i := range cfg.Orchestrators {
+			if cfg.Orchestrators[i].ID == "t1" {
+				cfg.Orchestrators[i].Status = orchestrators.StatusActive
+			}
+		}
+	})
+	listed, err := control.RunTool(h, "list_orchestrators", "me", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := listed.([]map[string]any)[0]["managedBy"]; got != "Ada" {
+		t.Fatalf("managedBy = %v, want Ada", got)
+	}
+	refusal(t, h, "manage_orchestrator", "me", map[string]any{"orchestratorId": "t1", "action": "pause"}, "managed by Ada")
+	if got := run(t, h, "manage_orchestrator", "bot-s", map[string]any{"orchestratorId": "t1", "action": "pause"}); got["status"] != orchestrators.StatusPaused {
+		t.Fatalf("own bot paused: %v", got)
+	}
 }
 
 func TestAnAgentChangesSettings(t *testing.T) {

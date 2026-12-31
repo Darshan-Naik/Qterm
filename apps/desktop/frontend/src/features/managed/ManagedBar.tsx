@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
-import { BotJobForSession, TakeOverBotJob } from "../../../wailsjs/go/main/App";
+import { BotJobForSession, SetBotRunAccess, TakeOverBotJob } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
+import { invalidateBots } from "@/queries";
+import { useUI } from "@/store/ui";
 import type { SessionManagerInfo } from "@/features/chat/types";
 
 export function ManagedBar({
@@ -21,6 +23,9 @@ export function ManagedBar({
 }) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const isBotRun = useUI(
+    (s) => !!sessionId && !!s.sessions.find((x) => x.id === sessionId)?.botRun?.readOnly
+  );
 
   useEffect(() => {
     if (!sessionId || manager.kind !== "bot") {
@@ -51,17 +56,22 @@ export function ManagedBar({
   }, [sessionId, manager.kind]);
 
   const takeOver = useCallback(async () => {
-    if (!jobId || busy) return;
+    if (busy || (!jobId && !isBotRun)) return;
     setBusy(true);
     try {
-      const sid = await TakeOverBotJob(jobId);
+      if (isBotRun && sessionId) {
+        await SetBotRunAccess(sessionId, false);
+        invalidateBots();
+        return;
+      }
+      const sid = await TakeOverBotJob(jobId!);
       if (sid) focusSession(sid);
     } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Could not take over job"));
+      toast.error(String((e as { message?: string })?.message || e || "Could not take over"));
     } finally {
       setBusy(false);
     }
-  }, [jobId, busy]);
+  }, [jobId, isBotRun, sessionId, busy]);
 
   return (
     <div
@@ -76,7 +86,7 @@ export function ManagedBar({
         to change this.
         {note ? ` ${note}` : ""}
       </span>
-      {jobId ? (
+      {jobId || isBotRun ? (
         <Button
           variant="outline"
           size="sm"

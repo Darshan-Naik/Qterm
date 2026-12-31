@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { GiveBackMenuItem } from "@/features/bots/GiveBackMenuItem";
 import { GitMenuLabel, isSessionWorktree, openGitToolkitAt } from "@/features/git";
 import { HandoffContextSubmenu } from "@/features/handoff";
 import { undockSession } from "@/features/panels";
@@ -162,6 +163,7 @@ export function SessionMenuItems({ session, onRename }: { session: SessionInfo; 
       {manager ? null : (
         <>
           <ContextMenuSeparator />
+          <GiveBackMenuItem sessionId={id} />
           <ContextMenuItem onClick={() => void archiveSession(id)}>
             <Archive className="size-3.5" />
             Archive {noun}

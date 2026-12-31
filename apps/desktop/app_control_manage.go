@@ -156,6 +156,9 @@ func (h *controlHost) ArchiveSession(caller string, args map[string]any) (any, e
 		return nil, control.Fail("You cannot archive yourself. Just finish your turn.")
 	}
 	meta, _ := h.app.sessionMeta(id)
+	if keeper, kept := h.app.owners().Keeper(id); kept {
+		return nil, control.Fail(fmt.Sprintf("%q is managed by %s. Ask it instead.", meta.Name, keeper.Name))
+	}
 	switch c := h.caller(id); {
 	case meta.Archived:
 		return nil, control.Fail(fmt.Sprintf("%q is archived already.", meta.Name))
@@ -182,6 +185,10 @@ func (h *controlHost) PinSession(caller string, args map[string]any) (any, error
 	if h.caller(id).Role == control.RoleBot {
 		return nil, control.Fail("A bot has a place of its own, and is not pinned.")
 	}
+	if keeper, kept := h.app.owners().Keeper(id); kept {
+		meta, _ := h.app.sessionMeta(id)
+		return nil, control.Fail(fmt.Sprintf("%q is managed by %s, and is not pinned.", meta.Name, keeper.Name))
+	}
 	pinned := argBool(args, "pinned", true)
 	if !h.app.SetSessionPinned(id, pinned) {
 		return nil, control.Fail("That session is not open, so it can't be pinned.")
@@ -189,11 +196,14 @@ func (h *controlHost) PinSession(caller string, args map[string]any) (any, error
 	return map[string]any{"ok": true, "sessionId": id, "pinned": pinned}, nil
 }
 
-func (h *controlHost) ManageOrchestrator(_ string, args map[string]any) (any, error) {
+func (h *controlHost) ManageOrchestrator(caller string, args map[string]any) (any, error) {
 	id, action := argString(args, "orchestratorId"), argString(args, "action")
 	o, ok := h.app.orchestratorMeta(id)
 	if !ok {
 		return nil, control.Fail(fmt.Sprintf("No orchestrator %q. Use list_orchestrators.", id))
+	}
+	if keeper, kept := h.app.owners().KeeperOfTeam(id); kept && keeper.SessionID != caller {
+		return nil, control.Fail(fmt.Sprintf("%q is managed by %s. Ask it instead.", o.Title, keeper.Name))
 	}
 	var err error
 	switch action {
@@ -201,12 +211,12 @@ func (h *controlHost) ManageOrchestrator(_ string, args map[string]any) (any, er
 		if o.Status != orchestrators.StatusActive && o.Status != orchestrators.StatusAwaitingApproval {
 			return nil, control.Fail(fmt.Sprintf("%q is not running.", o.Title))
 		}
-		err = h.app.PauseOrchestrator(id)
+		err = h.app.pauseOrchestrator(id)
 	case "resume":
 		if o.Status != orchestrators.StatusPaused {
 			return nil, control.Fail(fmt.Sprintf("%q is not paused.", o.Title))
 		}
-		err = h.app.ResumeOrchestrator(id)
+		err = h.app.resumeOrchestrator(id)
 	case "cancel":
 		if orchestratorEnded(o.Status) {
 			return nil, control.Fail(fmt.Sprintf("%q has already ended.", o.Title))
