@@ -26,6 +26,7 @@ import { goToProject } from "@/lib/goToProject";
 import { IS_MAC } from "@/lib/platform";
 import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
+import { shortcutYieldsToFocus } from "@/lib/shortcuts/yield";
 import { dispatchNewOrchestrator } from "@/lib/workspaceEvents";
 import { clearSessionFind, focusTerminal, jumpSessionCommand } from "@/features/terminal/terminalEntries";
 import { insertSnippet, matchSnippetChord } from "@/lib/snippets";
@@ -82,16 +83,26 @@ function escapeIsTaken(e: KeyboardEvent): boolean {
   );
 }
 
-function isTerminalClearCmdK(e: KeyboardEvent, id: ShortcutId): boolean {
-  return (
-    (id === "commandPalette" || id === "searchSessions") &&
-    e.metaKey &&
-    !e.ctrlKey &&
-    !e.shiftKey &&
-    !e.altKey &&
-    e.key.toLowerCase() === "k" &&
-    Boolean((e.target as HTMLElement | null)?.closest(".xterm"))
+function yieldsToFocusedControl(e: KeyboardEvent, id: ShortcutId): boolean {
+  const target = e.target instanceof HTMLElement ? e.target : null;
+  const monaco = target?.closest(".monaco-editor") ?? null;
+  const inTextField = Boolean(
+    target &&
+      !target.classList.contains("xterm-helper-textarea") &&
+      (target.isContentEditable || target.matches("input, textarea, select")),
   );
+  return shortcutYieldsToFocus({
+    id,
+    key: e.key,
+    metaKey: e.metaKey,
+    ctrlKey: e.ctrlKey,
+    altKey: e.altKey,
+    shiftKey: e.shiftKey,
+    inTerminal: Boolean(target?.closest(".xterm")),
+    inMonaco: Boolean(monaco),
+    inMonacoFind: Boolean(monaco?.querySelector(".find-widget.visible")),
+    inTextField,
+  });
 }
 
 const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
@@ -437,13 +448,7 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       shortcutDecisionCache.set(e, false);
       return false;
     }
-    // Let Monaco handle ⌘/ (toggle line comment) while the code editor is focused.
-    if (id === "openShortcuts" && (e.target as HTMLElement | null)?.closest(".monaco-editor")) {
-      shortcutDecisionCache.set(e, false);
-      return false;
-    }
-    // ⌘K clears the terminal while it has focus, whatever it opens elsewhere.
-    if (isTerminalClearCmdK(e, id)) {
+    if (yieldsToFocusedControl(e, id)) {
       shortcutDecisionCache.set(e, false);
       return false;
     }
@@ -496,7 +501,7 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
   }
   const mod = hasModifier(e);
   const matched = matchShortcut(e, state.keybindings);
-  if (matched && isTerminalClearCmdK(e, matched)) {
+  if (matched && yieldsToFocusedControl(e, matched)) {
     shortcutDecisionCache.set(e, false);
     return false;
   }

@@ -340,7 +340,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "scriptRunner",
     label: "Script runner",
-    description: "Run a saved shell snippet in the focused terminal",
+    description: "Run a project script",
     group: "Terminal",
     whenSettings: "block",
   },
