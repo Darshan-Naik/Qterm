@@ -7,6 +7,7 @@ import (
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/notch"
+	"qterm/internal/notify"
 )
 
 func labels(al *notch.Alert) []string {
@@ -86,4 +87,25 @@ func TestASideChatsRequestIsAnnouncedAndAnsweredThere(t *testing.T) {
 		t.Fatal(d)
 	}
 	waitFor(t, "it to leave the notch", func() bool { return len(inNotch(a)) == 0 })
+}
+
+func TestSettingChangesGateBannerAllowAndNeverAlwaysAllow(t *testing.T) {
+	short := chat.Approval{
+		ID: "s1", ToolName: "update_settings", Title: "Change a setting", CanAlwaysAllow: false,
+		Changes: []chat.ApprovalChange{{Name: "Theme", From: "Dark", To: "Light"}},
+	}
+	if got := bannerAnswers(&short); got != notify.AnswersYesNo {
+		t.Fatalf("short change banner answers = %v, want %v", got, notify.AnswersYesNo)
+	}
+	if got := approvalActions(short, func(string) {}); len(got) != 2 || got[0].Label != "Deny" || got[1].Label != "Allow" {
+		t.Fatalf("short change notch actions = %+v", got)
+	}
+
+	freeText := chat.Approval{
+		ID: "s2", ToolName: "update_settings", Title: "Change a setting", CanAlwaysAllow: false,
+		Changes: []chat.ApprovalChange{{Name: "Soul", From: "old", To: "new", Text: true}},
+	}
+	if got := bannerAnswers(&freeText); got != notify.AnswersInApp {
+		t.Fatalf("free-text change banner answers = %v, want %v", got, notify.AnswersInApp)
+	}
 }

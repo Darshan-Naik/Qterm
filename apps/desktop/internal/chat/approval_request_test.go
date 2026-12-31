@@ -132,9 +132,29 @@ func TestTheBannerSaysWhatItsLinesCantShow(t *testing.T) {
 	if got := a.Banner(); got != "Run: ls\u200b\nList files\nHidden characters\nAlso sets BypassSandbox" {
 		t.Fatalf("%q", got)
 	}
-	set := Approval{Title: "Change a setting", Changes: []ApprovalChange{{Name: "Theme", From: "Dark", To: "Light"}}}.Inspected()
-	if got := set.Banner(); !strings.Contains(got, "Theme: Dark → Light") {
+	set := Approval{Title: "Change a setting", Changes: []ApprovalChange{{Name: "Theme", From: "", To: "Light"}}}.Inspected()
+	if got := set.Banner(); !strings.Contains(got, "Theme: nothing → Light") {
 		t.Fatalf("%q", got)
+	}
+	if !set.BannerShowsAllChanges() {
+		t.Fatal("single short change is shown in the banner")
+	}
+	cleared := Approval{Title: "Change a setting", Changes: []ApprovalChange{{Name: "Prompt", From: "x", To: ""}}}.Inspected()
+	if got := cleared.Banner(); !strings.Contains(got, "Prompt: x → nothing") {
+		t.Fatalf("%q", got)
+	}
+	freeText := Approval{Title: "Change a setting", Changes: []ApprovalChange{{Name: "Soul", From: "a", To: "b", Text: true}}}.Inspected()
+	if freeText.BannerShowsAllChanges() {
+		t.Fatal("free-text change is omitted from the plain-text banner")
+	}
+	many := Approval{Title: "Change 4 settings", Changes: []ApprovalChange{
+		{Name: "A", From: "1", To: "2"},
+		{Name: "B", From: "1", To: "2"},
+		{Name: "C", From: "1", To: "2"},
+		{Name: "D", From: "1", To: "2"},
+	}}.Inspected()
+	if many.BannerShowsAllChanges() {
+		t.Fatal("more than three changes would clip in a macOS banner")
 	}
 	if !a.YesOrNo() || (Approval{Plan: &Plan{Text: "x"}}).YesOrNo() || (Approval{Questions: []Question{{}}}).YesOrNo() {
 		t.Fatal("yes or no")

@@ -222,7 +222,7 @@ func bannerAnswers(req *chat.Approval) notify.Answers {
 	switch {
 	case req == nil:
 		return notify.AnswersNone
-	case !req.YesOrNo():
+	case !req.YesOrNo() || !req.BannerShowsAllChanges():
 		return notify.AnswersInApp
 	case req.CanAlwaysAllow:
 		return notify.AnswersAlways

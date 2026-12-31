@@ -177,6 +177,16 @@ func (a Approval) YesOrNo() bool {
 	return strings.TrimSpace(plan) == ""
 }
 
+// BannerShowsAllChanges reports whether a macOS notification banner holds every
+// change in the request. Free-text changes are omitted from the plain-text
+// banner, and more than a few lines would be clipped by macOS.
+func (a Approval) BannerShowsAllChanges() bool {
+	if len(a.Changes) > 3 {
+		return false
+	}
+	return !slices.ContainsFunc(a.Changes, func(c ApprovalChange) bool { return c.Text })
+}
+
 // Banner is the request in plain text, for a notification: what is asked, why,
 // and what those lines can't show, so nothing about it goes unsaid.
 func (a Approval) Banner() string {
@@ -189,11 +199,14 @@ func (a Approval) Banner() string {
 	lines := []string{a.Title, why}
 	for _, c := range a.Changes {
 		if !c.Text {
-			from := c.From
+			from, to := c.From, c.To
 			if from == "" {
 				from = "nothing"
 			}
-			lines = append(lines, c.Name+": "+from+" → "+c.To)
+			if to == "" {
+				to = "nothing"
+			}
+			lines = append(lines, c.Name+": "+from+" → "+to)
 		}
 	}
 	if slices.ContainsFunc(a.Odd, func(o OddText) bool { return o.Label != "" }) {
