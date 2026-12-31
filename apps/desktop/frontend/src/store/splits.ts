@@ -100,6 +100,21 @@ export function openTabInPane(
   };
 }
 
+/** Adds `sessionId` as the last tab of `paneId`, behind the one in front. */
+export function addTabBehind(node: SplitNode, paneId: string, sessionId: string): SplitNode {
+  if (node.type === "leaf") {
+    const tabs = leafTabs(node);
+    return node.id !== paneId || tabs.includes(sessionId) ? node : { ...node, tabs: [...tabs, sessionId] };
+  }
+  return {
+    ...node,
+    children: [
+      addTabBehind(node.children[0], paneId, sessionId),
+      addTabBehind(node.children[1], paneId, sessionId),
+    ],
+  };
+}
+
 /** Move or insert `sessionId` before or after `targetId` inside `paneId`, activating it. */
 export function moveTabInPane(
   node: SplitNode,

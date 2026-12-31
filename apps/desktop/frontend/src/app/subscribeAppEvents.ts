@@ -235,12 +235,17 @@ export function subscribeAppEvents(): () => void {
       void import("@/features/browser").then(({ openBrowserPanel }) => openBrowserPanel(projectId, tabId));
     }),
 
-    on("browser:agent-opened", (payload?: { projectId?: string; tabId?: string }) => {
-      const projectId = String(payload?.projectId || "").trim();
-      const tabId = String(payload?.tabId || "").trim();
-      if (!projectId || !tabId) return;
-      void import("@/features/browser").then(({ showAgentPage }) => showAgentPage(projectId, tabId));
-    }),
+    on(
+      "browser:agent-opened",
+      (page?: { projectId?: string; tabId?: string; sessionId?: string; split?: boolean }) => {
+        const projectId = String(page?.projectId || "").trim();
+        const tabId = String(page?.tabId || "").trim();
+        if (!projectId || !tabId) return;
+        void import("@/features/browser").then(({ showAgentPage }) =>
+          showAgentPage({ projectId, tabId, sessionId: page?.sessionId, split: page?.split })
+        );
+      }
+    ),
 
     on("browser:tab-closed", (tabId?: string) => {
       const closedId = String(tabId || "").trim();

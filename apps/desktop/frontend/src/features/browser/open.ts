@@ -1,7 +1,17 @@
 import { closeWorkspaceTab, openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { panelTabId, parsePanelTab } from "@/lib/panelTabs";
 import { currentScope, isUnbound } from "@/lib/sessions";
-import { collectSessionIds, findLeafBySession, openTabInPane, splitPane } from "@/store/ui";
+import { NEW_CHAT_TAB_ID } from "@/features/new-chat/newChatTab";
+import {
+  addTabBehind,
+  collectSessionIds,
+  findFirstLeaf,
+  findLeafBySession,
+  leaf,
+  openTabInPane,
+  splitPane,
+  type SplitNode,
+} from "@/store/ui";
 import { uiStore } from "@/store/store";
 import { SaveLayout } from "../../../wailsjs/go/main/App";
 import { openInBrowserTab } from "./actions";
@@ -41,30 +51,40 @@ export function openBrowserPanel(projectId: string, tabId?: string) {
 }
 
 /**
- * Shows the page an agent opened beside its chat in a right split pane without
- * taking focus from the user. If another browser tab for this project already
- * sits in a separate pane, it opens there instead of splitting again.
+ * Puts a page an agent opened where the user can get to it, without taking them
+ * to it: a tab behind what is in front, in the pane of the agent's own session.
+ * To be watched (`split`), it goes beside the chat, in a pane that shows this
+ * project's pages already or else a new one.
  */
-export function showAgentPage(projectId: string, tabId: string) {
-  const panelId = browserTabId(projectId, tabId);
+export function showAgentPage(page: { projectId: string; tabId: string; sessionId?: string; split?: boolean }) {
+  const { projectId, sessionId, split } = page;
+  const panelId = browserTabId(projectId, page.tabId);
   const s = uiStore.get();
-  if (!s.splitTree || !s.focusedPaneId) {
-    openBrowserTab(projectId, tabId);
-    return;
-  }
   if (findLeafBySession(s.splitTree, panelId)) return;
-  // Reuse an existing browser pane when one is already open beside the focused pane.
-  const otherBrowserPane = collectSessionIds(s.splitTree)
-    .filter((id) => {
-      const parsed = parsePanelTab(id);
-      return parsed?.kind === "browser" && parsed.projectId === projectId;
-    })
-    .map((id) => findLeafBySession(s.splitTree, id))
-    .find((leaf) => leaf && leaf.id !== s.focusedPaneId);
-  const next = otherBrowserPane
-    ? openTabInPane(s.splitTree, otherBrowserPane.id, panelId)
-    : splitPane(s.splitTree, s.focusedPaneId, "horizontal", panelId, "after");
-  uiStore.set({ splitTree: next });
+  // With nothing open the New tab is what the user is looking at.
+  const tree = s.splitTree ?? leaf(NEW_CHAT_TAB_ID);
+  const front =
+    findLeafBySession(tree, s.focusedSessionId ?? "") ?? findFirstLeaf(tree)!;
+  let next: SplitNode;
+  if (split && s.splitTree) {
+    const beside = collectSessionIds(tree)
+      .filter((id) => {
+        const tab = parsePanelTab(id);
+        return tab?.kind === "browser" && tab.projectId === projectId;
+      })
+      .map((id) => findLeafBySession(tree, id))
+      .find((pane) => pane && pane.id !== front.id);
+    next = beside
+      ? openTabInPane(tree, beside.id, panelId)
+      : splitPane(tree, front.id, "horizontal", panelId, "after");
+  } else {
+    const own = sessionId ? findLeafBySession(tree, sessionId) : null;
+    next = addTabBehind(tree, (own ?? front).id, panelId);
+  }
+  uiStore.set({
+    splitTree: next,
+    ...(s.splitTree ? {} : { focusedPaneId: front.id, focusedSessionId: NEW_CHAT_TAB_ID }),
+  });
   void SaveLayout(currentScope(), next as never);
 }
 

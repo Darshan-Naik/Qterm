@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  addTabBehind,
   activateTabInPane,
   collectSessionIds,
   findLeafBySession,
@@ -96,5 +97,16 @@ describe("multi-tab split tree helpers", () => {
     assert.ok(inserted.type === "leaf");
     assert.deepEqual(leafTabs(inserted), ["s1", "s4", "s2", "s3"]);
     assert.equal(inserted.sessionId, "s4");
+  });
+
+  it("adds a tab behind the one in front, once, in its pane only", () => {
+    const l = leaf("s1");
+    const split = splitPane(l, l.id, "horizontal", "s2", "after");
+    const next = addTabBehind(split, l.id, "page");
+    const left = findLeafBySession(next, "page")!;
+    assert.equal(left.id, l.id);
+    assert.equal(left.sessionId, "s1");
+    assert.deepEqual(left.tabs, ["s1", "page"]);
+    assert.deepEqual(addTabBehind(next, l.id, "page"), next);
   });
 });

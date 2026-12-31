@@ -136,9 +136,12 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 		h.showAgent(caller, m, tab.ID)
 		// Behind what the user is looking at, unless it is for them to watch, and
 		// then only beside the session they are in.
-		if asBool(args["split"]) && h.app.focusedSession() == caller {
-			h.app.emit("browser:agent-opened", map[string]any{"projectId": projectID, "tabId": tab.ID})
-		}
+		h.app.emit("browser:agent-opened", map[string]any{
+			"projectId": projectID,
+			"tabId":     tab.ID,
+			"sessionId": caller,
+			"split":     asBool(args["split"]) && h.app.focusedSession() == caller,
+		})
 		tab, _ = m.WaitLoad(tab.ID, agentLoadTimeout)
 	}
 	view := agentTabView(tab)
