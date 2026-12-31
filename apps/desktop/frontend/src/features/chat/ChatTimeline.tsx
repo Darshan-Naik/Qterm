@@ -36,6 +36,7 @@ import { isPlanLikeItem } from "./planSteps";
 import { summarizeSinceLeft } from "./sinceLeft";
 import { buildTimeline, type Timeline } from "./timeline";
 import { withoutBookkeeping } from "./turnCalls";
+import { useArrivals } from "./useArrivals";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
 import { useChatJump } from "./useChatJump";
@@ -209,6 +210,7 @@ export function ChatTimeline({
   const listShown = state.items.length > 0 || (loaded && !!state.error);
   // For one render after a switch the state is still the last session's.
   const ready = loaded && state.sessionId === sessionId;
+  const isFresh = useArrivals(sessionId, entries, ready);
   const focused = useUI((s) => s.focusedSessionId === sessionId);
   const { pinnedToBottom, away, leftAt, setFollow, holdForFold, markSeen, handleScroll } = useReaderScroll({
     sessionId,
@@ -552,6 +554,7 @@ export function ChatTimeline({
                     );
                   }
                   const item = entry.item;
+                  const said = item.kind === "user" || item.kind === "assistant";
                   const summary = turnSummaries.get(item.id);
                   return (
                     <div
@@ -563,14 +566,17 @@ export function ChatTimeline({
                       {...{ [ENTRY_ATTR]: entry.key }}
                     >
                       {item.id === reading.newFrom ? <BotNewLine /> : null}
-                      <ChatItemView
-                        item={item}
-                        botReply={botChat}
-                        warned={repeatedWarnings?.has(item.id)}
-                        onPermission={onPermission}
-                        onRecovery={onRecovery}
-                        onForm={onForm}
-                      />
+                      {/* On a box of its own: the row's transform is its place. */}
+                      <div className={said && isFresh(entry.key) ? "chat-enter" : undefined}>
+                        <ChatItemView
+                          item={item}
+                          botReply={botChat}
+                          warned={repeatedWarnings?.has(item.id)}
+                          onPermission={onPermission}
+                          onRecovery={onRecovery}
+                          onForm={onForm}
+                        />
+                      </div>
                       {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
                     </div>
                   );

@@ -595,6 +595,17 @@ input[type="number"]::-webkit-outer-spin-button {
   animation: row-arrive 1.1s var(--ease-snappy);
 }
 
+/* Something just said in a chat lifts into its place. */
+@keyframes chat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.chat-enter {
+  animation: chat-enter var(--motion-quick) var(--ease-snappy);
+}
+
 /* List view transitions (lib/viewTransition): rows glide to their new place
    on the app's curve. The overlay never takes the pointer, so a click
    mid-glide lands where things are going, not where they were. */
@@ -986,7 +997,8 @@ html[data-motion="reduced"]
     .motion-menu,
     .motion-tooltip,
     .motion-crumb,
-    .hint
+    .hint,
+    .chat-enter
   ) {
   animation-duration: 80ms !important;
 }
