@@ -5,3 +5,7 @@ export const rowIconButton =
 /** A small text action under a section's content. */
 export const textButton =
   "rounded px-1.5 py-0.5 text-meta text-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50";
+
+/** A section's own action, at the right of its header. */
+export const headerButton =
+  "rounded px-1.5 py-0.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring";

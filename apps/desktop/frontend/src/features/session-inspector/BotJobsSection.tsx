@@ -13,15 +13,25 @@ import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { inkOf } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { ArchivedBotJobs } from "./ArchivedBotJobs";
+import { InspectorSection } from "./InspectorSection";
 import { rowIconButton } from "./styles";
 
 /** The jobs and project runs a bot has out; a job opens its worker beside the bot's chat. */
 export function BotJobsSection({ botId, botSessionId }: { botId: string; botSessionId: string }) {
-  const { jobs, runs } = useBotLive({ id: botId, sessionId: botSessionId });
-  const [, openWorker] = useSessionBeside(botSessionId);
+  const { jobs, runs, live, needsYou } = useBotLive({ id: botId, sessionId: botSessionId });
+  const [openWorkerId, openWorker] = useSessionBeside(botSessionId);
 
+  const total = jobs.length + runs.length;
+  const summary =
+    needsYou > 0
+      ? `${needsYou} ${needsYou === 1 ? "needs" : "need"} you`
+      : live > 0
+        ? `${live} live`
+        : total > 0
+          ? `${total} recent`
+          : "None";
   return (
-    <div className="flex flex-col">
+    <InspectorSection id="bot-jobs" summary={summary}>
       {jobs.length === 0 && runs.length === 0 ? (
         <p className="py-1 text-xs text-muted-foreground">No jobs right now.</p>
       ) : (
@@ -35,7 +45,10 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
             return (
               <li
                 key={job.id}
-                className="group/row flex items-start gap-1 rounded-md px-1.5 py-1 hover:bg-hover"
+                className={cn(
+                  "group/row flex items-start gap-1 rounded-md px-1.5 py-1 transition-colors",
+                  job.sessionId && job.sessionId === openWorkerId ? "bg-accent" : "hover:bg-hover"
+                )}
               >
                 <button
                   type="button"
@@ -85,6 +98,6 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
         </ul>
       )}
       <ArchivedBotJobs botId={botId} onRestored={openWorker} />
-    </div>
+    </InspectorSection>
   );
 }

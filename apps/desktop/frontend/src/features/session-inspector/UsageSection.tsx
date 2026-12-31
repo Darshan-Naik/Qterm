@@ -1,36 +1,59 @@
-import { UsageWindowRow } from "@/features/usage/UsageWindowRow";
+import { toast } from "sonner";
 import { formatCompact } from "@/features/usage/format";
-import { headlineWindow } from "@/features/usage/headline";
-import { useLiveUsage } from "@/features/usage/liveUsage";
+import { hasLimits, reportPercent } from "@/features/usage/headline";
+import { LimitGauges } from "@/features/usage/LimitGauges";
+import { refreshUsage, useLiveUsage } from "@/features/usage/liveUsage";
+import { errorMessage } from "@/lib/errorMessage";
+import { uiStore } from "@/store/ui";
+import { useRefresh } from "./inspectorContext";
+import { InspectorSection } from "./InspectorSection";
+import { headerButton } from "./styles";
 
-type Props = {
-  /** The session's agent, "" for a plain terminal. */
-  adapterId: string;
-  onOpenUsage: () => void;
-};
-
-/** What is left of the plan this session runs on. */
-export function UsageSection({ adapterId, onOpenUsage }: Props) {
-  const { reports } = useLiveUsage();
+/** What is left of the plan this session runs on. `adapterId` is "" for a plain terminal. */
+export function UsageSection({ adapterId }: { adapterId: string }) {
+  const { reports, updatedAt, syncing, syncingAdapterIds } = useLiveUsage();
   const report = reports.find((r) => r.adapterId === adapterId);
-  const window = headlineWindow(report?.limits?.windows);
+  const reading = syncing || syncingAdapterIds.includes(adapterId);
+  const refresh = () =>
+    adapterId
+      ? refreshUsage({ adapterId }).catch((e) => toast.error(errorMessage(e, "Couldn't read usage")))
+      : undefined;
+  useRefresh(refresh);
+
+  const limits = report && hasLimits(report) ? report.limits : null;
   const tokens = report?.totals.totalTokens ?? 0;
+  const percent = report && limits ? reportPercent(report) : undefined;
+  const summary =
+    percent !== undefined ? `${percent}%` : reading ? "Reading…" : tokens > 0 ? `${formatCompact(tokens)} tokens` : undefined;
+
   return (
-    <div className="space-y-2">
-      {window ? (
-        <UsageWindowRow window={window} />
+    <InspectorSection
+      id="usage"
+      summary={summary}
+      percent={percent}
+      action={
+        <button type="button" className={headerButton} onClick={() => uiStore.set({ usageModalOpen: true })}>
+          Details
+        </button>
+      }
+    >
+      {limits ? (
+        <LimitGauges
+          inline
+          limits={limits}
+          fetchedAt={report?.fetchedAt ?? updatedAt}
+          refreshing={reading}
+          onRefresh={() => void refresh()}
+        />
       ) : (
         <p className="text-xs text-muted-foreground">
-          {tokens > 0 ? `${formatCompact(tokens)} tokens used in all sessions.` : "No plan limits to show."}
+          {reading
+            ? "Reading usage limits…"
+            : tokens > 0
+              ? `${formatCompact(tokens)} tokens used in all sessions.`
+              : "No plan limits to show."}
         </p>
       )}
-      <button
-        type="button"
-        className="text-xs text-sidebar-foreground underline-offset-2 hover:underline"
-        onClick={onOpenUsage}
-      >
-        Open usage
-      </button>
-    </div>
+    </InspectorSection>
   );
 }

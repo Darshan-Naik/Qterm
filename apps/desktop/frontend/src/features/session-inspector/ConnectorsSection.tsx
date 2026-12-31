@@ -1,244 +1,138 @@
-import { useState } from "react";
-import { ChevronRight, RefreshCw } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-import type { ChatMcpServer, McpServerStatus, McpStatusResult } from "./types";
-import { ChatMcpReconnect, ChatMcpToggle } from "./api";
-import { ConnectorTools } from "./ConnectorTools";
-import { openMcpLog } from "./mcpLogTarget";
-import { signInToMcpServer } from "./mcpSignIn";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { ChatMcpServers } from "@/features/mcp/api";
+import { groupServers, mergeServers, serverKey, serversSummary } from "@/features/mcp/liveServers";
+import { McpServerRow } from "@/features/mcp/McpServerRow";
+import { useMcpStatus } from "@/features/mcp/useMcpStatus";
+import { useServerActions } from "@/features/mcp/useServerActions";
+import { openAgentTools } from "@/features/settings/openAgentTools";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { ConfiguredServers } from "./ConfiguredServers";
+import { useRefresh } from "./inspectorContext";
+import { InspectorSection } from "./InspectorSection";
+import { MCP_SIGN_IN, type McpSignInResult } from "./mcpSignIn";
+import { headerButton } from "./styles";
+import type { ChatMcpServer, McpServerKind } from "./types";
 
-const ROW_ACTION =
-  "text-meta text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50";
+/** Shown of each group before its "N more". */
+const SHOWN = 5;
 
 type Props = {
   /** The live chat, when the session is one. */
-  sessionId: string | null;
+  chatId: string | null;
   /** The session shown, chat or terminal: where its agent runs. */
-  placeId: string;
+  sessionId: string;
   projectId: string;
+  projectPath: string;
   adapterId: string;
-  projectStatus: McpStatusResult | null;
-  sessionServers: ChatMcpServer[] | null;
-  loading?: boolean;
-  onRefresh: () => void;
-  onSessionRefresh: () => void;
 };
 
-function statusLabel(status: string): string {
-  switch (status) {
-    case "connected":
-      return "Connected";
-    case "needs-auth":
-      return "Needs sign-in";
-    case "failed":
-      return "Failed";
-    default:
-      return "Unknown";
-  }
+/** How a chat's own connections to its tool servers are doing; null until known, or without a chat. */
+function useChatServers(chatId: string | null) {
+  const [servers, setServers] = useState<ChatMcpServer[] | null>(null);
+  const seq = useRef(0);
+  const read = useCallback(async () => {
+    const id = ++seq.current;
+    const rows = chatId ? await ChatMcpServers(chatId).catch(() => null) : null;
+    if (seq.current === id) setServers(Array.isArray(rows) ? rows : null);
+  }, [chatId]);
+  useEffect(() => {
+    void read();
+    if (!chatId) return;
+    const off = EventsOn(MCP_SIGN_IN, (r: McpSignInResult) => {
+      if (r?.ok) void read();
+    });
+    return () => off?.();
+  }, [chatId, read]);
+  return { servers, read };
 }
 
-export function ConnectorsSection({
-  sessionId,
-  placeId,
-  projectId,
-  adapterId,
-  projectStatus,
-  sessionServers,
-  loading,
-  onRefresh,
-  onSessionRefresh,
-}: Props) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
+/** The agent's tool servers by where they come from, what needs the user first. */
+export function ConnectorsSection({ chatId, sessionId, projectId, projectPath, adapterId }: Props) {
+  const { status, loading, failed, recheck } = useMcpStatus(projectId, adapterId);
+  const inChat = useChatServers(chatId);
   const [open, setOpen] = useState<string | null>(null);
+  const [whole, setWhole] = useState<Partial<Record<McpServerKind, boolean>>>({});
+  useRefresh(() => Promise.all([recheck(), inChat.read()]));
 
-  const byName = new Map<string, ChatMcpServer>();
-  for (const s of sessionServers || []) byName.set(s.name, s);
+  const servers = useMemo(() => mergeServers(status?.servers, inChat.servers), [status, inChat.servers]);
+  const groups = useMemo(() => groupServers(servers), [servers]);
+  const actionsFor = useServerActions({
+    chatId,
+    sessionId,
+    projectId,
+    adapterId,
+    hasLogs: !!status?.hasLogs,
+    onChanged: () => void Promise.all([recheck(), inChat.read()]),
+  });
 
-  const projectServers = projectStatus?.servers || [];
-  const merged: Array<McpServerStatus & { live?: ChatMcpServer }> = projectServers.map((s) => ({
-    ...s,
-    live: byName.get(s.name) || byName.get(s.agentName || ""),
-  }));
-
-  // Session-only servers not in the project probe.
-  for (const s of sessionServers || []) {
-    if (merged.some((m) => m.name === s.name || m.agentName === s.name)) continue;
-    merged.push({
-      name: s.name,
-      kind: "server",
-      target: "",
-      status: s.status,
-      detail: s.detail,
-      live: s,
-    });
-  }
-
-  const reconnect = async (name: string) => {
-    if (!sessionId) return;
-    setBusy(name);
-    setError("");
-    try {
-      const res = await ChatMcpReconnect(sessionId, name);
-      if (!res.ok) setError(res.error || "Could not reconnect.");
-      onSessionRefresh();
-      onRefresh();
-    } catch (e) {
-      setError(String((e as { message?: string })?.message || e || "Could not reconnect."));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const toggle = async (name: string, enabled: boolean) => {
-    if (!sessionId) return;
-    setBusy(name);
-    setError("");
-    try {
-      const res = await ChatMcpToggle(sessionId, name, enabled);
-      if (!res.ok) setError(res.error || "Couldn't change that.");
-      if (!enabled && open === name) setOpen(null);
-      onSessionRefresh();
-    } catch (e) {
-      setError(String((e as { message?: string })?.message || e || "Couldn't change that."));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  if (loading && !projectStatus && (!sessionServers || sessionServers.length === 0)) {
-    return <p className="text-xs text-muted-foreground">Checking connectors…</p>;
-  }
-
-  if (!projectStatus?.supported && (!sessionServers || sessionServers.length === 0)) {
-    return (
-      <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">
-          This agent does not report live connector status yet. Configure MCP servers in Settings.
-        </p>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 text-xs text-sidebar-foreground underline-offset-2 hover:underline"
-          onClick={onRefresh}
-        >
-          <RefreshCw className="size-3" /> Check again
-        </button>
-      </div>
-    );
-  }
-
-  const connected = merged.filter((s) => (s.live?.status || s.status) === "connected").length;
-  const needs = merged.filter((s) => (s.live?.status || s.status) === "needs-auth" || (s.live?.status || s.status) === "failed").length;
+  const hasAgent = adapterId !== "" && adapterId !== "plain";
+  const checking = servers.length === 0 && loading;
+  const configuredOnly = servers.length === 0 && !checking && !!status && !status.supported;
+  const error = status?.error || (failed && !status ? "Could not check connectors." : "");
+  const summary = checking ? "Checking…" : servers.length > 0 ? serversSummary(servers) : undefined;
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-meta text-muted-foreground">
-          {loading
-            ? "Checking…"
-            : needs
-              ? `${needs} to reconnect · ${connected} connected`
-              : `${connected || merged.length} configured`}
-        </p>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 text-meta text-muted-foreground hover:text-sidebar-foreground"
-          onClick={() => {
-            onRefresh();
-            onSessionRefresh();
-          }}
-        >
-          <RefreshCw className="size-3" /> Refresh
-        </button>
-      </div>
+    <InspectorSection
+      id="connectors"
+      summary={summary}
+      action={
+        hasAgent ? (
+          <button type="button" className={headerButton} onClick={() => openAgentTools(adapterId)}>
+            Manage
+          </button>
+        ) : null
+      }
+    >
       {error ? <p className="text-meta text-destructive">{error}</p> : null}
-      {projectStatus?.error ? (
-        <p className="text-meta text-muted-foreground">{projectStatus.error}</p>
+      {checking ? (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="size-3 animate-spin" />
+          Checking connectors…
+        </p>
+      ) : configuredOnly ? (
+        <ConfiguredServers adapterId={adapterId} projectPath={projectPath} />
+      ) : servers.length === 0 && !error ? (
+        <p className="text-xs text-muted-foreground">
+          {hasAgent ? "No MCP servers set up for this agent." : "No agent in this terminal."}
+        </p>
       ) : null}
-      <ul className="space-y-1.5">
-        {merged.map((s) => {
-          const status = s.live?.status || s.status;
-          const label = s.live?.label || s.name;
-          const reconnectKey = s.agentName || s.name;
-          // Only a server the running session reports can be switched or opened.
-          const live = sessionId && s.live ? s.live : null;
-          const liveName = live?.name || reconnectKey;
-          const server = { sessionId: placeId, projectId, adapterId, server: reconnectKey, label };
-          const down = !live?.disabled && (status === "failed" || status === "needs-auth" || status === "unknown");
-          const canSignIn = Boolean(s.authCommand) && !live?.disabled && status === "needs-auth";
-          const hasLogs = Boolean(projectStatus?.hasLogs || live?.hasLogs) && status !== "connected";
-          const showTools = Boolean(live?.hasTools && status === "connected" && !live.disabled);
-          return (
-            <li
-              key={`${s.kind}:${reconnectKey}`}
-              className="rounded-md bg-card/40 px-2 py-1.5"
+      {groups.map(({ kind, label, servers: own, problems }) => (
+        <div key={kind}>
+          <div className="flex items-center gap-1.5 pb-0.5 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            {label}
+            <span className="font-normal normal-case tabular-nums tracking-normal">{own.length}</span>
+            {problems > 0 ? (
+              <span className="font-normal normal-case tracking-normal text-status-waiting">
+                · {problems} to reconnect
+              </span>
+            ) : null}
+          </div>
+          <ul>
+            {(whole[kind] ? own : own.slice(0, SHOWN)).map((server) => {
+              const key = serverKey(server);
+              return (
+                <McpServerRow
+                  key={key}
+                  server={server}
+                  actions={actionsFor(server)}
+                  open={open === key}
+                  onOpen={() => setOpen(open === key ? null : key)}
+                />
+              );
+            })}
+          </ul>
+          {own.length > SHOWN ? (
+            <button
+              type="button"
+              className={`${headerButton} -ml-1.5`}
+              onClick={() => setWhole((now) => ({ ...now, [kind]: !now[kind] }))}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    disabled={!showTools}
-                    aria-expanded={open === liveName}
-                    className="flex max-w-full items-center gap-0.5 text-left disabled:cursor-default"
-                    onClick={() => setOpen((cur) => (cur === liveName ? null : liveName))}
-                  >
-                    {showTools ? (
-                      <ChevronRight
-                        className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open === liveName && "rotate-90")}
-                      />
-                    ) : null}
-                    <span className="truncate text-xs text-sidebar-foreground">{label}</span>
-                  </button>
-                  <div className="truncate text-meta text-muted-foreground">
-                    {s.kind}
-                    {s.target ? ` · ${s.target}` : ""}
-                  </div>
-                  <div className="text-meta text-muted-foreground">
-                    {live?.disabled ? "Off for this session" : statusLabel(status)}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {hasLogs ? (
-                    <button type="button" className={ROW_ACTION} onClick={() => openMcpLog(server)}>
-                      Logs
-                    </button>
-                  ) : null}
-                  {canSignIn ? (
-                    <button type="button" className={ROW_ACTION} onClick={() => void signInToMcpServer(server)}>
-                      Sign in
-                    </button>
-                  ) : null}
-                  {sessionId && down && !canSignIn ? (
-                    <button
-                      type="button"
-                      disabled={busy === reconnectKey}
-                      className={ROW_ACTION}
-                      onClick={() => void reconnect(reconnectKey)}
-                    >
-                      {busy === reconnectKey ? "…" : "Reconnect"}
-                    </button>
-                  ) : null}
-                  {live?.canToggle ? (
-                    <Switch
-                      checked={!live.disabled}
-                      disabled={busy === liveName}
-                      aria-label={live.disabled ? `Turn ${label} on for this session` : `Turn ${label} off for this session`}
-                      className="h-4 w-7 [&>span]:size-3 [&>span]:data-[state=checked]:translate-x-3"
-                      onCheckedChange={(on) => void toggle(liveName, on)}
-                    />
-                  ) : null}
-                </div>
-              </div>
-              {sessionId && showTools && open === liveName ? (
-                <div className="mt-1.5 border-t border-border/40 pt-1.5">
-                  <ConnectorTools sessionId={sessionId} server={liveName} />
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+              {whole[kind] ? "Show fewer" : `${own.length - SHOWN} more`}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </InspectorSection>
   );
 }

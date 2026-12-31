@@ -7,6 +7,10 @@ export function dispatchNewBot(): void {
   window.dispatchEvent(new CustomEvent("qterm:new-bot"));
 }
 
+export function dispatchEditBot(botId: string): void {
+  window.dispatchEvent(new CustomEvent("qterm:edit-bot", { detail: { botId } }));
+}
+
 export function dispatchNewOrchestrator(projectId = ""): void {
   window.dispatchEvent(new CustomEvent("qterm:new-orchestrator", { detail: { projectId } }));
 }

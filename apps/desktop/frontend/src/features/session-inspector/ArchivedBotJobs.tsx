@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { ArchiveRestore, ChevronRight } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { botActions } from "@/features/bots";
 import { formatAge } from "@/features/sidebar/sidebarStatus";
+import { CHEVRON_TURN } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useArchivedBotJobs } from "@/queries";
 import { textButton } from "./styles";
@@ -32,10 +34,10 @@ export function ArchivedBotJobs({
         aria-expanded={open}
         className={cn(textButton, "-mx-1.5 mt-1 inline-flex items-center gap-1 self-start text-muted-foreground")}
       >
-        <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+        <ChevronRight className={cn("size-3", CHEVRON_TURN, open && "rotate-90")} />
         {jobs.length} archived
       </button>
-      {open ? (
+      <Reveal open={open}>
         <ul className="-mx-1.5 flex max-h-64 flex-col overflow-y-auto">
           {jobs.map((job) => (
             <li key={job.id}>
@@ -54,7 +56,7 @@ export function ArchivedBotJobs({
             </li>
           ))}
         </ul>
-      ) : null}
+      </Reveal>
     </>
   );
 }

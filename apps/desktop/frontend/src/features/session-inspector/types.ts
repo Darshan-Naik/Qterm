@@ -10,13 +10,8 @@ export type InspectorSectionId =
   | "bot-schedules"
   | "bot-memory";
 
-export const DEFAULT_INSPECTOR_SECTIONS: InspectorSectionId[] = [
-  "environment",
-  "context",
-  "usage",
-  "changes",
-  "connectors",
-];
+/** What git says of the folder a session works in. */
+export type SessionGit = { isRepo?: boolean; branch?: string; dirty?: boolean; ahead?: number; behind?: number };
 
 export type McpLiveStatus = "connected" | "needs-auth" | "failed" | "unknown";
 

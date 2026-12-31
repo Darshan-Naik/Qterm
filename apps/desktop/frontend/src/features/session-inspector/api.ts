@@ -44,7 +44,6 @@ export async function ChatMcpSetToolPermission(
 export type ChatContextSnap = {
   used: number;
   max: number;
-  model?: string;
 };
 
 export async function ChatContext(sessionID: string): Promise<ChatContextSnap> {

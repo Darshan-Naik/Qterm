@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { DocumentNotice } from "@/components/DocumentNotice";
 import { useEditedText } from "@/hooks/useEditedText";
 import { type DocIo } from "@/lib/textDocument";
@@ -16,14 +17,19 @@ type Props = {
   /** Only when the user just asked to edit: a draft that comes back mustn't take the caret from the chat. */
   autoFocus: boolean;
   onDone: () => void;
+  /** Went off screen, whether or not there was anything typed. */
+  onLeft?: () => void;
 };
 
 /**
  * A bot's soul or memory while it is edited. What is typed outlives the
  * section: folding it, another panel tab or another session all unmount this.
  */
-export function BotTextEditor({ textKey, path, io, label, placeholder, hint, autoFocus, onDone }: Props) {
+export function BotTextEditor({ textKey, path, io, label, placeholder, hint, autoFocus, onDone, onLeft }: Props) {
   const { doc, state } = useEditedText(io, { key: textKey, path, keeps: true });
+  const left = useRef(onLeft);
+  left.current = onLeft;
+  useEffect(() => () => left.current?.(), []);
   return (
     <div className="flex flex-col gap-1.5">
       <DocumentNotice

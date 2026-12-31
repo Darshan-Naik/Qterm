@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { invalidateQuery } from "qortex-query-react";
 import { useGitSnapshot } from "@/queries";
 import {
@@ -25,6 +25,8 @@ export type SessionChanges = {
   stats: BranchPRStats | null;
   uncommitted: number;
   summary: string | undefined;
+  /** Asks for the pull requests again. */
+  refresh: () => void;
 };
 
 /**
@@ -47,9 +49,12 @@ export function useSessionChanges(opts: {
   const detailQuery = usePullRequestDetail(path, branch?.number ?? null, open && !!branch);
   const snapshot = useGitSnapshot(path, open && dirty);
 
+  const refresh = useCallback(() => {
+    if (sessionId) invalidateQuery(["pr-session-all", sessionId]);
+  }, [sessionId]);
+
   useEffect(() => {
     if (!enabled || !sessionId) return;
-    const refresh = () => invalidateQuery(["pr-session-all", sessionId]);
     const tick = () => {
       if (document.visibilityState === "visible") refresh();
     };
@@ -59,7 +64,7 @@ export function useSessionChanges(opts: {
       window.clearInterval(timer);
       off();
     };
-  }, [enabled, sessionId]);
+  }, [enabled, sessionId, refresh]);
 
   const detail = detailQuery.data && detailQuery.data.number === branch?.number ? detailQuery.data : null;
   const stats: BranchPRStats | null = detail
@@ -84,5 +89,5 @@ export function useSessionChanges(opts: {
     summary = dirty ? "uncommitted" : "clean";
   }
 
-  return { branch, branchRaised: !!prs.data?.branchRaised, others, stats, uncommitted, summary };
+  return { branch, branchRaised: !!prs.data?.branchRaised, others, stats, uncommitted, summary, refresh };
 }

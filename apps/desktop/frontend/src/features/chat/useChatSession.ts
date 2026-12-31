@@ -142,3 +142,34 @@ export function useFollowedChat(sessionId: string, enabled: boolean): ChatState 
     enabled ? chats.view(sessionId).state : undefined
   );
 }
+
+export type ChatRunsOn = { agent: string; model: string; effort: string };
+
+/**
+ * What a chat answers with: the agent picked for its next message ("" for its
+ * own), the model by its name and the effort. Changes only when they do, so
+ * showing it costs nothing while the agent writes.
+ */
+export function useChatRunsOn(sessionId: string, enabled: boolean): ChatRunsOn {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      listen();
+      const off = chats.subscribe(sessionId, onChange);
+      chats.follow(sessionId);
+      return off;
+    },
+    [sessionId]
+  );
+  const key = useSyncExternalStore(enabled ? subscribe : IGNORE, () => {
+    if (!enabled) return "";
+    const { state, models } = chats.view(sessionId);
+    const id = state.model || models?.currentModel || "";
+    // With none picked it is the agent's first, as the message box shows it.
+    const model = (id ? models?.models?.find((m) => m.id === id) : models?.models?.[0])?.label ?? id;
+    return [state.nextAgent ?? "", model, state.effort || models?.currentEffort || ""].join("\n");
+  });
+  return useMemo(() => {
+    const [agent = "", model = "", effort = ""] = key.split("\n");
+    return { agent, model, effort };
+  }, [key]);
+}

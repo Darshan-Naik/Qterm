@@ -1,49 +1,48 @@
-import type { PullRequestSummary } from "@/features/pull-request";
+import { openChangesReview } from "@/features/files";
+import { openGitToolkitAt } from "@/features/git";
+import { openPullRequest } from "@/features/pull-request";
+import { gitFolder } from "@/lib/checkout";
+import { invalidateGit } from "@/queries";
+import { uiStore } from "@/store/ui";
 import { BranchPRMeta } from "./BranchPRMeta";
+import { useInspector, useRefresh } from "./inspectorContext";
+import { InspectorSection } from "./InspectorSection";
 import { PullRequestRow } from "./PullRequestRow";
-import type { BranchPRStats } from "./useSessionChanges";
+import { textButton } from "./styles";
+import type { SessionGit } from "./types";
+import { useSessionChanges } from "./useSessionChanges";
 
 type Props = {
-  isRepo: boolean;
-  canOpenGit: boolean;
-  dirty: boolean;
-  branch?: string;
-  ahead?: number;
-  behind?: number;
-  branchPR: PullRequestSummary | null;
-  branchRaised: boolean;
-  otherPRs: PullRequestSummary[];
-  stats: BranchPRStats | null;
-  uncommitted: number;
-  onOpenPR: (number: number) => void;
-  onOpenReview: () => void;
-  onOpenGit: () => void;
+  sessionId: string;
+  projectId: string | null;
+  /** The folder the session works in. */
+  path: string;
+  git: SessionGit | undefined;
 };
 
-export function ChangesSection({
-  isRepo,
-  canOpenGit,
-  dirty,
-  branch,
-  ahead,
-  behind,
-  branchPR,
-  branchRaised,
-  otherPRs,
-  stats,
-  uncommitted,
-  onOpenPR,
-  onOpenReview,
-  onOpenGit,
-}: Props) {
-  if (!isRepo) {
-    return <p className="text-xs text-muted-foreground">Not a git repository.</p>;
-  }
+/** What the session has changed: its pull requests, and what isn't committed. */
+export function ChangesSection({ sessionId, projectId, path, git }: Props) {
+  const { collapsed } = useInspector();
+  const isRepo = !!git?.isRepo;
+  const dirty = !!git?.dirty;
+  const { branch, branchRaised, others, stats, uncommitted, summary, refresh } = useSessionChanges({
+    sessionId,
+    path,
+    enabled: !!projectId && !!path,
+    open: !collapsed.changes,
+    isRepo,
+    dirty,
+  });
+  useRefresh(() => {
+    invalidateGit(path);
+    refresh();
+  });
 
-  const bits: string[] = [];
-  if (branch) bits.push(branch);
-  if (ahead) bits.push(`${ahead} ahead`);
-  if (behind) bits.push(`${behind} behind`);
+  const openPR = (number: number) => projectId && openPullRequest(projectId, number, sessionId);
+  const openReview = () => projectId && openChangesReview(projectId, gitFolder(uiStore.get(), projectId, sessionId));
+  const openGit = () =>
+    projectId && void openGitToolkitAt({ projectId, paneId: `project:${projectId}`, view: "main" }, sessionId);
+
   const files = dirty
     ? uncommitted > 0
       ? `${uncommitted} uncommitted file${uncommitted === 1 ? "" : "s"}`
@@ -51,60 +50,40 @@ export function ChangesSection({
     : null;
 
   return (
-    <div className="space-y-2">
-      {branchPR || otherPRs.length ? (
-        <div className="flex flex-col gap-0.5">
-          {branchPR ? (
-            <PullRequestRow
-              pr={branchPR}
-              onOpen={() => onOpenPR(branchPR.number)}
-              meta={<BranchPRMeta pr={branchPR} raised={branchRaised} stats={stats} />}
-            />
+    <InspectorSection id="changes" summary={summary}>
+      {!isRepo ? (
+        <p className="text-xs text-muted-foreground">Not a git repository.</p>
+      ) : (
+        <div className="space-y-2">
+          {branch || others.length ? (
+            <div className="flex flex-col gap-0.5">
+              {branch ? (
+                <PullRequestRow
+                  pr={branch}
+                  onOpen={() => openPR(branch.number)}
+                  meta={<BranchPRMeta pr={branch} raised={branchRaised} stats={stats} />}
+                />
+              ) : null}
+              {others.map((pr) => (
+                <PullRequestRow key={pr.number} pr={pr} onOpen={() => openPR(pr.number)} />
+              ))}
+            </div>
           ) : null}
-          {otherPRs.map((pr) => (
-            <PullRequestRow key={pr.number} pr={pr} onOpen={() => onOpenPR(pr.number)} />
-          ))}
+          <div className="flex items-center gap-2 text-xs">
+            <span className="min-w-0 flex-1 truncate">{files ?? "Nothing uncommitted"}</span>
+            {projectId ? (
+              <>
+                <button type="button" className={textButton} onClick={openReview}>
+                  Review
+                </button>
+                <button type="button" className={`${textButton} -mr-1.5`} onClick={openGit}>
+                  Git panel
+                </button>
+              </>
+            ) : null}
+          </div>
         </div>
-      ) : null}
-      {bits.length || !dirty ? (
-        <p className="text-xs text-muted-foreground">
-          {bits.length ? bits.join(" · ") : "Working tree is clean."}
-        </p>
-      ) : null}
-      {files ? (
-        <div className="flex items-center gap-2 text-xs">
-          <span className="min-w-0 flex-1 truncate text-sidebar-foreground">{files}</span>
-          {canOpenGit ? (
-            <button
-              type="button"
-              className="shrink-0 text-muted-foreground underline-offset-2 hover:text-sidebar-foreground hover:underline"
-              onClick={onOpenReview}
-            >
-              Review
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {canOpenGit ? (
-        <div className="flex flex-wrap gap-3">
-          {files ? null : (
-            <button
-              type="button"
-              className="text-xs text-sidebar-foreground underline-offset-2 hover:underline"
-              onClick={onOpenReview}
-            >
-              Review changes
-            </button>
-          )}
-          <button
-            type="button"
-            className="text-xs text-sidebar-foreground underline-offset-2 hover:underline"
-            onClick={onOpenGit}
-          >
-            Git panel
-          </button>
-        </div>
-      ) : null}
-    </div>
+      )}
+    </InspectorSection>
   );
 }

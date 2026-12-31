@@ -5,6 +5,8 @@ import { CreateBotFile, DeleteBotFile, OpenInFinder } from "../../../wailsjs/go/
 import { openFileViewer } from "@/features/files/open";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
+import { useRefresh } from "./inspectorContext";
+import { InspectorSection } from "./InspectorSection";
 import { rowIconButton, textButton } from "./styles";
 import { useBotFiles, type BotFile } from "./useBotFiles";
 
@@ -19,6 +21,7 @@ export function BotFilesSection({
   botSessionId: string;
 }) {
   const { folder, reload } = useBotFiles(botId, botSessionId);
+  useRefresh(reload);
   // The new file's name while one is being made.
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -33,7 +36,7 @@ export function BotFilesSection({
     try {
       const file = await CreateBotFile(botId, name.trim());
       stopNaming();
-      reload();
+      void reload();
       open(file.path);
     } catch (e) {
       setError(errorMessage(e, "Could not create the file"));
@@ -53,11 +56,12 @@ export function BotFilesSection({
     } catch (e) {
       toast.error(errorMessage(e, "Could not delete the file"));
     }
-    reload();
+    void reload();
   };
 
+  const count = folder.files.length;
   return (
-    <div className="flex flex-col">
+    <InspectorSection id="bot-files" summary={count === 0 ? "None" : `${count} ${count === 1 ? "file" : "files"}`}>
       {folder.files.length === 0 ? (
         <p className="py-1 text-xs text-muted-foreground">No files yet.</p>
       ) : (
@@ -156,6 +160,6 @@ export function BotFilesSection({
           ) : null}
         </div>
       )}
-    </div>
+    </InspectorSection>
   );
 }

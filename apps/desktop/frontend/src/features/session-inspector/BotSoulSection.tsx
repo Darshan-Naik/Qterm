@@ -1,12 +1,12 @@
-import { useState } from "react";
 import type { BotRowData } from "@/features/bots";
-import { botSoulKey, hasBotDraft } from "@/lib/botTexts";
+import { botSoulKey } from "@/lib/botTexts";
 import { botSoulIo } from "@/lib/textSources";
 import { invalidateBots } from "@/queries";
 import { BotTextEditor } from "./BotTextEditor";
+import { BotTextView } from "./BotTextView";
+import { InspectorSection } from "./InspectorSection";
 import { textButton } from "./styles";
-
-type Editing = "no" | "asked" | "kept";
+import { linesOf, useBotDraft } from "./useBotDraft";
 
 /**
  * Who the bot is and how it works, as the user wrote it. The app's own rules
@@ -14,39 +14,34 @@ type Editing = "no" | "asked" | "kept";
  */
 export function BotSoulSection({ bot }: { bot: BotRowData }) {
   const key = botSoulKey(bot.id);
-  const [editing, setEditing] = useState<Editing>(() => (hasBotDraft(key) ? "kept" : "no"));
-
-  if (editing !== "no") {
-    return (
-      <BotTextEditor
-        textKey={key}
-        path={`${bot.name}’s soul`}
-        io={() => botSoulIo(bot.id)}
-        label="Soul"
-        placeholder="Who it is and how it works."
-        hint="Restarts the bot"
-        autoFocus={editing === "asked"}
-        onDone={() => {
-          setEditing("no");
-          invalidateBots();
-        }}
-      />
-    );
-  }
-
+  const draft = useBotDraft(key);
   const text = (bot.soul ?? "").trim();
+
   return (
-    <div className="flex flex-col gap-1">
-      {text ? (
-        <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground/85">
-          {text}
-        </p>
+    <InspectorSection id="bot-soul" summary={draft.unsaved ? "Unsaved" : linesOf(text)}>
+      {draft.editing ? (
+        <BotTextEditor
+          textKey={key}
+          path={`${bot.name}’s soul`}
+          io={() => botSoulIo(bot.id)}
+          label="Soul"
+          placeholder="Who it is and how it works."
+          hint="Restarts the bot"
+          autoFocus={draft.autoFocus}
+          onDone={() => {
+            draft.done();
+            invalidateBots();
+          }}
+          onLeft={draft.settle}
+        />
       ) : (
-        <p className="py-1 text-xs text-muted-foreground">Nothing written yet.</p>
+        <div className="flex flex-col gap-1">
+          <BotTextView text={text} empty="Nothing written yet." />
+          <button type="button" className={`${textButton} -mx-1.5 self-start`} onClick={draft.edit}>
+            Edit
+          </button>
+        </div>
       )}
-      <button type="button" className={`${textButton} -mx-1.5 self-start`} onClick={() => setEditing("asked")}>
-        Edit
-      </button>
-    </div>
+    </InspectorSection>
   );
 }

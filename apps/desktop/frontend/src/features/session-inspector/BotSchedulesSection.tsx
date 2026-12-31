@@ -7,6 +7,7 @@ import { isOver } from "@/features/schedules/scheduleRows";
 import { botSchedulesOf } from "@/features/bots";
 import { cn } from "@/lib/utils";
 import { useSchedules } from "@/queries";
+import { InspectorSection } from "./InspectorSection";
 import { rowIconButton } from "./styles";
 
 /** Schedules whose runs arrive in this bot's own chat. */
@@ -17,8 +18,10 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
     [data, sessionId]
   );
 
+  const on = schedules.filter((a) => a.enabled).length;
+  const summary = on > 0 ? `${on} active` : schedules.length > 0 ? "None active" : "None";
   return (
-    <div className="flex flex-col">
+    <InspectorSection id="bot-schedules" summary={summary}>
       {schedules.length === 0 ? (
         <p className="py-1 text-xs text-muted-foreground">Nothing scheduled.</p>
       ) : (
@@ -66,11 +69,11 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
       )}
       <button
         type="button"
-        className="-mx-1.5 mt-1 inline-flex items-center gap-1 self-start rounded px-1.5 py-0.5 text-meta text-foreground/80 hover:bg-hover hover:text-foreground"
+        className="-mx-1.5 mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-meta text-foreground/80 hover:bg-hover hover:text-foreground"
         onClick={() => openSessionSchedule({ sessionId, fresh: true })}
       >
         <Plus className="size-3" /> Add schedule
       </button>
-    </div>
+    </InspectorSection>
   );
 }
