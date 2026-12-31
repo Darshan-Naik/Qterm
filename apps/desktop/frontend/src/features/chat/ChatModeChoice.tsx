@@ -20,13 +20,13 @@ type ChatModeChoiceProps = {
  */
 export function ChatModeChoice({ agent, value, onChange, disabled, unsetLabel }: ChatModeChoiceProps) {
   const known = useAgentModels()[agent?.id ?? ""];
-  const usual = useAllChatDefaults()[agent?.id ?? ""]?.model;
-  const id = value.model ?? usual;
+  const defaults = useAllChatDefaults()[agent?.id ?? ""];
+  const id = value.model ?? defaults?.model;
   const model = id ? known?.find((m) => m.id === id) : known?.[0];
   const unset = !value.permissionMode && unsetLabel !== undefined;
   return (
     <ComposerModePicker
-      mode={unset ? undefined : modeInForce(value.permissionMode, agent?.permissionModes, model)}
+      mode={unset ? undefined : modeInForce(value.permissionMode || defaults?.permissionMode, agent?.permissionModes, model)}
       agentModes={agent?.permissionModes}
       model={model}
       disabled={disabled}

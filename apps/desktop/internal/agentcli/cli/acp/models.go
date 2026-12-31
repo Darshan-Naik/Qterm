@@ -45,7 +45,10 @@ func (c *connection) ListModels() ([]core.ChatModel, error) {
 			listed = append(listed, core.ChatModel{ID: id, Label: label, Description: asString(choice["description"])})
 		}
 	}
-	guess := modelEfforts{levels: levelsIn(c.configOptions)}
+	guess := modelEfforts{
+		levels: levelsIn(c.configOptions),
+		usual:  asString(optionOf(c.configOptions, "thought_level")["currentValue"]),
+	}
 	out := []core.ChatModel{}
 	for _, m := range listed {
 		if m.ID == "" {

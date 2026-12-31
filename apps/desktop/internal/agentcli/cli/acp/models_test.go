@@ -32,6 +32,13 @@ func TestEachModelHasItsOwnLevels(t *testing.T) {
 func TestLevelsFollowTheModel(t *testing.T) {
 	t.Setenv("FAKE_OPTIONS", "1")
 	conn, _ := startFake(t, Agent{}, chat.ModeAsk)
+	initial, err := conn.ListModels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(initial) == 0 || initial[0].DefaultEffort == "" {
+		t.Fatalf("expected default effort from initial thought_level currentValue, got %+v", initial)
+	}
 	if err := conn.SetModel("deep"); err != nil {
 		t.Fatal(err)
 	}

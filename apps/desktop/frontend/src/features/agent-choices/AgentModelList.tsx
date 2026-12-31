@@ -110,8 +110,9 @@ export function AgentModelList({
     const moves = row.adapterId !== value?.adapterId;
     onChange(pickRow(row, wantedFor(row.adapterId)), moves ? "agent" : "model");
     // Keep the picker open when the model has effort levels so picking model +
-    // effort happens in one open, moving keyboard focus straight to the levels.
-    if (!row.model?.efforts?.length) return onDone();
+    // effort happens in one open, unless the user already picked a level for
+    // another agent first.
+    if (!row.model?.efforts?.length || (moves && nextEffort)) return onDone();
     setShownId(row.adapterId);
     setQuery("");
     requestAnimationFrame(() => {
@@ -153,7 +154,7 @@ export function AgentModelList({
   const current = value && mine && (value.model || !withDefault) ? modelInForce(shownId) : null;
   // Of the model it would run on. One that isn't listed has its agent's levels,
   // and one left to the agent has none to pick yet.
-  const leftOpen = withDefault && !current;
+  const leftOpen = withDefault && mine && !value?.model;
   const effortModel = leftOpen ? null : (modelInForce(shownId) ?? modelsOf(shownId)[0]);
   const efforts = effortModel?.efforts ?? [];
   const wanted = wantedFor(shownId);

@@ -119,7 +119,8 @@ export const AgentModelPicker = memo(function AgentModelPicker({
   const agentName = value ? (agents.find((a) => a.id === value.adapterId)?.name ?? providerLabel(value.adapterId)) : "";
   const unset = withDefault && !value?.model;
   const model = value && !unset ? modelInForce(value.adapterId) : null;
-  const effort = value?.effort || (unset ? undefined : model?.defaultEffort);
+  const effort =
+    value?.effort || (unset ? undefined : (value && defaults[value.adapterId]?.effort) || model?.defaultEffort);
   const label = value ? (model?.label ?? value.model ?? agentName) : emptyLabel;
   // What was in force before a model with no levels, for the one after it.
   const [heldEffort, setHeldEffort] = useState<string>();
@@ -221,7 +222,7 @@ export const AgentModelPicker = memo(function AgentModelPicker({
                   setSearch(null);
                   backToText();
                 }}
-                className="overflow-hidden border-t border-border/40 text-popover-foreground"
+                className="mt-1.5 overflow-hidden rounded-xl border border-border bg-popover text-xs text-popover-foreground"
               >
                 {list}
               </div>,
