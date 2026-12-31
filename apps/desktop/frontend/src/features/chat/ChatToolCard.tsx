@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react";
-import { ChevronRight, Loader2, Play } from "lucide-react";
+import { Bot, ChevronRight, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
 import { ChatOrb } from "@/features/orb";
@@ -17,29 +17,37 @@ import { ToolLineStats } from "./ToolLineStats";
 import { useChatTimeline } from "./chatTimelineContext";
 import { diffStats, parseChatDiff } from "./chatDiff";
 import { parseReadResult } from "./readResult";
+import { isDelegateTool } from "./timeline";
 import { isDeclined } from "./toolCalls";
 import { callSummary, filePathOf, inputEditStats } from "./toolInput";
 import { isShellTool, toolInvocation, toolLook, type ToolPhase } from "./toolLook";
 import type { ChatItem } from "./types";
+import { useKeptOpen } from "./useKeptOpen";
 import { useOwnToolTarget } from "./useOwnToolTarget";
 
 /** One tool call: a row that reads as what it did, opening onto its input, diff and result. */
 export const ChatToolCard = memo(function ChatToolCard({
   item,
   subSteps,
+  nested = false,
 }: {
   item: ChatItem;
   /** The steps of the sub-agent this call started. */
   subSteps?: ChatItem[];
+  /** A sub-agent's own step: what it is tagged with is the agent it ran under. */
+  nested?: boolean;
 }) {
-  const { cwd, disabled, waitingCalls, onFix, onRunShell, onOpenFile, onOpenDiff } = useChatTimeline();
+  const { cwd, disabled, waitingCalls, onFix, onRunShell, onOpenFile, onOpenDiff, onOpenTask } =
+    useChatTimeline();
   const running = item.status === "running" || !!item.streaming;
   // The user said no to it: it didn't run, and it didn't fail either.
   const declined = isDeclined(item);
   const isError = item.status === "error" && !declined;
   const waiting = running && waitingCalls.has(item.id);
   const phase: ToolPhase = waiting ? "waiting" : running ? "running" : declined ? "declined" : isError ? "failed" : "done";
-  const [open, setOpen] = useState(false);
+  // Its own messages and steps are a conversation, kept under the agent's id.
+  const canOpenAgent = !!onOpenTask && !!item.agentId && isDelegateTool(item) && !nested;
+  const [open, setOpen] = useKeptOpen(item.id);
   const [rerunning, setRerunning] = useState(false);
   const shellish = isShellTool(item.name);
   const command = (item.summary || item.code || "").trim();
@@ -117,7 +125,7 @@ export const ChatToolCard = memo(function ChatToolCard({
               type="button"
               onClick={() => onOpenFile(filePath)}
               title={filePath}
-              className="relative z-10 min-w-0 truncate font-mono text-xs text-foreground/85 underline-offset-2 transition-colors hover:text-primary hover:underline"
+              className="focus-ring rounded-sm relative z-10 min-w-0 truncate font-mono text-xs text-foreground/85 underline-offset-2 transition-colors hover:text-primary hover:underline"
             >
               {summary}
             </button>
@@ -155,7 +163,18 @@ export const ChatToolCard = memo(function ChatToolCard({
 
       {item.images?.length ? <ChatToolImages paths={item.images} /> : null}
 
-      {subSteps?.length ? <ChatSubAgentSteps steps={subSteps} running={running} /> : null}
+      {canOpenAgent ? (
+        <button
+          type="button"
+          onClick={() => onOpenTask?.({ id: item.agentId!, kind: "agent", description: item.summary || "" })}
+          className="ml-5 inline-flex items-center gap-1 rounded-sm py-0.5 text-xs text-primary underline-offset-2 hover:underline focus-ring"
+        >
+          <Bot className="size-3" />
+          Open the agent’s conversation
+        </button>
+      ) : null}
+
+      {subSteps?.length ? <ChatSubAgentSteps callId={item.id} steps={subSteps} running={running} /> : null}
 
       {/* A sub-agent's own status line while it works, when its steps aren't streamed here. */}
       {running && !subSteps?.length && item.progress?.length ? (

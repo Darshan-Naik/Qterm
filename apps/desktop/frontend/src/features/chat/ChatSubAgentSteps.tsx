@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo } from "react";
 import { Bot, ChevronRight } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { isDeclined } from "./toolCalls";
 import { callSummary } from "./toolInput";
 import { toolLook } from "./toolLook";
 import type { ChatItem } from "./types";
+import { useKeptOpen } from "./useKeptOpen";
 
 /**
  * What a sub-agent did, under the call that started it: folded to a line,
@@ -16,14 +17,17 @@ import type { ChatItem } from "./types";
  * spinner and its steps don't flood the main thread.
  */
 export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
+  callId,
   steps,
   running,
 }: {
+  /** The call that started it. */
+  callId: string;
   steps: ChatItem[];
   running: boolean;
 }) {
   const { cwd } = useChatTimeline();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKeptOpen(`sub-${callId}`);
   const last = steps[steps.length - 1];
   const failed = steps.filter((s) => s.status === "error" && !isDeclined(s)).length;
   const count = steps.filter((s) => s.kind === "tool").length;
@@ -37,7 +41,7 @@ export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+        className="focus-ring rounded-sm flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
         <Bot className="size-3 shrink-0 opacity-75" />
@@ -55,7 +59,7 @@ export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
             step.kind === "thinking" ? (
               <ChatAssistantCard key={step.id} item={step} />
             ) : (
-              <ChatToolCard key={step.id} item={step} />
+              <ChatToolCard key={step.id} item={step} nested />
             )
           )}
         </div>

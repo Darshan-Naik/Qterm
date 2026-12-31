@@ -292,6 +292,14 @@ export function ChatPanel({
     () => (openTask ? (state.backgroundTasks || []).find((t) => t.id === openTask.id) ?? null : null),
     [openTask, state.backgroundTasks]
   );
+  // A sub-agent the turn waits on isn't in that list: it runs for as long as its call.
+  const taskRuns = useMemo(
+    () =>
+      !!liveTask ||
+      (!!openTask &&
+        state.items.some((it) => it.agentId === openTask.id && it.status === "running" && isDelegateTool(it))),
+    [liveTask, openTask, state.items]
+  );
   const locked = !!manager;
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const dockedPlanId = dockedPlan?.item.id ?? null;
@@ -801,8 +809,8 @@ export function ChatPanel({
         <ChatTaskPane
           sessionId={sessionId}
           task={liveTask ?? openTask}
-          running={!!liveTask}
-          readOnly={readOnly}
+          running={taskRuns}
+          readOnly={readOnly || !liveTask}
           onClose={() => setOpenTask(null)}
         />
       ) : besideId && besideIsWorker ? (
