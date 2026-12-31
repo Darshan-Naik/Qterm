@@ -57,6 +57,7 @@ export function ChatSidePanel({
 }) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
+  const adapterId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || "");
   const [width, setWidth] = useState(readSavedWidth);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
@@ -230,6 +231,8 @@ export function ChatSidePanel({
           compact
           autoFocus
           sessionKey={`side:${sessionId}`}
+          projectId={projectId || undefined}
+          adapterId={adapterId}
           working={state.working}
           activity={state.activity}
           placeholder="Ask a side question…"

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Reorder } from "motion/react";
-import { PromptText, readablePrompt } from "@/features/prompt";
+import { PromptText, readablePrompt, type PromptNames } from "@/features/prompt";
 import { openChatFile } from "../chatFileLinks";
 import { parseTaskReport } from "../delegation/taskMessages";
 import type { ChatQueuedMessage } from "../types";
@@ -13,6 +13,8 @@ type ComposerQueueProps = {
   queued: ChatQueuedMessage[];
   /** Where the files it names are. */
   cwd: string;
+  /** Commands and MCP servers known to this chat, for chip details. */
+  names?: PromptNames;
   onReorder?: (ids: string[]) => void;
   onGroup?: (id: string, grouped: boolean) => void;
   onSendNow: (id: string) => void;
@@ -28,6 +30,7 @@ type ComposerQueueProps = {
 export const ComposerQueue = memo(function ComposerQueue({
   queued,
   cwd,
+  names,
   onReorder,
   onGroup,
   onSendNow,
@@ -37,8 +40,8 @@ export const ComposerQueue = memo(function ComposerQueue({
   const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
   const renderText = useCallback(
     (text: string) =>
-      parseTaskReport(text) ? readablePrompt(text) : <PromptText text={text} onOpenFile={onOpenFile} />,
-    [onOpenFile]
+      parseTaskReport(text) ? readablePrompt(text) : <PromptText text={text} names={names} onOpenFile={onOpenFile} />,
+    [names, onOpenFile]
   );
 
   // The order while one is dragged; main has it once it is dropped.

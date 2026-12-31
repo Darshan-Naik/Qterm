@@ -57,7 +57,10 @@ export function useComposerAttachments({
       countRef.current += attach.length;
       void Promise.all(attach.map(({ file, mediaType }) => readFile(file, mediaType)))
         .then(add)
-        .catch(() => toast.error("Couldn't read that file"));
+        .catch(() => {
+          countRef.current = Math.max(0, countRef.current - attach.length);
+          toast.error("Couldn't read that file");
+        });
     },
     [add]
   );

@@ -19,6 +19,7 @@ import { AgentModelPicker, useModelPicker, type AgentPick, type ChatBoosts, type
 import { DictateButton, useInlineDictation } from "@/features/dictation";
 import { Doodle, type DoodlePlace } from "@/features/doodle";
 import {
+  namesOf,
   PromptInput,
   usePromptInput,
   usePromptMenu,
@@ -64,11 +65,13 @@ const NO_APP_COMMANDS: PromptCommand[] = [];
 const SIDE_CHAT_ITEM: PromptCommand = {
   name: "btw",
   description: "Ask a side question without interrupting",
+  argumentHint: "<question>",
   app: true,
 };
 const ORCHESTRATE_ITEM: PromptCommand = {
   name: "orchestrate",
   description: "Turn this chat into an orchestrator with a team",
+  argumentHint: "<goal>",
   app: true,
 };
 const CHROME_ITEM: PromptCommand = { name: "chrome", description: "Toggle the built-in browser panel", app: true };
@@ -267,12 +270,23 @@ export function ChatComposer({
     insertText,
   });
 
+  const toggleChrome = useCallback(() => {
+    const targetProjectId = projectId || browserProjectOf(uiStore.get());
+    const opened = toggleBrowserPanel(targetProjectId);
+    toast.info(opened ? "Browser opened" : "Browser closed");
+  }, [projectId]);
+
   const canOrchestrate = !!onOrchestrate;
   // The app's own commands, sent like the agent's but carried out here.
   const appCommands = useMemo(() => {
     if (compact) return NO_APP_COMMANDS;
-    return [...(onSideChat ? [SIDE_CHAT_ITEM] : []), ...(canOrchestrate ? [ORCHESTRATE_ITEM] : []), CHROME_ITEM];
-  }, [compact, onSideChat, canOrchestrate]);
+    return [
+      ...(onSideChat ? [SIDE_CHAT_ITEM] : []),
+      ...(canOrchestrate ? [ORCHESTRATE_ITEM] : []),
+      { ...CHROME_ITEM, run: toggleChrome },
+    ];
+  }, [compact, onSideChat, canOrchestrate, toggleChrome]);
+  const queuedNames = useMemo(() => namesOf(commands), [commands]);
   const canPickModel = !compact && !!onModel && !!adapterId && !disabled;
   const modelPicker = useModelPicker(inputRef);
   const menu = usePromptMenu({
@@ -373,7 +387,7 @@ export function ChatComposer({
   const isLocalCommand = isChromeCommand || isSideCommand || (canOrchestrate && ORCHESTRATE_COMMAND.test(trimmedText));
   const canSend = !disabled && (!!trimmedText || attachments.length > 0);
   const queuedList = queued ?? [];
-  const holdsNothing = !text && attachments.length === 0 && queuedList.length === 0 && !dictating;
+  const holdsNothing = !text && attachments.length === 0 && notes.length === 0 && queuedList.length === 0 && !dictating;
   useEffect(() => onEmptyChange?.(holdsNothing), [onEmptyChange, holdsNothing]);
 
   const empty = () => {
@@ -393,9 +407,7 @@ export function ChatComposer({
       setRecallIdx(-1);
       savedDraftRef.current = "";
       inputRef.current?.focus();
-      const targetProjectId = projectId || browserProjectOf(uiStore.get());
-      const opened = toggleBrowserPanel(targetProjectId);
-      toast.info(opened ? "Browser opened" : "Browser closed");
+      toggleChrome();
       return;
     }
     if (onSideChat) {
@@ -750,6 +762,7 @@ export function ChatComposer({
         <ComposerQueue
           queued={queuedList}
           cwd={projectRoot}
+          names={queuedNames}
           onReorder={onReorderQueued ? reorderQueued : undefined}
           onGroup={onGroupQueued ? groupQueued : undefined}
           onSendNow={sendQueuedNow}

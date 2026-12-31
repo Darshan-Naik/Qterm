@@ -42,12 +42,13 @@ export type RecallState = {
 /**
  * Up and Down go through earlier messages the way a shell does. In a message
  * of several lines they move the caret as usual until it is on the first or
- * the last one. Up starts only from the very beginning of the box.
+ * the last one. Up starts recalling only from an empty box so it never
+ * replaces text being written.
  */
 export function recallAction(s: RecallState): "older" | "newer" | "none" {
   if (s.key === "ArrowUp") {
-    const starts = s.selectionStart === 0 && s.selectionEnd === 0;
-    return (s.recalling && !s.text.slice(0, s.selectionStart).includes("\n")) || starts ? "older" : "none";
+    const empty = s.text === "";
+    return (s.recalling && !s.text.slice(0, s.selectionStart).includes("\n")) || empty ? "older" : "none";
   }
   if (s.key === "ArrowDown" && s.recalling) return s.text.slice(s.selectionEnd).includes("\n") ? "none" : "newer";
   return "none";

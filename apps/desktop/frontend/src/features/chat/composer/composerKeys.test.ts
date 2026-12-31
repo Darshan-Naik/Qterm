@@ -29,6 +29,7 @@ describe("composer keys", () => {
     const at = (key: string, text: string, caret: number, recalling: boolean) =>
       recallAction({ key, text, selectionStart: caret, selectionEnd: caret, recalling });
     assert.equal(at("ArrowUp", "", 0, false), "older");
+    assert.equal(at("ArrowUp", "half typed", 0, false), "none");
     assert.equal(at("ArrowUp", "half typed", 4, false), "none");
     assert.equal(at("ArrowUp", "one\ntwo", 7, true), "none");
     assert.equal(at("ArrowUp", "one\ntwo", 2, true), "older");

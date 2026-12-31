@@ -22,6 +22,7 @@ import { OrchestratorRosterField } from "./OrchestratorRosterField";
 import { useOrchestratorRolesOff } from "./useOrchestratorRolesOff";
 import { PromptField } from "@/features/prompt";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
+import { checkoutId } from "@/lib/checkout";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { useGitWorktrees } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -144,7 +145,8 @@ export function OrchestratorEditorDialog({
                 value={brief}
                 onChange={setBrief}
                 onSubmit={() => void submit()}
-                projectId={isUnbound(projectId) ? undefined : projectId}
+                projectId={isUnbound(projectId) ? undefined : checkoutId(projectId, worktree)}
+                folder={worktree || undefined}
                 adapterId={adapterId || defaultAdapterId}
                 onPickModel={modelPicker.show}
                 placeholder="What needs doing? Describe the outcome, not the steps"
