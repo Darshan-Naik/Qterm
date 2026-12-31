@@ -18,7 +18,7 @@ export function useActivityChoices(): { current: ActivityStyle; choices: Activit
     const choices = [
       ...BUILTIN,
       ...extensions.flatMap((ext): ActivityChoice[] =>
-        ext.contributes?.orbs ? [{ value: `extension:${ext.id}`, label: ext.name, hint: `From ${ext.name}.` }] : [],
+        ext.contributes?.orbs ? [{ value: `extension:${ext.id}`, label: ext.contributes.orbs.label || ext.name, hint: `From ${ext.name}.` }] : [],
       ),
     ];
     // An extension that is off keeps its pick, and the orbs are drawn.

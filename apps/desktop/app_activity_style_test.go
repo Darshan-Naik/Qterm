@@ -10,12 +10,12 @@ import (
 func TestActivityLookDrawsOnlyThePickedExtension(t *testing.T) {
 	assets := appext.AssetInfo{BaseURL: "http://127.0.0.1:9", Token: "tok"}
 	pixel := appext.Info{ID: "pixel", Enabled: true, Rev: 3, Contributes: appext.Contributes{
-		Orbs: &appext.OrbsContribute{States: map[string]string{"waiting": "orbs/on hold.svg"}},
+		Orbs: &appext.OrbsContribute{Tint: true, States: map[string]string{"waiting": "orbs/on hold.svg"}},
 	}}
 	off, held := pixel, pixel
 	off.Enabled, held.Paused = false, true
 
-	if look := activityLook("extension:pixel", []appext.Info{pixel}, assets); look.Images["waiting"] != "http://127.0.0.1:9/t/tok/ext/pixel/orbs/on%20hold.svg?v=3" {
+	if look := activityLook("extension:pixel", []appext.Info{pixel}, assets); !look.Tint || look.Images["waiting"] != "http://127.0.0.1:9/t/tok/ext/pixel/orbs/on%20hold.svg?v=3" {
 		t.Fatalf("images %v", look.Images)
 	}
 	for name, c := range map[string]struct {
@@ -27,7 +27,7 @@ func TestActivityLookDrawsOnlyThePickedExtension(t *testing.T) {
 		"picked, all held off":  {"extension:pixel", held},
 		"picked, gone":          {"extension:other", pixel},
 	} {
-		if look := activityLook(c.style, []appext.Info{c.ext}, assets); look.Images != nil || look.Style != c.style {
+		if look := activityLook(c.style, []appext.Info{c.ext}, assets); look.Images != nil || look.Tint || look.Style != c.style {
 			t.Errorf("%s: %+v", name, look)
 		}
 	}

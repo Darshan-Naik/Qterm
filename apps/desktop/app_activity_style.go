@@ -49,6 +49,7 @@ func activityLook(style string, extensions []appext.Info, assets appext.AssetInf
 		if ext.ID != id || !ext.Enabled || ext.Paused || ext.Contributes.Orbs == nil {
 			continue
 		}
+		look.Tint = ext.Contributes.Orbs.Tint
 		look.Images = make(map[string]string, len(ext.Contributes.Orbs.States))
 		for state, file := range ext.Contributes.Orbs.States {
 			look.Images[state] = extensionFileURL(assets, ext, file)
