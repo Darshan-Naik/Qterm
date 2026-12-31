@@ -36,11 +36,16 @@ func (h *scheduleHost) OpenSession(sessionID string) bool {
 }
 
 func (h *scheduleHost) RetireSession(sessionID string) {
-	meta, ok := h.app.sessionMeta(sessionID)
-	if !ok || meta.Archived || meta.Pinned || meta.CreatedBy != createdBySchedule {
-		return
+	if h.retires(sessionID) {
+		_ = h.app.ArchiveSession(sessionID)
 	}
-	_ = h.app.ArchiveSession(sessionID)
+}
+
+// retires says whether a session is a schedule's to put away: one it started
+// for its runs, unless the user pinned it.
+func (h *scheduleHost) retires(sessionID string) bool {
+	meta, ok := h.app.sessionMeta(sessionID)
+	return ok && !meta.Archived && !meta.Pinned && meta.CreatedBy == createdBySchedule
 }
 
 func (h *scheduleHost) StartSession(a schedules.Schedule) (string, error) {
@@ -258,9 +263,27 @@ func (a *App) PreviewScheduleTiming(timing schedules.Timing) schedules.TimingPre
 	return schedules.PreviewTiming(timing)
 }
 
-// SetScheduleArchived archives a schedule (pausing it) or restores it.
+// SetScheduleArchived archives a schedule (pausing it) or restores it. The
+// sessions it started go with it, or they would be left on the list as rows of
+// their own; restoring it leaves them in the archive.
 func (a *App) SetScheduleArchived(id string, archived bool) (schedules.Schedule, error) {
-	return a.UpdateSchedule(id, schedules.Patch{Archived: &archived})
+	schedule, err := a.UpdateSchedule(id, schedules.Patch{Archived: &archived})
+	if err != nil || !archived {
+		return schedule, err
+	}
+	host := &scheduleHost{app: a}
+	// A run still going in one of them ends as stopped, not as failed.
+	if len(schedule.Runs) > 0 && host.retires(schedule.Runs[0].SessionID) && a.schedules.IsRunning(schedule.ID) {
+		_ = a.schedules.CancelRun(schedule.ID)
+	}
+	host.RetireSession(schedule.SessionID)
+	for _, run := range schedule.Runs {
+		host.RetireSession(run.SessionID)
+	}
+	if latest, ok := a.schedules.Get(schedule.ID); ok {
+		schedule = latest
+	}
+	return schedule, nil
 }
 
 // SetScheduleEnabled pauses or resumes a schedule.

@@ -254,3 +254,39 @@ func TestScheduleCreateAtHomeAndScheduleOfSelection(t *testing.T) {
 		t.Fatalf("expected active-run with EndedAt=0, got %q/%q (ended=%d, ok=%v)", sched.ID, run.ID, run.EndedAt, ok)
 	}
 }
+
+func TestArchivingAScheduleTakesItsSessionsAlong(t *testing.T) {
+	a, _, _ := newTestControl(t)
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Sessions = append(cfg.Sessions,
+			config.SessionMeta{ID: "now", CreatedBy: createdBySchedule},
+			config.SessionMeta{ID: "before", CreatedBy: createdBySchedule},
+			config.SessionMeta{ID: "kept", CreatedBy: createdBySchedule, Pinned: true},
+			config.SessionMeta{ID: "elsewhere", CreatedBy: createdBySchedule},
+			config.SessionMeta{ID: "mine"},
+		)
+	})
+	run := func(id string) schedules.Run {
+		return schedules.Run{ID: "r-" + id, SessionID: id, Status: schedules.StatusCompleted, EndedAt: 1}
+	}
+	a.schedules = schedules.NewService([]schedules.Schedule{{
+		ID: "s", Name: "Nightly", Prompt: "p", SessionID: "now", Enabled: true,
+		Runs: []schedules.Run{run("now"), run("before"), run("kept"), run("mine")},
+	}}, &stubAutoHost{})
+
+	got, err := a.SetScheduleArchived("s", true)
+	if err != nil || got.ArchivedAt == 0 || got.Enabled {
+		t.Fatalf("archived as %+v, %v", got, err)
+	}
+	for id, want := range map[string]bool{"now": true, "before": true, "kept": false, "elsewhere": false, "mine": false} {
+		if meta, _ := a.sessionMeta(id); meta.Archived != want {
+			t.Errorf("%s archived = %v, want %v", id, meta.Archived, want)
+		}
+	}
+	if _, err := a.SetScheduleArchived("s", false); err != nil {
+		t.Fatal(err)
+	}
+	if meta, _ := a.sessionMeta("now"); !meta.Archived {
+		t.Error("restoring the schedule brought its session back")
+	}
+}
