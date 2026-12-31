@@ -2,14 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { follow, quick } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-
-type HighlightRect = {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  destructive: boolean;
-};
+import { computeHighlightRect, type HighlightRect } from "./menuHighlight";
 
 /**
  * Sliding spring highlight pill rendered as the first sibling inside a menu popup.
@@ -36,13 +29,21 @@ export function MenuHighlightOverlay() {
       const iRect = highlighted.getBoundingClientRect();
       const destructive =
         highlighted.hasAttribute("data-destructive") || highlighted.classList.contains("text-destructive");
-      setRect({
-        top: iRect.top - cRect.top - container.clientTop + container.scrollTop,
-        left: iRect.left - cRect.left - container.clientLeft + container.scrollLeft,
-        width: iRect.width,
-        height: iRect.height,
-        destructive,
-      });
+      setRect(
+        computeHighlightRect(
+          {
+            rect: cRect,
+            offsetWidth: container.offsetWidth,
+            offsetHeight: container.offsetHeight,
+            clientTop: container.clientTop,
+            clientLeft: container.clientLeft,
+            scrollTop: container.scrollTop,
+            scrollLeft: container.scrollLeft,
+          },
+          iRect,
+          destructive,
+        ),
+      );
     };
 
     sync();
@@ -53,9 +54,12 @@ export function MenuHighlightOverlay() {
       subtree: true,
       childList: true,
     });
+    const resized = new ResizeObserver(sync);
+    resized.observe(container);
     container.addEventListener("scroll", sync, { capture: true, passive: true });
     return () => {
       observer.disconnect();
+      resized.disconnect();
       container.removeEventListener("scroll", sync, { capture: true });
     };
   }, []);
