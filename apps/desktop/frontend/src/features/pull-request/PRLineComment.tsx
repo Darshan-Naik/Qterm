@@ -57,13 +57,13 @@ export function PRLineComment({
         }}
         className={TEXTAREA_CLASS}
       />
-      <div className="flex gap-1.5">
-        <Button size="sm" disabled={busy || !body.trim()} onClick={submit}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-          Comment
-        </Button>
+      <div className="flex justify-end gap-1.5">
         <Button size="sm" variant="ghost" onClick={close}>
           Cancel
+        </Button>
+        <Button size="sm" disabled={busy || !body.trim()} onClick={submit}>
+          {busy ? <Loader2 className="animate-spin" /> : null}
+          Comment
         </Button>
       </div>
     </div>

@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from "react";
-import { ChevronsDownUp, ChevronsUpDown, Files, PanelLeft } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { DiffCounts } from "@/features/diff/DiffCounts";
+import { ExpandAllButton } from "@/features/diff/ExpandAllButton";
+import { FileJumpMenu } from "@/features/diff/FileJumpMenu";
+import { WrapLinesButton } from "@/features/diff/WrapLinesButton";
 import { cn } from "@/lib/utils";
 import { PRReviewBox } from "./PRReviewBox";
 import type { PRAct, PullRequestDetail } from "./types";
-
-const ICON_BUTTON = "size-7 text-muted-foreground";
 
 /** The bar over a pull request's files: getting around them, and the review. */
 export function PRFilesToolbar({
@@ -36,60 +38,36 @@ export function PRFilesToolbar({
   /** The file list for where there is no room for it beside the diff. */
   fileList: (close: () => void) => ReactNode;
 }) {
-  const [filesOpen, setFilesOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const live = pr.state === "open" || pr.state === "draft";
-  const expandLabel = anyExpanded ? "Collapse all" : "Expand all";
-  const sidebarLabel = sidebarOpen ? "Hide file list" : "Show file list";
 
   return (
     <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 px-2 text-meta text-muted-foreground">
-      <WithTooltip label={sidebarLabel}>
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={sidebarLabel}
-          aria-pressed={sidebarOpen}
-          className={cn(ICON_BUTTON, "hidden @2xl:inline-flex", sidebarOpen && "bg-accent/70 text-foreground")}
-          onClick={onToggleSidebar}
-        >
-          <PanelLeft className="size-3.5" />
-        </Button>
-      </WithTooltip>
-      <Popover open={filesOpen} onOpenChange={setFilesOpen}>
-        <PopoverTrigger asChild>
-          <Button size="sm" variant="ghost" className={cn("h-7 px-2 text-meta", sidebarOpen && "@2xl:hidden")}>
-            <Files className="size-3.5" />
-            Files
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="flex h-[24rem] w-[22rem] flex-col">
-          {fileList(() => setFilesOpen(false))}
-        </PopoverContent>
-      </Popover>
+      <IconButton
+        size="md"
+        label={sidebarOpen ? "Hide file list" : "Show file list"}
+        aria-pressed={sidebarOpen}
+        active={sidebarOpen}
+        className="hidden @2xl:inline-flex"
+        onClick={onToggleSidebar}
+      >
+        <PanelLeft />
+      </IconButton>
+      <FileJumpMenu className={cn(sidebarOpen && "@2xl:hidden")}>{fileList}</FileJumpMenu>
       <span className="min-w-0 truncate tabular-nums">
-        {fileCount} file{fileCount === 1 ? "" : "s"} · <span className="text-git-added">+{pr.additions}</span>{" "}
-        <span className="text-git-deleted">−{pr.deletions}</span>
+        {fileCount} file{fileCount === 1 ? "" : "s"}
       </span>
+      <DiffCounts additions={pr.additions} deletions={pr.deletions} />
       <span className="flex-1" />
       <span className="shrink-0 tabular-nums">
         {viewedCount} of {fileCount} viewed
       </span>
-      <WithTooltip label={expandLabel}>
-        <Button
-          size="icon"
-          variant="ghost"
-          className={ICON_BUTTON}
-          aria-label={expandLabel}
-          onClick={() => onExpandAll(!anyExpanded)}
-        >
-          {anyExpanded ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}
-        </Button>
-      </WithTooltip>
+      <WrapLinesButton />
+      <ExpandAllButton anyExpanded={anyExpanded} onExpandAll={onExpandAll} />
       {live ? (
         <Popover open={reviewOpen} onOpenChange={setReviewOpen}>
           <PopoverTrigger asChild>
-            <Button size="sm" className="h-7 px-2.5 text-meta">
+            <Button size="sm">
               Review
             </Button>
           </PopoverTrigger>

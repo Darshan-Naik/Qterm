@@ -54,13 +54,7 @@ export function PRReviewBox({
         }}
         className={TEXTAREA_CLASS}
       />
-      <div className="flex flex-wrap gap-1.5">
-        <WithTooltip label="⌘↵">
-          <Button size="sm" disabled={busy || !body} onClick={() => void send("comment")}>
-            <Send className="size-3.5" />
-            Comment
-          </Button>
-        </WithTooltip>
+      <div className="flex flex-wrap justify-end gap-1.5">
         {!pr.viewerIsAuthor ? (
           <>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send("approve")}>
@@ -75,6 +69,12 @@ export function PRReviewBox({
             </WithTooltip>
           </>
         ) : null}
+        <WithTooltip label="⌘↵">
+          <Button size="sm" disabled={busy || !body} onClick={() => void send("comment")}>
+            <Send />
+            Comment
+          </Button>
+        </WithTooltip>
       </div>
     </div>
   );

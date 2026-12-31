@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { confirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
@@ -170,10 +171,14 @@ export function PRMergeBox({
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">{c.name}</span>
                 )}
                 {c.jobId && c.status === "failing" ? (
-                  <Button size="sm" variant="ghost" className="h-6 px-1.5 text-meta" onClick={() => onShowLog(c)}>
+                  <button
+                    type="button"
+                    onClick={() => onShowLog(c)}
+                    className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
+                  >
                     <ScrollText className="size-3" />
                     Log
-                  </Button>
+                  </button>
                 ) : null}
               </li>
             );
@@ -286,24 +291,16 @@ export function PRMergeBox({
           )}
           <div className="flex flex-wrap items-center gap-2">
             {pr.mergeMethods.length > 1 ? (
-              <div role="radiogroup" aria-label="Merge method" className="flex overflow-hidden rounded-md ring-1 ring-input">
-                {pr.mergeMethods.map((m) => (
-                  <WithTooltip key={m} label={METHOD_LABEL[m]}>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={method === m}
-                      onClick={() => pickMethod(m)}
-                      className={cn(
-                        "px-2 py-1 text-meta capitalize transition-colors",
-                        method === m ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {m}
-                    </button>
-                  </WithTooltip>
-                ))}
-              </div>
+              <Segmented
+                label="Merge method"
+                value={method}
+                onChange={pickMethod}
+                options={pr.mergeMethods.map((m) => ({
+                  value: m,
+                  label: m[0].toUpperCase() + m.slice(1),
+                  hint: METHOD_LABEL[m],
+                }))}
+              />
             ) : null}
             {!pr.deleteBranchDefault && !pr.crossRepository ? (
               <label className="flex cursor-pointer items-center gap-1.5 text-meta text-muted-foreground">

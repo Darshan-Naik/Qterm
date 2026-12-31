@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
-import { Loader2 } from "lucide-react";
-import type { DiffFile } from "@/features/diff";
+import { CircleAlert, FileDiff } from "lucide-react";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DiffRow, type DiffFile } from "@/features/diff";
+import { rowWidth } from "@/features/diff/DiffScroller";
+import { wrapDiffLines } from "@/features/diff/diffPrefs";
+import { longestLine, ROW_HEIGHT } from "@/features/diff/rowLook";
+import { UnderRow } from "@/features/diff/UnderRow";
 import { useDiffFolds } from "@/features/diff/useDiffFolds";
 import { useDiffHighlights } from "@/features/diff/useDiffHighlights";
 import { ReviewFileSidebar } from "@/features/review/ReviewFileSidebar";
@@ -11,7 +17,6 @@ import { CommentPullRequestLine } from "../../../wailsjs/go/main/App";
 import { buildDiffRows, fileAtRow } from "./diffRows";
 import { anchorOf, placeThreads } from "./diffThreads";
 import { PRDiffFileHeader, type PRFileThreads } from "./PRDiffFileHeader";
-import { PRDiffLine } from "./PRDiffLine";
 import { PRFilesToolbar } from "./PRFilesToolbar";
 import { PRLineComment, type PRLineAnchor } from "./PRLineComment";
 import { PRThread } from "./PRThread";
@@ -20,7 +25,6 @@ import { usePRThreadQueue } from "./threadQueue";
 import { errorText, type PRAct, type PullRequestDetail, type PullRequestThread } from "./types";
 
 const HEADER_HEIGHT = 34;
-const LINE_HEIGHT = 18;
 const THREAD_HEIGHT = 140;
 /** Find searches what is on the page, so everything is put there while it's open, up to a sane size. */
 const SHOW_ALL_MAX_ROWS = 15_000;
@@ -60,6 +64,7 @@ export function PRFiles({
   const folds = useDiffFolds(files, `qterm.prViewed.${pr.url}`);
   const { isExpanded, isViewed, expand } = folds;
   const listOpen = fileListShown.useValue();
+  const wrap = wrapDiffLines.useValue();
   const { queuedIds } = usePRThreadQueue();
   const [draft, setDraft] = useState<Draft | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -144,11 +149,17 @@ export function PRFiles({
     estimateSize: (i) => {
       if (rows[i].kind === "file") return HEADER_HEIGHT;
       if (rows[i].kind === "moved") return THREAD_HEIGHT;
-      return LINE_HEIGHT + (threadsAt(i)?.length ?? 0) * THREAD_HEIGHT;
+      return ROW_HEIGHT + (threadsAt(i)?.length ?? 0) * THREAD_HEIGHT;
     },
     overscan: 24,
     rangeExtractor,
   });
+
+  // The rows of every open file scroll sideways together, as far as the longest line.
+  const columns = useMemo(
+    () => (wrap ? 0 : (files ?? []).reduce((most, f) => (isExpanded(f) ? Math.max(most, longestLine(f.lines)) : most), 0)),
+    [wrap, files, isExpanded]
+  );
 
   const items = virtualizer.getVirtualItems();
   const firstRow = virtualizer.range?.startIndex ?? 0;
@@ -194,21 +205,16 @@ export function PRFiles({
 
   if (!files) {
     return error ? (
-      <p className="selectable px-4 py-6 text-center text-xs text-destructive">{errorText(error)}</p>
+      <EmptyState icon={CircleAlert} title="Couldn’t load the diff" description={errorText(error)} />
     ) : (
-      <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        Loading diff
-      </div>
+      <DelayedLoading label="Loading the diff…" />
     );
   }
-  if (files.length === 0) {
-    return <p className="py-8 text-center text-xs text-muted-foreground">No files changed.</p>;
-  }
+  if (files.length === 0) return <EmptyState icon={FileDiff} title="No files changed" />;
 
   const canComment = pr.state === "open" || pr.state === "draft";
   const threadBlock = (t: PullRequestThread) => (
-    <div key={t.id} className="max-w-3xl px-3 py-1.5 font-sans">
+    <div key={t.id} className="max-w-3xl px-3 py-1.5">
       <PRThread path={path} number={pr.number} thread={t} act={act} inline />
     </div>
   );
@@ -230,28 +236,32 @@ export function PRFiles({
     const file = files[row.file];
     if (row.kind === "file") {
       return (
-        <PRDiffFileHeader
-          file={file}
-          threads={counts.get(file.path)}
-          expanded={isExpanded(file)}
-          viewed={isViewed(file)}
-          onToggleExpanded={(p) => {
-            folds.toggleExpanded(p);
-            stayAt(p);
-          }}
-          onToggleViewed={(p) => {
-            folds.toggleViewed(p);
-            stayAt(p);
-          }}
-        />
+        <UnderRow>
+          <PRDiffFileHeader
+            file={file}
+            threads={counts.get(file.path)}
+            expanded={isExpanded(file)}
+            viewed={isViewed(file)}
+            onToggleExpanded={(p) => {
+              folds.toggleExpanded(p);
+              stayAt(p);
+            }}
+            onToggleViewed={(p) => {
+              folds.toggleViewed(p);
+              stayAt(p);
+            }}
+          />
+        </UnderRow>
       );
     }
     if (row.kind === "note") return <p className="px-3 py-3 text-xs text-muted-foreground">{row.text}</p>;
     if (row.kind === "moved") {
       return (
         <div className="border-b border-border/40 bg-muted/30 py-1">
-          <div className="px-3 pt-1 text-meta text-muted-foreground">On lines that have since changed</div>
-          {placed.get(file.path)?.unplaced.map(threadBlock)}
+          <UnderRow>
+            <p className="px-3 pt-1 text-meta text-muted-foreground">On lines that have since changed</p>
+            {placed.get(file.path)?.unplaced.map(threadBlock)}
+          </UnderRow>
         </div>
       );
     }
@@ -260,37 +270,41 @@ export function PRFiles({
     const threads = threadsAt(index);
     const writing = anchor && draftOpen(file, row.line);
     return (
-      <PRDiffLine
-        line={line}
-        html={coloursFor(file)?.get(row.line)}
-        commentOn={anchor?.line ?? null}
-        onComment={() => anchor && setDraft({ file: file.path, ...anchor })}
-      >
+      <>
+        <DiffRow
+          line={line}
+          html={coloursFor(file)?.get(row.line)}
+          wrap={wrap}
+          onComment={anchor ? () => setDraft({ file: file.path, ...anchor }) : undefined}
+          commentLabel="Comment on this line"
+        />
         {threads || writing ? (
-          <>
-            {threads?.map(threadBlock)}
-            {writing ? (
-              <PRLineComment
-                path={path}
-                number={pr.number}
-                file={file.path}
-                anchor={anchor}
-                onClose={() => setDraft(null)}
-                onSubmit={(body) =>
-                  act("Comment posted", () =>
-                    CommentPullRequestLine(
-                      path,
-                      pr.number,
-                      { commitId: pr.headOid, path: file.path, line: anchor.line, side: anchor.side },
-                      body
+          <div className="border-y border-border/40 bg-muted/30">
+            <UnderRow>
+              {threads?.map(threadBlock)}
+              {writing ? (
+                <PRLineComment
+                  path={path}
+                  number={pr.number}
+                  file={file.path}
+                  anchor={anchor}
+                  onClose={() => setDraft(null)}
+                  onSubmit={(body) =>
+                    act("Comment posted", () =>
+                      CommentPullRequestLine(
+                        path,
+                        pr.number,
+                        { commitId: pr.headOid, path: file.path, line: anchor.line, side: anchor.side },
+                        body
+                      )
                     )
-                  )
-                }
-              />
-            ) : null}
-          </>
+                  }
+                />
+              ) : null}
+            </UnderRow>
+          </div>
         ) : null}
-      </PRDiffLine>
+      </>
     );
   };
 
@@ -324,8 +338,11 @@ export function PRFiles({
       />
       <div className="flex min-h-0 flex-1">
         {listOpen ? fileList(jumpTo, "hidden @2xl:flex") : null}
-        <div ref={scrollRef} tabIndex={-1} className="selectable min-h-0 min-w-0 flex-1 overflow-y-auto outline-none">
-          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        <div ref={scrollRef} tabIndex={-1} className="selectable min-h-0 min-w-0 flex-1 overflow-auto outline-none [container-type:inline-size]">
+          <div
+            className="relative min-w-full font-mono text-xs"
+            style={{ height: virtualizer.getTotalSize(), width: wrap ? undefined : rowWidth(columns, 2) }}
+          >
             {items.map((item) => {
               // The file being read keeps its bar at the top.
               const pinned = item.index === topRow;

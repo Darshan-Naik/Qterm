@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { GitPullRequest, Loader2 } from "lucide-react";
 import { useQuery } from "qortex-query-react";
 import { toast } from "sonner";
 import { AgentTargetPicker, findProjectIdForPath, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -47,15 +49,8 @@ export function PRCreate({
     setBase(d.base);
   }, [d, touched]);
 
-  if (!d) {
-    return (
-      <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        Reading the branch
-      </div>
-    );
-  }
-  if (!d.ok) return <p className="py-8 text-center text-xs text-muted-foreground">{d.error}</p>;
+  if (!d) return <DelayedLoading label="Reading the branch…" />;
+  if (!d.ok) return <EmptyState look="compact" icon={GitPullRequest} title="Can’t create a pull request" description={d.error} />;
 
   const submit = async () => {
     if (!title.trim() || busy) return;
@@ -154,12 +149,6 @@ export function PRCreate({
       </label>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
       <div className="flex items-center gap-2">
-        <Button size="sm" disabled={busy || !title.trim()} onClick={() => void submit()}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-          {d.hasUpstream ? "Create pull request" : "Push and create"}
-        </Button>
-        <span className="text-meta text-muted-foreground">⌘↵</span>
-        <span className="flex-1" />
         <AgentTargetPicker
           candidates={agentTarget.candidates}
           target={agentTarget.target}
@@ -172,6 +161,12 @@ export function PRCreate({
         />
         <Button size="sm" variant="outline" disabled={busy || !base} onClick={() => void askAgent()}>
           Ask the agent
+        </Button>
+        <span className="flex-1" />
+        <span className="text-meta text-muted-foreground">⌘↵</span>
+        <Button size="sm" disabled={busy || !title.trim()} onClick={() => void submit()}>
+          {busy ? <Loader2 className="animate-spin" /> : null}
+          {d.hasUpstream ? "Create pull request" : "Push and create"}
         </Button>
       </div>
     </div>

@@ -165,8 +165,8 @@ export function PRConversation({
               ) : null}
               {unresolved > 0 && live ? (
                 <WithTooltip label="Send unresolved comments to the focused agent">
-                  <Button size="sm" variant="outline" className="h-6 text-meta" disabled={busy} onClick={() => onBrief("review")}>
-                    <Bot className="size-3.5" />
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onBrief("review")}>
+                    <Bot />
                     Address review comments
                   </Button>
                 </WithTooltip>

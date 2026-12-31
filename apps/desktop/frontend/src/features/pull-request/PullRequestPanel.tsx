@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { AppWindow, Bot, ExternalLink, GitPullRequest, Loader2, RefreshCw } from "lucide-react";
+import { AppWindow, Bot, CircleAlert, ExternalLink, GitPullRequest, RefreshCw } from "lucide-react";
 import { follow } from "@/lib/motion";
 import { toast } from "sonner";
 import { AgentTargetPicker, findProjectIdForPath, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { ChatFindBar } from "@/features/chat/ChatFindBar";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FindBar } from "@/components/ui/find-bar";
+import { IconButton } from "@/components/ui/icon-button";
 import { useChatFind } from "@/features/chat/useChatFind";
 import { registerFindHandler } from "@/lib/findController";
 import { cn } from "@/lib/utils";
@@ -32,14 +34,6 @@ import { formatQueuedThreadsBrief, PRThreadQueueContext } from "./threadQueue";
 import { errorText, type PRAct, type PullRequestCheck } from "./types";
 
 type Tab = "conversation" | "files" | "list" | "create";
-
-function Centered({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center text-xs text-muted-foreground">
-      {children}
-    </div>
-  );
-}
 
 /**
  * A pull request, in a tab or a window of its own: its conversation and its
@@ -242,27 +236,19 @@ export function PullRequestPanel({
   ];
 
   let body: ReactNode;
+  const again = { id: "retry", label: "Try again", onClick: () => void refresh(), primary: true };
   if (unavailable) {
-    body = (
-      <Centered>
-        <GitPullRequest className="size-5 opacity-60" />
-        <span className="selectable">{unavailable}</span>
-        <Button size="sm" variant="ghost" onClick={() => void refresh()}>
-          Try again
-        </Button>
-      </Centered>
-    );
+    body = <EmptyState icon={GitPullRequest} title="Pull requests aren’t available" description={unavailable} actions={[again]} />;
   } else if (tab === "list") {
     body = <PRList path={path} onOpen={openOther} />;
   } else if (tab === "create") {
     body =
       branchPR ? (
-        <Centered>
-          <span>This branch already has #{branchPR.number}.</span>
-          <Button size="sm" variant="outline" onClick={showBranchPR}>
-            Open it
-          </Button>
-        </Centered>
+        <EmptyState
+          icon={GitPullRequest}
+          title={`This branch already has #${branchPR.number}`}
+          actions={[{ id: "open", label: "Open it", onClick: showBranchPR, primary: true }]}
+        />
       ) : (
         <PRCreate
           path={path}
@@ -277,28 +263,23 @@ export function PullRequestPanel({
   } else if (!pr) {
     body =
       detail.error && number ? (
-        <Centered>
-          <span className="selectable">{errorText(detail.error)}</span>
-          <Button size="sm" variant="ghost" onClick={() => void refresh()}>
-            Try again
-          </Button>
-        </Centered>
+        <EmptyState
+          icon={CircleAlert}
+          title="Couldn’t load the pull request"
+          description={errorText(detail.error)}
+          actions={[again]}
+        />
       ) : !number && lookup.data ? (
-        <Centered>
-          <span>No pull request for this branch.</span>
-          <div className="flex gap-2">
-            <Button size="sm" onClick={() => setTab("create")}>
-              New pull request
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setTab("list")}>
-              Browse all
-            </Button>
-          </div>
-        </Centered>
+        <EmptyState
+          icon={GitPullRequest}
+          title="No pull request for this branch"
+          actions={[
+            { id: "new", label: "New pull request", onClick: () => setTab("create"), primary: true },
+            { id: "all", label: "Browse all", onClick: () => setTab("list") },
+          ]}
+        />
       ) : (
-        <Centered>
-          <Loader2 className="size-4 animate-spin" />
-        </Centered>
+        <DelayedLoading label="Loading the pull request…" />
       );
   } else if (tab === "files") {
     body = (
@@ -349,24 +330,18 @@ export function PullRequestPanel({
                 disabled={writes > 0}
               />
             ) : null}
-            <WithTooltip label="Refresh">
-              <Button size="icon" variant="ghost" className="size-7" aria-label="Refresh" onClick={() => void refresh()}>
-                <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-              </Button>
-            </WithTooltip>
+            <IconButton size="md" label="Refresh" onClick={() => void refresh()}>
+              <RefreshCw className={cn(loading && "animate-spin")} />
+            </IconButton>
             {pr?.url ? (
-              <WithTooltip label="Open on GitHub">
-                <Button size="icon" variant="ghost" className="size-7" aria-label="Open on GitHub" onClick={() => BrowserOpenURL(pr.url)}>
-                  <ExternalLink className="size-3.5" />
-                </Button>
-              </WithTooltip>
+              <IconButton size="md" label="Open on GitHub" onClick={() => BrowserOpenURL(pr.url)}>
+                <ExternalLink />
+              </IconButton>
             ) : null}
             {onOpenWindow ? (
-              <WithTooltip label="Open in window">
-                <Button size="icon" variant="ghost" className="size-7" aria-label="Open pull request in window" onClick={onOpenWindow}>
-                  <AppWindow className="size-3.5" />
-                </Button>
-              </WithTooltip>
+              <IconButton size="md" label="Open in window" onClick={onOpenWindow}>
+                <AppWindow />
+              </IconButton>
             ) : null}
           </div>
         </div>
@@ -415,7 +390,7 @@ export function PullRequestPanel({
       <PRThreadQueueContext.Provider value={threadQueueValue}>
         <div className="relative flex min-h-0 flex-1 flex-col">
           {findOpen ? (
-            <ChatFindBar
+            <FindBar
               query={find.query}
               current={find.current}
               count={find.count}
@@ -470,7 +445,6 @@ export function PullRequestPanel({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 px-2 text-xs"
                 disabled={writes > 0}
                 onClick={() => setQueuedThreadIds(new Set())}
               >
@@ -479,7 +453,6 @@ export function PullRequestPanel({
               <Button
                 type="button"
                 size="sm"
-                className="h-7 gap-1.5 px-2.5 text-xs"
                 disabled={writes > 0}
                 onClick={() => void sendQueuedThreads()}
               >

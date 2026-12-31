@@ -1,15 +1,20 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { motion } from "motion/react";
-import { Loader2 } from "lucide-react";
+import { CircleAlert, GitPullRequest } from "lucide-react";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Segmented } from "@/components/ui/segmented";
 import { formatTime } from "@/lib/formatTime";
-import { follow } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { usePullRequestList } from "./queries";
 import { PRStateIcon } from "./PRStateIcon";
 import { CHECK_DOT, CHECKS_LABEL, errorText } from "./types";
 
 const PR_ROW_ESTIMATE = 46;
+const STATE_OPTIONS = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+] as const;
 
 /** Open or closed PRs: the newest few, or a title / #number search. */
 export function PRList({ path, onOpen }: { path: string; onOpen: (number: number) => void }) {
@@ -17,7 +22,6 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
   const [debounced, setDebounced] = useState("");
   const [state, setState] = useState<"open" | "closed">("open");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const pillId = useId();
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(query.trim()), 300);
@@ -52,47 +56,27 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
           aria-label="Search pull requests"
           className="h-8 min-w-0 flex-1 rounded-md bg-secondary/70 px-2.5 text-sm outline-none focus-ring"
         />
-        <div role="radiogroup" aria-label="State" className="flex overflow-hidden rounded-md p-0.5 ring-1 ring-input">
-          {(["open", "closed"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="radio"
-              aria-checked={state === s}
-              onClick={() => setState(s)}
-              className={cn(
-                "relative cursor-pointer rounded-sm px-2 py-0.5 text-meta capitalize transition-colors",
-                state === s ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {state === s ? (
-                <motion.span
-                  layoutId={`pr-state-${pillId}`}
-                  aria-hidden
-                  transition={follow}
-                  className="pointer-events-none absolute inset-0 rounded-sm bg-accent"
-                />
-              ) : null}
-              <span className="relative z-[1]">{s}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented label="State" options={STATE_OPTIONS} value={state} onChange={setState} size="md" />
       </div>
       {!data ? (
         list.error ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">{errorText(list.error)}</p>
+          <EmptyState look="compact" icon={CircleAlert} title="Couldn’t load pull requests" description={errorText(list.error)} />
         ) : (
-          <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            Loading
-          </div>
+          <DelayedLoading label="Loading pull requests…" />
         )
       ) : !data.available ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">{data.reason || "Pull requests are unavailable."}</p>
+        <EmptyState
+          look="compact"
+          icon={GitPullRequest}
+          title="Pull requests aren’t available"
+          description={data.reason || undefined}
+        />
       ) : prs.length === 0 ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">
-          {debounced ? "No matches." : `No ${state} pull requests.`}
-        </p>
+        <EmptyState
+          look="compact"
+          icon={GitPullRequest}
+          title={debounced ? "No matching pull requests" : `No ${state} pull requests`}
+        />
       ) : (
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
           <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
