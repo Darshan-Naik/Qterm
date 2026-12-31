@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ClipboardList, FileText, PencilLine, TriangleAlert } from "lucide-react";
 import { ApprovalAnswers, ApprovalCard, hasHidden, useApprovalCard } from "@/features/approvals";
 import { useUI } from "@/store/ui";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { openChatFile } from "./chatFileLinks";
+import { openChatDiff, openChatFile } from "./chatFileLinks";
+import { ChatTimelineContext, NO_CALLS, type ChatTimelineActions } from "./chatTimelineContext";
 import type { ChatApproval, ChatApprovalPlan, ChatApprovalResponse } from "./types";
 
 /**
@@ -25,6 +26,23 @@ export function ChatPlanApprovalCard({
   onRespond: (resp: ChatApprovalResponse) => void;
 }) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
+  const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
+  const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
+  const onOpenDiff = useCallback((path: string) => openChatDiff(projectId, cwd, path), [projectId, cwd]);
+  const timelineActions = useMemo<ChatTimelineActions>(
+    () => ({
+      sessionId,
+      cwd,
+      projectId,
+      disabled: true,
+      canRetry: false,
+      onOpenFile,
+      onOpenDiff,
+      waitingCalls: NO_CALLS,
+      extensionBlocks: [],
+    }),
+    [sessionId, cwd, projectId, onOpenFile, onOpenDiff]
+  );
   const [edited, setEdited] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const changed = edited !== null && edited !== plan.text;
@@ -63,9 +81,11 @@ export function ChatPlanApprovalCard({
           className="block h-[min(45vh,18rem)] w-full resize-y rounded-md border border-input bg-panel p-3 font-mono text-xs leading-relaxed focus-ring"
         />
       ) : (
-        <div className="max-h-[min(45vh,18rem)] overflow-auto rounded-md border border-border/60 bg-panel p-3 text-sm leading-relaxed">
-          <ChatMarkdown source={plan.text} />
-        </div>
+        <ChatTimelineContext.Provider value={timelineActions}>
+          <div className="max-h-[min(45vh,18rem)] overflow-auto rounded-md border border-border/60 bg-panel p-3 text-sm leading-relaxed">
+            <ChatMarkdown source={plan.text} />
+          </div>
+        </ChatTimelineContext.Provider>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <button

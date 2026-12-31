@@ -43,6 +43,7 @@ export function ChatTaskPane({
   const [log, setLog] = useState<ChatTaskLog | null>(null);
   const [stopping, setStopping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef(true);
   const timelineRef = useRef<Timeline | null>(null);
   const { id: taskId, kind } = task;
 
@@ -50,6 +51,7 @@ export function ChatTaskPane({
     setLog(null);
     setStopping(false);
     timelineRef.current = null;
+    followRef.current = true;
     let alive = true;
     const load = () =>
       void ChatReadTask(sessionId, taskId, kind)
@@ -76,10 +78,10 @@ export function ChatTaskPane({
     return next;
   }, [log]);
 
-  // Follow the work as it grows.
+  // Follow the work as it grows while the reader is at the bottom.
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && followRef.current) el.scrollTop = el.scrollHeight;
   }, [log]);
 
   // The sub-agent's own steps: readable, file links open, nothing acts.
@@ -147,7 +149,14 @@ export function ChatTaskPane({
           <X />
         </IconButton>
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 select-text overflow-auto px-4 py-3">
+      <div
+        ref={scrollRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        }}
+        className="min-h-0 flex-1 select-text overflow-auto px-4 py-3"
+      >
         {!log ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <ChatOrb size={16} />

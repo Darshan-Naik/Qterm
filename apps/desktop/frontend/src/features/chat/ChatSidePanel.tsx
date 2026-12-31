@@ -59,6 +59,7 @@ export function ChatSidePanel({
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const [width, setWidth] = useState(readSavedWidth);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef(true);
   const composerRef = useRef<ChatComposerHandle>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [boxEmpty, setBoxEmpty] = useState(false);
@@ -71,6 +72,7 @@ export function ChatSidePanel({
 
   useEffect(() => {
     timelineRef.current = null;
+    followRef.current = true;
   }, [sessionId]);
 
   const timeline = useMemo(() => {
@@ -82,7 +84,7 @@ export function ChatSidePanel({
   const lastItem = state.items[state.items.length - 1];
   const scrollSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${approvals.length}:${state.working ? 1 : 0}:${state.error || ""}`;
   useEffect(() => {
-    if (!open) return;
+    if (!open || !followRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [open, scrollSig]);
@@ -161,7 +163,14 @@ export function ChatSidePanel({
       </div>
 
       <ChatTimelineContext.Provider value={actions}>
-        <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+          }}
+          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3"
+        >
           {state.items.length === 0 && !state.error && !state.working ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
               Ask about the conversation so far. The agent answers from a copy of it, without
@@ -225,7 +234,10 @@ export function ChatSidePanel({
           activity={state.activity}
           placeholder="Ask a side question…"
           onEmptyChange={setBoxEmpty}
-          onSend={onSend}
+          onSend={(text) => {
+            followRef.current = true;
+            return onSend(text);
+          }}
           onInterrupt={onInterrupt}
         />
       </div>
