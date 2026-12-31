@@ -568,7 +568,7 @@ func (a *App) startSideChat(
 	}
 
 	host := &sideChatHostBridge{app: a, side: side}
-	a.waitForAgent(adapterID)
+	a.waitForAgent(adapterID, nil)
 	conn, err := provider.StartChat(core.ChatStartOptions{
 		SessionID:      side.sideID,
 		Cwd:            cwd,

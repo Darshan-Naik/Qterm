@@ -105,10 +105,11 @@ func (a *App) leaveProviderUpdatesForLaunch() {
 
 // waitForAgent holds back a session about to start its agent while the app is
 // replacing what the agent runs from: its plugin, or its CLI.
-func (a *App) waitForAgent(adapterID string) {
+// onWait hears of the second, which can take minutes.
+func (a *App) waitForAgent(adapterID string, onWait func()) {
 	a.plugins.wait(adapterID, pluginGateWait)
 	if providerUpdater.svc != nil {
-		providerUpdater.svc.WaitUntilUsable(adapterID)
+		providerUpdater.svc.WaitUntilUsable(adapterID, onWait)
 	}
 }
 

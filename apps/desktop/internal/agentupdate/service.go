@@ -673,13 +673,16 @@ func (s *Service) WaitForUpdates(timeout time.Duration) bool {
 // for whatever is about to start it: package managers take the old one away
 // before the new one is in place. A CLI that updates itself puts the new
 // version beside the old and switches over. Not for ever, since an update has
-// no time limit of its own.
-func (s *Service) WaitUntilUsable(id string) {
+// no time limit of its own. onWait, when set, hears that there is a wait.
+func (s *Service) WaitUntilUsable(id string, onWait func()) {
 	s.mu.Lock()
 	snap, c := s.snaps[id], s.updates[id]
 	s.mu.Unlock()
 	if c == nil || snap.Run.Status != RunRunning || snap.InstallMethod == MethodNative {
 		return
+	}
+	if onWait != nil {
+		onWait()
 	}
 	late := time.NewTimer(startWait)
 	defer late.Stop()

@@ -301,8 +301,13 @@ func (a *App) launchCLIInPTY(sessionID string) {
 // app is typing it, not the user: it goes for managed sessions too.
 func (a *App) typeAgentCommand(sessionID, adapterID, command string, settle time.Duration) {
 	go func() {
-		a.waitForAgent(adapterID)
+		a.waitForAgent(adapterID, func() {
+			a.onPtyData(sessionID, []byte("\x1b[2mUpdating the agent…\x1b[0m\r\n"))
+		})
 		time.Sleep(settle)
+		if _, live := a.pty.Get(sessionID); !live {
+			return
+		}
 		command = a.guardMissingCLI(adapterID, strings.TrimSpace(command))
 		_ = a.WriteSessionInternal(sessionID, command+"\r")
 	}()

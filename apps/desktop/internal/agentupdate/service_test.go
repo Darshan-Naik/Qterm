@@ -58,11 +58,12 @@ func TestWaitUntilUsable(t *testing.T) {
 				s.updates["x"] = c
 			}
 			back := make(chan struct{})
-			go func() { s.WaitUntilUsable("x"); close(back) }()
+			told := false
+			go func() { s.WaitUntilUsable("x", func() { told = true }); close(back) }()
 			select {
 			case <-back:
-				if tc.waits {
-					t.Fatal("didn't wait")
+				if tc.waits || told {
+					t.Fatalf("waits %v, told %v", tc.waits, told)
 				}
 				return
 			case <-time.After(100 * time.Millisecond):
