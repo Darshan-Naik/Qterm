@@ -1,8 +1,10 @@
 import { memo, type ComponentType } from "react";
 import { HandleDeepLink } from "../../../wailsjs/go/main/App";
 import { openWebLink } from "@/features/browser/openLink";
+import { HighlightedCode } from "@/features/chat/HighlightedCode";
 import { FileIcon } from "@/features/files/FileIcon";
 import { FolderIcon } from "@/features/files/FolderIcon";
+import { languageOf } from "@/features/files/fileKinds";
 import { openPullRequest } from "@/features/pull-request/openPullRequest";
 import { PRStateIcon } from "@/features/pull-request/PRStateIcon";
 import { noteLocation } from "@/features/review/noteText";
@@ -140,7 +142,7 @@ function CommentChip({ token, onOpenFile }: TokenChipProps) {
           </p>
           {note.codeSnippet?.trim() ? (
             <pre className="mt-2 max-h-32 overflow-auto rounded border border-border/60 bg-muted/30 px-2 py-1 font-mono text-meta leading-relaxed text-foreground/85">
-              {note.codeSnippet}
+              <HighlightedCode code={note.codeSnippet} lang={languageOf(note.path)} />
             </pre>
           ) : null}
           <button

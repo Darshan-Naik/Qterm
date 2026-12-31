@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, FileDiff } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { useDiffHighlight } from "@/features/diff/useDiffHighlight";
 import { changedWordsByRow } from "@/features/diff/wordDiff";
 import { cn } from "@/lib/utils";
 import { ChatDiffRow } from "./ChatDiffRow";
@@ -27,8 +28,12 @@ export function ChatDiffFileView({
 }) {
   const [open, setOpen] = useState(true);
   const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? file.lines : file.lines.slice(0, MAX_ROWS);
+  const shown = useMemo(
+    () => (showAll || file.lines.length <= MAX_ROWS ? file.lines : file.lines.slice(0, MAX_ROWS)),
+    [file.lines, showAll]
+  );
   const hidden = file.lines.length - shown.length;
+  const colours = useDiffHighlight(path ?? "", shown, { enabled: open });
   const words = useMemo(() => changedWordsByRow(shown), [shown]);
   const width = useMemo(
     () => String(file.lines.reduce((max, l) => Math.max(max, l.oldNo ?? 0, l.newNo ?? 0), 0)).length,
@@ -45,7 +50,7 @@ export function ChatDiffFileView({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-muted-foreground transition-colors hover:text-foreground"
+          className="focus-ring-inset rounded-sm flex min-w-0 flex-1 items-center gap-1.5 text-left text-muted-foreground transition-colors hover:text-foreground"
         >
           <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
           <span className="min-w-0 truncate font-mono text-foreground/85">{shownPath || "Changes"}</span>
@@ -62,7 +67,7 @@ export function ChatDiffFileView({
               type="button"
               aria-label="Open in diff viewer"
               onClick={() => openDiff(path)}
-              className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="focus-ring-inset flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               <FileDiff className="size-3" />
             </button>
@@ -72,13 +77,13 @@ export function ChatDiffFileView({
       {open ? (
         <pre className="max-h-96 overflow-auto pb-1 font-mono text-meta leading-[1.5]">
           {shown.map((line, i) => (
-            <ChatDiffRow key={i} line={line} numbered={numbered} width={width} words={words.get(i)} />
+            <ChatDiffRow key={i} line={line} numbered={numbered} width={width} words={words.get(i)} html={colours?.get(i)} />
           ))}
           {hidden > 0 ? (
             <button
               type="button"
               onClick={() => setShowAll(true)}
-              className="sticky left-0 block px-3 py-1 font-sans text-xs text-muted-foreground transition-colors hover:text-foreground"
+              className="focus-ring-inset rounded-sm sticky left-0 block px-3 py-1 font-sans text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               Show {hidden} more {hidden === 1 ? "line" : "lines"}
             </button>

@@ -1,6 +1,7 @@
 import { memo, useMemo } from "react";
 import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatToolFields } from "./ChatToolFields";
+import { HighlightedCode } from "./HighlightedCode";
 import { describeToolInput, editsToDiff } from "./toolInput";
 
 /**
@@ -41,7 +42,7 @@ export const ChatToolInput = memo(function ChatToolInput({
           ) : null}
           <pre className="overflow-x-auto whitespace-pre-wrap break-words px-3 py-1 font-mono text-xs text-foreground/90">
             <span className="select-none text-muted-foreground/70">$ </span>
-            {view.command}
+            <HighlightedCode code={view.command} lang="bash" />
           </pre>
           {view.fields.length ? <ChatToolFields fields={view.fields} /> : null}
         </div>

@@ -29,12 +29,15 @@ export function ChatDiffRow({
   numbered,
   width,
   words,
+  html,
 }: {
   line: DiffLine;
   numbered: boolean;
   /** Characters the number column needs. */
   width: number;
   words?: readonly TextRange[];
+  /** The text in its language's colours, changed words marked, once ready. */
+  html?: string;
 }) {
   if (line.kind === "hunk") {
     return <div className="select-none px-3 text-muted-foreground/70">⋯</div>;
@@ -52,7 +55,11 @@ export function ChatDiffRow({
         </span>
       ) : null}
       <span className={cn("shrink-0 select-none px-2", SIGN_TONE[line.kind])}>{ROW_SIGN[line.kind]}</span>
-      <span className="whitespace-pre pr-3">{withWords(line.text, words, markClass)}</span>
+      {html && line.text ? (
+        <span className="whitespace-pre pr-3" dangerouslySetInnerHTML={{ __html: html }} />
+      ) : (
+        <span className="whitespace-pre pr-3">{withWords(line.text, words, markClass)}</span>
+      )}
     </div>
   );
 }
