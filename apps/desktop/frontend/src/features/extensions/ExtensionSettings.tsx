@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
 import { CallAppExtension } from "./api";
+import { addFrame } from "./frames";
 import { NumberSettingInput } from "./NumberSettingInput";
 import type { ExtensionSetting } from "./types";
 
@@ -17,17 +18,34 @@ export function ExtensionSettings({
 }) {
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [ready, setReady] = useState(false);
-  const timersRef = useRef<Map<string, number>>(new Map());
+  // Text typed and not saved yet, by its setting: calling one saves it now.
+  const typedRef = useRef<Map<string, () => void>>(new Map());
   const valuesRef = useRef(values);
   valuesRef.current = values;
 
+  // What was typed last is saved, not dropped, when the page goes first.
   useEffect(() => {
-    const timers = timersRef.current;
+    const typed = typedRef.current;
     return () => {
-      for (const id of timers.values()) window.clearTimeout(id);
-      timers.clear();
+      for (const save of [...typed.values()]) save();
     };
   }, []);
+
+  // The extension may change one itself. What is being typed stays.
+  useEffect(
+    () =>
+      addFrame({
+        extensionId,
+        post: ({ name, payload }) => {
+          if (name !== "settings.changed" || !payload || typeof payload !== "object") return;
+          setValues((prev) => {
+            const typing = [...typedRef.current.keys()].map((key) => [key, prev[key]]);
+            return { ...(payload as Record<string, unknown>), ...Object.fromEntries(typing) };
+          });
+        },
+      }),
+    [extensionId],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -74,26 +92,17 @@ export function ExtensionSettings({
     }
   };
 
+  const timersRef = useRef<Map<string, number>>(new Map());
   const setTextDebounced = (key: string, value: string) => {
-    const previous = valuesRef.current[key];
     setValues((prev) => ({ ...prev, [key]: value }));
-    const existing = timersRef.current.get(key);
-    if (existing) window.clearTimeout(existing);
-    const id = window.setTimeout(() => {
-      timersRef.current.delete(key);
-      void CallAppExtension(extensionId, "settings.set", JSON.stringify({ key, value }))
-        .then((res) => {
-          if (res && res.ok === false) {
-            setValues((prev) => ({ ...prev, [key]: previous }));
-            toast.error(res.error || "Could not save extension setting");
-          }
-        })
-        .catch((e) => {
-          setValues((prev) => ({ ...prev, [key]: previous }));
-          toast.error(String((e as { message?: string })?.message || e || "Could not save setting"));
-        });
-    }, 300);
-    timersRef.current.set(key, id);
+    window.clearTimeout(timersRef.current.get(key));
+    const save = () => {
+      window.clearTimeout(timersRef.current.get(key));
+      typedRef.current.delete(key);
+      void setValue(key, value);
+    };
+    typedRef.current.set(key, save);
+    timersRef.current.set(key, window.setTimeout(save, 300));
   };
 
   // Read in a blink: nothing, rather than a word that flashes past.
