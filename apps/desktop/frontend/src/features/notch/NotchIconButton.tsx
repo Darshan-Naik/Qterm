@@ -11,7 +11,7 @@ export function NotchIconButton({ label, icon: Icon, small, onClick }: NotchIcon
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "flex shrink-0 items-center justify-center text-white/60 transition-colors data-[lit]:bg-white/15 data-[lit]:text-white",
+        "flex shrink-0 items-center justify-center text-white/75 transition-colors data-[lit]:bg-white/15 data-[lit]:text-white",
         small ? "size-5 rounded-full" : "size-6 rounded-md"
       )}
     >

@@ -14,7 +14,7 @@ export function NotchSessionRow({ row, tone }: { row: NotchRow; tone: NotchTone 
     >
       <NotchOrb tone={tone} color={TONE_COLOR[tone]} size={13} />
       <span className="min-w-0 flex-1 truncate text-xs font-medium text-white/90">{row.name}</span>
-      <NotchProject name={row.project} color={row.color} className="max-w-36 shrink-0 text-white/50" />
+      <NotchProject name={row.project} color={row.color} className="max-w-36 shrink-0 text-white/70" />
     </button>
   );
 }
