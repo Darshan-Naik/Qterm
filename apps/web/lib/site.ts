@@ -2,11 +2,11 @@ import { ALL_PROVIDERS, CHAT_PROVIDER_COUNT, PROVIDER_COUNT } from "./providers"
 
 export const SITE = {
   name: "Qterm",
-  version: "2.6",
+  version: "2.9",
   tagline: "One calm Mac workspace for every coding agent.",
   description: `Use the subscriptions you already pay for with zero markup. Run ${PROVIDER_COUNT} coding agents in parallel across isolated git worktrees, dual-mode chat and terminals, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
-  seoTitle: "Qterm 2.6: Fast Native AI Agent Workspace for Mac",
-  seoDescription: `Qterm 2.6 is a fast, lightweight native AI agent workspace for Mac. Use your existing subscriptions with zero markup across ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal), isolated git worktrees, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
+  seoTitle: "Qterm 2.9: Fast Native AI Agent Workspace for Mac",
+  seoDescription: `Qterm 2.9 is a fast, lightweight native AI agent workspace for Mac. Use your existing subscriptions with zero markup across ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal), isolated git worktrees, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",
   repo: "Darshan-Naik/Qterm",
@@ -70,17 +70,17 @@ export const FEATURES = [
   {
     title: "Live orchestrators and standing bots",
     visual: "orchestrators" as const,
-    body: "Open multi-agent orchestrator teams as workspace tabs with live message sparks, drag-to-relay, voice dictation to members, and standing desktop bots.",
+    body: "Open multi-agent orchestrator teams as workspace tabs with live message sparks, drag-to-relay, voice dictation to members, and standing bots that learn how you work and keep the app in order when asked.",
   },
   {
     title: "Editor, diagnostics, diff review, and PRs",
     visual: "review" as const,
-    body: "Theme-synced syntax highlighting, built-in code diagnostics, right-click blame and history, line-anchored diff notes, and GitHub PR queues.",
+    body: "Theme-synced editing that never loses unsaved text, a clickable file trail, code diagnostics, right-click blame and history, line-anchored diff notes, and GitHub PR queues.",
   },
   {
     title: "Browser beside chat and annotations",
     visual: "browser" as const,
-    body: "Pages an agent opens appear right beside its chat. Annotate elements, sketch feedback onto snapshots, inspect Network and Console logs, and import profiles.",
+    body: "Pages an agent opens appear right beside its chat and stay awake while it works. Annotate elements, sketch feedback onto snapshots, inspect Network and Console logs, and import profiles.",
   },
   {
     title: "MacBook notch and Quick Entry",
@@ -100,7 +100,7 @@ export const FEATURES = [
   {
     title: "Extensions, unified themes, and windows",
     visual: "windows" as const,
-    body: "Install app extensions and custom themes unified across editor, terminal, and UI, customize global shortcuts, and undock sessions, diffs, or browser tabs into native Mac windows.",
+    body: "Install app extensions from the catalog, like The Office, a 3D room where your sessions and bots work, or themes unified across editor, terminal, and UI. Customize global shortcuts, and undock sessions, diffs, or browser tabs into native Mac windows.",
   },
 ] as const;
 

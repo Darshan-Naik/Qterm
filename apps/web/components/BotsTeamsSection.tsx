@@ -19,7 +19,7 @@ const MODES: ReadonlyArray<{
   {
     id: "bots",
     title: "Standing desktop bots",
-    body: "Give always-on teammates a custom soul, persistent memory, and optional floating bubbles. They track tasks in one queue and ping you only when they need a decision.",
+    body: "Give always-on teammates a custom soul, persistent memory, and optional floating bubbles. They run jobs in a space of their own, learn how you like things done, and ping you only when they need a decision.",
   },
   {
     id: "schedules",

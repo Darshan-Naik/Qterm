@@ -15,7 +15,7 @@ export const PRIMARY_KEYWORDS = [
 
 export const SITE_KEYWORDS = [
   "Qterm",
-  "Qterm 2.6",
+  "Qterm 2.9",
   "agent harness",
   "native Mac app",
   "macOS",
