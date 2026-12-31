@@ -48,6 +48,9 @@ import type { ChatApproval, ChatBackgroundTask, ChatCommand, ChatItem, ChatModel
 
 const NO_APPROVALS: ChatApproval[] = [];
 
+/** As wide as the message box below: the scrollbar (10px, see globals.css) lies over the margin instead of taking from it. */
+const UNDER_SCROLLBAR = "flex min-h-full w-[calc(100%+10px)] flex-col";
+
 const smoothly = (): ScrollBehavior => (readMotionLevel() === "full" ? "smooth" : "auto");
 
 /** What the user asked, for the minimap; null for a message an agent or the app sent. */
@@ -532,14 +535,14 @@ export function ChatTimeline({
   return (
     <ChatTimelineContext.Provider value={actions}>
       <div className="@container/chat-body relative min-h-0 flex-1">
-        <div ref={scrollRef} onScroll={onTimelineScroll} className="relative h-full select-text overflow-y-auto">
+        <div ref={scrollRef} onScroll={onTimelineScroll} className="relative h-full select-text overflow-x-hidden overflow-y-scroll">
           {!loaded && state.items.length === 0 ? (
             <div className="flex h-full items-center justify-center gap-2 px-6 py-10 text-sm text-muted-foreground">
               <ChatOrb size={18} />
               <span>Loading conversation…</span>
             </div>
           ) : isChatUnstarted(state) ? (
-            <div className="flex min-h-full flex-col">
+            <div className={UNDER_SCROLLBAR}>
               {state.items.length > 0 ? (
                 <div className="mx-auto w-full max-w-[1024px] space-y-3 px-2.5 pt-6 @md/chat-panel:px-6">
                   {state.items.map((item) => (
@@ -552,6 +555,7 @@ export function ChatTimeline({
               </div>
             </div>
           ) : (
+            <div className={UNDER_SCROLLBAR}>
             <div
               ref={listRef}
               onClickCapture={(e) => {
@@ -559,7 +563,7 @@ export function ChatTimeline({
                 if (e.target.closest("button[aria-expanded]")) holdForFold();
               }}
               className={cn(
-                "mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-2.5 pt-6 @md/chat-panel:px-6",
+                "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-2 px-2.5 pt-6 @md/chat-panel:px-6",
                 underDoodle ? "pb-14" : "pb-6"
               )}
             >
@@ -642,6 +646,7 @@ export function ChatTimeline({
                 </div>
               ) : null}
               <div ref={bottomRef} />
+            </div>
             </div>
           )}
         </div>
