@@ -22,7 +22,13 @@ export function TrailFolder({ checkout, folder, current }: { checkout: string; f
     persist: false,
   });
   const { projectId, worktree } = splitCheckoutId(checkout);
-  return (data ?? []).map((entry) =>
+  if (data === undefined) {
+    return <div className="px-2 py-1.5 text-meta text-muted-foreground">Loading…</div>;
+  }
+  if (data.length === 0) {
+    return <div className="px-2 py-1.5 text-meta text-muted-foreground">Empty folder</div>;
+  }
+  return data.map((entry) =>
     entry.kind === "dir" ? (
       <DropdownMenuSub key={entry.path}>
         <DropdownMenuSubTrigger className={cn(entry.ignored && "opacity-60")}>

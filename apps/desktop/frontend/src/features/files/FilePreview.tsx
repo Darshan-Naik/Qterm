@@ -14,6 +14,7 @@ export function FilePreview({
   path,
   bar,
   isFront,
+  onRestoreFocus,
 }: {
   file: OpenDocument;
   kind: PreviewKind;
@@ -22,13 +23,23 @@ export function FilePreview({
   path: string;
   bar: HTMLElement | null;
   isFront: () => boolean;
+  onRestoreFocus?: () => void;
 }) {
   const source = useFileValue(file, (f) => f.doc.getSnapshot().text);
   switch (kind) {
     case "markdown":
-      return <MarkdownFile source={source} projectId={projectId} repoPath={repoPath} path={path} isFront={isFront} />;
+      return (
+        <MarkdownFile
+          source={source}
+          projectId={projectId}
+          repoPath={repoPath}
+          path={path}
+          isFront={isFront}
+          onRestoreFocus={onRestoreFocus}
+        />
+      );
     case "table":
-      return <TableFile source={source} path={path} bar={bar} isFront={isFront} />;
+      return <TableFile source={source} path={path} bar={bar} isFront={isFront} onRestoreFocus={onRestoreFocus} />;
     case "svg":
       return <SvgPreview source={source} name={path.split("/").pop() || path} bar={bar} />;
   }

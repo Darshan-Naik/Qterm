@@ -12,12 +12,14 @@ export function TableFile({
   path,
   bar,
   isFront,
+  onRestoreFocus,
 }: {
   source: string;
   path: string;
   /** The end of the bar above the file. */
   bar: HTMLElement | null;
   isFront: () => boolean;
+  onRestoreFocus?: () => void;
 }) {
   const delimiter = path.toLowerCase().endsWith(".tsv") ? "\t" : undefined;
   const rows = useMemo(() => parseDelimitedTable(source, delimiter), [source, delimiter]);
@@ -82,6 +84,7 @@ export function TableFile({
           onClose={() => {
             setOpen(false);
             setQuery("");
+            onRestoreFocus?.();
           }}
         />
       ) : null}

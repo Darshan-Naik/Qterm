@@ -253,6 +253,7 @@ export function FileViewer({
             path={path}
             bar={bar}
             isFront={isFront}
+            onRestoreFocus={() => rootRef.current?.focus({ preventScroll: true })}
           />
         ) : (
           <CodeEditor
