@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Loader2, MessageSquarePlus, MessageSquareText, 
 import { toast } from "sonner";
 import { AgentTargetPicker, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { addNotesToChat, focusComposer } from "@/features/chat/composer/addNotesToChat";
 import { IN_PANEL_WINDOW } from "@/lib/panelWindow";
 import { focusSession } from "@/lib/sessions";
@@ -50,7 +51,7 @@ export function ReviewNotesTray({
       );
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : String(err || "Could not send review notes"),
+        err instanceof Error ? err.message : String(err || "Couldn’t send review notes"),
       );
     } finally {
       setSending(false);
@@ -90,15 +91,14 @@ export function ReviewNotesTray({
                     {note.text}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  aria-label="Delete note"
-                  title="Delete note"
+                <IconButton
+                  label="Delete note"
+                  tone="danger"
                   onClick={() => removeReviewNote(scopeKey, note.id)}
-                  className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-70 transition-colors hover:bg-hover hover:text-destructive hover:opacity-100"
+                  className="mt-0.5 shrink-0 opacity-70 hover:opacity-100"
                 >
-                  <X className="size-3" />
-                </button>
+                  <X />
+                </IconButton>
               </li>
             ))}
           </ul>
@@ -141,13 +141,13 @@ export function ReviewNotesTray({
           size="sm"
           variant="ghost"
           disabled={sending}
-          className="h-6 gap-1 px-2 text-meta text-muted-foreground hover:text-destructive"
+          className="text-muted-foreground hover:text-destructive"
           onClick={() => {
             clearReviewNotes(scopeKey);
             setExpanded(false);
           }}
         >
-          <Trash2 className="size-3" />
+          <Trash2 />
           Clear
         </Button>
 
@@ -158,10 +158,9 @@ export function ReviewNotesTray({
             variant="ghost"
             disabled={sending}
             title="Add to the message box"
-            className="h-6 gap-1 px-2 text-meta"
             onClick={() => addToChat(chat.id)}
           >
-            <MessageSquarePlus className="size-3" />
+            <MessageSquarePlus />
             Add to chat
           </Button>
         ) : null}
@@ -170,10 +169,9 @@ export function ReviewNotesTray({
           type="button"
           size="sm"
           disabled={sending}
-          className="h-6 gap-1.5 px-2.5 text-meta"
           onClick={() => void handleSend()}
         >
-          {sending ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}
+          {sending ? <Loader2 className="animate-spin" /> : <Send />}
           Send to agent
         </Button>
       </div>

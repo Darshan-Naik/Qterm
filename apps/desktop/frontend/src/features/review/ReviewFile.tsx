@@ -1,30 +1,25 @@
-import { memo, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, FileDiff, MessageSquarePlus, Plus } from "lucide-react";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { memo, useMemo, useRef, useState, type MouseEvent } from "react";
+import { ArrowUpRight, FileDiff, MessageSquarePlus } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { DiffRow, useDiffHighlight, type DiffFile, type DiffLine } from "@/features/diff";
-import { ViewedButton } from "@/features/diff/ViewedButton";
+import { DiffChunks } from "@/features/diff/DiffChunks";
+import { DiffFileHeader } from "@/features/diff/DiffFileHeader";
+import { DiffScroller } from "@/features/diff/DiffScroller";
+import { longestLine } from "@/features/diff/rowLook";
+import { useSyncedScroll } from "@/features/diff/useSyncedScroll";
 import { cn } from "@/lib/utils";
 import { foldRows } from "./foldRows";
 import { ReviewFoldBar } from "./ReviewFoldBar";
 import { lineNumber, locateNote, sideOf } from "./locateNote";
-import { ReviewNoteBox } from "./ReviewNoteBox";
 import { ReviewNoteCard } from "./ReviewNoteCard";
-import { MAX_QUOTED_LINES, noteLines, type ReviewNote, type ReviewNoteInput } from "./reviewNotes";
+import { ReviewRowNotes, type RowDraft } from "./ReviewRowNotes";
+import { ReviewSplitRows, type SplitSide } from "./ReviewSplitRows";
+import { MAX_QUOTED_LINES, type ReviewNote, type ReviewNoteInput } from "./reviewNotes";
 import { rowAttr, useRowSelection } from "./useRowSelection";
 
-const STATUS_TAG: Partial<Record<DiffFile["status"], string>> = {
-  added: "Added",
-  deleted: "Deleted",
-  renamed: "Renamed",
-};
-
-const DIFF_CHUNK_SIZE = 50;
-
-const HEADER_BUTTON =
-  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground";
-
-/** Rows a new note covers, or the note being rewritten. */
-type Draft = { start: number; end: number; noteId?: string };
+const NOTE_LABEL = "Add note (Shift-click for a range)";
+/** A hunk's header is said once in a split, on the left. */
+const HUNK_REST: DiffLine = { kind: "hunk", oldNo: null, newNo: null, text: "" };
 
 /** The note a run of rows would make: its version's lines among them. */
 function noteAt(lines: readonly DiffLine[], start: number, end: number): Pick<ReviewNote, "line" | "endLine" | "side" | "codeSnippet"> | null {
@@ -52,7 +47,11 @@ export const ReviewFile = memo(function ReviewFile({
   file,
   expanded,
   viewed,
+  wrap,
+  split,
+  unfolded,
   notes,
+  onUnfold,
   onToggleExpanded,
   onToggleViewed,
   onOpenFile,
@@ -64,7 +63,12 @@ export const ReviewFile = memo(function ReviewFile({
   file: DiffFile;
   expanded: boolean;
   viewed: boolean;
+  wrap: boolean;
+  split: boolean;
+  /** Runs of unmodified lines opened up, by their first row. */
+  unfolded: ReadonlySet<number>;
   notes?: readonly ReviewNote[];
+  onUnfold: (path: string, id: number) => void;
   onToggleExpanded: (path: string) => void;
   onToggleViewed: (path: string) => void;
   onOpenFile: (path: string) => void;
@@ -73,10 +77,10 @@ export const ReviewFile = memo(function ReviewFile({
   onEditNote: (id: string, text: string) => void;
   onRemoveNote: (id: string) => void;
 }) {
-  const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(() => new Set());
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<RowDraft | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { lines } = file;
+  const panes = useSyncedScroll();
+  const { path, lines } = file;
   const { selection, read: readSelection, clear: clearSelection } = useRowSelection(bodyRef, lines);
 
   // Each note under its last row in today's diff; ones whose code is gone are
@@ -103,10 +107,8 @@ export const ReviewFile = memo(function ReviewFile({
     if (draft) for (let i = draft.start; i <= draft.end; i++) keep.add(i);
     return foldRows(lines, unfolded, keep);
   }, [expanded, lines, unfolded, noted, draft]);
-  const highlight = useDiffHighlight(file.path, file.lines, { enabled: expanded, binary: file.binary });
-  const slash = file.path.lastIndexOf("/");
-  const name = slash >= 0 ? file.path.slice(slash + 1) : file.path;
-  const dir = slash >= 0 ? file.path.slice(0, slash) : "";
+  const highlight = useDiffHighlight(path, lines, { enabled: expanded, binary: file.binary });
+  const columns = expanded && !wrap ? longestLine(lines) : 0;
 
   // Shift-click stretches the note being written, within its version.
   const startNote = (index: number, stretch: boolean) => {
@@ -116,205 +118,153 @@ export const ReviewFile = memo(function ReviewFile({
       setDraft({ start: index, end: index });
     }
   };
-  const draftNote = draft && !draft.noteId ? noteAt(lines, draft.start, draft.end) : null;
+  const newDraft = draft && !draft.noteId ? draft : null;
+  const newNote = newDraft && noteAt(lines, newDraft.start, newDraft.end);
 
-  const renderRow = (i: number) => {
-    const line = lines[i];
-    const writing = draft !== null && !draft.noteId;
-    const inDraft = writing && i >= draft.start && i <= draft.end;
+  const marksOf = (i: number) => ({
+    html: highlight?.get(i),
+    wrap,
+    selected: !!newDraft && i >= newDraft.start && i <= newDraft.end,
+    noted: noted.has(i),
+    onComment: lines[i].kind === "hunk" ? undefined : (e: MouseEvent) => startNote(i, e.shiftKey),
+    commentLabel: NOTE_LABEL,
+  });
+  const renderCell = (i: number | null, side: SplitSide) => {
+    if (i === null) return <DiffRow line={null} />;
+    const line = lines[i].kind === "hunk" && side === "new" ? HUNK_REST : lines[i];
     return (
-      <div
-        key={i}
-        {...rowAttr(i)}
-        className={cn(
-          "group/diffline relative",
-          (noted.has(i) || inDraft) && "bg-primary/8 shadow-[inset_2px_0_0_var(--primary)]",
-        )}
-      >
-        {line.kind !== "hunk" ? (
-          <button
-            type="button"
-            aria-label="Add note"
-            title="Add note (Shift-click for a range)"
-            onClick={(e) => startNote(i, e.shiftKey)}
-            className="pointer-events-none absolute left-0.5 top-0.5 z-[1] flex size-4 cursor-pointer items-center justify-center rounded bg-primary text-primary-foreground opacity-0 transition-opacity group-hover/diffline:pointer-events-auto group-hover/diffline:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-          >
-            <Plus className="size-3" />
-          </button>
-        ) : null}
-        <DiffRow line={line} html={highlight?.get(i)} />
-        {placed.get(i)?.map((note) =>
-          draft?.noteId === note.id ? (
-            <ReviewNoteBox
-              key={note.id}
-              label={noteLines(note)}
-              initial={note.text}
-              className="mx-3 my-1.5 max-w-3xl"
-              onSave={(text) => {
-                onEditNote(note.id, text);
-                setDraft(null);
-              }}
-              onCancel={() => setDraft(null)}
-            />
-          ) : (
-            <ReviewNoteCard
-              key={note.id}
-              note={note}
-              onEdit={() => setDraft({ start: i, end: i, noteId: note.id })}
-              onRemove={() => onRemoveNote(note.id)}
-            />
-          ),
-        )}
-        {draftNote && draft?.end === i ? (
-          <ReviewNoteBox
-            label={noteLines(draftNote)}
-            className="mx-3 my-1.5 max-w-3xl"
-            onSave={(text) => {
-              onAddNote({ ...draftNote, path: file.path, text });
-              setDraft(null);
-            }}
-            onCancel={() => setDraft(null)}
-          />
-        ) : null}
+      <div {...rowAttr(i)} className="w-full min-w-0">
+        <DiffRow line={line} side={side} {...marksOf(i)} />
       </div>
     );
   };
+  const renderUnder = (i: number) => {
+    const own = placed.get(i);
+    const writing = newDraft?.end === i ? newNote : null;
+    if (!own && !writing) return null;
+    return (
+      <ReviewRowNotes
+        key={`notes-${i}`}
+        notes={own}
+        writing={writing}
+        editingId={draft?.noteId}
+        onEdit={(noteId) => setDraft({ start: i, end: i, noteId })}
+        onClose={() => setDraft(null)}
+        onAdd={(note) => onAddNote({ ...note, path })}
+        onSave={onEditNote}
+        onRemove={onRemoveNote}
+      />
+    );
+  };
+
+  const empty = file.binary ? "Binary file not shown" : lines.length === 0 ? "No content changes" : null;
+  const rows = blocks.map((block) => {
+    if (block.kind === "fold") {
+      return (
+        <ReviewFoldBar
+          key={`fold-${block.id}`}
+          count={block.to - block.from + 1}
+          onOpen={() => onUnfold(path, block.id)}
+        />
+      );
+    }
+    if (split) {
+      return (
+        <ReviewSplitRows
+          key={`rows-${block.from}`}
+          lines={lines}
+          from={block.from}
+          to={block.to}
+          columns={columns}
+          wrap={wrap}
+          renderCell={renderCell}
+          renderUnder={renderUnder}
+          paneRef={panes.ref}
+          onPaneScroll={panes.onScroll}
+        />
+      );
+    }
+    return (
+      <DiffChunks key={`rows-${block.from}`} count={block.to - block.from + 1}>
+        {(at) => {
+          const i = block.from + at;
+          return (
+            <div key={i} {...rowAttr(i)}>
+              <DiffRow line={lines[i]} {...marksOf(i)} />
+              {renderUnder(i)}
+            </div>
+          );
+        }}
+      </DiffChunks>
+    );
+  });
 
   return (
     <div
-      data-review-path={file.path}
+      data-review-path={path}
       className={cn(
-        "scroll-mt-0 border-b border-border/60 [content-visibility:auto]",
+        "border-b border-border/60 [content-visibility:auto]",
         expanded ? "[contain-intrinsic-size:auto_240px]" : "[contain-intrinsic-size:auto_34px]",
       )}
     >
-      <div className="sticky top-0 z-10 flex items-center gap-1.5 border-b border-border/40 bg-background px-2 py-1.5">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
-          onClick={() => onToggleExpanded(file.path)}
-        >
-          <ChevronRight
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform",
-              expanded && "rotate-90",
-            )}
-          />
-          <span
-            className="min-w-0 truncate text-xs"
-            title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
-          >
-            <span className={cn("font-medium", viewed && "text-muted-foreground")}>{name}</span>
-            {file.oldPath ? (
-              <span className="text-muted-foreground"> from {file.oldPath}</span>
-            ) : dir ? (
-              <span className="text-muted-foreground"> {dir}</span>
+      <DiffFileHeader
+        file={file}
+        expanded={expanded}
+        viewed={viewed}
+        onToggleExpanded={onToggleExpanded}
+        onToggleViewed={onToggleViewed}
+        className="sticky top-0 z-10"
+        actions={
+          <>
+            <IconButton label="Open diff" onClick={() => onOpenDiff(file)}>
+              <FileDiff />
+            </IconButton>
+            {file.status !== "deleted" ? (
+              <IconButton label="Open file" onClick={() => onOpenFile(path)}>
+                <ArrowUpRight />
+              </IconButton>
             ) : null}
-          </span>
-          {STATUS_TAG[file.status] ? (
-            <span className="shrink-0 text-micro text-muted-foreground">
-              {STATUS_TAG[file.status]}
-            </span>
-          ) : null}
-        </button>
-        {file.additions > 0 ? (
-          <span className="shrink-0 text-meta tabular-nums text-git-added">
-            +{file.additions}
-          </span>
-        ) : null}
-        {file.deletions > 0 ? (
-          <span className="shrink-0 text-meta tabular-nums text-git-deleted">
-            −{file.deletions}
-          </span>
-        ) : null}
-        <WithTooltip label="Open diff">
-          <button
-            type="button"
-            aria-label="Open diff"
-            className={HEADER_BUTTON}
-            onClick={() => onOpenDiff(file)}
-          >
-            <FileDiff className="size-3.5" />
-          </button>
-        </WithTooltip>
-        {file.status !== "deleted" ? (
-          <WithTooltip label="Open file">
+          </>
+        }
+      />
+      {!expanded ? null : empty ? (
+        <p className="px-3 py-3 text-xs text-muted-foreground">{empty}</p>
+      ) : (
+        <div ref={bodyRef} className="selectable relative" onMouseUp={readSelection}>
+          {selection ? (
             <button
               type="button"
-              aria-label="Open file"
-              className={HEADER_BUTTON}
-              onClick={() => onOpenFile(file.path)}
+              // Before the click lands, so the selection is still there.
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseUp={(e) => e.stopPropagation()}
+              onClick={() => {
+                setDraft({ start: selection.start, end: selection.end });
+                clearSelection();
+              }}
+              style={{ top: selection.top, left: selection.left }}
+              className="absolute z-20 inline-flex items-center gap-1 rounded-md border border-border bg-popover px-2 py-1 text-meta text-popover-foreground shadow-menu transition-colors hover:bg-hover focus-ring"
             >
-              <ArrowUpRight className="size-3.5" />
+              <MessageSquarePlus className="size-3" />
+              Add note
             </button>
-          </WithTooltip>
-        ) : null}
-        <ViewedButton viewed={viewed} onToggle={() => onToggleViewed(file.path)} />
-      </div>
-      {expanded ? (
-        file.binary ? (
-          <p className="px-3 py-3 text-meta text-muted-foreground">Binary file not shown</p>
-        ) : file.lines.length === 0 ? (
-          <p className="px-3 py-3 text-meta text-muted-foreground">No content changes</p>
-        ) : (
-          <div ref={bodyRef} className="selectable relative overflow-x-auto pb-1" onMouseUp={readSelection}>
-            {selection ? (
-              <button
-                type="button"
-                // Before the click lands, so the selection is still there.
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseUp={(e) => e.stopPropagation()}
-                onClick={() => {
-                  setDraft({ start: selection.start, end: selection.end });
-                  clearSelection();
-                }}
-                style={{ top: selection.top, left: selection.left }}
-                className="absolute z-20 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-popover px-2 py-1 text-meta text-popover-foreground shadow-md transition-colors hover:bg-accent"
-              >
-                <MessageSquarePlus className="size-3" />
-                Add note
-              </button>
-            ) : null}
-            {unplaced.length > 0 ? (
-              <div className="border-b border-border/40 py-1">
-                <p className="px-3 pt-1 text-meta text-muted-foreground">On lines that have since changed</p>
-                {unplaced.map((note) => (
-                  <ReviewNoteCard key={note.id} note={note} onRemove={() => onRemoveNote(note.id)} />
-                ))}
-              </div>
-            ) : null}
-            {blocks.map((block) => {
-              if (block.kind === "fold") {
-                return (
-                  <ReviewFoldBar
-                    key={`fold-${block.id}`}
-                    count={block.to - block.from + 1}
-                    onOpen={() => setUnfolded((cur) => new Set(cur).add(block.id))}
-                  />
-                );
-              }
-              const chunks = [];
-              for (let start = block.from; start <= block.to; start += DIFF_CHUNK_SIZE) {
-                const end = Math.min(block.to, start + DIFF_CHUNK_SIZE - 1);
-                const rows = [];
-                for (let i = start; i <= end; i++) rows.push(renderRow(i));
-                const estHeight = (end - start + 1) * 19;
-                chunks.push(
-                  <div
-                    key={`chunk-${start}`}
-                    className="[content-visibility:auto]"
-                    style={{ containIntrinsicSize: `auto ${estHeight}px` }}
-                  >
-                    {rows}
-                  </div>,
-                );
-              }
-              return <div key={`rows-${block.from}`}>{chunks}</div>;
-            })}
-          </div>
-        )
-      ) : null}
+          ) : null}
+          {unplaced.length > 0 ? (
+            <div className="border-b border-border/40 py-1">
+              <p className="px-3 pt-1 text-meta text-muted-foreground">On lines that have since changed</p>
+              {unplaced.map((note) => (
+                <ReviewNoteCard key={note.id} note={note} onRemove={() => onRemoveNote(note.id)} />
+              ))}
+            </div>
+          ) : null}
+          {split ? (
+            rows
+          ) : (
+            <DiffScroller columns={columns} numbers={2} wrap={wrap}>
+              {rows}
+            </DiffScroller>
+          )}
+        </div>
+      )}
     </div>
   );
 });

@@ -7,6 +7,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { DropdownMenuSearch } from "@/components/ui/menu-search";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { fuzzyFilter } from "@/lib/fuzzy";
 import { useGitBranchSet } from "@/queries";
@@ -48,25 +49,21 @@ export function ReviewBasePicker({
           </button>
         </DropdownMenuTrigger>
       </WithTooltip>
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Compare against</DropdownMenuLabel>
-        <input
-          autoFocus
+      <DropdownMenuContent align="start" className="flex max-h-80 w-64 flex-col overflow-hidden">
+        <DropdownMenuSearch
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
+          placeholder="Find a branch"
           onKeyDown={(e) => {
-            // Typing goes to the input, not the menu's type-ahead.
-            if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Escape") e.stopPropagation();
-            if (e.key === "Enter" && shown[0]) {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && shown[0]) {
+              e.preventDefault();
               onPick(shown[0]);
               setOpen(false);
             }
           }}
-          placeholder="Find a branch"
-          aria-label="Find a branch"
-          className="mx-1 mb-1 h-7 w-[calc(100%-0.5rem)] rounded-md bg-secondary/70 px-2 text-xs outline-none placeholder:text-muted-foreground"
         />
-        <div className="max-h-72 overflow-y-auto">
+        <DropdownMenuLabel>Compare against</DropdownMenuLabel>
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {shown.length === 0 ? (
             <p className="px-2 py-2 text-xs text-muted-foreground">{set ? "No matching branches" : "Loading…"}</p>
           ) : (

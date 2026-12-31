@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
 /** The box a review note is written in, or rewritten. */
@@ -24,7 +25,7 @@ export function ReviewNoteBox({
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-popover p-2.5 font-sans text-popover-foreground shadow-md",
+        "rounded-lg border border-border bg-popover p-2.5 font-sans text-popover-foreground shadow-menu",
         className,
       )}
       // Typing and clicks here are not for the diff underneath.
@@ -34,14 +35,9 @@ export function ReviewNoteBox({
     >
       <div className="mb-1.5 flex items-center justify-between gap-2 text-meta">
         <span className="font-medium">{label}</span>
-        <button
-          type="button"
-          aria-label="Cancel note"
-          onClick={onCancel}
-          className="flex size-4 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground"
-        >
-          <X className="size-3" />
-        </button>
+        <IconButton label="Cancel note" onClick={onCancel}>
+          <X />
+        </IconButton>
       </div>
       <textarea
         autoFocus
@@ -61,10 +57,10 @@ export function ReviewNoteBox({
         className="w-full resize-none rounded-md border border-border/70 bg-background px-2 py-1.5 text-xs leading-snug outline-none placeholder:text-muted-foreground/70 focus-ring"
       />
       <div className="mt-1.5 flex justify-end gap-1.5">
-        <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-meta" onClick={onCancel}>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" size="sm" className="h-6 px-2.5 text-meta" disabled={!text.trim()} onClick={submit}>
+        <Button type="button" size="sm" disabled={!text.trim()} onClick={submit}>
           {initial ? "Save" : "Add note"}
         </Button>
       </div>
