@@ -100,9 +100,10 @@ func (a *App) presentMainWindow(w application.Window) {
 	})
 }
 
-// moveOntoScreen brings the window back when the screen it was on is gone.
+// moveOntoScreen makes the window whole on a screen: the one it was on may be
+// gone, or smaller than it was.
 func (a *App) moveOntoScreen(w application.Window) {
-	if !a.opening.place.Known() || a.app == nil {
+	if a.app == nil {
 		return
 	}
 	var areas []appwin.Rect
@@ -115,6 +116,10 @@ func (a *App) moveOntoScreen(w application.Window) {
 		}
 	}
 	was := a.opening.place.Bounds
+	if !a.opening.place.Known() {
+		b := w.Bounds()
+		was = appwin.Rect{X: b.X, Y: b.Y, Width: b.Width, Height: b.Height}
+	}
 	if fit := was.Fit(areas); fit != was {
 		w.SetBounds(application.Rect{X: fit.X, Y: fit.Y, Width: fit.Width, Height: fit.Height})
 	}

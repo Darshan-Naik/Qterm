@@ -62,22 +62,34 @@ func SavePlacement(dir string, p Placement) {
 }
 
 // Fit is where the window opens given the screens' work areas, primary first:
-// its old place exactly, or, when the screen that was on is gone, its old size
-// as far as it fits in the middle of the primary one.
+// its old place, moved and sized as little as it takes to be whole on the
+// screen it was mostly on, or in the middle of the primary one when that
+// screen is gone.
 func (r Rect) Fit(areas []Rect) Rect {
 	if len(areas) == 0 {
 		return r
 	}
+	on, most := areas[0], -1
 	for _, a := range areas {
-		if r.reachable(a) {
-			return r
+		if share := r.overlap(a); r.reachable(a) && share > most {
+			on, most = a, share
 		}
 	}
-	main := areas[0]
-	out := Rect{Width: min(r.Width, main.Width), Height: min(r.Height, main.Height)}
-	out.X = main.X + (main.Width-out.Width)/2
-	out.Y = main.Y + (main.Height-out.Height)/2
+	out := Rect{Width: min(r.Width, on.Width), Height: min(r.Height, on.Height)}
+	if most < 0 {
+		out.X = on.X + (on.Width-out.Width)/2
+		out.Y = on.Y + (on.Height-out.Height)/2
+		return out
+	}
+	out.X = max(on.X, min(r.X, on.X+on.Width-out.Width))
+	out.Y = max(on.Y, min(r.Y, on.Y+on.Height-out.Height))
 	return out
+}
+
+func (r Rect) overlap(area Rect) int {
+	w := min(r.X+r.Width, area.X+area.Width) - max(r.X, area.X)
+	h := min(r.Y+r.Height, area.Y+area.Height) - max(r.Y, area.Y)
+	return max(w, 0) * max(h, 0)
 }
 
 func (r Rect) reachable(area Rect) bool {

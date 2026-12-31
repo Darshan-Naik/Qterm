@@ -92,8 +92,9 @@ func main() {
 	mainOpts := application.WebviewWindowOptions{
 		Name:             appwin.Main,
 		Title:            appmode.AppTitle,
-		MinWidth:         900,
-		MinHeight:        560,
+		// Half of a 13-inch screen, so it can be tiled beside another app.
+		MinWidth:         720,
+		MinHeight:        500,
 		StartState:       application.WindowStateNormal,
 		BackgroundColour: application.NewRGB(37, 37, 37),
 		EnableFileDrop:   true,
