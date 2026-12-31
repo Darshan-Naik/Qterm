@@ -158,7 +158,7 @@ export const ProjectRow = memo(function ProjectRow({
     }
     return isHome ? isUnbound(s.activeScope) : s.activeScope === id;
   });
-  const highlightRef = useSlidingHighlight<HTMLSpanElement>(active);
+  const highlightRef = useSlidingHighlight<HTMLSpanElement>(active && !pinnedOpen);
   // Open, the row speaks for its own sessions (worktrees have their own
   // headers); folded, it rolls them all up.
   const ownIds = useMemo(() => collectNodeIds(groupProjectSessions(sessions, path).roots), [sessions, path]);

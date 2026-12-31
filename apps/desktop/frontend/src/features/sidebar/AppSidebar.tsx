@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { ArchivedListMenu } from "./ArchivedListMenu";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
+import { ProjectDragChip } from "./ProjectDragChip";
 import { ProjectListMenu } from "./ProjectListMenu";
 import { ProjectRail } from "./ProjectRail";
 import { SelectionBar } from "./SelectionBar";
@@ -70,6 +71,7 @@ export function AppSidebar() {
             <SessionListMenu />
             <ArchivedListMenu />
             <ProjectListMenu />
+            <ProjectDragChip />
             <SidebarKeys />
           </SessionLocksProvider>
         </SidebarFilterProvider>

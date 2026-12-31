@@ -1,4 +1,5 @@
 import { unfold, worktreeFoldKey } from "@/features/sidebar/foldState";
+import { readMotionLevel } from "@/lib/motion";
 import { DEFAULT_SCOPE, persistUIPrefs, uiStore } from "@/store/ui";
 
 /**
@@ -45,9 +46,9 @@ export async function revealSessionInSidebar(sessionId: string): Promise<void> {
     row = document.querySelector<HTMLElement>(selector);
   }
   if (!row) return;
-  const still = document.documentElement.dataset.motion === "off";
-  row.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
-  if (still) return;
+  const motion = readMotionLevel();
+  row.scrollIntoView({ block: "nearest", behavior: motion === "full" ? "smooth" : "auto" });
+  if (motion === "off") return;
   row.classList.remove(FLASH_CLASS);
   // Restart the flash if it is still running from a moment ago.
   void row.offsetWidth;

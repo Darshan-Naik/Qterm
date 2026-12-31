@@ -7,9 +7,17 @@ import {
   rollupStatus,
   sessionRowTitle,
   sessionStatusDetail,
+  statusCounts,
   statusOfAnim,
   statusOfSession,
 } from "./sidebarStatus.ts";
+
+describe("statusCounts", () => {
+  it("counts what waits, works and is done, and leaves the idle out", () => {
+    const anims = { a: "action_required", b: "editing", c: "thinking", d: "task_complete", e: "idle" } as const;
+    assert.deepEqual(statusCounts(anims, ["a", "b", "c", "d", "e", "unknown"]), [1, 2, 1]);
+  });
+});
 
 describe("rollupStatus", () => {
   it("ranks waiting over failed over working over done", () => {

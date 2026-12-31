@@ -193,9 +193,14 @@ export function ArchivedSessionsSection() {
                     <AnimatePresence initial={false}>
                       {groupOpen ? (
                         <motion.div key={`archived-group:${groupKey}`} {...fold} className="overflow-hidden">
-                          {group.sessions.map((session) => (
-                            <ArchivedSessionRow key={session.id} session={session} />
-                          ))}
+                          {/* One archived or restored slides the rest; a search swaps at once. */}
+                          <AnimatePresence initial={false}>
+                            {group.sessions.map((session) => (
+                              <motion.div key={session.id} {...(query ? {} : fold)} className="overflow-hidden">
+                                <ArchivedSessionRow session={session} />
+                              </motion.div>
+                            ))}
+                          </AnimatePresence>
                           {group.orchestrators.map((orchestrator) => (
                             <ArchivedOrchestratorRow key={orchestrator.id} orchestrator={orchestrator} />
                           ))}

@@ -3,6 +3,7 @@ import { Home } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
+import { vtKey } from "@/lib/viewTransition";
 import { goToProject } from "@/lib/goToProject";
 import { inkOf, projectAccent } from "@/lib/projectColors";
 import { AgentStatusOrb } from "./AgentStatusOrb";
@@ -10,7 +11,11 @@ import { isProjectDragClick, startProjectDrag, useProjectDragging, useProjectDro
 import { useProjectSessions } from "./projectSessions";
 import { openRowMenu } from "./rowMenu";
 import { projectInitials } from "./projectRailModel";
-import { ROLLUP_LABEL, animForStatus, rollupStatus } from "./sidebarStatus";
+import { ROLLUP_LABEL, animForStatus, rollupStatus, statusCounts } from "./sidebarStatus";
+import { useSlidingHighlight } from "./useSlidingHighlight";
+
+const COUNT_TONES = ["text-status-waiting", "text-status-running", "text-status-success"];
+const COUNT_WORDS = ["waiting", "working", "done"];
 
 /**
  * One project in the switcher rail: its colour and initials, an orb when
@@ -38,6 +43,7 @@ export function ProjectRailTile({
   const dropMark = useProjectDropMark(id);
   const dragging = useProjectDragging(id);
   const accent = projectAccent(color);
+  const highlightRef = useSlidingHighlight<HTMLSpanElement>(active);
   const label = status ? `${name} · ${ROLLUP_LABEL[status]}` : name;
 
   return (
@@ -47,6 +53,7 @@ export function ProjectRailTile({
         aria-label={label}
         aria-current={active ? "true" : undefined}
         data-project-row={isHome ? undefined : id}
+        {...vtKey(`tile-${id}`)}
         onContextMenu={(e) => openRowMenu(e, "project", id)}
         onPointerDown={(e) => {
           if (!isHome) startProjectDrag(e, id);
@@ -56,9 +63,9 @@ export function ProjectRailTile({
           void goToProject(id);
         }}
         className={cn(
-          "group/tile focus-ring relative flex h-9 w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] text-left transition-colors",
-          showName ? "px-1" : "justify-center",
-          active ? "bg-muted/70" : "hover:bg-hover",
+          "group/tile focus-ring relative flex w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] text-left transition-colors",
+          showName ? "h-10 px-1.5" : "h-9 justify-center",
+          !active && "hover:bg-hover",
           dragging && "opacity-50"
         )}
       >
@@ -71,6 +78,14 @@ export function ProjectRailTile({
             )}
           />
         ) : null}
+        <span
+          ref={highlightRef}
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0 rounded-[inherit] bg-muted/70 transition-transform",
+            !active && "opacity-0"
+          )}
+        />
         <span
           className={cn(
             "relative flex size-7 shrink-0 items-center justify-center rounded-lg text-meta font-semibold tracking-wide",
@@ -90,16 +105,44 @@ export function ProjectRailTile({
           ) : null}
         </span>
         {showName ? (
-          <span
-            className={cn(
-              "min-w-0 flex-1 truncate text-sm",
-              active ? "font-medium text-foreground" : "text-foreground/75"
-            )}
-          >
-            {name}
+          <span className="relative flex min-w-0 flex-1 flex-col gap-1">
+            <span
+              className={cn(
+                "truncate text-sm leading-none",
+                active ? "font-medium text-foreground" : "text-foreground/75"
+              )}
+            >
+              {name}
+            </span>
+            <TileNews ids={ids} />
           </span>
         ) : null}
       </button>
     </WithTooltip>
+  );
+}
+
+/** Under a tile's name: what is going on in the project, else how many sessions it has. */
+function TileNews({ ids }: { ids: readonly string[] }) {
+  // A string, so the tile is drawn again only when a count changes.
+  const counts = useUI((s) => statusCounts(s.paneAnimations, ids).join()).split(",").map(Number);
+  if (counts.every((n) => n === 0)) {
+    return (
+      <span className="truncate text-meta leading-none text-muted-foreground">
+        {ids.length === 0 ? "No sessions" : ids.length === 1 ? "1 session" : `${ids.length} sessions`}
+      </span>
+    );
+  }
+  return (
+    <span className="flex items-center gap-2 text-meta leading-none tabular-nums">
+      {counts.map((n, i) =>
+        n > 0 ? (
+          <span key={COUNT_WORDS[i]} className={cn("flex items-center gap-1", COUNT_TONES[i])} title={`${n} ${COUNT_WORDS[i]}`}>
+            <span aria-hidden className="size-1.5 rounded-full bg-current" />
+            {n}
+          </span>
+        ) : null
+      )}
+    </span>
   );
 }

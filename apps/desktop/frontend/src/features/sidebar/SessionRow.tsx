@@ -6,6 +6,7 @@ import { inkOf, projectAccent } from "@/lib/projectColors";
 import { archiveSession } from "@/lib/sessionArchive";
 import {
   SESSION_DRAG_MIME,
+  afterSessionDrag,
   beginSessionDrag,
   canReorderOnto,
   finishSessionDragFromPoint,
@@ -188,7 +189,8 @@ export const SessionRow = memo(function SessionRow({
         if (!dragged) return;
         e.preventDefault();
         markSessionDropHandled();
-        void reorderSessionDrop(dragged, id, rowDropPlace(viewportRect(e.currentTarget), e.clientY));
+        const place = rowDropPlace(viewportRect(e.currentTarget), e.clientY);
+        afterSessionDrag(() => void reorderSessionDrop(dragged, id, place));
       }}
     >
       {dropMark ? (

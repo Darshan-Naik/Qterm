@@ -18,8 +18,8 @@ export function SessionRowTail({ session, hideOnHover }: { session: SessionInfo;
   const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
   const schedule = useSessionSchedule(session.id);
   const look = cn(
-    "min-w-5 shrink-0 text-right text-meta font-normal tabular-nums text-muted-foreground/70",
-    hideOnHover && "group-hover/row:invisible"
+    "min-w-5 shrink-0 text-right text-meta font-normal tabular-nums text-muted-foreground/70 transition-opacity",
+    hideOnHover && "group-hover/row:opacity-0"
   );
 
   const nextRun = session.limitResume

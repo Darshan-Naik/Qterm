@@ -39,6 +39,19 @@ export function rollupStatus(
   return best;
 }
 
+/** How many of a set of sessions wait for the user, work and are done, in that order. */
+export function statusCounts(
+  anims: Readonly<Record<string, AnimateState | undefined>>,
+  ids: readonly string[]
+): [waiting: number, working: number, done: number] {
+  const counts: [number, number, number] = [0, 0, 0];
+  for (const id of ids) {
+    const status = statusOfAnim(anims[id]);
+    if (status) counts[status === "waiting" ? 0 : status === "working" ? 1 : 2]++;
+  }
+  return counts;
+}
+
 /** The orb state that draws a rolled-up status. */
 export function animForStatus(status: RollupStatus): AnimateState {
   if (status === "waiting") return "action_required";

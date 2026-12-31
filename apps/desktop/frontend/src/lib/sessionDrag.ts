@@ -90,7 +90,8 @@ export function finishSessionDragFromPoint(sessionId: string) {
   const targetTab = tab?.dataset?.paneTab || "";
   if (row && targetRow && canReorderOnto(sessionId, targetRow)) {
     dropHandled = true;
-    void reorderSessionDrop(sessionId, targetRow, rowDropPlace(viewportRect(row), y));
+    const place = rowDropPlace(viewportRect(row), y);
+    afterSessionDrag(() => void reorderSessionDrop(sessionId, targetRow, place));
   } else if (tab && targetTab && pane?.dataset?.paneId && targetTab !== sessionId) {
     dropHandled = true;
     void dropTabOnTab(sessionId, pane.dataset.paneId, targetTab, tabDropPlace(viewportRect(tab), x));
@@ -115,6 +116,16 @@ export function endSessionDrag() {
     lastSessionDragId = null;
     notifyDragListeners();
   }, 100);
+}
+
+/** Runs once no session is being dragged: what a drop changes can glide then. */
+export function afterSessionDrag(run: () => void) {
+  if (!isSessionDragActive()) return run();
+  const off = subscribeSessionDrag(() => {
+    if (isSessionDragActive()) return;
+    off();
+    run();
+  });
 }
 
 export function getActiveSessionDragId(): string | null {

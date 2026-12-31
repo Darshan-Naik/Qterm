@@ -1,7 +1,9 @@
+import { useMemo, useRef } from "react";
 import { Plus } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
+import { useTransitionedList } from "@/lib/viewTransition";
 import { DEFAULT_SCOPE } from "@/lib/sessions";
 import { addProjectFolder } from "@/lib/menuActions";
 import { ProjectRailResizeHandle } from "./ProjectRailResizeHandle";
@@ -15,6 +17,9 @@ export function ProjectRail() {
   const projects = useUI((s) => s.projects);
   const width = useUI((s) => s.projectRailWidth);
   const showName = railShowsNames(width);
+  const listRef = useRef<HTMLDivElement>(null);
+  const order = useMemo(() => projects.map((p) => p.id).join("|"), [projects]);
+  const shown = useTransitionedList(projects, order, true, listRef);
 
   return (
     <nav
@@ -23,6 +28,7 @@ export function ProjectRail() {
       style={{ width }}
     >
       <div
+        ref={listRef}
         className={cn(
           "flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain py-2",
           showName ? "px-2" : "items-center px-1.5"
@@ -35,7 +41,7 @@ export function ProjectRail() {
           active={currentId === DEFAULT_SCOPE}
           showName={showName}
         />
-        {projects.map((p) => (
+        {shown.map((p) => (
           <ProjectRailTile
             key={p.id}
             id={p.id}

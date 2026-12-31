@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { isSessionDragActive, subscribeSessionDrag } from "./sessionDrag";
+import { DRAG_CLASS } from "./dragResize";
+import { isSessionDragActive } from "./sessionDrag";
 
 /**
  * Structural changes in a list (rows arriving, leaving, regrouping, a fold
@@ -55,23 +56,6 @@ export const VIEW_TRANSITIONS = ELEMENT_TRANSITIONS || DOCUMENT_TRANSITIONS;
 // snapshot: past a screenful, extra names only add capture work.
 const MAX_NAMED = 80;
 
-// A drag animates its own drop; a transition on top would fight it.
-let dragging = false;
-let dragSettlesAt = 0;
-const DROP_SETTLE_MS = 400;
-
-/** For a list with its own drag: no transitions while it runs and for a moment after. */
-export function setListDragging(active: boolean): void {
-  dragging = active;
-  if (!active) dragSettlesAt = performance.now() + DROP_SETTLE_MS;
-}
-
-if (typeof window !== "undefined") {
-  subscribeSessionDrag(() => {
-    if (!isSessionDragActive()) dragSettlesAt = performance.now() + DROP_SETTLE_MS;
-  });
-}
-
 function canAnimate(scope: HTMLElement): boolean {
   const root = document.documentElement;
   return (
@@ -79,10 +63,8 @@ function canAnimate(scope: HTMLElement): boolean {
     scope.isConnected &&
     root.dataset.motion === "full" &&
     document.visibilityState === "visible" &&
-    !dragging &&
     !isSessionDragActive() &&
-    !root.classList.contains("drag-resize") &&
-    performance.now() >= dragSettlesAt
+    !root.classList.contains(DRAG_CLASS)
   );
 }
 

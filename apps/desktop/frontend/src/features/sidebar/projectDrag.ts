@@ -28,6 +28,8 @@ export const TERMINAL_DROP_ATTR = "data-terminal-drop";
 
 let state: DragState | null = null;
 let suppressClick = false;
+let pointer = { x: 0, y: 0 };
+const movers = new Set<(x: number, y: number) => void>();
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -90,22 +92,22 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
   const startX = e.clientX;
   const startY = e.clientY;
   let frame = 0;
-  let last = { x: startX, y: startY };
 
   const update = () => {
     frame = 0;
     if (!state) return;
-    const hit = hitTest(last.x, last.y);
+    for (const move of movers) move(pointer.x, pointer.y);
+    const hit = hitTest(pointer.x, pointer.y);
     const overId = hit && hit.id !== state.dragId ? hit.id : null;
     const place = hit?.place ?? state.place;
-    const terminalId = hit ? null : terminalAt(last.x, last.y);
+    const terminalId = hit ? null : terminalAt(pointer.x, pointer.y);
     if (overId === state.overId && place === state.place && terminalId === state.terminalId) return;
     state = { ...state, overId, place, terminalId };
     emit();
   };
 
   const onMove = (ev: PointerEvent) => {
-    last = { x: ev.clientX, y: ev.clientY };
+    pointer = { x: ev.clientX, y: ev.clientY };
     if (!state) {
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < START_PX) return;
       state = { dragId: projectId, overId: null, place: "before", terminalId: null };
@@ -119,6 +121,7 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("keydown", onKeyDown, { capture: true });
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
   };
@@ -132,16 +135,29 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
     state = null;
     endDragResize();
     emit();
-    // The release also clicks whatever is under it; that click isn't a choice.
-    suppressClick = true;
-    window.setTimeout(() => {
-      suppressClick = false;
-    }, 0);
+    swallowClick();
     if (done.overId) void commit(done.dragId, done.overId, done.place);
     else if (done.terminalId) {
       const path = uiStore.get().projects.find((p) => p.id === done.dragId)?.path;
       if (path) dropPathsInTerminal(done.terminalId, [path]);
     }
+  };
+
+  // The release also clicks whatever is under it; that click isn't a choice.
+  const swallowClick = () => {
+    suppressClick = true;
+    window.setTimeout(() => {
+      suppressClick = false;
+    }, 0);
+  };
+
+  const onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key !== "Escape" || !state) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    onCancel();
+    // The button is still down: its release ends nothing now, and clicks nothing.
+    window.addEventListener("pointerup", swallowClick, { once: true });
   };
 
   const onCancel = () => {
@@ -155,6 +171,21 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("keydown", onKeyDown, { capture: true });
+}
+
+/** Follows the pointer without going through React. Called once at the start. */
+export function followProjectDrag(move: (x: number, y: number) => void): () => void {
+  move(pointer.x, pointer.y);
+  movers.add(move);
+  return () => {
+    movers.delete(move);
+  };
+}
+
+/** The project being dragged, or null. */
+export function useDraggedProject(): string | null {
+  return useSyncExternalStore(subscribe, () => state?.dragId ?? null);
 }
 
 /** True for the click that ends a drag, so rows can ignore it. */

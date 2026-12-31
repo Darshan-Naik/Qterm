@@ -19,6 +19,8 @@ export function SessionsSidebarBody() {
   const groupBy = useUI((s) => s.sidebarGroupBy);
   const layout = useUI((s) => s.sidebarLayout);
   const currentProjectId = useCurrentRailProject();
+  // Its scrollbar always keeps its place (overflow-y-scroll): a fold that makes
+  // the list fit would otherwise widen every row as it glides.
   const scopeRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -31,7 +33,7 @@ export function SessionsSidebarBody() {
             <div
               ref={scopeRef}
               data-vt-scope=""
-              className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-6 pl-2 [scrollbar-gutter:stable]"
+              className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-scroll overscroll-contain pb-6 pl-2"
             >
               <ViewTransitionScope.Provider value={scopeRef}>
               {query && searchingConversations ? (
