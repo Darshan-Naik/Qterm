@@ -9,7 +9,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ImageOff } from "lucide-react";
+import { animate } from "motion/react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { quick } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { clampScale, fitScale, PADDING, scrollFor, toggledScale, type Point, type Size } from "./zoom";
 import { ZoomControls } from "./ZoomControls";
@@ -82,6 +84,31 @@ export function ImageView({
     setZoom(to);
   }, []);
 
+  // A press goes there in one short movement; a wheel or a pinch is one already.
+  // `aim` is where that ends, for the next press to count from.
+  const aim = useRef<{ scale: number; stop: () => void } | null>(null);
+  const settle = useCallback(() => {
+    aim.current?.stop();
+    aim.current = null;
+  }, []);
+  const easeTo = useCallback(
+    (next: number, at?: Point, done?: () => void) => {
+      settle();
+      const to = clampScale(next);
+      const moving = animate(latest.current.scale, to, {
+        ...quick,
+        onUpdate: (scale) => zoomTo(scale, at),
+        onComplete: () => {
+          aim.current = null;
+          done?.();
+        },
+      });
+      aim.current = { scale: to, stop: () => moving.stop() };
+    },
+    [settle, zoomTo],
+  );
+  useEffect(() => settle, [settle]);
+
   useLayoutEffect(() => {
     const to = pendingScroll.current;
     if (!to) return;
@@ -98,11 +125,13 @@ export function ImageView({
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
+      settle();
       const rate = e.ctrlKey ? PINCH_RATE : WHEEL_RATE;
       zoomTo(latest.current.scale * Math.exp(-e.deltaY * rate), { x: e.clientX, y: e.clientY });
     };
     const onPinchStart = (e: Event) => {
       e.preventDefault();
+      settle();
       pinchFrom = latest.current.scale;
     };
     const onPinch = (e: Event) => {
@@ -118,7 +147,7 @@ export function ImageView({
       el.removeEventListener("gesturestart", onPinchStart);
       el.removeEventListener("gesturechange", onPinch);
     };
-  }, [zoomTo, failed]);
+  }, [zoomTo, settle, failed]);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const el = paneRef.current;
@@ -140,13 +169,14 @@ export function ImageView({
 
   if (failed) return <EmptyState icon={ImageOff} title="This image can’t be shown" />;
 
-  const zoomIn = () => zoomTo(scale * BUTTON_ZOOM);
-  const zoomOut = () => zoomTo(scale / BUTTON_ZOOM);
+  const zoomIn = () => easeTo((aim.current?.scale ?? scale) * BUTTON_ZOOM);
+  const zoomOut = () => easeTo((aim.current?.scale ?? scale) / BUTTON_ZOOM);
+  const showAll = () => easeTo(fit, undefined, () => setZoom(null));
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "+" || e.key === "=") zoomIn();
     else if (e.key === "-") zoomOut();
-    else if (e.key === "0") setZoom(null);
+    else if (e.key === "0") showAll();
     else return;
     e.preventDefault();
   };
@@ -160,7 +190,7 @@ export function ImageView({
         onKeyDown={onKeyDown}
         className={cn("h-full w-full overflow-auto outline-none", dragging ? "cursor-grabbing" : "cursor-grab")}
         onPointerDown={onPointerDown}
-        onDoubleClick={(e) => zoomTo(toggledScale(scale, fit), { x: e.clientX, y: e.clientY })}
+        onDoubleClick={(e) => easeTo(toggledScale(scale, fit), { x: e.clientX, y: e.clientY })}
       >
         <div className="flex min-h-full w-max min-w-full items-center justify-center" style={{ padding: PADDING }}>
           <img
@@ -192,8 +222,8 @@ export function ImageView({
               percent={Math.round(scale * 100)}
               onOut={zoomOut}
               onIn={zoomIn}
-              onActual={() => zoomTo(1)}
-              onFit={() => setZoom(null)}
+              onActual={() => easeTo(1)}
+              onFit={showAll}
             />,
             bar,
           )

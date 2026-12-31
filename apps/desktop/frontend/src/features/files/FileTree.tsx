@@ -191,7 +191,7 @@ export function FileTree({
   const childrenRef = useRef(children);
   childrenRef.current = children;
 
-  // A folder opened or shut by click unfolds: the rows below glide rather
+  // A folder opened or shut unfolds: the rows below glide rather
   // than jump. One never listed holds its old picture until its listing is in.
   const foldDir = useCallback(
     (path: string, open: boolean) => {
@@ -204,6 +204,8 @@ export function FileTree({
     },
     [setExpanded],
   );
+
+  const foldAll = useCallback(() => void transitionIn(containerRef.current, collapseAll), [collapseAll]);
 
   const onAction = useCallback(
     (action: TreeAction, entry: DirEntry) => {
@@ -394,12 +396,12 @@ export function FileTree({
           break;
         case "ArrowRight":
           if (entry?.kind !== "dir") break;
-          if (!expanded.has(entry.path)) setExpanded(entry.path, true);
+          if (!expanded.has(entry.path)) foldDir(entry.path, true);
           else move(idx + 1);
           break;
         case "ArrowLeft":
           if (!entry) break;
-          if (entry.kind === "dir" && expanded.has(entry.path)) setExpanded(entry.path, false);
+          if (entry.kind === "dir" && expanded.has(entry.path)) foldDir(entry.path, false);
           else if (parentOf(entry.path)) move(rowIndex(rows, parentOf(entry.path)));
           break;
         case "Enter":
@@ -432,10 +434,10 @@ export function FileTree({
         const row = rows[rowIndex(rows, activePath)];
         startCreate(kind, folderFor(row?.entry));
       },
-      collapseAll,
+      collapseAll: foldAll,
       refresh: () => void refresh(),
     }),
-    [rows, activePath, startCreate, collapseAll, refresh],
+    [rows, activePath, startCreate, foldAll, refresh],
   );
 
   const canPaste = !!clipboard && clipboard.checkout === checkout;
@@ -548,7 +550,7 @@ export function FileTree({
           <FolderPlus className="size-3.5 opacity-70" />
           New folder
         </ContextMenuItem>
-        <ContextMenuItem onSelect={collapseAll}>
+        <ContextMenuItem onSelect={foldAll}>
           <ChevronsDownUp className="size-3.5 opacity-70" />
           Collapse all folders
         </ContextMenuItem>
