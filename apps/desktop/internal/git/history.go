@@ -108,7 +108,7 @@ func replayCommit(path, hash, op string) Result {
 		return Result{Stderr: "Not a commit.", Cmd: "git " + op}
 	}
 	return withRoot(path, func(root string) Result {
-		args := []string{"-c", "core.editor=true", op}
+		args := []string{op}
 		if op == "revert" {
 			args = append(args, "--no-edit")
 		}

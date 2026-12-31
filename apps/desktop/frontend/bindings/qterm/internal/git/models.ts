@@ -276,6 +276,11 @@ export interface WorktreeAddOptions {
      * Existing branch / tag / commit to check out, or start point for NewBranch.
      */
     "commitish": string;
+
+    /**
+     * UseExisting checks NewBranch out as it is when there is one by that name.
+     */
+    "useExisting"?: boolean;
     "detach": boolean;
     "force": boolean;
 
@@ -300,6 +305,11 @@ export interface WorktreeAddResult {
     "copied"?: string[] | null;
     "linked"?: string[] | null;
     "setupCommand"?: string;
+
+    /**
+     * NewBranch: the branch was made with it, not one that was there already.
+     */
+    "newBranch"?: boolean;
 }
 
 /**

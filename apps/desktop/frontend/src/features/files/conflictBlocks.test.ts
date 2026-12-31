@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { keptLines, parseConflicts } from "./conflictBlocks.ts";
+import { choiceEdit, keptLines, parseConflicts } from "./conflictBlocks.ts";
 
 const text = [
   "a",
@@ -39,5 +39,26 @@ describe("conflict blocks", () => {
   it("ignores broken and look-alike markers", () => {
     assert.deepEqual(parseConflicts(["<<<<<<< a", "x", "<<<<<<<< not", "=======", "y"]), []);
     assert.deepEqual(parseConflicts(["<<<<<<<<", "=======", ">>>>>>>"]), []);
+  });
+});
+
+describe("accepting a choice", () => {
+  const accept = (text: string, choice: "current" | "incoming" | "both") => {
+    const lines = text.split("\n");
+    const edit = choiceEdit(lines, parseConflicts(lines)[0], choice, "\n");
+    const rest = lines[edit.endLine - 1].slice(edit.endColumn - 1);
+    return [...lines.slice(0, edit.startLine - 1), edit.text + rest, ...lines.slice(edit.endLine)].join("\n");
+  };
+  const block = "<<<<<<< a\nmine\n=======\ntheirs\n>>>>>>> b";
+
+  it("keeps the last line break of the file, and adds none", () => {
+    assert.equal(accept(`${block}\n`, "current"), "mine\n");
+    assert.equal(accept(`${block}\n`, "both"), "mine\ntheirs\n");
+    assert.equal(accept(block, "incoming"), "theirs");
+  });
+
+  it("keeps what is around it, and leaves no empty line for a side with nothing", () => {
+    assert.equal(accept(`top\n${block}\nend\n`, "incoming"), "top\ntheirs\nend\n");
+    assert.equal(accept("top\n<<<<<<< a\n=======\ntheirs\n>>>>>>> b\nend\n", "current"), "top\nend\n");
   });
 });

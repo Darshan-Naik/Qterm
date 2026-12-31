@@ -34,6 +34,11 @@ var readFlags = []string{
 	"-c", "diff.mnemonicPrefix=false",
 }
 
+// unattended: nobody can answer a prompt here, so git fails with the reason
+// instead of waiting, and takes the message it has where it would open an
+// editor. GIT_EDITOR wins over core.editor, so an exported one is set here too.
+var unattended = []string{"GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_SEQUENCE_EDITOR=true"}
+
 // stopGrace is how long git gets to clean up its lock files once told to stop.
 const stopGrace = 5 * time.Second
 
@@ -55,22 +60,18 @@ func lockRepo(dir string) func() {
 }
 
 func run(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
-	return runLocked(dir, timeout, false, nil, args...)
-}
-
-func runWithEnv(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
-	return runLocked(dir, timeout, false, env, args...)
+	return runLocked(dir, timeout, false, args...)
 }
 
 func runRead(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
-	return runLocked(dir, timeout, true, nil, args...)
+	return runLocked(dir, timeout, true, args...)
 }
 
 // runLocked serialises mutating calls per repo. Reads skip the lock (they pass
 // --no-optional-locks), so status and diffs stay live during a slow push or
 // fetch. Every mutation retires in-flight status reads so the next refresh
 // sees its result.
-func runLocked(dir string, timeout time.Duration, readOnly bool, env []string, args ...string) (stdout, stderr string, err error) {
+func runLocked(dir string, timeout time.Duration, readOnly bool, args ...string) (stdout, stderr string, err error) {
 	gitArgs := args
 	if readOnly {
 		gitArgs = append(append([]string{}, readFlags...), args...)
@@ -80,7 +81,7 @@ func runLocked(dir string, timeout time.Duration, readOnly bool, env []string, a
 		defer retireInflightReads()
 	}
 	for i := 0; i < lockRetries; i++ {
-		stdout, stderr, err = runOnce(dir, timeout, env, gitArgs...)
+		stdout, stderr, err = runOnce(dir, timeout, gitArgs...)
 		if err == nil || !isIndexLock(stderr) {
 			return stdout, stderr, err
 		}
@@ -89,15 +90,14 @@ func runLocked(dir string, timeout time.Duration, readOnly bool, env []string, a
 	return stdout, stderr, err
 }
 
-func runOnce(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
+func runOnce(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = stopGrace
-	// Nobody can answer a prompt here: fail with the reason instead of waiting.
-	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
+	cmd.Env = append(os.Environ(), unattended...)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb

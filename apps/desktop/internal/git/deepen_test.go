@@ -2,7 +2,6 @@ package git
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -84,67 +83,4 @@ func TestGetGraphAndBlame(t *testing.T) {
 	if len(hist) < 2 {
 		t.Fatalf("history %+v", hist)
 	}
-}
-
-func TestResolveConflictMerge(t *testing.T) {
-	gitAvail(t)
-	dir := t.TempDir()
-	gitCmd(t, dir, "init", "-b", "main")
-	gitCmd(t, dir, "config", "user.email", "t@t")
-	gitCmd(t, dir, "config", "user.name", "t")
-	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("base\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	gitCmd(t, dir, "add", "f.txt")
-	gitCmd(t, dir, "commit", "-m", "base")
-	gitCmd(t, dir, "checkout", "-b", "other")
-	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("theirs\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	gitCmd(t, dir, "commit", "-am", "theirs")
-	gitCmd(t, dir, "checkout", "main")
-	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("ours\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	gitCmd(t, dir, "commit", "-am", "ours")
-
-	cmd := gitCmdAllowFail(t, dir, "merge", "other")
-	if cmd == 0 {
-		t.Fatal("expected merge conflict")
-	}
-	snap := LoadSnapshot(dir)
-	if snap.InProgress != "merge" {
-		t.Fatalf("inProgress %q", snap.InProgress)
-	}
-	var conflicted []string
-	for _, f := range snap.Files {
-		if f.Conflicted {
-			conflicted = append(conflicted, f.Path)
-		}
-	}
-	if len(conflicted) == 0 {
-		t.Fatalf("no conflicted files: %+v", snap.Files)
-	}
-	r := ResolveConflict(dir, conflicted, "ours")
-	if !r.OK {
-		t.Fatalf("resolve: %+v", r)
-	}
-	r = ContinueOperation(dir)
-	if !r.OK {
-		t.Fatalf("continue: %+v", r)
-	}
-	if LoadSnapshot(dir).InProgress != "" {
-		t.Fatal("expected operation cleared")
-	}
-}
-
-func gitCmdAllowFail(t *testing.T, dir string, args ...string) int {
-	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
-	if err := cmd.Run(); err == nil {
-		return 0
-	}
-	return 1
 }

@@ -143,3 +143,26 @@ func TestAddWorktreeFromAWorktreeAndARemoteBranch(t *testing.T) {
 		t.Fatalf("couldn't put it back: %+v", again)
 	}
 }
+
+func TestAddWorktreeOnABranchThatExists(t *testing.T) {
+	dir := newRepo(t)
+	gitCmd(t, dir, "commit", "--allow-empty", "-m", "first")
+	gitCmd(t, dir, "branch", "feat/old")
+
+	if r := AddWorktreeOpts(dir, WorktreeAddOptions{NewBranch: "feat/old"}); r.OK {
+		t.Fatalf("made again: %+v", r)
+	}
+	old := AddWorktreeOpts(dir, WorktreeAddOptions{NewBranch: "feat/old", UseExisting: true})
+	if !old.OK || old.Branch != "feat/old" || old.NewBranch {
+		t.Fatalf("existing: %+v", old)
+	}
+	made := AddWorktreeOpts(dir, WorktreeAddOptions{NewBranch: "feat/new", UseExisting: true})
+	if !made.OK || made.Branch != "feat/new" || !made.NewBranch {
+		t.Fatalf("new: %+v", made)
+	}
+	// Its folder is taken by another branch's worktree: not that one instead.
+	gitCmd(t, dir, "branch", "feat-new")
+	if r := AddWorktreeOpts(dir, WorktreeAddOptions{NewBranch: "feat-new", UseExisting: true}); r.OK {
+		t.Fatalf("wrong branch: %+v", r)
+	}
+}

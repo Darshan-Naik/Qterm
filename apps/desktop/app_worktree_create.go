@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 
 	"qterm/internal/config"
@@ -25,12 +24,6 @@ type worktreeRequest struct {
 	NoSetup bool
 }
 
-type madeWorktree struct {
-	git.WorktreeAddResult
-	// NewBranch: the branch was made with it.
-	NewBranch bool
-}
-
 // worktreeProject is a project that can have worktrees.
 func (a *App) worktreeProject(projectID string) (config.ProjectMeta, error) {
 	projectID = strings.TrimSpace(projectID)
@@ -46,20 +39,16 @@ func (a *App) worktreeProject(projectID string) (config.ProjectMeta, error) {
 
 // createWorktree makes one, for the session by. A bot's is the app's to take
 // away again once nothing uses it.
-func (a *App) createWorktree(by string, req worktreeRequest) (madeWorktree, error) {
+func (a *App) createWorktree(by string, req worktreeRequest) (git.WorktreeAddResult, error) {
 	p, err := a.worktreeProject(req.ProjectID)
 	if err != nil {
-		return madeWorktree{}, err
+		return git.WorktreeAddResult{}, err
 	}
-	opts := git.WorktreeAddOptions{Path: req.Path, NewBranch: req.Branch, Commitish: req.From, Shared: p.WorktreeShared}
+	opts := git.WorktreeAddOptions{Path: req.Path, NewBranch: req.Branch, Commitish: req.From, UseExisting: true, Shared: p.WorktreeShared}
 	if !req.NoSetup {
 		opts.SetupScript = p.WorktreeSetup
 	}
-	switch {
-	case req.Branch != "" && slices.Contains(git.ListBranchSet(p.Path).Local, req.Branch):
-		// Git refuses to create a branch again.
-		opts.NewBranch, opts.Commitish = "", req.Branch
-	case req.Branch == "" && req.Path == "" && req.From == "":
+	if req.Branch == "" && req.Path == "" && req.From == "" {
 		sug := git.SuggestWorktree(p.Path)
 		opts.NewBranch, opts.Path = sug.Branch, sug.Path
 	}
@@ -69,7 +58,7 @@ func (a *App) createWorktree(by string, req worktreeRequest) (madeWorktree, erro
 		if msg == "" {
 			msg = "Could not create worktree."
 		}
-		return madeWorktree{}, control.Fail(msg)
+		return git.WorktreeAddResult{}, control.Fail(msg)
 	}
 	if res.Setup != "" && res.Path != "" {
 		go runWorktreeSetup(res.Path, res.Setup)
@@ -77,7 +66,7 @@ func (a *App) createWorktree(by string, req worktreeRequest) (madeWorktree, erro
 	if bot, ok := a.botForOwnSession(by); ok && res.Path != "" {
 		a.noteBotWorktree(bot.ID, res.Path)
 	}
-	return madeWorktree{WorktreeAddResult: res, NewBranch: opts.NewBranch != ""}, nil
+	return res, nil
 }
 
 // checkoutOf is where a branch is worked on in a project: the checkout that has

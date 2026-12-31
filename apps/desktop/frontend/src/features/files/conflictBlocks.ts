@@ -40,5 +40,25 @@ export function keptLines(lines: readonly string[], c: ConflictBlock, choice: Co
   return [...current, ...incoming];
 }
 
+/** Where a choice's text goes, as Monaco counts: from a line's first column. */
+export type ConflictEdit = { startLine: number; endLine: number; endColumn: number; text: string };
+
+/**
+ * What accepting a choice changes. What is kept takes the place of the block's
+ * own lines and leaves the line break after them alone: an edit that ends at
+ * the start of the next line has Monaco drop that break at the end of a file.
+ * Only a block that leaves nothing takes its line with it.
+ */
+export function choiceEdit(lines: readonly string[], c: ConflictBlock, choice: ConflictChoice, eol: string): ConflictEdit {
+  const kept = keptLines(lines, c, choice);
+  const wholeLine = kept.length === 0 && c.end < lines.length;
+  return {
+    startLine: c.start,
+    endLine: wholeLine ? c.end + 1 : c.end,
+    endColumn: wholeLine ? 1 : lines[c.end - 1].length + 1,
+    text: kept.join(eol),
+  };
+}
+
 /** Cheap check so files without conflicts never pay for a scan. */
 export const mayHaveConflicts = (text: string) => text.includes("<<<<<<<");

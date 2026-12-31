@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -33,6 +34,8 @@ type WorktreeAddResult struct {
 	Copied []string `json:"copied,omitempty"`
 	Linked []string `json:"linked,omitempty"`
 	Setup  string   `json:"setupCommand,omitempty"`
+	// NewBranch: the branch was made with it, not one that was there already.
+	NewBranch bool `json:"newBranch,omitempty"`
 }
 
 type WorktreeAddOptions struct {
@@ -43,8 +46,10 @@ type WorktreeAddOptions struct {
 	NewBranch string `json:"newBranch"`
 	// Existing branch / tag / commit to check out, or start point for NewBranch.
 	Commitish string `json:"commitish"`
-	Detach    bool   `json:"detach"`
-	Force     bool   `json:"force"`
+	// UseExisting checks NewBranch out as it is when there is one by that name.
+	UseExisting bool `json:"useExisting,omitempty"`
+	Detach      bool `json:"detach"`
+	Force       bool `json:"force"`
 	// Ignored folders to symlink from the main checkout (newline / comma list).
 	Shared string `json:"shared"`
 	// Optional setup script body; when set, Setup on the result is a bash command.
@@ -91,6 +96,10 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 		return WorktreeAddResult{Stderr: "not a git repository", Cmd: "git worktree add"}
 	}
 	root = mainCheckout(root)
+	want := wantedBranch(opts)
+	if name := NormalizeBranchName(opts.NewBranch); opts.UseExisting && name != "" && slices.Contains(ListBranchSet(root).Local, name) {
+		opts.NewBranch, opts.Commitish = "", name
+	}
 
 	rel := strings.TrimSpace(opts.Path)
 	if rel == "" {
@@ -111,7 +120,7 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 
 	existing := worktreeAt(root, dest)
 	if existing != nil && !existing.Prunable {
-		if want := wantedBranch(opts); want != "" && want != existing.Branch {
+		if want != "" && want != existing.Branch {
 			return WorktreeAddResult{
 				Stderr: dest + " is already a worktree on " + existing.Branch,
 				Cmd:    "git worktree add",
@@ -174,6 +183,7 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 		res.Branch = strings.TrimSpace(opts.NewBranch)
 	}
 
+	res.NewBranch = !opts.Detach && strings.TrimSpace(opts.NewBranch) != ""
 	res.Copied = CopyWorktreeIncludes(root, res.Path)
 	res.Linked = LinkWorktreeShared(root, res.Path, opts.Shared)
 	if len(res.Linked) > 0 {

@@ -4,22 +4,14 @@
 // like typing. Import once, before an editor mounts.
 import * as monaco from "monaco-editor";
 import type { editor as MonacoEditor } from "monaco-editor";
-import { keptLines, mayHaveConflicts, parseConflicts, type ConflictBlock, type ConflictChoice } from "./conflictBlocks";
+import { choiceEdit, mayHaveConflicts, parseConflicts, type ConflictBlock, type ConflictChoice } from "./conflictBlocks";
 
 const ACCEPT = "qterm.mergeConflict.accept";
 const DECORATE_DEBOUNCE_MS = 120;
 
 function applyChoice(model: MonacoEditor.ITextModel, c: ConflictBlock, choice: ConflictChoice) {
-  const kept = keptLines(model.getLinesContent(), c, choice);
-  const eol = model.getEOL();
-  const last = c.end === model.getLineCount();
-  // Whole lines, markers included. Ending at the next line's start keeps the
-  // surrounding line breaks; the last line has no next line.
-  const range = last
-    ? new monaco.Range(c.start, 1, c.end, model.getLineMaxColumn(c.end))
-    : new monaco.Range(c.start, 1, c.end + 1, 1);
-  let text = kept.join(eol);
-  if (!last && kept.length > 0) text += eol;
+  const { startLine, endLine, endColumn, text } = choiceEdit(model.getLinesContent(), c, choice, model.getEOL());
+  const range = new monaco.Range(startLine, 1, endLine, endColumn);
   model.pushStackElement();
   model.pushEditOperations([], [{ range, text }], () => null);
   model.pushStackElement();
