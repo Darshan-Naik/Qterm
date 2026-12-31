@@ -4,6 +4,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { closeAbout, useUI } from "@/store/ui";
 import { AboutInfo } from "../../../wailsjs/go/main/App";
 import { checkForUpdates } from "@/features/updates";
+import { VersionButton } from "./VersionButton";
 
 type AboutData = Awaited<ReturnType<typeof AboutInfo>>;
 
@@ -59,7 +60,7 @@ export function AboutDialog() {
           </div>
 
           <div className="min-h-[2.5rem] space-y-0.5 text-xs text-muted-foreground/90">
-            <p>{info.version ? `Version ${info.version}` : "\u00A0"}</p>
+            {info.version ? <VersionButton version={info.version} /> : <p>{"\u00A0"}</p>}
             <p>{info.author ? `Designed by ${info.author}` : "\u00A0"}</p>
           </div>
 
@@ -67,7 +68,11 @@ export function AboutDialog() {
             <Button
               variant="ghost"
               className="min-w-[88px] text-muted-foreground"
-              onClick={() => void checkForUpdates()}
+              onClick={() => {
+                // Its answer is a toast, which this would stand over.
+                closeAbout();
+                void checkForUpdates();
+              }}
             >
               Check for updates
             </Button>
