@@ -864,7 +864,7 @@ export function ChatPanel({
         </div>
 
         {ownBot ? (
-          <BotJobsPanel botId={ownBot.id} botName={ownBot.name} onOpenWorker={setBesideId} />
+          <BotJobsPanel botId={ownBot.id} botName={ownBot.name} openWorkerId={besideId} onOpenWorker={setBesideId} />
         ) : null}
         {locked && readOnly ? (
           <div className="mx-auto w-full max-w-5xl space-y-2 px-6 pb-5 pt-1">

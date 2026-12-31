@@ -24,7 +24,7 @@ const LOOKS: Record<string, BotJobLook> = {
   "needs-you": { label: "Needs you", color: "var(--color-status-waiting)", order: 0 },
   running: { label: "Running", color: "var(--color-status-running)", order: 1 },
   queued: { label: "Queued", order: 2 },
-  done: { label: "Done", color: "var(--color-status-done)", order: 3 },
+  done: { label: "Done", color: "var(--color-status-success)", order: 3 },
   failed: { label: "Failed", color: "var(--destructive)", order: 4 },
   cancelled: { label: "Cancelled", order: 5 },
 };

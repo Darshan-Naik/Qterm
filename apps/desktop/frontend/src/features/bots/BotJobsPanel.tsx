@@ -1,15 +1,13 @@
 import { useState } from "react";
-import { Archive, ChevronRight, CircleStop, ExternalLink } from "lucide-react";
+import { ChevronRight, CircleStop } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { projectAccent } from "@/lib/projectColors";
-import { focusSession, isUnbound } from "@/lib/sessions";
-import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
-import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
+import { Reveal } from "@/components/ui/reveal";
+import { CHEVRON_TURN } from "@/lib/motion";
+import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
-import { useUI } from "@/store/ui";
 import { botActions } from "./botActions";
+import { BotJobStripRow } from "./BotJobStripRow";
 import { BotRunItem } from "./BotRunItem";
-import { botJobLook, isLiveJob, jobDetail } from "./jobs";
 import { useBotLive } from "./useBotLive";
 
 /**
@@ -20,14 +18,16 @@ import { useBotLive } from "./useBotLive";
 export function BotJobsPanel({
   botId,
   botName,
+  openWorkerId,
   onOpenWorker,
 }: {
   botId: string;
   botName: string;
-  onOpenWorker?: (sessionId: string) => void;
+  /** The worker on show beside the chat. */
+  openWorkerId?: string | null;
+  /** Null puts away the one on show. */
+  onOpenWorker?: (sessionId: string | null) => void;
 }) {
-  const projects = useUI((s) => s.projects);
-
   const { jobs, runs, live, needsYou } = useBotLive({ id: botId });
   const running = Math.max(0, live - needsYou);
   // What the user chose, and for which bot: another bot's strip starts afresh.
@@ -36,6 +36,11 @@ export function BotJobsPanel({
   const total = jobs.length + runs.length;
 
   if (total === 0) return null;
+
+  const openWorker = (sessionId: string) => {
+    if (onOpenWorker) onOpenWorker(sessionId === openWorkerId ? null : sessionId);
+    else void focusSession(sessionId, { mode: "preview" });
+  };
 
   return (
     <div className="mx-auto w-full max-w-5xl shrink-0 px-6 pt-1">
@@ -48,7 +53,7 @@ export function BotJobsPanel({
           className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <ChevronRight
-            className={cn("size-3.5 shrink-0 transition-transform duration-150", open && "rotate-90")}
+            className={cn("size-3.5 shrink-0", CHEVRON_TURN, open && "rotate-90")}
           />
           <span className="font-medium text-foreground">Jobs</span>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -86,8 +91,7 @@ export function BotJobsPanel({
         ) : null}
       </div>
 
-      {open ? (
-        <div className="max-h-44 w-full overflow-y-auto px-2 pb-2">
+        <Reveal open={open} className="max-h-44 w-full overflow-y-auto px-2 pb-2">
           {runs.length > 0 ? (
             <ul className="mb-1.5 flex flex-col gap-0.5 rounded-md border border-border/50 bg-background/70 p-1">
               {runs.map((run) => (
@@ -96,110 +100,18 @@ export function BotJobsPanel({
             </ul>
           ) : null}
           {jobs.length > 0 ? (
-          <div className="divide-y divide-border/40 overflow-hidden rounded-md border border-border/50 bg-background/70">
-            {jobs.map((job) => {
-              const going = isLiveJob(job);
-              const look = botJobLook(job);
-              const detail = jobDetail(job);
-              const project =
-                job.projectId && !isUnbound(job.projectId)
-                  ? projects.find((p) => p.id === job.projectId)
-                  : undefined;
-
-              return (
-                <div
+            <ul className="divide-y divide-border/40 overflow-hidden rounded-md border border-border/50 bg-background/70">
+              {jobs.map((job) => (
+                <BotJobStripRow
                   key={job.id}
-                  className="flex items-center gap-2 px-2.5 py-1.5 text-xs"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      !look.color && "bg-muted-foreground/50",
-                      job.status === "running" && "animate-pulse"
-                    )}
-                    style={look.color ? { backgroundColor: look.color } : undefined}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-medium text-foreground/90">
-                        {job.title || "Job"}
-                      </span>
-                      {project ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 text-meta text-muted-foreground">
-                          <span
-                            aria-hidden
-                            className="size-1.5 rounded-full"
-                            style={{ backgroundColor: projectAccent(project.color) }}
-                          />
-                          {project.name}
-                        </span>
-                      ) : null}
-                      <span
-                        className="shrink-0 text-meta text-muted-foreground"
-                        style={
-                          job.status === "needs-you" || job.status === "failed"
-                            ? { color: look.color }
-                            : undefined
-                        }
-                      >
-                        {look.label}
-                      </span>
-                    </div>
-                    {detail ? (
-                      <p className="truncate text-meta text-muted-foreground" title={stripInlineMarkdown(detail)}>
-                        <InlineMarkdown text={detail} />
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    {job.sessionId ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="gap-1 px-2 text-meta"
-                        onClick={() =>
-                          onOpenWorker
-                            ? onOpenWorker(job.sessionId!)
-                            : void focusSession(job.sessionId!, { mode: "preview" })
-                        }
-                      >
-                        <ExternalLink className="size-3" />
-                        Open
-                      </Button>
-                    ) : null}
-                    {going ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="px-2 text-meta text-muted-foreground hover:text-destructive"
-                        onClick={() => void botActions.cancelJob(job)}
-                      >
-                        Cancel
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
-                        onClick={() => void botActions.archiveJob(job)}
-                      >
-                        <Archive className="size-3" />
-                        Archive
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  job={job}
+                  shown={!!job.sessionId && job.sessionId === openWorkerId}
+                  onOpen={openWorker}
+                />
+              ))}
+            </ul>
           ) : null}
-        </div>
-      ) : null}
+        </Reveal>
       </div>
     </div>
   );
