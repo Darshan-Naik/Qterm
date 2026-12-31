@@ -41,7 +41,9 @@ export function rollupStatus(
 
 /** The orb state that draws a rolled-up status. */
 export function animForStatus(status: RollupStatus): AnimateState {
-  if (status === "failed" || status === "waiting") return "action_required";
+  if (status === "waiting") return "action_required";
+  // Drawn by the mark's own `failed`: nothing is going on.
+  if (status === "failed") return "none";
   if (status === "done") return "task_complete";
   return "thinking";
 }

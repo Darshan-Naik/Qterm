@@ -53,6 +53,8 @@ describe("status helpers", () => {
     assert.equal(statusOfAnim(animForStatus("waiting")), "waiting");
     assert.equal(statusOfAnim(animForStatus("done")), "done");
     assert.equal(statusOfAnim(animForStatus("working")), "working");
+    // A failure has its own mark, and mustn't pass for a request.
+    assert.equal(statusOfSession(animForStatus("failed"), true), "failed");
   });
 
   it("prefers the notice for needs-input detail", () => {
