@@ -107,8 +107,8 @@ func lookForModels(provider core.ChatProvider) ([]core.ChatModel, error) {
 			out <- answer{err: err}
 			return
 		}
-		defer conn.Close()
 		models, err := conn.ListModels()
+		conn.Close()
 		out <- answer{models, err}
 	}()
 	select {

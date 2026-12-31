@@ -65,7 +65,8 @@ func (c *fakeConn) SetModel(model string) error {
 	}
 	return nil
 }
-func (c *fakeConn) Close() { c.mu.Lock(); c.closed = true; c.mu.Unlock() }
+func (c *fakeConn) Close()         { c.mu.Lock(); c.closed = true; c.mu.Unlock() }
+func (c *fakeConn) isClosed() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.closed }
 func (c *fakeConn) SetEffort(effort string) error {
 	c.mu.Lock()
 	c.effort = effort

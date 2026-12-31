@@ -32,7 +32,7 @@ func TestAnAgentSaysWhatItOffersBeforeAnyChat(t *testing.T) {
 	if opts := prov.opts[""]; !opts.Probe || !opts.ReadOnly || len(opts.MCPServers) > 0 {
 		t.Fatalf("only a look: %+v", opts)
 	}
-	if !prov.conns[""].closed {
+	if !prov.conn("").isClosed() {
 		t.Fatal("left running")
 	}
 }
