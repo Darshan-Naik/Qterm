@@ -99,6 +99,27 @@ describe("botMessages parsers", () => {
       prompt: "Check CI status",
     });
 
+    const botSchedAlert =
+      '[Scheduled run · Bot triage]\nCheck open PRs\n\n(Nobody is watching this run. If there is nothing new for the user, or you only started jobs, reply with only "\u2014", unless you were asked to say so. If something can\'t wait, call the notify_user tool with it in one line, then reply.)';
+    assert.deepEqual(parseScheduledPrompt(botSchedAlert), {
+      name: "Bot triage",
+      prompt: "Check open PRs",
+    });
+
+    const botSchedAlways =
+      '[Scheduled run · Bot pulse]\nCheck deploy\n\n(Nobody is watching this run. If there is nothing new for the user, or you only started jobs, reply with only "\u2014", unless you were asked to say so.)';
+    assert.deepEqual(parseScheduledPrompt(botSchedAlways), {
+      name: "Bot pulse",
+      prompt: "Check deploy",
+    });
+
+    const botSchedNever =
+      '[Scheduled run · Bot quiet]\nCheck logs\n\n(Nobody is watching this run. If there is nothing new for the user, or you only started jobs, reply with only "\u2014", unless you were asked to say so. It must not notify the user.)';
+    assert.deepEqual(parseScheduledPrompt(botSchedNever), {
+      name: "Bot quiet",
+      prompt: "Check logs",
+    });
+
     const orchestrator =
       "[Team result · Builder · api middleware]\n\nImplemented rate limiting.\n\n(From a teammate, not the user.)";
     assert.deepEqual(parseOrchestratorMessage(orchestrator), {

@@ -73,6 +73,28 @@ describe("computeTurnSummaries & closingReplyPreview", () => {
     assert.deepEqual([...done], [["a2", { files: [], durationMs: 0, at: 1_700_000_060_000 }]]);
   });
 
+  it("timestamps bot replies separately when internal job reports and mood tools are hidden", () => {
+    const items: ChatItem[] = [
+      { kind: "user", id: "u1", text: "[Job done · PR 1 · Core · id j1]\nok" },
+      { kind: "assistant", id: "a1", text: "PR 1 is ready.", at: 1_700_000_010_000 },
+      { kind: "tool", id: "m1", name: "bot_express" },
+      { kind: "user", id: "u2", text: "[Job done · PR 2 · Core · id j2]\nok" },
+      { kind: "assistant", id: "a2", text: "\u2014", at: 1_700_000_020_000 },
+      { kind: "user", id: "u3", text: "[Job done · PR 3 · Core · id j3]\nok" },
+      { kind: "assistant", id: "a3", text: "PR 3 failed lint.", at: 1_700_000_030_000 },
+    ];
+    // Simulate hideQuietBotTurns: only a1 and a3 remain visible.
+    const visible = new Set(["a1", "a3"]);
+    const done = computeTurnSummaries(items, false, "/repo", true, visible);
+    assert.deepEqual(
+      [...done],
+      [
+        ["a1", { files: [], durationMs: 0, at: 1_700_000_010_000 }],
+        ["a3", { files: [], durationMs: 0, at: 1_700_000_030_000 }],
+      ]
+    );
+  });
+
   it("previews a reply by how it ended, without its markup", () => {
     const preview = closingReplyPreview("## Done\n```ts\nconst x = 1;\n```\nUpdated **three** files.");
     assert.equal(preview, "Updated three files.");

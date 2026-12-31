@@ -226,6 +226,13 @@ export function ChatTimeline({
   const followRef = useRef(pinnedToBottom);
   followRef.current = pinnedToBottom;
   const holdAtNewLine = useCallback(() => setFollow(false), [setFollow]);
+  const scrollToUnreadItem = useCallback(
+    (id: string) => {
+      const idx = findEntryIndex(id);
+      if (idx >= 0) virtualizer.scrollToIndex(idx, { align: "start" });
+    },
+    [findEntryIndex, virtualizer]
+  );
   const reading = useBotReading({
     bot: botChat ? bot : null,
     items: state.items,
@@ -234,6 +241,7 @@ export function ChatTimeline({
     scrollRef,
     followRef,
     onHoldAtLine: holdAtNewLine,
+    scrollToItem: scrollToUnreadItem,
   });
   const [unreadBelow, setUnreadBelow] = useState(false);
   const syncUnreadBelow = useCallback(() => {
@@ -247,8 +255,14 @@ export function ChatTimeline({
       setUnreadBelow(line.getBoundingClientRect().top > el.getBoundingClientRect().bottom - 24);
       return;
     }
+    const idx = reading.newFrom ? findEntryIndex(reading.newFrom) : -1;
+    const vItems = virtualizer.getVirtualItems();
+    if (idx >= 0 && vItems.length > 0) {
+      setUnreadBelow(idx > vItems[vItems.length - 1].index);
+      return;
+    }
     setUnreadBelow(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
-  }, [reading.unread]);
+  }, [reading.unread, reading.newFrom, findEntryIndex, virtualizer]);
 
   // Returning to this bot's tab opens at its first unread reply.
   const wasFocused = useRef(focused);
@@ -373,8 +387,15 @@ export function ChatTimeline({
 
   // Files changed and time taken (or when the bot spoke), keyed by the last item id of each completed turn.
   const turnSummaries = useMemo(
-    () => computeTurnSummaries(items, state.working, cwd, !!botChat),
-    [items, state.working, cwd, botChat]
+    () =>
+      computeTurnSummaries(
+        botChat ? state.items : items,
+        state.working,
+        cwd,
+        !!botChat,
+        botChat ? new Set(items.map((it) => it.id)) : undefined
+      ),
+    [botChat, state.items, items, state.working, cwd]
   );
 
   const jumpToMessage = useCallback(

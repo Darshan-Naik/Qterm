@@ -71,9 +71,14 @@ const FOLLOW_MARKER =
   /^\[Session (finished a turn|needs input|taken over by the user|given back by the user|stopped by the user) · (.+) · (.+) · id (\S+)\]\n/;
 
 const SCHEDULED_MARKER = /^\[Scheduled run · (.+)\]\n/;
+const BOT_SCHEDULED_NOTE =
+  'Nobody is watching this run. If there is nothing new for the user, or you only started jobs, reply with only "\u2014", unless you were asked to say so.';
 const SCHEDULED_NOTES = [
   "(Nobody is watching this run. If nothing needs the user, reply in one line. If something does, call the notify_user tool with a one-line summary, then give the details as short bullet points.)",
   "(Nobody is watching this run and it must not notify the user. Keep the reply short.)",
+  `(${BOT_SCHEDULED_NOTE})`,
+  `(${BOT_SCHEDULED_NOTE} If something can't wait, call the notify_user tool with it in one line, then reply.)`,
+  `(${BOT_SCHEDULED_NOTE} It must not notify the user.)`,
 ];
 
 const HAND_OVER_MARKER = "[Hand this over]\n";

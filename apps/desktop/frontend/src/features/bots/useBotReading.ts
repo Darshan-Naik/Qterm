@@ -26,6 +26,8 @@ type BotReadingInput = {
   followRef: RefObject<boolean>;
   /** Called when opening holds the view at the New line instead of the bottom. */
   onHoldAtLine?: () => void;
+  /** Scrolls a virtualized list so `itemId` mounts into the DOM. */
+  scrollToItem?: (itemId: string) => void;
 };
 
 export type BotReading = {
@@ -48,6 +50,7 @@ export function useBotReading({
   scrollRef,
   followRef,
   onHoldAtLine,
+  scrollToItem,
 }: BotReadingInput): BotReading {
   const isBot = !!bot;
   const replies = useMemo(
@@ -63,6 +66,8 @@ export function useBotReading({
   const holdUntilRef = useRef(0);
   const onHoldRef = useRef(onHoldAtLine);
   onHoldRef.current = onHoldAtLine;
+  const scrollToItemRef = useRef(scrollToItem);
+  scrollToItemRef.current = scrollToItem;
 
   const latest = useRef({ bot, replies, unread, count, loaded });
   latest.current = { bot, replies, unread, count, loaded };
@@ -137,12 +142,16 @@ export function useBotReading({
   useLayoutEffect(() => {
     if (!newFrom) return;
     let frame = 0;
+    let nudged = false;
     const hold = () => {
       const el = scrollRef.current;
       if (!el || Date.now() > holdUntilRef.current) return;
       const line = el.querySelector("[data-new-line]");
       if (line) {
         el.scrollTop += line.getBoundingClientRect().top - el.getBoundingClientRect().top - LINE_MARGIN_PX;
+      } else if (!nudged) {
+        nudged = true;
+        scrollToItemRef.current?.(newFrom);
       }
       frame = requestAnimationFrame(hold);
     };

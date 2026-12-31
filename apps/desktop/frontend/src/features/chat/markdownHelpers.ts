@@ -261,20 +261,24 @@ function editedFilesFromItem(item: ChatItem, cwd: string): string[] {
  * What each finished turn came to, keyed by the last item it left on the main
  * thread. A turn that changed no files and wasn't timed has nothing to say. A
  * message steered into a turn is part of it, not the start of another.
+ * When `visibleIds` is given, anchors and bot timestamps are picked only from
+ * items actually rendered, while turn boundaries still come from `items`.
  */
 export function computeTurnSummaries(
   items: readonly ChatItem[],
   working: boolean,
   cwd: string,
-  clock = false
+  clock = false,
+  visibleIds?: ReadonlySet<string>
 ): Map<string, TurnSummary> {
   const out = new Map<string, TurnSummary>();
   let turnStart = -1;
 
   const finalize = (endExclusive: number, isFinal: boolean) => {
-    if (turnStart < 0 || (isFinal && working)) return;
+    if (isFinal && working) return;
+    if (turnStart < 0 && (!clock || endExclusive === 0)) return;
     const files = new Set<string>();
-    const took = items[turnStart].durationMs ?? 0;
+    const took = turnStart >= 0 ? (items[turnStart].durationMs ?? 0) : 0;
     let anchorId: string | null = null;
     let at: number | undefined;
 
@@ -282,8 +286,9 @@ export function computeTurnSummaries(
       const it = items[i];
       // A sub-agent's steps are drawn inside the call that started it.
       const nested = !!it.agentId && !isDelegateTool(it);
-      if (it.kind !== "user" && !nested) anchorId = it.id;
-      if (clock && it.kind === "assistant" && it.at !== undefined) at = it.at;
+      const shown = !visibleIds || visibleIds.has(it.id);
+      if (it.kind !== "user" && !nested && shown) anchorId = it.id;
+      if (clock && shown && it.kind === "assistant" && it.at !== undefined) at = it.at;
       for (const f of editedFilesFromItem(it, cwd)) files.add(f);
     }
 
