@@ -107,10 +107,18 @@ for helper in qterm-computer-use qterm-dictation rg; do
   fi
 done
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
-if command -v codesign >/dev/null 2>&1; then
-  xattr -cr "$APP_BUNDLE" || true
-  codesign --force --deep --sign - "$APP_BUNDLE" || true
-fi
+
+# Ad hoc: there is no paid certificate. Such a signature is known by its hash,
+# which changes with every build, and so would every privacy grant given to the
+# app (Accessibility, microphone, notifications). Naming the app by its id
+# instead keeps them across updates. That is for the bundle alone: what is
+# nested has ids of its own. Last, as any change after it would break the seal.
+echo "==> Signing"
+BUNDLE_ID="$(plutil -extract CFBundleIdentifier raw -o - "$APP_BUNDLE/Contents/Info.plist")"
+xattr -cr "$APP_BUNDLE"
+codesign --force --deep --sign - "$APP_BUNDLE"
+codesign --force --sign - -r "=designated => identifier \"$BUNDLE_ID\"" "$APP_BUNDLE"
+codesign --verify --deep --strict "$APP_BUNDLE"
 
 echo "==> Packaging DMG"
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/qterm-dmg.XXXXXX")"
