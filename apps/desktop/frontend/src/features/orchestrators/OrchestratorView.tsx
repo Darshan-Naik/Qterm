@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeftRight,
   ArrowUpRight,
+  Bot,
   CircleStop,
   MessageSquare,
   Network,
@@ -15,6 +16,8 @@ import { toast } from "sonner";
 import { CancelOrchestrator, PauseOrchestrator, ResumeOrchestrator, SetOrchestratorApprovalMode } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { botActions } from "@/features/bots/botActions";
+import type { BotRowData } from "@/features/bots/types";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { confirm } from "@/lib/confirm";
 import { fade } from "@/lib/motion";
@@ -22,6 +25,7 @@ import { projectAccent } from "@/lib/projectColors";
 import { focusSession } from "@/lib/sessions";
 import { orchestratorTabId } from "@/lib/workspaceTabs";
 import { cn } from "@/lib/utils";
+import { useBots } from "@/queries";
 import { useUI } from "@/store/ui";
 import { adapterLabel } from "./adapterLabels";
 import { CoordinationTimeline } from "./CoordinationTimeline";
@@ -67,10 +71,25 @@ function memberDisplayName(member: TeamCanvasMember): string {
 /** Graph, coordination log and a member's live chat side by side: each hides, resizes and trades places. */
 export function OrchestratorView({ orchestrator, paneId }: { orchestrator: OrchestratorItem; paneId: string }) {
   const { roles, clis } = useOrchestratorsData();
-  const accent = useUI((s) => {
+  const { data: bots } = useBots();
+  const leadId = orchestrator.leadSessionId;
+  const keeper = orchestrator.keptBy
+    ? (bots as BotRowData[] | undefined)?.find((b) => b.id === orchestrator.keptBy)
+    : undefined;
+  const kept = Boolean(orchestrator.keptBy);
+  const handBackBotId = useUI((s) => {
+    if (orchestrator.keptBy || !leadId) return undefined;
+    const run = s.sessions.find((x) => x.id === leadId)?.botRun;
+    return run && !run.readOnly ? run.botId : undefined;
+  });
+  const handBackBot = handBackBotId
+    ? (bots as BotRowData[] | undefined)?.find((b) => b.id === handBackBotId)
+    : undefined;
+  const projectAccentColor = useUI((s) => {
     const p = s.projects.find((x) => x.id === orchestrator.projectId);
     return p ? projectAccent(p.color) : undefined;
   });
+  const accent = keeper?.color || projectAccentColor;
   const members = orchestrator.members as TeamCanvasMember[];
   const activeMembers = useMemo(() => members.filter((m) => m.state !== "dismissed"), [members]);
   const { messages, send } = useOrchestratorMessages(orchestrator.id);
@@ -239,7 +258,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
           selectedSessionId={selectedSessionId}
           onSelectSession={showMember}
           onJumpToSession={openInTab}
-          onSendRelay={(from, relay, body) => send(from, body, relay)}
+          onSendRelay={kept ? undefined : (from, relay, body) => send(from, body, relay)}
         />
         <OrchestratorPaneGrip pane="graph" className="absolute left-2.5 top-1 z-10" />
       </div>
@@ -296,7 +315,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
         onSelectSession={showMember}
         grip={<OrchestratorPaneGrip pane="log" />}
       />
-      {active ? (
+      {active && !kept ? (
         <OrchestratorMessageComposer
           members={activeMembers}
           roles={roles}
@@ -322,7 +341,50 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
         </span>
         <div className="flex-1" />
         <OrchestratorBriefPopover orchestrator={orchestrator} roles={roles} clis={clis} />
-        {active ? (
+        {/* A bot's team is the bot's to steer; approvals stay the user's. */}
+        {kept && leadId ? (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              title={`Take over from ${keeper?.name || "bot"}`}
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => void botActions.setRunAccess(leadId, false)}
+            >
+              <Bot />
+              <span className="@max-[520px]/orchestrator:hidden">
+                Take over from {keeper?.name || "bot"}
+              </span>
+            </Button>
+            {active ? (
+              <IconButton
+                label="Stop"
+                size="md"
+                tone="danger"
+                onClick={() => void botActions.stopRun(leadId)}
+              >
+                <CircleStop />
+              </IconButton>
+            ) : null}
+          </>
+        ) : null}
+        {!kept && handBackBot && leadId ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            title={`Let ${handBackBot.name} manage it`}
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() => void botActions.setRunAccess(leadId, true)}
+          >
+            <Bot />
+            <span className="@max-[520px]/orchestrator:hidden">
+              Let {handBackBot.name} manage it
+            </span>
+          </Button>
+        ) : null}
+        {active && !kept ? (
           <Button
             type="button"
             size="sm"
@@ -339,7 +401,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             <span className="@max-[520px]/orchestrator:hidden">{gated ? "Gated" : "Autonomous"}</span>
           </Button>
         ) : null}
-        {active ? (
+        {active && !kept ? (
           <Button
             type="button"
             size="sm"
@@ -356,7 +418,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             <span className="@max-[520px]/orchestrator:hidden">{paused ? "Resume" : "Pause"}</span>
           </Button>
         ) : null}
-        {active ? (
+        {active && !kept ? (
           <IconButton
             label="Cancel orchestrator"
             size="md"

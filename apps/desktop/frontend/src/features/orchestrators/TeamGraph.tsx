@@ -111,7 +111,8 @@ export type TeamGraphProps = {
   selectedSessionId: string | null;
   onSelectSession: (sessionId: string) => void;
   onJumpToSession: (sessionId: string) => void;
-  onSendRelay: (fromSessionId: string, relayToSessionId: string, body: string) => Promise<boolean>;
+  /** Absent while a bot owns the team and steers it itself. */
+  onSendRelay?: (fromSessionId: string, relayToSessionId: string, body: string) => Promise<boolean>;
 };
 
 function readPersistedPositions(orchestratorId: string): Record<string, Point> {
@@ -621,8 +622,16 @@ export function TeamGraph({
     target.addEventListener("pointercancel", onUp);
   };
 
+  // Clear any in-flight relay interaction if the team becomes bot-kept.
+  useEffect(() => {
+    if (!onSendRelay) {
+      setCable(null);
+      setRelayDraft(null);
+    }
+  }, [onSendRelay]);
+
   const submitRelayDraft = async () => {
-    if (!relayDraft || !relayBody.trim() || relaySending) return;
+    if (!onSendRelay || !relayDraft || !relayBody.trim() || relaySending) return;
     const { fromId, toId } = relayDraft;
     const text = relayBody.trim();
     setRelaySending(true);
@@ -1019,7 +1028,7 @@ export function TeamGraph({
                   }}
                   onJumpToSession={() => onJumpToSession(member.sessionId)}
                   onPortPointerDown={
-                    releasedIds.has(member.sessionId)
+                    !onSendRelay || releasedIds.has(member.sessionId)
                       ? undefined
                       : startRelayCable(member.sessionId)
                   }
@@ -1120,7 +1129,9 @@ export function TeamGraph({
               />
               Relay
             </span>
-            <span className="hidden opacity-75 sm:inline">· Drag handle to relay</span>
+            {onSendRelay ? (
+              <span className="hidden opacity-75 sm:inline">· Drag handle to relay</span>
+            ) : null}
           </div>
 
           <div

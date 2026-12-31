@@ -30,6 +30,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { GiveBackMenuItem } from "@/features/bots/GiveBackMenuItem";
 import { confirm } from "@/lib/confirm";
 import { CHEVRON_TURN } from "@/lib/motion";
 import { isWorkingState } from "@/lib/workingStates";
@@ -369,6 +370,7 @@ export function OrchestratorRow({
               Hold approval gate
             </ContextMenuItem>
           ) : null}
+          <GiveBackMenuItem sessionId={orchestrator.leadSessionId} />
           <ContextMenuSeparator />
           {active ? (
             <ContextMenuItem onClick={() => void onCancel()}>
