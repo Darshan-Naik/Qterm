@@ -83,10 +83,10 @@ function navigableChanged(s: UIState, prev: UIState): boolean {
 async function applySnapshot(snap: NavSnapshot) {
   applying = true;
   try {
-    const state = uiStore.get();
-    if (snap.activeScope !== state.activeScope) {
+    if (snap.activeScope !== uiStore.get().activeScope) {
       await setActiveScope(snap.activeScope);
     }
+    const state = uiStore.get();
 
     const sessionStillLive =
       !!snap.focusedSessionId && state.sessions.some((x) => x.id === snap.focusedSessionId);
