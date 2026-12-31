@@ -3,13 +3,14 @@ import { Check, ChevronDown, ChevronRight, Copy, RotateCcw, ZoomIn, ZoomOut } fr
 import { cn } from "@/lib/utils";
 import { useDiagram } from "./useDiagram";
 import type { ChatItem } from "./types";
+import { useKeptOpen } from "./useKeptOpen";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.25;
 
 export function ChatMermaidCard({ item }: { item: ChatItem }) {
-  const [sourceOpen, setSourceOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useKeptOpen(item.id);
   const [zoom, setZoom] = useState(1);
   const [copied, setCopied] = useState(false);
   const source = item.code || item.text || "";
@@ -35,7 +36,7 @@ export function ChatMermaidCard({ item }: { item: ChatItem }) {
         {svg ? (
           <button
             type="button"
-            className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors hover:bg-hover"
+            className="focus-ring flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors hover:bg-hover"
             onClick={() => setSourceOpen((v) => !v)}
             aria-expanded={sourceOpen}
           >
@@ -63,7 +64,7 @@ export function ChatMermaidCard({ item }: { item: ChatItem }) {
                 aria-label="Zoom out"
                 disabled={zoom <= MIN_ZOOM}
                 onClick={zoomOut}
-                className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+                className="focus-ring inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
               >
                 <ZoomOut className="size-3.5" />
               </button>
@@ -73,7 +74,7 @@ export function ChatMermaidCard({ item }: { item: ChatItem }) {
                 aria-label="Reset zoom"
                 disabled={zoom === 1}
                 onClick={resetZoom}
-                className="inline-flex h-6 min-w-10 items-center justify-center gap-0.5 rounded px-1 text-meta tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-60"
+                className="focus-ring inline-flex h-6 min-w-10 items-center justify-center gap-0.5 rounded px-1 text-meta tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-60"
               >
                 {zoom !== 1 ? <RotateCcw className="size-2.5" /> : null}
                 <span>{Math.round(zoom * 100)}%</span>
@@ -84,7 +85,7 @@ export function ChatMermaidCard({ item }: { item: ChatItem }) {
                 aria-label="Zoom in"
                 disabled={zoom >= MAX_ZOOM}
                 onClick={zoomIn}
-                className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+                className="focus-ring inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
               >
                 <ZoomIn className="size-3.5" />
               </button>
@@ -97,7 +98,7 @@ export function ChatMermaidCard({ item }: { item: ChatItem }) {
             onClick={copySource}
             disabled={!source}
             title="Copy mermaid source"
-            className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+            className="focus-ring inline-flex h-6 items-center gap-1 rounded px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
           >
             {copied ? <Check className="size-3 text-status-success" /> : <Copy className="size-3" />}
             <span>{copied ? "Copied" : "Copy"}</span>

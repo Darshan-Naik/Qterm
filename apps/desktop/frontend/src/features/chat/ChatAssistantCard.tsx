@@ -8,6 +8,7 @@ import { splitBotReply } from "./botMessages";
 import { ChatExtensionActions } from "./ChatExtensionActions";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { ChatItem } from "./types";
+import { useKeptOpen } from "./useKeptOpen";
 
 /** A reply or a thought. Memoised on the item: a streaming reply re-parses only itself. */
 export const ChatAssistantCard = memo(function ChatAssistantCard({
@@ -23,7 +24,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({
 }) {
   const thinking = item.kind === "thinking";
   const streaming = !!item.streaming || item.status === "running";
-  const [thoughtOpen, setThoughtOpen] = useState(false);
+  const [thoughtOpen, setThoughtOpen] = useKeptOpen(item.id);
   const [copied, setCopied] = useState(false);
 
   if (thinking) {

@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { ChatToolCard } from "./ChatToolCard";
 import { useChatTimeline } from "./chatTimelineContext";
 import { fixesIn, summarizeSteps } from "./stepSummary";
 import type { ChatItem } from "./types";
+import { useKeptOpen } from "./useKeptOpen";
 
 const REVEAL_MAX_STEPS = 40;
 
@@ -28,7 +29,7 @@ export const ChatStepGroup = memo(function ChatStepGroup({
   sub?: ReadonlyMap<string, ChatItem[]>;
 }) {
   const { disabled, onFix, waitingCalls } = useChatTimeline();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useKeptOpen(`steps-${items[0]?.id}`);
   if (reveal && !expanded) setExpanded(true);
   const summary = useMemo(() => summarizeSteps(items, waitingCalls), [items, waitingCalls]);
   // Closed, the group still offers the way out of a step that failed.
@@ -40,7 +41,7 @@ export const ChatStepGroup = memo(function ChatStepGroup({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="flex items-center gap-1.5 py-1 text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="focus-ring rounded-sm flex items-center gap-1.5 py-1 text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <span className="min-w-0 truncate">{summary}</span>
         <ChevronRight

@@ -77,6 +77,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   if (scheduled) {
     return (
       <ChatFramedNotice
+        id={item.id}
         icon={<CalendarClock className="size-3.5 shrink-0" />}
         label={
           <>
@@ -94,6 +95,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
     // It is what this whole conversation is about, so it is open.
     return (
       <ChatFramedNotice
+        id={item.id}
         icon={<Bot className="size-3.5 shrink-0" />}
         label={
           <>
@@ -107,15 +109,16 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
     );
   }
   const result = parseTaskReport(raw);
-  if (result) return <ChatTaskReport report={result} />;
+  if (result) return <ChatTaskReport id={item.id} report={result} />;
   const report = parseBotJobMessage(raw);
   if (report) {
-    return <WorkerReportNotice report={report} />;
+    return <WorkerReportNotice id={item.id} report={report} />;
   }
   const peer = parseBotPeerMessage(raw);
   if (peer) {
     return (
       <ChatFramedNotice
+        id={item.id}
         icon={<MessagesSquare className="size-3.5 shrink-0" />}
         label={
           <>
@@ -131,6 +134,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   if (asked) {
     return (
       <ChatFramedNotice
+        id={item.id}
         icon={<MessagesSquare className="size-3.5 shrink-0" />}
         label={
           <>
@@ -146,6 +150,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   if (followed) {
     return (
       <ChatFramedNotice
+        id={item.id}
         icon={<MessagesSquare className="size-3.5 shrink-0" />}
         label={
           <>
@@ -164,6 +169,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   if (orchestratorMsg) {
     return (
       <ChatFramedNotice
+        id={item.id}
         icon={<Network className="size-3.5 shrink-0" />}
         label={
           <>
@@ -258,10 +264,11 @@ const WORKER_STATUS_STYLE: Record<
   "taken over by the user": { text: "taken over" },
 };
 
-function WorkerReportNotice({ report }: { report: BotJobMessage }) {
+function WorkerReportNotice({ id, report }: { id: string; report: BotJobMessage }) {
   const word = WORKER_STATUS_STYLE[report.what];
   return (
     <ChatFramedNotice
+      id={id}
       icon={<Wrench className="size-3.5 shrink-0" />}
       label={
         <>

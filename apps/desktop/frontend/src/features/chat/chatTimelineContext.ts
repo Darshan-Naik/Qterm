@@ -42,6 +42,8 @@ export type ChatTimelineActions = {
   extensionBlocks: ChatExtensionBlock[];
   /** The agent's commands and skills, so a sent skill chip can say what it does. */
   commands?: ChatCommand[];
+  /** What was opened or shut by hand, by its id, where rows leave the page as they scroll away. */
+  kept?: Map<string, boolean>;
 };
 
 export const NO_CALLS: ReadonlySet<string> = new Set();

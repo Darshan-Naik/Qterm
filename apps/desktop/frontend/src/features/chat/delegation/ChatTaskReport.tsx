@@ -14,10 +14,11 @@ const TONE: Record<TaskReport["what"], string | undefined> = {
  * What came of a task the agent delegated. The card where it did says how it
  * went; this is the point at which the agent was told.
  */
-export function ChatTaskReport({ report }: { report: TaskReport }) {
+export function ChatTaskReport({ id, report }: { id: string; report: TaskReport }) {
   const { onOpenStarted } = useChatTimeline();
   return (
     <ChatFramedNotice
+      id={id}
       icon={<Bot className="size-3.5 shrink-0" />}
       label={
         <>

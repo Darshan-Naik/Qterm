@@ -1,24 +1,27 @@
-import { useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, MinusCircle, XCircle } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import { extractPlanSteps, normalizePlanStatus, summarizePlan, type NormalizedPlanStatus } from "./planSteps";
 import type { ChatItem, ChatPlanStep } from "./types";
+import { useKeptOpen } from "./useKeptOpen";
 
 export function ChatPlanCard({
   item,
   steps: explicitSteps,
   docked = false,
+  live = false,
   className,
 }: {
   item: ChatItem;
   steps?: ChatPlanStep[];
   docked?: boolean;
+  /** The agent is at work: only then does the step in hand move. */
+  live?: boolean;
   className?: string;
 }) {
   const steps = explicitSteps ?? extractPlanSteps(item);
   const { done, total, activeStep, allDone } = summarizePlan(steps);
-  const [collapsed, setCollapsed] = useState(true);
+  const [open, setOpen] = useKeptOpen(item.id);
 
   if (steps.length === 0) {
     if (docked) return null;
@@ -51,21 +54,21 @@ export function ChatPlanCard({
     <div
       className={cn(
         "group/plan relative rounded-xl border border-border/60 bg-rail/60 transition-colors",
-        collapsed && "hover:border-border hover:bg-rail/80",
+        !open && "hover:border-border hover:bg-rail/80",
         docked && "shadow-xs",
         className
       )}
       role="region"
       aria-label={item.name || "Task plan"}
     >
-      <Reveal open={collapsed}>
+      <Reveal open={!open}>
         <button
           type="button"
-          onClick={() => setCollapsed(false)}
+          onClick={() => setOpen(true)}
           aria-expanded={false}
-          className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left"
+          className="focus-ring-inset rounded-xl flex w-full items-center gap-2.5 px-3.5 py-2 text-left"
         >
-          <StepStatusIcon status={summaryStatus} />
+          <StepStatusIcon status={summaryStatus} live={live} />
           <span
             className={cn(
               "min-w-0 flex-1 truncate text-sm leading-snug",
@@ -84,15 +87,15 @@ export function ChatPlanCard({
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/70" />
         </button>
       </Reveal>
-      <Reveal open={!collapsed}>
+      <Reveal open={open}>
         <div className="relative px-3.5 py-2.5">
           <button
             type="button"
-            onClick={() => setCollapsed(true)}
+            onClick={() => setOpen(false)}
             aria-expanded={true}
             aria-label="Collapse task list"
             title="Collapse task list"
-            className="absolute right-2 top-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta tabular-nums text-muted-foreground/75 opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/plan:opacity-100"
+            className="focus-ring-inset absolute right-2 top-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta tabular-nums text-muted-foreground/75 opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/plan:opacity-100"
           >
             <span>
               {done}/{total}
@@ -105,7 +108,7 @@ export function ChatPlanCard({
               const status = normalizePlanStatus(step.status);
               return (
                 <li key={step.id} className="flex items-start gap-2.5 pr-10">
-                  <StepStatusIcon status={status} />
+                  <StepStatusIcon status={status} live={live} />
                   <span
                     className={cn(
                       "min-w-0 flex-1 text-sm leading-snug",
@@ -128,7 +131,7 @@ export function ChatPlanCard({
   );
 }
 
-function StepStatusIcon({ status }: { status: NormalizedPlanStatus }) {
+function StepStatusIcon({ status, live }: { status: NormalizedPlanStatus; live: boolean }) {
   if (status === "done") {
     return (
       <CheckCircle2
@@ -142,9 +145,9 @@ function StepStatusIcon({ status }: { status: NormalizedPlanStatus }) {
     return (
       <span
         className="mt-[2px] inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground"
-        aria-label="In progress"
+        aria-label={live ? "In progress" : "Stopped here"}
       >
-        <svg viewBox="0 0 16 16" className="size-3.5 animate-pulse" aria-hidden>
+        <svg viewBox="0 0 16 16" className={cn("size-3.5", live && "animate-pulse")} aria-hidden>
           <rect
             x="4.25"
             y="3.25"

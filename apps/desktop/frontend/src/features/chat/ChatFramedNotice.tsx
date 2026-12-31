@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
 import { PromptText } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { useChatTimeline } from "./chatTimelineContext";
+import { useKeptOpen } from "./useKeptOpen";
 
 /**
  * Something in a chat that isn't part of the exchange (a schedule's prompt, a
@@ -12,6 +13,7 @@ import { useChatTimeline } from "./chatTimelineContext";
  * folded away until asked for.
  */
 export function ChatFramedNotice({
+  id,
   icon,
   label,
   toggleLabel,
@@ -20,6 +22,8 @@ export function ChatFramedNotice({
   defaultOpen = false,
   action,
 }: {
+  /** The message it is of. */
+  id: string;
   icon: ReactNode;
   label: ReactNode;
   toggleLabel: string;
@@ -30,7 +34,7 @@ export function ChatFramedNotice({
   /** Goes to what the note is about. */
   action?: { label: string; run: () => void };
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useKeptOpen(id, defaultOpen);
   const { onOpenFile } = useChatTimeline();
   return (
     <div className="flex flex-col pt-1">
@@ -39,7 +43,7 @@ export function ChatFramedNotice({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="focus-ring rounded-sm flex min-w-0 flex-1 items-center gap-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           {icon}
           <span className="min-w-0 truncate">{label}</span>
@@ -53,7 +57,7 @@ export function ChatFramedNotice({
           <button
             type="button"
             onClick={action.run}
-            className="shrink-0 rounded px-1 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="focus-ring shrink-0 rounded px-1 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             {action.label}
           </button>

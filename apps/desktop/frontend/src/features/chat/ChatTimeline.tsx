@@ -150,6 +150,9 @@ export function ChatTimeline({
     return next;
   }, [items]);
   const entries = timeline.entries;
+  // What the user opened, for the rows scrolled off the page (see useKeptOpen).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const kept = useMemo(() => new Map<string, boolean>(), [sessionId]);
 
   const entryCount = entries.length;
   const allIndices = useMemo(
@@ -466,6 +469,7 @@ export function ChatTimeline({
       onOpenStarted,
       extensionBlocks,
       commands,
+      kept,
     }),
     [
       sessionId,
@@ -487,6 +491,7 @@ export function ChatTimeline({
       onOpenStarted,
       extensionBlocks,
       commands,
+      kept,
     ]
   );
 
