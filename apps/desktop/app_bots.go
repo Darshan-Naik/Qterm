@@ -24,8 +24,6 @@ import (
 // makes a worker read-only for the user: its input is a message the app sends,
 // not keystrokes, so there is nothing to type into.
 
-const defaultBotColor = "#5B8DEF"
-
 // ListBots returns every bot.
 func (a *App) ListBots() []config.BotMeta {
 	if a.store == nil {
@@ -72,11 +70,7 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	}
 	color := strings.TrimSpace(input.Color)
 	if color == "" {
-		if n := len(project.ProjectColors); n > 0 {
-			color = project.ProjectColors[len(a.ListBots())%n]
-		} else {
-			color = defaultBotColor
-		}
+		color = project.ProjectColors[len(a.ListBots())%len(project.ProjectColors)]
 	}
 	showBubble := input.ShowBubble == nil || *input.ShowBubble
 	bot := config.BotMeta{

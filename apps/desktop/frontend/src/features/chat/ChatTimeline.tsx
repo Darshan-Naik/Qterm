@@ -228,10 +228,9 @@ export function ChatTimeline({
   const holdAtNewLine = useCallback(() => setFollow(false), [setFollow]);
   const scrollToUnreadItem = useCallback(
     (id: string) => {
-      const idx = findEntryIndex(id);
-      if (idx >= 0) virtualizer.scrollToIndex(idx, { align: "start" });
+      scrollToEntry(findEntryIndex(id));
     },
-    [findEntryIndex, virtualizer]
+    [findEntryIndex, scrollToEntry]
   );
   const reading = useBotReading({
     bot: botChat ? bot : null,
