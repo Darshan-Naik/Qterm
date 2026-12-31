@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Activity,
@@ -74,6 +74,8 @@ export function BrowserMenu({
   const [importOpen, setImportOpen] = useState(false);
   const [extensionsOpen, setExtensionsOpen] = useState(false);
   const [hasPermissions, setHasPermissions] = useState(false);
+  const [annotateInMenu, setAnnotateInMenu] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const blank = !tab || tab.url === "about:blank";
   const live = !!tab && tab.inApp && !tab.poppedOut && !blank;
@@ -115,12 +117,17 @@ export function BrowserMenu({
       <DropdownMenu
         open={menuOpen}
         onOpenChange={(open) => {
-          if (open) checkPermissions();
+          if (open) {
+            checkPermissions();
+            const width = triggerRef.current?.closest("[data-browser-panel]")?.getBoundingClientRect().width ?? 999;
+            setAnnotateInMenu(width < 220);
+          }
           setMenuOpen(open);
         }}
       >
         <DropdownMenuTrigger asChild>
           <IconButton
+            ref={triggerRef}
             label="More browser actions"
             onPointerDown={() => {
               if (live && tab) void captureTabSnapshot(tab.id, { force: true });
@@ -145,14 +152,12 @@ export function BrowserMenu({
               Open in new window
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            disabled={!live}
-            className="@[220px]/browser:hidden"
-            onSelect={onAnnotate}
-          >
-            <MousePointerClick className="size-3.5" />
-            {annotating ? "Stop annotating" : "Annotate for the agent"}
-          </DropdownMenuItem>
+          {annotateInMenu ? (
+            <DropdownMenuItem disabled={!live} onSelect={onAnnotate}>
+              <MousePointerClick className="size-3.5" />
+              {annotating ? "Stop annotating" : "Annotate for the agent"}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             disabled={!web}
             onSelect={() =>
