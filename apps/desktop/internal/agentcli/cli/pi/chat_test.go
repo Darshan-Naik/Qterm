@@ -209,3 +209,15 @@ func TestHistory(t *testing.T) {
 		t.Fatalf("%v %v", items, err)
 	}
 }
+
+func TestCompactionDeduplicatesRepeatedStarts(t *testing.T) {
+	host := &fakeHost{}
+	c := &connection{host: host}
+	c.onEvent(map[string]any{"type": "auto_compaction_start"})
+	c.onEvent(map[string]any{"type": "auto_compaction_start"})
+	c.onEvent(map[string]any{"type": "auto_compaction_end"})
+	items := host.list()
+	if len(items) != 1 || !strings.Contains(items[0].Text, "summarized") {
+		t.Fatalf("items = %+v", items)
+	}
+}

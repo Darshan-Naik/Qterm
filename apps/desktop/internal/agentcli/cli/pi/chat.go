@@ -183,6 +183,10 @@ func (c *connection) onEvent(event map[string]any) {
 		c.onTool(event)
 	case "auto_compaction_start", "compaction_start":
 		c.mu.Lock()
+		if c.compactID != "" {
+			c.mu.Unlock()
+			return
+		}
 		c.compactID = c.nextIDLocked("compact")
 		id := c.compactID
 		c.mu.Unlock()

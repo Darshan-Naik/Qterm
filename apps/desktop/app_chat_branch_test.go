@@ -263,7 +263,7 @@ func TestSideChatForksApprovesAndDiscardsOnClose(t *testing.T) {
 	if sideOpts.Model != "sonnet" || sideOpts.Effort != "medium" {
 		t.Fatalf("side did not inherit model/effort: %+v", sideOpts)
 	}
-	if msgs := sideConn.messages(); len(msgs) != 1 || msgs[0] != "where is token validated?" {
+	if msgs := sideConn.messages(); len(msgs) != 1 || msgs[0] != sideChatReminder+"where is token validated?" {
 		t.Fatalf("side sent = %v", msgs)
 	}
 	// Main session's conversation id is untouched.

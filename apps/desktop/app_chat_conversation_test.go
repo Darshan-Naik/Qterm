@@ -42,7 +42,7 @@ func TestConversationSpansAgentsAfterARestart(t *testing.T) {
 	a.chatProviderFor = func(string) (core.ChatProvider, bool) { return prov, true }
 
 	st := a.GetChatState("c1")
-	if got := itemTexts(st.Items); got != "start|ok|Handed off to fake · M|more" {
+	if got := itemTexts(st.Items); got != "start|ok|Handed off from old to fake · M|more" {
 		t.Fatal(got)
 	}
 	text, start := a.chatTranscript(meta, 9, -1)
