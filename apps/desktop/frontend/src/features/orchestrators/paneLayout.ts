@@ -22,7 +22,7 @@ export const DEFAULT_ORCHESTRATOR_LAYOUT: OrchestratorViewLayout = {
 export const MIN_ORCHESTRATOR_PANE = 240;
 
 /** Below this width, the coordination log folds away transiently so the graph and chat stay readable. */
-export const NARROW_FOLD_WIDTH = 560;
+export const NARROW_FOLD_WIDTH = 780;
 
 export type NarrowLogOverride = "show" | "hide" | null;
 

@@ -333,7 +333,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
         <Network className="size-4 shrink-0" style={accent ? { color: accent } : undefined} />
         <span className="min-w-0 truncate text-sm font-semibold tracking-tight">{orchestrator.title}</span>
         <span className={cn("shrink-0 text-xs font-medium", status.tone)}>{status.text}</span>
-        <span className="hidden shrink-0 items-center gap-2 @min-[560px]/orchestrator:inline-flex">
+        <span className="hidden shrink-0 items-center gap-2 @min-[860px]/orchestrator:inline-flex">
           <OrchestratorElapsed startedAt={orchestrator.createdAt} endedAt={orchestrator.endedAt} />
           <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
             {activeMembers.length} on the team
@@ -353,7 +353,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
               onClick={() => void botActions.setRunAccess(leadId, false)}
             >
               <Bot />
-              <span className="@max-[520px]/orchestrator:hidden">
+              <span className="@max-[720px]/orchestrator:hidden">
                 Take over from {keeper?.name || "bot"}
               </span>
             </Button>
@@ -379,7 +379,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             onClick={() => void botActions.setRunAccess(leadId, true)}
           >
             <Bot />
-            <span className="@max-[520px]/orchestrator:hidden">
+            <span className="@max-[720px]/orchestrator:hidden">
               Let {handBackBot.name} manage it
             </span>
           </Button>
@@ -398,7 +398,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             }
           >
             <ShieldCheck />
-            <span className="@max-[520px]/orchestrator:hidden">{gated ? "Gated" : "Autonomous"}</span>
+            <span className="@max-[720px]/orchestrator:hidden">{gated ? "Gated" : "Autonomous"}</span>
           </Button>
         ) : null}
         {active && !kept ? (
@@ -415,7 +415,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             }
           >
             {paused ? <Play /> : <Pause />}
-            <span className="@max-[520px]/orchestrator:hidden">{paused ? "Resume" : "Pause"}</span>
+            <span className="@max-[720px]/orchestrator:hidden">{paused ? "Resume" : "Pause"}</span>
           </Button>
         ) : null}
         {active && !kept ? (

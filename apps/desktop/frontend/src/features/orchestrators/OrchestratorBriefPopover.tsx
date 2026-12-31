@@ -39,7 +39,7 @@ export function OrchestratorBriefPopover({
           className="text-muted-foreground hover:text-foreground"
         >
           <FileText />
-          <span className="@max-[520px]/orchestrator:hidden">Brief</span>
+          <span className="@max-[720px]/orchestrator:hidden">Brief</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[26rem] space-y-3 overflow-y-auto overscroll-contain p-3">

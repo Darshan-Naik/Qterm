@@ -39,6 +39,8 @@ import { doodlePlace, useDoodle } from "@/features/doodle";
 import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import { rememberSessionAgent } from "@/features/new-chat";
+import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
+import { refreshOrchestrators } from "@/features/orchestrators/useOrchestrators";
 import { useSessionViewLocked } from "@/features/panes/viewLock";
 import {
   ExtensionChatTimeline,
@@ -479,9 +481,14 @@ export function ChatPanel({
   const canOrchestrate = !ownedByOther && !!agents.find((a) => a.id === answeringId)?.appTools;
   const handleOrchestrate = useCallback(
     (goal: string) => {
-      void PromoteToOrchestrator(sessionId, goal).catch((e) =>
-        toast.error(String((e as { message?: string })?.message || e || "Could not start an orchestrator"))
-      );
+      void PromoteToOrchestrator(sessionId, goal)
+        .then((o) => {
+          void refreshOrchestrators();
+          if (o?.id) openOrchestratorView(o.id, o.projectId || "");
+        })
+        .catch((e) =>
+          toast.error(String((e as { message?: string })?.message || e || "Could not start an orchestrator"))
+        );
     },
     [sessionId]
   );
