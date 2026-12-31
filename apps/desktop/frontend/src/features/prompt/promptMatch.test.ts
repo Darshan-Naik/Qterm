@@ -77,7 +77,7 @@ describe("prompt menu matching", () => {
   it("takes several words only as the start of a name", () => {
     const items = [{ name: "Fix login page" }, { name: "Login fixes" }];
     const keys = [{ text: (i: { name: string }) => i.name }];
-    const names = (query: string) => rankNamed(query, items, keys, 5).map((i) => i.name);
+    const names = (query: string) => rankNamed(query, items, keys, 5).map((hit) => hit.item.name);
     assert.deepEqual(names("fix log"), ["Fix login page"]);
     assert.deepEqual(names("login page and more"), []);
     assert.equal(names("login").length, 2);

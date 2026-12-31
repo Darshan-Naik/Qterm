@@ -3,7 +3,9 @@ import type { PathIndex } from "@/lib/fuzzy";
 import type { ReviewNote } from "@/features/review/reviewNotes";
 import { namesOf, type NamedItem } from "./invocations";
 import type { PromptBoxField, PromptBoxProps } from "./PromptInput";
-import { PromptMenuList, type PromptMenuPlacement } from "./PromptMenuList";
+import { PromptArgumentsHint } from "./PromptArgumentsHint";
+import { PromptMenuList } from "./PromptMenuList";
+import type { PromptMenuPlacement } from "./promptMenuPlacement";
 import { replaceTyped, wrapIndex } from "./promptMatch";
 import {
   commandMenuItems,
@@ -40,6 +42,8 @@ type PromptMenuParts = PromptBox & {
   searchFiles: PathIndex<string>;
   tags: PromptTags;
   pullRequests: readonly PromptPullRequest[];
+  /** Why there are none, or that they are on their way. */
+  pullRequestsNote?: string | null;
   /** Draws a tag in the box. */
   Chip: PromptBoxProps["Chip"];
   iconOf?: (item: PromptMenuItem) => ReactNode;
@@ -63,6 +67,7 @@ const LABELS = { "/": "Commands", "@": "Files, sessions and agents", "#": "Pull 
 
 // The app's, so it wins over an agent's command of the same name.
 const MODEL_COMMAND = { name: "model", description: "Choose the agent, model and effort", app: true };
+const PICKED_COMMAND = /^\/(\S+)\s+$/;
 const TYPED_MODEL_COMMAND = /^\/model(?:\s+(.*))?$/;
 
 /**
@@ -93,6 +98,7 @@ export function usePromptMenuParts({
   searchFiles,
   tags,
   pullRequests,
+  pullRequestsNote,
   Chip,
   iconOf,
 }: PromptMenuParts): PromptMenu {
@@ -136,6 +142,11 @@ export function usePromptMenuParts({
   }, [sign, query, commands, listed.servers, searchFiles, tags, pullRequests]);
 
   const open = items.length > 0 && dismissedFor !== value;
+  // Nothing to pick, but something to say.
+  const empty = sign === "#" && items.length === 0 && dismissedFor !== value ? pullRequestsNote : null;
+  // A command that takes something, picked and with none of it typed yet.
+  const picked = enabled && !sign && dismissedFor !== value ? PICKED_COMMAND.exec(value)?.[1].toLowerCase() : undefined;
+  const takes = picked && commands.find((c) => c.name.replace(/^\//, "").toLowerCase() === picked);
   const active = Math.min(highlight, Math.max(0, items.length - 1));
 
   const write = (next: { text: string; caret: number }) => {
@@ -196,7 +207,7 @@ export function usePromptMenuParts({
 
   const handleKey = (event: KeyboardEvent<HTMLElement>): boolean => {
     if (event.metaKey || event.ctrlKey || event.altKey) return false;
-    if (!(open ? menuKey(event) : typedModel(event))) return false;
+    if (!(open || (empty && event.key === "Escape") ? menuKey(event) : typedModel(event))) return false;
     event.preventDefault();
     // Not for the list, dialog or window behind the box as well.
     event.stopPropagation();
@@ -216,12 +227,13 @@ export function usePromptMenuParts({
     handleKey,
     track,
     open,
-    inputProps: { parse: enabled ? parse : NO_TOKENS, Chip, keepEscape: open },
+    inputProps: { parse: enabled ? parse : NO_TOKENS, Chip, keepEscape: open || !!empty },
     popup:
-      open && sign ? (
+      (open || empty) && sign ? (
         <PromptMenuList
           label={LABELS[sign]}
           items={items}
+          empty={empty}
           active={active}
           placement={placement}
           iconOf={iconOf}
@@ -229,6 +241,8 @@ export function usePromptMenuParts({
           onHover={setHighlight}
           onPick={pick}
         />
+      ) : takes && takes.argumentHint?.trim() ? (
+        <PromptArgumentsHint name={takes.name.replace(/^\//, "")} hint={takes.argumentHint.trim()} placement={placement} />
       ) : null,
   };
 }

@@ -38,7 +38,7 @@ export function usePromptMenu({ checkout, folder, adapterId = "", sessionId, ...
     () => (sessionId ? { ...all, sessions: all.sessions.filter((s) => s.id !== sessionId) } : all),
     [all, sessionId]
   );
-  const pullRequests = usePromptPullRequests(
+  const { prs: pullRequests, note: pullRequestsNote } = usePromptPullRequests(
     cwd,
     checkout ? splitCheckoutId(checkout).projectId : "",
     sign === "#" ? typing.trigger?.query : undefined
@@ -50,6 +50,7 @@ export function usePromptMenu({ checkout, folder, adapterId = "", sessionId, ...
     searchFiles,
     tags,
     pullRequests,
+    pullRequestsNote,
     Chip: TokenChip,
     iconOf: promptMenuIcon,
   });

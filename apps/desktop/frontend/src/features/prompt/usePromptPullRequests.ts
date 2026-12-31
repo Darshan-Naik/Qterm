@@ -8,7 +8,11 @@ export const PULL_REQUEST_DEBOUNCE_MS = 200;
 const NONE: PromptPullRequest[] = [];
 
 /** The pull requests of a folder's repository for what is typed after "#"; undefined asks for none. */
-export function usePromptPullRequests(folder: string, projectId: string, query: string | undefined): PromptPullRequest[] {
+export function usePromptPullRequests(
+  folder: string,
+  projectId: string,
+  query: string | undefined
+): { prs: PromptPullRequest[]; note: string | null } {
   const asking = query !== undefined;
   const [settled, setSettled] = useState("");
   useEffect(() => {
@@ -17,15 +21,22 @@ export function usePromptPullRequests(folder: string, projectId: string, query: 
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const { data } = usePullRequestList(folder, settled, "open", asking);
+  const { data, isFetching } = usePullRequestList(folder, settled, "open", asking);
   // The last list stays up while the next is fetched.
   const last = useRef<{ folder: string; prs: PromptPullRequest[] }>({ folder: "", prs: NONE });
   return useMemo(() => {
-    if (!asking) return NONE;
+    if (!asking) return { prs: NONE, note: null };
+    if (!folder) return { prs: NONE, note: "Pick a project to tag pull requests" };
     if (data?.prs) {
       last.current = { folder, prs: data.prs };
       rememberPullRequests(projectId, data.prs);
     }
-    return last.current.folder === folder ? last.current.prs : NONE;
-  }, [asking, data, folder, projectId]);
+    const prs = last.current.folder === folder ? last.current.prs : NONE;
+    if (prs.length > 0) return { prs, note: null };
+    if (!data && isFetching) return { prs, note: "Loading pull requests…" };
+    if (data && !data.available) {
+      return { prs, note: "No pull requests. This project has no GitHub remote" };
+    }
+    return { prs, note: query ? "No matching pull requests" : "No open pull requests" };
+  }, [asking, data, isFetching, folder, projectId, query]);
 }

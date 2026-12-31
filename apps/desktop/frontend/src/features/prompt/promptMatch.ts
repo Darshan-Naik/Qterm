@@ -1,4 +1,4 @@
-import { createPathIndex, fuzzyRank, type FuzzyKey, type PathIndex } from "../../lib/fuzzy.ts";
+import { createPathIndex, fuzzyRank, fuzzySearch, type FuzzyKey, type PathIndex } from "../../lib/fuzzy.ts";
 
 /** A command as the menu ranks it. */
 export type RankedCommand = { name: string; description?: string; argumentHint?: string };
@@ -59,11 +59,17 @@ export function fileIndex(files: readonly string[]): PathIndex<string> {
 
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").trim();
 
+/** Something found, and how well what was typed fits it: 1 is a name typed out. */
+export type Scored<T> = { item: T; score: number };
+
 /** Named things for a query under "@": fuzzy for a single word, and for several only what starts with just those. */
-export function rankNamed<T>(query: string, items: readonly T[], keys: readonly FuzzyKey<T>[], limit: number): T[] {
-  if (!/\s/.test(query)) return fuzzyRank(query, items, { keys, limit });
+export function rankNamed<T>(query: string, items: readonly T[], keys: readonly FuzzyKey<T>[], limit: number): Scored<T>[] {
+  if (!/\s/.test(query)) return fuzzySearch(query, items, { keys, limit });
   const typed = plain(query);
-  return items.filter((item) => keys.some((key) => plain(key.text(item) ?? "").startsWith(typed))).slice(0, limit);
+  return items
+    .filter((item) => keys.some((key) => plain(key.text(item) ?? "").startsWith(typed)))
+    .slice(0, limit)
+    .map((item) => ({ item, score: 1 }));
 }
 
 /** Pull requests for what was typed after "#": the start of a number, or part of a title. */

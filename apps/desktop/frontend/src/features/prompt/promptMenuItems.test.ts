@@ -20,14 +20,27 @@ describe("commandMenuItems", () => {
     assert.deepEqual(labels(commandMenuItems("mcp:", commands, servers)).slice(0, 2), ["/mcp:linear", "/mcp:notion"]);
     assert.deepEqual(labels(commandMenuItems("mcp:lin", commands, servers)), ["/mcp:linear"]);
   });
+  it("keeps skill descriptions to the first sentence", () => {
+    const [item] = commandMenuItems("", [{ name: "review", description: "Review changes. Also does\nmore things.", skill: true }], []);
+    assert.equal(item.detail, "Review changes.");
+  });
 });
 
 describe("mentionMenuItems", () => {
-  const search = fileIndex(["src/app.ts", "docs/linear.md", "my dir/a b.md"]);
+  const search = fileIndex(["src/app.ts", "docs/linear.md", "my dir/a b.md", "src/cli-output.ts"]);
   const tags: PromptTags = {
     sessions: [{ id: "s1", name: "Fix login", projectId: "p1", where: "web", color: "#111111" }],
     projects: [{ id: "p1", name: "web", path: "/code/web", color: "#111111" }],
-    agents: [{ adapterId: "codex", name: "Codex", models: [{ id: "gpt-5.4", label: "GPT-5.4" }] }],
+    agents: [
+      {
+        adapterId: "codex",
+        name: "Codex",
+        models: [
+          { id: "gpt-5.4", label: "GPT-5.4" },
+          { id: "opus", label: "Opus" },
+        ],
+      },
+    ],
   };
   const offer = (typed: string) => mentionMenuItems(typed, search, servers, tags);
 
@@ -37,19 +50,22 @@ describe("mentionMenuItems", () => {
       "web",
       "Codex",
       "Codex · GPT-5.4",
+      "Codex · Opus",
       "@mcp:linear",
       "@mcp:notion",
       "app.ts",
       "linear.md",
       "a b.md",
+      "cli-output.ts",
     ]);
   });
 
-  it("puts files first once something is typed, quoting one with spaces", () => {
+  it("ranks every source together so a name typed out beats scattered file letters", () => {
     const items = offer("app");
     assert.equal(items[0].insert, "@src/app.ts");
     assert.equal(offer("a b.md").length, 0);
     assert.equal(offer("b.md")[0].insert, '@"my dir/a b.md"');
+    assert.equal(offer("opus")[0].label, "Codex · Opus");
   });
 
   it("goes in as a tag that holds the id", () => {
