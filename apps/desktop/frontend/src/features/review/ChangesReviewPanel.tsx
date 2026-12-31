@@ -17,7 +17,7 @@ import { openDiffViewer, openFileViewer } from "@/features/files/open";
 import { useRoomFor } from "@/hooks/useRoomFor";
 import { createDeviceFlag } from "@/lib/deviceFlag";
 import { registerFindHandler } from "@/lib/findController";
-import { glideTo } from "@/lib/glideTo";
+import { glideToTop } from "@/lib/glideScroll";
 import { cn } from "@/lib/utils";
 import type { GitReviewScopeInput } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -223,7 +223,7 @@ export function ChangesReviewPanel({
     requestAnimationFrame(() => {
       const list = listRef.current;
       const file = list?.querySelector<HTMLElement>(`[data-review-path="${CSS.escape(p)}"]`);
-      if (list && file) glideTo(list, file);
+      if (list && file) glideToTop(list, file);
     });
   };
 

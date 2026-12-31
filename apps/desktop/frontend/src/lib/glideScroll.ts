@@ -1,51 +1,49 @@
+import { animate } from "motion/react";
 import { move, readMotionLevel } from "./motion";
-
-const STOPS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-const ease = (t: number) => 1 - (1 - t) ** 4;
-let stopLast: (() => void) | null = null;
 
 /** How far it travels at most: enough to see which way, short enough to stay on the page's rows. */
 export const GLIDE_PX = 320;
+/** Frames in which rows come into view and take their real height, after which nothing shifts. */
+const SETTLING_FRAMES = 4;
+const STOPS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+let stopLast: (() => void) | null = null;
 
 /**
  * Scrolls `target` to the top of `scroller` in one short movement, over the last
- * stretch however far off it was. It aims at where the target is on each frame, so
- * rows measured on the way (a virtualized list) don't throw it off, and lets go when
- * the user scrolls. With less motion it is there at once.
+ * stretch however far off it was. Where that is gets measured on every frame: rows
+ * drawn on the way take another height than was guessed, and a browser's own smooth
+ * scroll would stop where it used to be. It lets go when the user does anything, and
+ * with less motion it is there at once.
  */
 export function glideToTop(scroller: HTMLElement, target: HTMLElement) {
   stopLast?.();
-  const off = () => target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-  const before = scroller.scrollTop;
-  scroller.scrollTop += off();
-  if (readMotionLevel() !== "full") return;
-  const there = scroller.scrollTop;
-  const start = Math.sign(there - before) * Math.min(Math.abs(there - before), GLIDE_PX);
-  if (!start) return;
-  scroller.scrollTop = there - start;
+  const box = () => scroller.getBoundingClientRect();
+  // Rects may be in the app's zoomed pixels; scrolling is in the list's own.
+  const zoom = box().height / scroller.offsetHeight || 1;
+  const away = () => (target.getBoundingClientRect().top - box().top) / zoom;
+  // A virtualized row can go while on the way; then it stays where it got to.
+  const put = (distance: number) => {
+    if (target.isConnected) scroller.scrollTop += away() - distance;
+  };
 
-  const scale = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--motion-scale")) || 1;
-  const ms = move.duration * 1000 * scale;
-  const from = performance.now();
   let frame = 0;
+  let gliding: { stop: () => void } | null = null;
   const stop = () => {
+    gliding?.stop();
     cancelAnimationFrame(frame);
     for (const name of STOPS) window.removeEventListener(name, stop, true);
     if (stopLast === stop) stopLast = null;
   };
-  // The end of the page may be nearer than the target's place: then that is the way there is.
-  const short = off() - start;
-  const step = () => {
-    const t = Math.min(1, (performance.now() - from) / ms);
-    if (!target.isConnected) {
-      scroller.scrollTop = there;
-      return stop();
-    }
-    scroller.scrollTop += off() - short - start * (1 - ease(t));
-    if (t < 1) frame = requestAnimationFrame(step);
+  const settle = (frames = SETTLING_FRAMES) => {
+    put(0);
+    if (frames > 0) frame = requestAnimationFrame(() => settle(frames - 1));
     else stop();
   };
   for (const name of STOPS) window.addEventListener(name, stop, { capture: true, passive: true });
   stopLast = stop;
-  frame = requestAnimationFrame(step);
+
+  if (readMotionLevel() !== "full") return settle();
+  const from = Math.max(-GLIDE_PX, Math.min(GLIDE_PX, away()));
+  gliding = animate(from, 0, { ...move, onUpdate: put, onComplete: () => settle() });
 }

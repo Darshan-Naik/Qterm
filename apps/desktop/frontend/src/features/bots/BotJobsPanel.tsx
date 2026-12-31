@@ -25,8 +25,8 @@ export function BotJobsPanel({
   botName: string;
   /** The worker on show beside the chat. */
   openWorkerId?: string | null;
-  /** Null puts away the one on show. */
-  onOpenWorker?: (sessionId: string | null) => void;
+  /** Shows one there, or puts away the one on show. */
+  onOpenWorker?: (sessionId: string) => void;
 }) {
   const { jobs, runs, live, needsYou } = useBotLive({ id: botId });
   const running = Math.max(0, live - needsYou);
@@ -38,7 +38,7 @@ export function BotJobsPanel({
   if (total === 0) return null;
 
   const openWorker = (sessionId: string) => {
-    if (onOpenWorker) onOpenWorker(sessionId === openWorkerId ? null : sessionId);
+    if (onOpenWorker) onOpenWorker(sessionId);
     else void focusSession(sessionId, { mode: "preview" });
   };
 
