@@ -9,6 +9,8 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { DocumentNotice } from "@/components/DocumentNotice";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
+import { FormRow } from "@/components/form/FormRow";
+import { onSubmitKey } from "@/components/form/submitKey";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -49,8 +51,6 @@ export type BotEditorTarget =
         showBubble?: boolean | null;
       };
     };
-
-const ROW_LABEL = "w-20 shrink-0 pt-2 text-sm font-normal text-muted-foreground";
 
 export function BotEditorDialog({
   target,
@@ -253,7 +253,7 @@ export function BotEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent size="lg">
+      <DialogContent size="lg" onKeyDown={onSubmitKey(() => void submit())}>
         <DialogHeader>
           <DialogTitle>{editing ? `Edit ${editing.name}` : "New bot"}</DialogTitle>
           <DialogDescription>
@@ -261,17 +261,16 @@ export function BotEditorDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form className="contents"
+        <form
+          className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-
-          <DialogBody className="space-y-4">
+          <DialogBody className="space-y-3.5">
             {!editing ? (
-              <label className="flex items-start gap-4">
-                <span className={ROW_LABEL}>Start</span>
+              <FormRow label="Start">
                 <NativeSelect
                   wrapperClassName="max-w-sm"
                   value={templateId}
@@ -284,29 +283,23 @@ export function BotEditorDialog({
                     </option>
                   ))}
                 </NativeSelect>
-              </label>
+              </FormRow>
             ) : null}
 
-            <div className="flex items-start gap-4">
-              <span className="w-20 shrink-0 pt-2.5 text-sm font-normal text-muted-foreground">
-                Face
-              </span>
-              <div className="min-w-0 flex-1">
-                <Suspense fallback={<div className="h-[88px]" />}>
-                  <BotFacePicker
-                    name={name}
-                    value={icon}
-                    onChange={(next, color) => {
-                      setIcon(next);
-                      setFaceColor(color);
-                    }}
-                  />
-                </Suspense>
-              </div>
-            </div>
+            <FormRow label="Face">
+              <Suspense fallback={<div className="h-[88px]" />}>
+                <BotFacePicker
+                  name={name}
+                  value={icon}
+                  onChange={(next, color) => {
+                    setIcon(next);
+                    setFaceColor(color);
+                  }}
+                />
+              </Suspense>
+            </FormRow>
 
-            <label className="flex items-start gap-4">
-              <span className={ROW_LABEL}>Name</span>
+            <FormRow label="Name">
               <Input
                 value={name}
                 autoFocus
@@ -314,20 +307,18 @@ export function BotEditorDialog({
                 placeholder="Reviewer"
                 aria-label="Name"
               />
-            </label>
+            </FormRow>
 
-            <label className="flex items-start gap-4">
-              <span className={ROW_LABEL}>Purpose</span>
+            <FormRow label="Purpose">
               <Input
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
                 placeholder="One line: what this bot is for"
                 aria-label="Purpose"
               />
-            </label>
+            </FormRow>
 
-            <label className="flex items-start gap-4">
-              <span className={ROW_LABEL}>Soul</span>
+            <FormRow label="Soul">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 {clashNotice("soul")}
                 <Textarea
@@ -339,28 +330,26 @@ export function BotEditorDialog({
                   rows={8}
                 />
               </div>
-            </label>
+            </FormRow>
 
             {adaptersLoaded && adapters.length === 0 ? (
-              <p className="pl-24 text-sm text-status-waiting">
+              <p className="pl-[96px] text-sm text-status-waiting">
                 No installed agent can run a bot. Install one in Settings.
               </p>
             ) : adapters.length > 0 ? (
-              <div className="flex items-start gap-4">
-                <span className={ROW_LABEL}>Agent</span>
+              <FormRow label="Agent">
                 <ProviderPicker
-                  className="h-9 w-full max-w-sm"
+                  className="h-8 w-full max-w-sm"
                   providers={adapters}
                   value={adapterId}
                   defaultId={defaultAdapterId}
                   onChange={setAdapterId}
                 />
-              </div>
+              </FormRow>
             ) : null}
 
             {editing ? (
-              <label className="flex items-start gap-4">
-                <span className={ROW_LABEL}>Memory</span>
+              <FormRow label="Memory">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   {clashNotice("memory")}
                   <Textarea
@@ -373,25 +362,21 @@ export function BotEditorDialog({
                     rows={4}
                   />
                 </div>
-              </label>
+              </FormRow>
             ) : null}
 
-            <label className="flex items-center gap-4 pt-0.5">
-              <span className="w-20 shrink-0 text-sm font-normal text-muted-foreground">
-                Bubble
-              </span>
-              <div className="flex items-center gap-3">
+            <FormRow label="Bubble" compact>
+              <div className="flex items-center gap-3 pt-1">
                 <Switch
                   checked={showBubble}
                   onCheckedChange={setShowBubble}
                   aria-label="Show floating bubble"
                 />
-                <span className="text-sm text-muted-foreground">Floating face on the desktop</span>
+                <span className="text-xs text-muted-foreground">Floating face on the desktop</span>
               </div>
-            </label>
+            </FormRow>
 
-            {error ? <p className="pl-24 text-sm text-destructive">{error}</p> : null}
-
+            {error ? <p className="pl-[96px] text-sm text-destructive">{error}</p> : null}
           </DialogBody>
 
           <DialogFooter>

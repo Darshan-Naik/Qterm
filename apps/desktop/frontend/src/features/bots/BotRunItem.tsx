@@ -1,4 +1,5 @@
 import { CircleStop, UserRoundCheck } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 import { botActions } from "./botActions";
 import { BotRunMark } from "./BotRunMark";
@@ -6,8 +7,7 @@ import { BotRunPlace } from "./BotRunPlace";
 import type { BotRun } from "./runs";
 import { useBotRunLook } from "./useBotRuns";
 
-const ACTION =
-  "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-ring focus-visible:opacity-100 group-hover/run:opacity-100";
+const REVEAL = "opacity-0 transition-opacity focus-visible:opacity-100 group-hover/run:opacity-100";
 
 /** What a bot runs in a project, as a line among its jobs: how it stands, what it is, and where. */
 export function BotRunItem({ run }: { run: BotRun }) {
@@ -31,19 +31,23 @@ export function BotRunItem({ run }: { run: BotRun }) {
         <BotRunPlace run={run} />
       </button>
       {look.live ? (
-        <button type="button" aria-label="Stop" title="Stop" className={ACTION} onClick={() => void botActions.stopRun(run.sessionId)}>
-          <CircleStop className="size-3.5" />
-        </button>
+        <IconButton
+          size="sm"
+          label="Stop"
+          className={REVEAL}
+          onClick={() => void botActions.stopRun(run.sessionId)}
+        >
+          <CircleStop />
+        </IconButton>
       ) : null}
-      <button
-        type="button"
-        aria-label="Take over"
-        title="Take over"
-        className={ACTION}
+      <IconButton
+        size="sm"
+        label="Take over"
+        className={REVEAL}
         onClick={() => void botActions.setRunAccess(run.sessionId, false)}
       >
-        <UserRoundCheck className="size-3.5" />
-      </button>
+        <UserRoundCheck />
+      </IconButton>
     </li>
   );
 }
