@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ApprovalKeysContext, useApprovalKeys } from "@/features/approvals";
 import { ChatOrb } from "@/features/orb";
 import { useDragResize } from "@/hooks/useDragResize";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
-import { ChatComposer } from "./ChatComposer";
+import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatItemView } from "./ChatItemView";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
@@ -58,6 +59,14 @@ export function ChatSidePanel({
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const [width, setWidth] = useState(readSavedWidth);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<ChatComposerHandle>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxEmpty, setBoxEmpty] = useState(false);
+  const { keys: approvalKeys, onKeyDownCapture: onBoxKey } = useApprovalKeys({
+    boxRef,
+    boxEmpty,
+    focusBox: () => composerRef.current?.focus(),
+  });
   const timelineRef = useRef<Timeline | null>(null);
 
   useEffect(() => {
@@ -115,6 +124,7 @@ export function ChatSidePanel({
 
   return (
     <aside
+      data-chat="side-panel"
       className="relative flex h-full shrink-0 flex-col border-l border-border/60 bg-panel"
       style={{ width, maxWidth: "70%" }}
     >
@@ -178,17 +188,17 @@ export function ChatSidePanel({
             );
           })}
 
-          {approvals.map((approval) => (
-            <ChatApprovalBanner
-              key={approval.id}
-              approval={approval}
-              sessionId={sessionId}
-              disabled={readOnly}
-              onRespond={
-                onRespondApproval ? (resp) => onRespondApproval(approval.id, resp) : undefined
-              }
-            />
-          ))}
+          <ApprovalKeysContext.Provider value={approvalKeys}>
+            {approvals.map((approval) => (
+              <ChatApprovalBanner
+                key={approval.id}
+                approval={approval}
+                sessionId={sessionId}
+                disabled={readOnly}
+                onRespond={(resp) => onRespondApproval?.(approval.id, resp)}
+              />
+            ))}
+          </ApprovalKeysContext.Provider>
 
           {state.working && approvals.length === 0 ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -205,14 +215,16 @@ export function ChatSidePanel({
         </div>
       </ChatTimelineContext.Provider>
 
-      <div className="px-3 pb-3 pt-1">
+      <div ref={boxRef} onKeyDownCapture={onBoxKey} className="px-3 pb-3 pt-1">
         <ChatComposer
+          composerRef={composerRef}
           compact
           autoFocus
           sessionKey={`side:${sessionId}`}
           working={state.working}
           activity={state.activity}
           placeholder="Ask a side question…"
+          onEmptyChange={setBoxEmpty}
           onSend={onSend}
           onInterrupt={onInterrupt}
         />

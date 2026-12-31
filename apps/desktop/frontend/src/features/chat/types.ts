@@ -59,7 +59,26 @@ export type ChatApproval = {
   questions?: ChatQuestion[];
   plan?: ChatApprovalPlan;
   form?: ChatApprovalForm;
+  /** Values the user knows by name that it would change. */
+  changes?: ChatApprovalChange[];
+  /** What an edit changes, where the agent says so beside its input. */
+  diff?: string;
+  /** Fields of the input that change nothing about what runs. */
+  harmless?: string[];
+  /** Fields of the input the app has no name for. */
+  unknown?: string[];
+  /** What in it can't be seen, or reads as something else. */
+  odd?: OddText[];
+  /** Where the session works, and the user's own folder: what paths are told from. */
+  folder?: string;
+  home?: string;
 };
+
+/** One named value, as it is and as it would be; `text` is free text, shown as a block. */
+export type ChatApprovalChange = { name: string; from: string; to: string; text?: boolean };
+
+/** A character to draw as its label, or without one a look-alike to point out; `note` says what it is. */
+export type OddText = { text: string; label?: string; note: string };
 
 /** The user's answer to an approval; mirrors chat.ApprovalResponse in Go. */
 export type ChatApprovalResponse = {

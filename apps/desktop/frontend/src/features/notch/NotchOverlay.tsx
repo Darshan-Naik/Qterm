@@ -70,6 +70,7 @@ export function NotchOverlay({ displayId }: { displayId: number }) {
                   housing={snap.housing}
                   alert={alert}
                   held={snap.held}
+                  waiting={snap.pending.length}
                 />
               ) : null}
             </div>

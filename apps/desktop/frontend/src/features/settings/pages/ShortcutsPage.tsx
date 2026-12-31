@@ -28,7 +28,8 @@ const rowMatches = (row: InfoRow, group: string, q: string): boolean =>
     [row.label, row.description, row.keys.join(""), row.altKeys?.join(""), row.searchExtra, group].filter(Boolean).join(" ")
   );
 
-const COMPOSER_SEARCH = "chat box composer send queue retract undo stop suggestion tab recall history esc enter";
+const COMPOSER_SEARCH =
+  "chat box composer send queue retract undo stop suggestion tab recall history esc enter waiting request approval allow deny question answer";
 
 function parseKeybindingDisplay(raw: string): string[] {
   return raw

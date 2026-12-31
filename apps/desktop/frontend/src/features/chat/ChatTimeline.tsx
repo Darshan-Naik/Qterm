@@ -78,6 +78,7 @@ export function ChatTimeline({
   onOpenTask,
   onOpenStarted,
   upNext,
+  scrollToEndToken = 0,
 }: {
   sessionId: string;
   paneId?: string;
@@ -108,6 +109,8 @@ export function ChatTimeline({
   onOpenStarted?: (sessionId: string) => void;
   /** Said under everything there is: who the next message goes to. */
   upNext?: ReactNode;
+  /** Bumped when the user jumps here for a waiting request, to return to the bottom. */
+  scrollToEndToken?: number;
 }) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
@@ -190,6 +193,12 @@ export function ChatTimeline({
     if (!pinnedToBottom || findOpen) return;
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [tailSig, pinnedToBottom, findOpen]);
+
+  useEffect(() => {
+    if (!scrollToEndToken) return;
+    setFollow(true);
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [scrollToEndToken, setFollow]);
 
   const approvals = state.approvals ?? NO_APPROVALS;
   const waitingCalls = useWaitingCalls(approvals, state.items);

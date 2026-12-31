@@ -19,6 +19,21 @@ const COMPOSER_SHORTCUTS: ComposerShortcut[] = [
     description: "With the box empty, brings one back",
     chords: [{ key: "s", metaOrCtrl: true }],
   },
+  {
+    label: "Go to the waiting request",
+    description: "With one waiting and the box empty; Esc returns to the box",
+    chords: [{ key: "Enter", metaOrCtrl: true }],
+  },
+  {
+    label: "Deny the waiting request",
+    description: "With one waiting and the box empty",
+    chords: [{ key: "Backspace", metaOrCtrl: true }],
+  },
+  {
+    label: "Submit answer",
+    description: "On a question card",
+    chords: [{ key: "Enter" }],
+  },
   { label: "Close the /, @ or # menu", description: "Keeps what you typed", chords: [{ key: "Escape" }] },
   { label: "Use the suggestion", description: "With the box empty", chords: [{ key: "Tab" }] },
   { label: "Earlier messages", chords: [{ key: "ArrowUp" }, { key: "ArrowDown" }] },

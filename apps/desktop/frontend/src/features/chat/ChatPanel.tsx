@@ -52,6 +52,12 @@ import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { forkSessionFrom } from "@/lib/sessionArchive";
 import { useBots } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
+import {
+  ApprovalKeysContext,
+  consumeApprovalReveal,
+  onApprovalReveal,
+  useApprovalKeys,
+} from "@/features/approvals";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { typedMessages } from "./botMessages";
@@ -122,7 +128,16 @@ export function ChatPanel({
   const [openTask, setOpenTask] = useState<ChatBackgroundTask | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const dragDepthRef = useRef(0);
+  const panelRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<ChatComposerHandle>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxEmpty, setBoxEmpty] = useState(false);
+  const [scrollToEndToken, setScrollToEndToken] = useState(0);
+  const { keys: approvalKeys, onKeyDownCapture: onBoxKey } = useApprovalKeys({
+    boxRef,
+    boxEmpty,
+    focusBox: () => composerRef.current?.focus(),
+  });
   const { data: botsData } = useBots();
   const ownBot = useMemo(() => {
     const list = Array.isArray(botsData)
@@ -157,6 +172,40 @@ export function ChatPanel({
     setSideOpen(false);
     void ChatSideClose(sessionId).catch(() => undefined);
   }, [sessionId]);
+
+  const hasOwnApproval = approvals.length > 0;
+  const hasSideApproval = sideApprovals.length > 0;
+  const revealWaitingCard = useCallback(() => {
+    if (!hasOwnApproval && !hasSideApproval) return false;
+    const targetSide = !hasOwnApproval && hasSideApproval;
+    if (targetSide) openSide();
+    else setScrollToEndToken((n) => n + 1);
+    requestAnimationFrame(() => {
+      const root = targetSide
+        ? panelRef.current?.querySelector<HTMLElement>('[data-chat="side-panel"]') ?? panelRef.current
+        : panelRef.current;
+      const card = root?.querySelector<HTMLElement>('[data-chat="approval-card"]');
+      card?.scrollIntoView({ block: "nearest" });
+      card?.focus({ preventScroll: true });
+    });
+    return true;
+  }, [hasOwnApproval, hasSideApproval, openSide]);
+
+  useEffect(
+    () =>
+      onApprovalReveal((clickedId) => {
+        if (clickedId !== sessionId) return;
+        consumeApprovalReveal(sessionId);
+        revealWaitingCard();
+      }),
+    [sessionId, revealWaitingCard]
+  );
+
+  useEffect(() => {
+    if ((hasOwnApproval || hasSideApproval) && consumeApprovalReveal(sessionId)) {
+      revealWaitingCard();
+    }
+  }, [sessionId, hasOwnApproval, hasSideApproval, revealWaitingCard]);
 
   // Reset per-session local UI state when switching sessions.
   useEffect(() => {
@@ -292,14 +341,18 @@ export function ChatPanel({
 
   // Answerable on a session the user only watches as well: its agent is
   // stopped on them, and nobody else can say.
-  const approvalBanners = approvals.map((approval) => (
-    <ChatApprovalBanner
-      key={approval.id}
-      approval={approval}
-      sessionId={sessionId}
-      onRespond={(resp) => answerApproval(approval.id, resp)}
-    />
-  ));
+  const approvalBanners = (
+    <ApprovalKeysContext.Provider value={approvalKeys}>
+      {approvals.map((approval) => (
+        <ChatApprovalBanner
+          key={approval.id}
+          approval={approval}
+          sessionId={sessionId}
+          onRespond={(resp) => answerApproval(approval.id, resp)}
+        />
+      ))}
+    </ApprovalKeysContext.Provider>
+  );
 
   const handlePermission = useCallback(
     (itemId: string, approved: boolean) => {
@@ -463,7 +516,9 @@ export function ChatPanel({
       ) : null}
       {approvalBanners}
       {nextAgent ? null : <LimitResumeBar sessionId={sessionId} />}
-      <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
+      <ApprovalKeysContext.Provider value={approvalKeys}>
+        <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
+      </ApprovalKeysContext.Provider>
       {state.canUndoRewind && !locked ? (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-sm text-muted-foreground">
           <span>Conversation rewound.</span>
@@ -478,139 +533,142 @@ export function ChatPanel({
           </button>
         </div>
       ) : null}
-      <ChatComposer
-        composerRef={composerRef}
-        sessionKey={sessionId}
-        projectId={sessionProjectId}
-        adapterId={answeringId}
-        disabled={readOnly}
-        modeLocked={locked}
-        working={state.working}
-        waiting={approvals.length > 0}
-        queued={state.queued || []}
-        steers={state.steers}
-        midTurn={state.midTurn}
-        backgroundWork={!!state.backgroundTasks?.length}
-        attachments
-        glow
-        doodle={loaded ? doodle : undefined}
-        toolbarActions={
-          !readOnly ? (
-            <ExtensionComposerActions sessionId={sessionId} getText={() => composerRef.current?.getText() ?? ""} />
-          ) : null
-        }
-        suggestion={state.suggestion}
-        activity={state.activity}
-        commands={commands}
-        userHistory={userHistory}
-        permissionMode={state.permissionMode}
-        model={state.model || modelsSnap?.currentModel}
-        effort={state.effort || modelsSnap?.currentEffort}
-        boosts={state.boosts}
-        models={availableModels}
-        agents={agents}
-        contextUsed={state.contextUsed}
-        contextMax={state.contextMax}
-        sideOpen={sideOpen && canBranch}
-        onPermissionMode={(mode) => {
-          const agentModes = agents.find((a) => a.id === answeringId)?.permissionModes;
-          const curModel = availableModels.find((m) => m.id === (state.model || modelsSnap?.currentModel));
-          const effective = modeInForce(mode, agentModes, curModel);
-          const settle = optimisticChoice({ permissionMode: effective });
-          void ChatSetPermissionMode(sessionId, mode).then(
-            (next) => settle(next as unknown as Partial<typeof state>),
-            (e) => {
-              settle();
-              toast.error(String((e as { message?: string })?.message || e || "Could not change mode"));
-            }
-          );
-        }}
-        onModel={(model) => {
-          const pickedModel = availableModels.find((m) => m.id === model);
-          const agentModes = agents.find((a) => a.id === answeringId)?.permissionModes;
-          const nextEffort = pickedModel
-            ? pickedModel.efforts?.length
-              ? (state.effort ? nearestEffort(state.effort, pickedModel.efforts) : undefined) ??
-                pickedModel.defaultEffort ??
-                ""
-              : ""
-            : state.effort;
-          const nextMode = modeInForce(state.permissionMode, agentModes, pickedModel);
-          const settle = optimisticChoice({ model, effort: nextEffort, permissionMode: nextMode });
-          void ChatSetModel(sessionId, model).then(
-            (next) => settle(next as unknown as Partial<typeof state>),
-            (e) => {
-              settle();
-              toast.error(String((e as { message?: string })?.message || e || "Could not change model"));
-            }
-          );
-        }}
-        onEffort={(effort) => {
-          const settle = optimisticChoice({ effort });
-          void ChatSetEffort(sessionId, effort).then(
-            (next) => settle(next as unknown as Partial<typeof state>),
-            (e) => {
-              settle();
-              toast.error(
-                String((e as { message?: string })?.message || e || "Could not change reasoning effort")
-              );
-            }
-          );
-        }}
-        onBoosts={(boosts) => {
-          const settle = optimisticChoice({ boosts });
-          void ChatSetBoosts(sessionId, boosts).then(
-            (next) => settle(next as unknown as Partial<typeof state>),
-            (e) => {
-              settle();
-              toast.error(errorMessage(e, "Could not change that"));
-            }
-          );
-        }}
-        onPickAgent={(pick) => {
-          rememberSessionAgent(pick.adapterId);
-          const targetProvider = availableProviders.find((p) => p.adapterId === pick.adapterId);
-          const targetModels = targetProvider?.models ?? [];
-          const pickedModel = targetModels.find((m) => m.id === pick.model) ?? targetModels[0];
-          const targetModes = agents.find((a) => a.id === pick.adapterId)?.permissionModes;
-          const nextMode = modeInForce(state.permissionMode, targetModes, pickedModel);
-          const returning = pick.adapterId === ownAdapterId;
-          const settle = optimisticChoice(
-            {
-              model: pick.model ?? "",
-              effort: pick.effort ?? "",
-              permissionMode: nextMode,
-              ...(returning
-                ? { nextAgent: undefined }
-                : !isChatUnstarted(state)
-                  ? { nextAgent: pick.adapterId }
-                  : {}),
-            },
-            targetProvider ? { adapterId: pick.adapterId, models: targetModels } : undefined
-          );
-          void ChatSwitchAdapter(sessionId, pick.adapterId, pick.model ?? "", pick.effort ?? "").then(
-            (snap) => settle(undefined, snap as unknown as typeof modelsSnap),
-            (e) => {
-              settle();
-              toast.error(errorMessage(e, "Could not switch agents"));
-            }
-          );
-        }}
-        onToggleSide={canBranch ? handleToggleSide : undefined}
-        onSideChat={canBranch ? handleAskSide : undefined}
-        onOrchestrate={canOrchestrate ? handleOrchestrate : undefined}
-        onSend={composerActions.send}
-        onSendRecommended={recommended ? () => pickNextStep(recommended) : undefined}
-        onSendQueuedNow={composerActions.sendQueuedNow}
-        onRemoveQueued={composerActions.removeQueued}
-        onTakeQueued={composerActions.takeQueued}
-        onRetract={composerActions.retract}
-        onInterrupt={() => {
-          void ChatInterrupt(sessionId).catch((e) =>
-            toast.error(String((e as { message?: string })?.message || e || "Could not interrupt"))
-          );
-        }}
-      />
+      <div ref={boxRef} onKeyDownCapture={onBoxKey}>
+        <ChatComposer
+          composerRef={composerRef}
+          onEmptyChange={setBoxEmpty}
+          sessionKey={sessionId}
+          projectId={sessionProjectId}
+          adapterId={answeringId}
+          disabled={readOnly}
+          modeLocked={locked}
+          working={state.working}
+          waiting={approvals.length > 0}
+          queued={state.queued || []}
+          steers={state.steers}
+          midTurn={state.midTurn}
+          backgroundWork={!!state.backgroundTasks?.length}
+          attachments
+          glow
+          doodle={loaded ? doodle : undefined}
+          toolbarActions={
+            !readOnly ? (
+              <ExtensionComposerActions sessionId={sessionId} getText={() => composerRef.current?.getText() ?? ""} />
+            ) : null
+          }
+          suggestion={state.suggestion}
+          activity={state.activity}
+          commands={commands}
+          userHistory={userHistory}
+          permissionMode={state.permissionMode}
+          model={state.model || modelsSnap?.currentModel}
+          effort={state.effort || modelsSnap?.currentEffort}
+          boosts={state.boosts}
+          models={availableModels}
+          agents={agents}
+          contextUsed={state.contextUsed}
+          contextMax={state.contextMax}
+          sideOpen={sideOpen && canBranch}
+          onPermissionMode={(mode) => {
+            const agentModes = agents.find((a) => a.id === answeringId)?.permissionModes;
+            const curModel = availableModels.find((m) => m.id === (state.model || modelsSnap?.currentModel));
+            const effective = modeInForce(mode, agentModes, curModel);
+            const settle = optimisticChoice({ permissionMode: effective });
+            void ChatSetPermissionMode(sessionId, mode).then(
+              (next) => settle(next as unknown as Partial<typeof state>),
+              (e) => {
+                settle();
+                toast.error(String((e as { message?: string })?.message || e || "Could not change mode"));
+              }
+            );
+          }}
+          onModel={(model) => {
+            const pickedModel = availableModels.find((m) => m.id === model);
+            const agentModes = agents.find((a) => a.id === answeringId)?.permissionModes;
+            const nextEffort = pickedModel
+              ? pickedModel.efforts?.length
+                ? (state.effort ? nearestEffort(state.effort, pickedModel.efforts) : undefined) ??
+                  pickedModel.defaultEffort ??
+                  ""
+                : ""
+              : state.effort;
+            const nextMode = modeInForce(state.permissionMode, agentModes, pickedModel);
+            const settle = optimisticChoice({ model, effort: nextEffort, permissionMode: nextMode });
+            void ChatSetModel(sessionId, model).then(
+              (next) => settle(next as unknown as Partial<typeof state>),
+              (e) => {
+                settle();
+                toast.error(String((e as { message?: string })?.message || e || "Could not change model"));
+              }
+            );
+          }}
+          onEffort={(effort) => {
+            const settle = optimisticChoice({ effort });
+            void ChatSetEffort(sessionId, effort).then(
+              (next) => settle(next as unknown as Partial<typeof state>),
+              (e) => {
+                settle();
+                toast.error(
+                  String((e as { message?: string })?.message || e || "Could not change reasoning effort")
+                );
+              }
+            );
+          }}
+          onBoosts={(boosts) => {
+            const settle = optimisticChoice({ boosts });
+            void ChatSetBoosts(sessionId, boosts).then(
+              (next) => settle(next as unknown as Partial<typeof state>),
+              (e) => {
+                settle();
+                toast.error(errorMessage(e, "Could not change that"));
+              }
+            );
+          }}
+          onPickAgent={(pick) => {
+            rememberSessionAgent(pick.adapterId);
+            const targetProvider = availableProviders.find((p) => p.adapterId === pick.adapterId);
+            const targetModels = targetProvider?.models ?? [];
+            const pickedModel = targetModels.find((m) => m.id === pick.model) ?? targetModels[0];
+            const targetModes = agents.find((a) => a.id === pick.adapterId)?.permissionModes;
+            const nextMode = modeInForce(state.permissionMode, targetModes, pickedModel);
+            const returning = pick.adapterId === ownAdapterId;
+            const settle = optimisticChoice(
+              {
+                model: pick.model ?? "",
+                effort: pick.effort ?? "",
+                permissionMode: nextMode,
+                ...(returning
+                  ? { nextAgent: undefined }
+                  : !isChatUnstarted(state)
+                    ? { nextAgent: pick.adapterId }
+                    : {}),
+              },
+              targetProvider ? { adapterId: pick.adapterId, models: targetModels } : undefined
+            );
+            void ChatSwitchAdapter(sessionId, pick.adapterId, pick.model ?? "", pick.effort ?? "").then(
+              (snap) => settle(undefined, snap as unknown as typeof modelsSnap),
+              (e) => {
+                settle();
+                toast.error(errorMessage(e, "Could not switch agents"));
+              }
+            );
+          }}
+          onToggleSide={canBranch ? handleToggleSide : undefined}
+          onSideChat={canBranch ? handleAskSide : undefined}
+          onOrchestrate={canOrchestrate ? handleOrchestrate : undefined}
+          onSend={composerActions.send}
+          onSendRecommended={recommended ? () => pickNextStep(recommended) : undefined}
+          onSendQueuedNow={composerActions.sendQueuedNow}
+          onRemoveQueued={composerActions.removeQueued}
+          onTakeQueued={composerActions.takeQueued}
+          onRetract={composerActions.retract}
+          onInterrupt={() => {
+            void ChatInterrupt(sessionId).catch((e) =>
+              toast.error(String((e as { message?: string })?.message || e || "Could not interrupt"))
+            );
+          }}
+        />
+      </div>
     </div>
   );
 
@@ -717,6 +775,7 @@ export function ChatPanel({
 
   return (
     <div
+      ref={panelRef}
       data-chat="panel"
       data-session-id={sessionId}
       className="flex h-full min-h-0 w-full bg-chat"
@@ -783,6 +842,7 @@ export function ChatPanel({
             onFork={canBranch ? handleFork : undefined}
             onOpenTask={setOpenTask}
             onOpenStarted={openStarted}
+            scrollToEndToken={scrollToEndToken}
           />
           <ExtensionChatTimeline sessionId={sessionId} />
         </div>

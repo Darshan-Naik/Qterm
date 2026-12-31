@@ -20,6 +20,7 @@ import {
   HandleDeepLink,
 } from "../../../wailsjs/go/main/App";
 import { BrowserOpenURL, EventsOn } from "../../../wailsjs/runtime/runtime";
+import { ApprovalKeysContext, useApprovalKeys } from "@/features/approvals";
 import { ChatApprovalBanner } from "@/features/chat/ChatApprovalBanner";
 import { ChatItemView } from "@/features/chat/ChatItemView";
 import { ChatNextStepCard } from "@/features/chat/ChatNextStepCard";
@@ -184,6 +185,12 @@ export function BotOverlayChat() {
   const dictating = useInlineDictation(elementRef);
   const dictation = useDictation();
   useDictationEscape();
+  const boxRef = useRef<HTMLDivElement>(null);
+  const { keys: approvalKeys, onKeyDownCapture: onBoxKey } = useApprovalKeys({
+    boxRef,
+    boxEmpty: !draft && !dictating,
+    focusBox: () => inputRef.current?.focus(),
+  });
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const { nextStep, dismissNextStep } = useNextStep(
     sessionId,
@@ -354,27 +361,34 @@ export function BotOverlayChat() {
 
       {approvals.length > 0 ? (
         <div className="shrink-0 space-y-1.5 px-2 pb-1">
-          {approvals.map((approval) => (
-            <ChatApprovalBanner
-              key={approval.id}
-              approval={approval}
-              sessionId={sessionId}
-              onRespond={async (resp: ChatApprovalResponse) => {
-                try {
-                  await ChatRespondApproval(sessionId, approval.id, resp);
-                } catch (e) {
-                  toast.error(
-                    String((e as { message?: string })?.message || e || "Could not answer approval")
-                  );
-                }
-                dismissApproval(approval.id);
-              }}
-            />
-          ))}
+          <ApprovalKeysContext.Provider value={approvalKeys}>
+            {approvals.map((approval) => (
+              <ChatApprovalBanner
+                key={approval.id}
+                floating
+                approval={approval}
+                sessionId={sessionId}
+                onRespond={async (resp: ChatApprovalResponse) => {
+                  try {
+                    await ChatRespondApproval(sessionId, approval.id, resp);
+                  } catch (e) {
+                    toast.error(
+                      String((e as { message?: string })?.message || e || "Could not answer approval")
+                    );
+                  }
+                  dismissApproval(approval.id);
+                }}
+              />
+            ))}
+          </ApprovalKeysContext.Provider>
         </div>
       ) : null}
 
-      <div className="relative shrink-0 border-t border-border/60 p-2">
+      <div
+        ref={boxRef}
+        onKeyDownCapture={onBoxKey}
+        className="relative shrink-0 border-t border-border/60 p-2"
+      >
         {menu.popup}
         {dictating && dictation.phase !== "idle" ? (
           <DictationView phase={dictation.phase} text={dictation.text} before={draft} className="pb-1" />

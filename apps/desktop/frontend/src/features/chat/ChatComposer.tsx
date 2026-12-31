@@ -144,6 +144,8 @@ type ChatComposerProps = {
   /** Buttons app extensions add, after the attach button. */
   toolbarActions?: ReactNode;
   composerRef?: Ref<ChatComposerHandle>;
+  /** Told whether the box holds nothing: no text or file, no queued message, no dictation under way. */
+  onEmptyChange?: (empty: boolean) => void;
   onPermissionMode?: (mode: string) => void;
   onModel?: (model: string) => void;
   onEffort?: (effort: string) => void;
@@ -199,6 +201,7 @@ export function ChatComposer({
   placeholder,
   toolbarActions,
   composerRef,
+  onEmptyChange,
   onPermissionMode,
   onModel,
   onEffort,
@@ -366,6 +369,8 @@ export function ChatComposer({
   const isLocalCommand = isChromeCommand || isSideCommand || (canOrchestrate && ORCHESTRATE_COMMAND.test(trimmedText));
   const canSend = !disabled && (!!trimmedText || attachments.length > 0);
   const queuedList = queued ?? [];
+  const holdsNothing = !text && attachments.length === 0 && queuedList.length === 0 && !dictating;
+  useEffect(() => onEmptyChange?.(holdsNothing), [onEmptyChange, holdsNothing]);
 
   const empty = () => {
     setText("");

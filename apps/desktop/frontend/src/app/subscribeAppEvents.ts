@@ -1,5 +1,6 @@
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
+import { noteApprovalReveal } from "@/features/approvals";
 import { NAV } from "@/features/settings/nav";
 import { followDoodleMenu, toggleDoodle } from "@/features/doodle";
 import { routeAppFind } from "@/features/sidebar/appFind";
@@ -246,7 +247,9 @@ export function subscribeAppEvents(): () => void {
     }),
 
     on("app:focus-session", (sessionId?: string) => {
-      if (sessionId) void focusSession(sessionId);
+      if (!sessionId) return;
+      noteApprovalReveal(sessionId);
+      void focusSession(sessionId);
     }),
 
     on("app:open-orchestrator", (target?: { id?: string; projectId?: string }) => {

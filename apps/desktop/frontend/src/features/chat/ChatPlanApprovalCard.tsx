@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { ClipboardList, FileText, PencilLine } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useRef, useState } from "react";
+import { ClipboardList, FileText, PencilLine, TriangleAlert } from "lucide-react";
+import { ApprovalAnswers, ApprovalCard, hasHidden, useApprovalCard } from "@/features/approvals";
 import { useUI } from "@/store/ui";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { openChatFile } from "./chatFileLinks";
-import type { ChatApprovalPlan, ChatApprovalResponse } from "./types";
+import type { ChatApproval, ChatApprovalPlan, ChatApprovalResponse } from "./types";
 
 /**
  * A plan the agent wants approved before it starts. It reads as a document,
@@ -13,11 +13,13 @@ import type { ChatApprovalPlan, ChatApprovalResponse } from "./types";
  */
 export function ChatPlanApprovalCard({
   sessionId,
+  approval,
   plan,
   disabled,
   onRespond,
 }: {
   sessionId: string;
+  approval: ChatApproval;
   plan: ChatApprovalPlan;
   disabled?: boolean;
   onRespond: (resp: ChatApprovalResponse) => void;
@@ -27,12 +29,30 @@ export function ChatPlanApprovalCard({
   const [feedback, setFeedback] = useState("");
   const changed = edited !== null && edited !== plan.text;
 
+  const deny = () => {
+    const note = feedback.trim();
+    onRespond({
+      decision: "deny",
+      ...(note
+        ? { message: `The user wants the plan changed before any work starts. Their feedback: ${note}` }
+        : {}),
+    });
+  };
+  const allowRef = useRef<HTMLButtonElement>(null);
+  const keys = useApprovalCard(disabled ? null : { deny, focusAllow: () => allowRef.current?.focus() });
+
   return (
-    <div className="mb-2 flex flex-col gap-2 rounded-xl border border-status-waiting/50 bg-card px-3.5 py-3 text-sm shadow-sm">
+    <ApprovalCard className="gap-2 p-2.5" onEscape={keys?.focusBox}>
       <div className="flex items-center gap-2">
-        <ClipboardList className="size-4 shrink-0 text-status-waiting" />
-        <p className="min-w-0 flex-1 font-medium text-foreground">The agent has a plan ready</p>
+        <ClipboardList className="size-3.5 shrink-0 text-status-waiting" />
+        <p className="min-w-0 flex-1 font-medium text-foreground text-sm">The agent has a plan ready</p>
       </div>
+      {hasHidden(approval.odd) ? (
+        <p className="flex items-center gap-1 text-meta font-medium text-status-waiting">
+          <TriangleAlert className="size-3" />
+          Hidden characters
+        </p>
+      ) : null}
       {edited !== null ? (
         <textarea
           autoFocus
@@ -40,10 +60,10 @@ export function ChatPlanApprovalCard({
           disabled={disabled}
           onChange={(e) => setEdited(e.target.value)}
           spellCheck={false}
-          className="block h-[40vh] w-full resize-y rounded-md border border-input bg-panel p-3 font-mono text-xs leading-relaxed focus-ring"
+          className="block h-[min(45vh,18rem)] w-full resize-y rounded-md border border-input bg-panel p-3 font-mono text-xs leading-relaxed focus-ring"
         />
       ) : (
-        <div className="max-h-[40vh] overflow-auto rounded-md border border-border/60 bg-panel p-3 text-sm leading-relaxed">
+        <div className="max-h-[min(45vh,18rem)] overflow-auto rounded-md border border-border/60 bg-panel p-3 text-sm leading-relaxed">
           <ChatMarkdown source={plan.text} />
         </div>
       )}
@@ -52,7 +72,7 @@ export function ChatPlanApprovalCard({
           type="button"
           disabled={disabled}
           onClick={() => setEdited(edited === null ? plan.text : null)}
-          className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
+          className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline focus-ring"
         >
           <PencilLine className="size-3" />
           {edited === null ? "Edit the plan" : changed ? "Discard my edits" : "Stop editing"}
@@ -61,7 +81,7 @@ export function ChatPlanApprovalCard({
           <button
             type="button"
             onClick={() => openChatFile(cwd, plan.filePath!)}
-            className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
+            className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline focus-ring"
           >
             <FileText className="size-3" />
             Open the plan file
@@ -77,36 +97,18 @@ export function ChatPlanApprovalCard({
         rows={2}
         className="block w-full resize-y rounded-md border border-input bg-transparent p-2 text-xs leading-5 focus-ring"
       />
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2.5 text-xs"
+      <div className="flex">
+        <ApprovalAnswers
+          requestId={approval.id}
+          allowLabel="Start on it"
+          denyLabel="Keep planning"
           disabled={disabled}
-          onClick={() =>
-            onRespond({
-              decision: "deny",
-              ...(feedback.trim()
-                ? {
-                    message: `The user wants the plan changed before any work starts. Their feedback: ${feedback.trim()}`,
-                  }
-                : {}),
-            })
-          }
-        >
-          Keep planning
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          className="h-7 px-3 text-xs"
-          disabled={disabled}
-          onClick={() => onRespond({ decision: "allow", ...(changed && edited ? { plan: edited } : {}) })}
-        >
-          Start on it
-        </Button>
+          armed={keys?.armed}
+          allowRef={allowRef}
+          onDeny={deny}
+          onAllow={() => onRespond({ decision: "allow", ...(changed && edited ? { plan: edited } : {}) })}
+        />
       </div>
-    </div>
+    </ApprovalCard>
   );
 }

@@ -3,6 +3,7 @@ import { Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { ANSWER_GUARD_MS, ApprovalCard, useApprovalCard, useRequestAge } from "@/features/approvals";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { asRecord } from "./toolInput";
 import type { ChatApproval, ChatApprovalForm, ChatApprovalResponse } from "./types";
@@ -43,6 +44,9 @@ export function ChatMcpFormCard({
   const complete = fields.every((f) => !f.required || (values[f.id] ?? "").trim() !== "");
   const url = form.url && /^https?:\/\//i.test(form.url) ? form.url : "";
 
+  const keys = useApprovalCard(null);
+  const { ageMs } = useRequestAge(approval.id);
+
   const submit = () => {
     if (fields.length === 0) {
       onRespond({ decision: "allow" });
@@ -59,9 +63,9 @@ export function ChatMcpFormCard({
   };
 
   return (
-    <div className="mb-2 flex flex-col gap-3 rounded-xl border border-primary/40 bg-card px-3.5 py-3 text-sm shadow-sm">
+    <ApprovalCard className="gap-2.5 p-2.5" onEscape={keys?.focusBox}>
       <div className="flex items-start gap-2">
-        <Plug className="mt-0.5 size-4 shrink-0 text-primary" />
+        <Plug className="mt-0.5 size-3.5 shrink-0 text-status-waiting" />
         <div className="min-w-0 flex-1">
           {approval.reason ? <p className="text-meta text-muted-foreground">{approval.reason}</p> : null}
           <p className="whitespace-pre-wrap break-words font-medium text-foreground">
@@ -114,7 +118,6 @@ export function ChatMcpFormCard({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-xs"
           disabled={disabled}
           onClick={() => onRespond({ decision: "deny" })}
         >
@@ -123,13 +126,15 @@ export function ChatMcpFormCard({
         <Button
           type="button"
           size="sm"
-          className="h-7 px-3 text-xs"
           disabled={disabled || !complete}
-          onClick={submit}
+          onClick={(e) => {
+            // Not by a key held down since before it came up.
+            if (e.detail > 0 || ageMs() >= ANSWER_GUARD_MS) submit();
+          }}
         >
           {fields.length > 0 ? "Submit" : "Done"}
         </Button>
       </div>
-    </div>
+    </ApprovalCard>
   );
 }

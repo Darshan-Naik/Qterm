@@ -1,6 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import {
+  ANSWER_GUARD_MS,
+  ApprovalCard,
+  isOverlayOpen,
+  isWindowFocused,
+  useApprovalCard,
+  useRequestAge,
+} from "@/features/approvals";
 import { cn } from "@/lib/utils";
 import type { ChatApproval, ChatApprovalResponse } from "./types";
 
@@ -8,7 +17,7 @@ import type { ChatApproval, ChatApprovalResponse } from "./types";
  * The agent's multiple-choice questions, one at a time: a row of steps across
  * the top, the question in view with its options, and a last step that shows
  * every answer before they're sent. A single question is answered in place.
- * Number keys pick an option; arrows move between questions.
+ * Number keys pick an option, arrows move between questions and Return goes on.
  */
 export function ChatQuestionCard({
   approval,
@@ -22,9 +31,29 @@ export function ChatQuestionCard({
   const questions = approval.questions ?? [];
   const [chosen, setChosen] = useState<Record<string, string[]>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const [step, setStep] = useState(0);
+  const [step, setStepState] = useState(0);
+  const keys = useApprovalCard(null);
+  const { ageMs, ready } = useRequestAge(approval.id);
   const stepped = questions.length > 1;
   const reviewStep = questions.length;
+  // Return sends from the review only when answering the last question brought
+  // it up. Come to any other way, it is for looking: sending takes the button.
+  const [sendOnReturn, setSendOnReturn] = useState(false);
+  const setStep = (next: number, answered = false) => {
+    setStepState(next);
+    setSendOnReturn(answered && next === reviewStep);
+  };
+  // A step's own buttons go when it changes, and the focus with them: it stays
+  // on the card, so the keys still reach it.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    if (!document.activeElement || document.activeElement === document.body) {
+      cardRef.current?.focus({ preventScroll: true });
+    }
+  }, [step]);
 
   const answerTo = (q: string) =>
     [...(chosen[q] ?? []), typed[q]?.trim() ?? ""].filter(Boolean).join(", ");
@@ -52,10 +81,19 @@ export function ChatQuestionCard({
     // One answer only: the option replaces anything typed, and moves on.
     setChosen((cur) => ({ ...cur, [q.question]: [label] }));
     setTyped((cur) => ({ ...cur, [q.question]: "" }));
-    if (stepped) setStep(index + 1);
+    if (stepped) setStep(index + 1, true);
   };
 
   const current = step < reviewStep ? questions[step] : null;
+  /** Return: the next step, or the answers sent once they are all there. */
+  const goOn = () => {
+    if (current && !isAnswered(current.question)) return;
+    if (stepped && current) setStep(step + 1, true);
+    else if (allAnswered && (!stepped || sendOnReturn)) submit();
+  };
+  const returnKey = ready ? (
+    <Kbd className="ml-1.5 border-primary-foreground/30 bg-transparent text-primary-foreground/85">↵</Kbd>
+  ) : null;
   const stepClass = (active: boolean) =>
     cn(
       "flex items-center gap-1 rounded-md px-2 py-1 text-meta transition-colors",
@@ -63,23 +101,31 @@ export function ChatQuestionCard({
     );
 
   return (
-    <div
-      tabIndex={-1}
+    <ApprovalCard
+      cardRef={cardRef}
+      className="gap-2.5 p-2.5"
+      onEscape={keys?.focusBox}
       onKeyDown={(e) => {
+        if (disabled || isOverlayOpen() || !isWindowFocused()) return;
         if (e.target instanceof HTMLInputElement) return;
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        if (stepped && e.key === "ArrowRight") setStep((n) => Math.min(reviewStep, n + 1));
-        else if (stepped && e.key === "ArrowLeft") setStep((n) => Math.max(0, n - 1));
+        if (e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
+        if (stepped && e.key === "ArrowRight") setStep(Math.min(reviewStep, step + 1));
+        else if (stepped && e.key === "ArrowLeft") setStep(Math.max(0, step - 1));
         else if (current && /^[1-9]$/.test(e.key)) {
           const option = current.options[Number(e.key) - 1];
           if (option) pick(step, option.label);
+        } else if (e.key === "Enter" && !e.shiftKey && !e.repeat && ageMs() >= ANSWER_GUARD_MS) {
+          // Return on a button is that button's; only an option already picked
+          // passes it on, as "and go on".
+          const button = (e.target as Element).closest("button");
+          if (button && button.getAttribute("aria-pressed") !== "true") return;
+          goOn();
         } else return;
         e.preventDefault();
       }}
-      className="mb-2 flex flex-col gap-3 rounded-xl border border-primary/40 bg-card px-3.5 py-3 text-sm shadow-sm outline-none"
     >
       <div className="flex items-center gap-2">
-        <HelpCircle className="size-4 shrink-0 text-primary" />
+        <HelpCircle className="size-3.5 shrink-0 text-status-waiting" />
         <p className="min-w-0 flex-1 truncate font-medium text-foreground">
           {approval.title || "The agent has a question"}
         </p>
@@ -159,13 +205,12 @@ export function ChatQuestionCard({
                 }
               }}
               onKeyDown={(e) => {
-                if (e.key !== "Enter" || !isAnswered(current.question)) return;
+                if (e.key !== "Enter" || e.shiftKey || e.repeat || e.nativeEvent.isComposing) return;
                 e.preventDefault();
-                if (stepped) setStep(step + 1);
-                else submit();
+                if (ageMs() >= ANSWER_GUARD_MS) goOn();
               }}
               placeholder="Something else…"
-              className="rounded-md border border-border/60 bg-transparent px-2.5 py-1.5 placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:outline-none"
+              className="rounded-md border border-input bg-transparent px-2.5 py-1.5 placeholder:text-muted-foreground/70 focus-ring"
             />
           </div>
         </div>
@@ -201,7 +246,6 @@ export function ChatQuestionCard({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-xs"
           disabled={disabled}
           onClick={() => onRespond({ decision: "deny", message: "The user chose not to answer." })}
         >
@@ -212,7 +256,6 @@ export function ChatQuestionCard({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 px-2.5 text-xs"
             onClick={() => setStep(step - 1)}
           >
             Back
@@ -222,24 +265,24 @@ export function ChatQuestionCard({
           <Button
             type="button"
             size="sm"
-            className="h-7 px-3 text-xs"
             disabled={disabled || !isAnswered(current.question)}
-            onClick={() => setStep(step + 1)}
+            onClick={() => setStep(step + 1, true)}
           >
             Next
+            {isAnswered(current.question) ? returnKey : null}
           </Button>
         ) : (
           <Button
             type="button"
             size="sm"
-            className="h-7 px-3 text-xs"
             disabled={disabled || !allAnswered}
             onClick={submit}
           >
             {stepped ? "Send answers" : "Answer"}
+            {allAnswered && (!stepped || sendOnReturn) ? returnKey : null}
           </Button>
         )}
       </div>
-    </div>
+    </ApprovalCard>
   );
 }

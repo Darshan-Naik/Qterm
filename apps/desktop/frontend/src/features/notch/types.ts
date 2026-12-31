@@ -1,3 +1,4 @@
+import type { ChatApproval } from "@/features/chat/types";
 import type { NotchMode } from "@/store/defaults";
 
 /** What Go sends a notch's page (internal/notch), as plain unions. */
@@ -26,6 +27,8 @@ export type NotchAlert = {
   color?: string;
   sessionId?: string;
   actions: NotchAction[];
+  /** What an approval is about, drawn whole. */
+  request?: ChatApproval | null;
   reply?: NotchReplyTo | null;
   createdAt: number;
   /** How long it stays by itself. 0 stays until dealt with. */
