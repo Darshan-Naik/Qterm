@@ -96,9 +96,18 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({
       ) : null}
 
       {said.warning && !warned ? <BotWarning text={said.warning} /> : null}
-      {said.body ? <ChatMarkdown source={said.body} cardsFor={item.id} /> : null}
-      {streaming ? (
-        <span className="mt-1 inline-block size-1.5 animate-pulse rounded-full bg-foreground/50" aria-hidden />
+      {said.body || streaming ? (
+        <div
+          className={cn(
+            // In a bot's chat both sides speak in bubbles.
+            botReply && "w-fit max-w-[85%] rounded-2xl rounded-bl-none border border-border/60 bg-muted/30 px-4 py-2.5"
+          )}
+        >
+          {said.body ? <ChatMarkdown source={said.body} cardsFor={item.id} /> : null}
+          {streaming ? (
+            <span className="mt-1 inline-block size-1.5 animate-pulse rounded-full bg-foreground/50" aria-hidden />
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
