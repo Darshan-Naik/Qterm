@@ -29,7 +29,7 @@ export function ApprovalCard({ children, className, cardRef, onEscape, onKeyDown
         onKeyDown?.(e);
       }}
       className={cn(
-        "mb-2 flex flex-col rounded-lg border border-status-waiting/30 bg-card/40 p-2 text-xs focus-ring",
+        "group/approval mb-2 flex flex-col rounded-lg border border-status-waiting/30 bg-card/40 p-2 text-xs focus-ring",
         className
       )}
     >

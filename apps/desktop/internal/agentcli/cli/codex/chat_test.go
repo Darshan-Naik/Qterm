@@ -641,7 +641,7 @@ func TestQuestionsAndElicitation(t *testing.T) {
 		"requestedSchema": map[string]any{
 			"type": "object", "required": []any{"token"},
 			"properties": map[string]any{
-				"token": map[string]any{"type": "string", "title": "Token"},
+				"token": map[string]any{"type": "string", "title": "Token", "description": "Read only is enough."},
 				"scope": map[string]any{"type": "string", "enum": []any{"repo", "org"}},
 			},
 		},
@@ -655,6 +655,9 @@ func TestQuestionsAndElicitation(t *testing.T) {
 	host.mu.Unlock()
 	if form == nil || len(form.Fields) != 2 || form.Fields[0].ID != "token" || !form.Fields[0].Required || len(form.Fields[1].Options) != 2 {
 		t.Fatalf("form: %+v", form)
+	}
+	if token := form.Fields[0]; token.Type != "string" || token.Description != "Read only is enough." {
+		t.Fatalf("token field: %+v", token)
 	}
 }
 

@@ -20,8 +20,12 @@ type RecoveryAction struct {
 
 // FormField is one field on a confirmation / ask-before-change card.
 type FormField struct {
-	ID       string   `json:"id"`
-	Label    string   `json:"label"`
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// What it is for, in the asker's own words.
+	Description string `json:"description,omitempty"`
+	// The JSON type it takes ("boolean", "number", …). Empty is text.
+	Type     string   `json:"type,omitempty"`
 	Value    string   `json:"value,omitempty"`
 	Options  []string `json:"options,omitempty"`
 	Required bool     `json:"required,omitempty"`

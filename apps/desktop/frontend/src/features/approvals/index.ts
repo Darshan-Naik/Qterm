@@ -1,5 +1,6 @@
 export { ApprovalAnswers } from "./ApprovalAnswers";
 export { ApprovalCard } from "./ApprovalCard";
+export { EscapeHint } from "./EscapeHint";
 export { ApprovalKeysContext, useApprovalCard } from "./approvalKeysContext";
 export { ANSWER_GUARD_MS } from "./approvalKeys";
 export { consumeApprovalReveal, noteApprovalReveal, onApprovalReveal } from "./approvalReveal";

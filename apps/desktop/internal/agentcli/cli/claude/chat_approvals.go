@@ -335,12 +335,11 @@ func formFields(schema jsonObj) []chat.FormField {
 		if label == "" {
 			label = key
 		}
-		field := chat.FormField{ID: key, Label: label, Required: required[key]}
+		field := chat.FormField{
+			ID: key, Label: label, Description: str(p["description"]), Type: str(p["type"]), Required: required[key],
+		}
 		for _, e := range arr(p["enum"]) {
 			field.Options = append(field.Options, str(e))
-		}
-		if field.Options == nil && str(p["type"]) == "boolean" {
-			field.Options = []string{"true", "false"}
 		}
 		if d, ok := p["default"]; ok && d != nil {
 			field.Value = strings.TrimSpace(strings.Trim(jsonText(d), `"`))

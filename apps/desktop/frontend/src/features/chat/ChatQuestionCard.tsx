@@ -8,6 +8,7 @@ import {
   isOverlayOpen,
   isWindowFocused,
   useApprovalCard,
+  EscapeHint,
   useRequestAge,
 } from "@/features/approvals";
 import { cn } from "@/lib/utils";
@@ -96,7 +97,7 @@ export function ChatQuestionCard({
   ) : null;
   const stepClass = (active: boolean) =>
     cn(
-      "flex items-center gap-1 rounded-md px-2 py-1 text-meta transition-colors",
+      "flex items-center gap-1 rounded-md px-2 py-1 text-meta transition-colors focus-ring",
       active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground"
     );
 
@@ -180,7 +181,7 @@ export function ChatQuestionCard({
                   onClick={() => pick(step, option.label)}
                   aria-pressed={picked}
                   className={cn(
-                    "flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors",
+                    "focus-ring flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors",
                     picked ? "border-primary bg-primary/10" : "border-border/60 hover:bg-hover"
                   )}
                 >
@@ -222,7 +223,7 @@ export function ChatQuestionCard({
               key={q.question}
               type="button"
               onClick={() => setStep(i)}
-              className="flex flex-col rounded-md border border-border/60 px-2.5 py-1.5 text-left transition-colors hover:bg-hover"
+              className="focus-ring flex flex-col rounded-md border border-border/60 px-2.5 py-1.5 text-left transition-colors hover:bg-hover"
             >
               <span className="text-meta text-muted-foreground">{q.header || `Question ${i + 1}`}</span>
               {isAnswered(q.question) ? (
@@ -241,6 +242,7 @@ export function ChatQuestionCard({
             {current ? `${step + 1} of ${questions.length}` : `${questions.length} questions`}
           </span>
         ) : null}
+        {keys ? <EscapeHint /> : null}
         <span className="flex-1" />
         <Button
           type="button"

@@ -1,6 +1,8 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronDown, ShieldQuestion, TriangleAlert } from "lucide-react";
+import { OwnToolBadge } from "@/features/chat/OwnToolBadge";
 import type { ChatApproval } from "@/features/chat/types";
+import { chipClass } from "@/features/prompt/ChipFace";
 import { cn } from "@/lib/utils";
 import { ApprovalDetails } from "./ApprovalDetails";
 import { ApprovalPathText } from "./ApprovalPathText";
@@ -98,6 +100,17 @@ export function ApprovalView({
         {compact ? null : <ShieldQuestion className="size-3.5 shrink-0 text-status-waiting" />}
         {head ? (
           <span className={cn("min-w-0 truncate text-sm font-medium", showValue ? "max-w-[60%] shrink-0" : "shrink")}>
+            {request.server?.own ? (
+              <span className="mr-1.5 inline-flex align-middle">
+                <OwnToolBadge />
+              </span>
+            ) : request.server ? (
+              <span className={chipClass("mcp", "mr-1.5")}>
+                <span className="truncate">
+                  <ApprovalText text={request.server.name} split={split} />
+                </span>
+              </span>
+            ) : null}
             <ApprovalText text={head} split={split} />
             {showPath ? (
               <span className="ml-1.5 font-mono text-xs font-normal">

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ClipboardList, FileText, PencilLine, TriangleAlert } from "lucide-react";
-import { ApprovalAnswers, ApprovalCard, hasHidden, useApprovalCard } from "@/features/approvals";
+import { ApprovalAnswers, ApprovalCard, EscapeHint, hasHidden, useApprovalCard } from "@/features/approvals";
 import { useUI } from "@/store/ui";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
@@ -117,7 +117,8 @@ export function ChatPlanApprovalCard({
         rows={2}
         className="block w-full resize-y rounded-md border border-input bg-transparent p-2 text-xs leading-5 focus-ring"
       />
-      <div className="flex">
+      <div className="flex items-center">
+        {keys ? <EscapeHint /> : null}
         <ApprovalAnswers
           requestId={approval.id}
           allowLabel="Start on it"

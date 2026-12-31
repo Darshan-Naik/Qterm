@@ -467,7 +467,7 @@ func TestElicitationForm(t *testing.T) {
 		"subtype": "elicitation", "mcp_server_name": "deployer", "message": "Where to deploy?",
 		"requested_schema": jsonObj{
 			"type":       "object",
-			"properties": jsonObj{"env": jsonObj{"type": "string", "title": "Environment", "enum": []any{"staging", "prod"}}, "force": jsonObj{"type": "boolean"}},
+			"properties": jsonObj{"env": jsonObj{"type": "string", "title": "Environment", "enum": []any{"staging", "prod"}}, "force": jsonObj{"type": "boolean", "description": "Even with failing checks."}},
 			"required":   []any{"env"},
 		},
 	}})
@@ -482,6 +482,9 @@ func TestElicitationForm(t *testing.T) {
 	env := form.Fields[0]
 	if env.ID != "env" || env.Label != "Environment" || !env.Required || len(env.Options) != 2 {
 		t.Fatalf("env field = %+v", env)
+	}
+	if force := form.Fields[1]; force.Type != "boolean" || force.Description != "Even with failing checks." || force.Options != nil {
+		t.Fatalf("force field = %+v", force)
 	}
 	if h.host.approvals[0].Reason != "Asked by the “deployer” tool server." {
 		t.Fatalf("reason = %q", h.host.approvals[0].Reason)

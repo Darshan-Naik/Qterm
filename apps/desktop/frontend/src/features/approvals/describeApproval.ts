@@ -1,7 +1,7 @@
 import type { ChatApproval } from "@/features/chat/types";
 import { lineDiff } from "../../lib/lineDiff.ts";
 import { approvalPath, type ApprovalPath } from "./approvalPath.ts";
-import { headingOf } from "./approvalHeading.ts";
+import { headingOf, type HeadingServer } from "./approvalHeading.ts";
 
 /**
  * Everything a request holds, for whatever draws it. The rule it serves: what
@@ -37,6 +37,8 @@ export type ApprovalFile = {
 export type DescribedApproval = {
   /** What kind of thing is asked, without what it is asked of. */
   label: string;
+  /** The tool server it is asked of. */
+  server?: HeadingServer;
   /** The sub-agent asking, when it isn't the agent itself. */
   whose?: string;
   command?: string;
@@ -193,7 +195,7 @@ export function describeApproval(approval: ChatApproval): DescribedApproval {
     .map(([key, value]) => fieldOf(key, value))
     .sort((a, b) => Number(a.unknown) - Number(b.unknown));
 
-  const { label, whose } = headingOf(approval);
+  const { label, server, whose } = headingOf(approval);
   const reason = reasonOf(approval, paths, command);
   const changes = approval.changes ?? [];
   const onlyChange = changes.length === 1 && !changes[0].text ? changes[0] : undefined;
@@ -246,6 +248,7 @@ export function describeApproval(approval: ChatApproval): DescribedApproval {
   const nothing = command === undefined && files.length === 0 && fields.length === 0 && changes.length === 0;
   return {
     label,
+    server,
     whose,
     command,
     paths,

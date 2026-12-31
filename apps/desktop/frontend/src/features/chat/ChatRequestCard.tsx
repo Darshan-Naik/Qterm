@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ApprovalAnswers, ApprovalCard, ApprovalView, useApprovalCard, type ApprovalViewHandle } from "@/features/approvals";
+import { ApprovalAnswers, ApprovalCard, ApprovalView, EscapeHint, useApprovalCard, type ApprovalViewHandle } from "@/features/approvals";
 import type { ChatApproval, ChatApprovalResponse } from "./types";
 
 type ChatRequestCardProps = {
@@ -35,16 +35,19 @@ export function ChatRequestCard({ approval, disabled, floating, onRespond }: Cha
         handleRef={viewRef}
         boxClassName={floating ? "max-h-56" : undefined}
         actions={
-          <ApprovalAnswers
-            requestId={approval.id}
-            disabled={disabled}
-            armed={keys?.armed}
-            guardClicks={floating}
-            allowRef={allowRef}
-            onDeny={deny}
-            onAllow={() => onRespond({ decision: "allow" })}
-            onAlwaysAllow={approval.canAlwaysAllow ? () => onRespond({ decision: "allow-always" }) : undefined}
-          />
+          <>
+            {keys ? <EscapeHint /> : null}
+            <ApprovalAnswers
+              requestId={approval.id}
+              disabled={disabled}
+              armed={keys?.armed}
+              guardClicks={floating}
+              allowRef={allowRef}
+              onDeny={deny}
+              onAllow={() => onRespond({ decision: "allow" })}
+              onAlwaysAllow={approval.canAlwaysAllow ? () => onRespond({ decision: "allow-always" }) : undefined}
+            />
+          </>
         }
       />
     </ApprovalCard>

@@ -713,7 +713,10 @@ func (c *connection) askElicitation(id any, params map[string]any) {
 			if label == "" {
 				label = name
 			}
-			field := chat.FormField{ID: name, Label: label, Required: required[name]}
+			field := chat.FormField{
+				ID: name, Label: label, Description: asString(prop["description"]),
+				Type: asString(prop["type"]), Required: required[name],
+			}
 			if d, ok := prop["default"]; ok && d != nil {
 				field.Value = fmt.Sprint(d)
 			}

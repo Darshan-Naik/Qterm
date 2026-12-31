@@ -13,6 +13,9 @@ export type ChatRecoveryAction = {
 export type ChatFormField = {
   id: string;
   label: string;
+  description?: string;
+  /** The JSON type it takes; none is text. */
+  type?: string;
   value?: string;
   options?: string[];
   required?: boolean;

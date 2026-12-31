@@ -1,4 +1,5 @@
 import type { ChatApproval } from "@/features/chat/types";
+import { appToolName } from "../prompt/invocations.ts";
 
 // Agents put a one-line title on a request, most of them built from its main
 // argument, cut at some length. The request shows that argument whole, so the
@@ -9,12 +10,18 @@ const PROBE = 24;
 
 const SHELL_HEAD = /(^|: )(?:Run|Bash|PowerShell)$/;
 
-/** "mcp__linear__create_issue" as "linear · create issue", the plugin it came with left out. */
-function readTool(label: string): string {
+/** The tool server a request goes to. `own` is the app itself. */
+export type HeadingServer = { name: string; own: boolean };
+
+/** "mcp__linear__create_issue" as linear's "create issue", the plugin it came with left out. */
+function readTool(label: string): { label: string; server?: HeadingServer } {
   const m = /^(.*?: )?mcp__([\w.-]+?)__([\w.-]+)$/.exec(label);
-  if (!m) return label;
+  if (!m) return { label };
   const server = m[2].replace(/^plugin_[^_]+_/, "").replace(/^claude_ai_/, "") || m[2];
-  return `${m[1] ?? ""}${server} · ${m[3].replace(/[_-]+/g, " ")}`;
+  const tool = m[3].replace(/[_-]+/g, " ");
+  // Behind the name of the sub-agent asking it stays part of the words.
+  if (m[1]) return { label: `${m[1]}${server} · ${tool}` };
+  return { label: tool, server: { name: server, own: appToolName(label) !== null } };
 }
 
 function stringsOf(input: unknown): string[] {
@@ -22,9 +29,10 @@ function stringsOf(input: unknown): string[] {
   return args.flatMap((v) => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === "string") : []));
 }
 
-/** What kind of thing is asked, and the sub-agent asking when a command's title names one. */
+/** What kind of thing is asked, the tool server it is asked of, and the sub-agent asking when a command's title names one. */
 export function headingOf(approval: Pick<ChatApproval, "title" | "toolName" | "input">): {
   label: string;
+  server?: HeadingServer;
   whose?: string;
 } {
   const title = approval.title || approval.toolName || "Allow this";
@@ -42,5 +50,5 @@ export function headingOf(approval: Pick<ChatApproval, "title" | "toolName" | "i
     head = title.slice(0, found).replace(/[:\s]+$/, "");
   }
   const whose = /^(.+): (?:Run|Run a command|Bash)$/.exec(head)?.[1];
-  return { label: readTool(head.replace(SHELL_HEAD, "$1Run a command")), ...(whose ? { whose } : {}) };
+  return { ...readTool(head.replace(SHELL_HEAD, "$1Run a command")), ...(whose ? { whose } : {}) };
 }

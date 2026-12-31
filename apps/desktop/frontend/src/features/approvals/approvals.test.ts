@@ -44,7 +44,12 @@ test("the heading says what kind of thing is asked, not what it is asked of", ()
   assert.equal(label("Edit: /a, /b", { file_path: "/a", files: ["/a", "/b"] }), "Edit");
   assert.equal(label("WebFetch: https://a.com/a/long/path/to…", { url: "https://a.com/a/long/path/to/it" }), "WebFetch");
   assert.equal(label("Delete: x", { note: "e", path: "x" }), "Delete");
-  assert.equal(label("mcp__plugin_acme_linear__create_issue", { title: "Bug" }), "linear · create issue");
+  assert.deepEqual(headingOf({ title: "mcp__plugin_acme_linear__create_issue", input: { title: "Bug" } }), {
+    label: "create issue",
+    server: { name: "linear", own: false },
+  });
+  assert.equal(headingOf({ title: "mcp__qterm__wrap_up", input: {} }).server?.own, true);
+  assert.equal(label("Explorer: mcp__linear__create_issue", {}), "Explorer: linear · create issue");
   assert.deepEqual(headingOf({ title: "Explorer: Run: ls", input: { command: "ls" } }), {
     label: "Explorer: Run a command",
     whose: "Explorer",
