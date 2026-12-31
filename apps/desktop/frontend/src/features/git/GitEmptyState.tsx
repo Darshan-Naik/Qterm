@@ -1,5 +1,6 @@
 import { Check, CircleAlert, CloudUpload, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
 
 export function GitEmptyState({
   loading,
@@ -49,14 +50,14 @@ export function GitEmptyState({
   return (
     <div className="flex min-h-[9.5rem] flex-1 flex-col items-center justify-center gap-1 px-4 py-6 text-center">
       {loading ? (
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        <DelayedLoading label="Checking status…" />
       ) : (
         <>
           <Check className="mb-1 size-4 text-muted-foreground/80" />
           <p className="text-sm text-foreground">No local changes</p>
           <p className="text-xs text-muted-foreground">{sync}</p>
           {onSync && (canPublish || ahead > 0 || behind > 0) ? (
-            <Button type="button" size="sm" className="mt-2 h-7 text-xs" disabled={syncing} onClick={onSync}>
+            <Button type="button" size="sm" className="mt-2" disabled={syncing} onClick={onSync}>
               {syncing ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : canPublish ? (

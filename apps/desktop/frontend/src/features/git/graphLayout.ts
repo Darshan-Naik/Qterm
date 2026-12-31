@@ -78,14 +78,3 @@ export function buildGraphRows(commits: GitGraphCommit[]): GraphRow[] {
   }
   return rows;
 }
-
-export const GRAPH_LANE_COLORS = [
-  "#60a5fa",
-  "#34d399",
-  "#fbbf24",
-  "#f472b6",
-  "#a78bfa",
-  "#fb923c",
-  "#22d3ee",
-  "#f87171",
-];

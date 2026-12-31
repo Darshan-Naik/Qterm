@@ -1,7 +1,10 @@
 import { ArrowDownToLine, ArrowUpToLine, Check, GitMerge } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { confirm } from "@/lib/confirm";
-import type { GitFile } from "./types";
+import { RowActions } from "./RowActions";
+import { StatusMark } from "./StatusMark";
+import { fileParts, type GitFile } from "./types";
 
 const OPERATION_LABEL: Record<string, string> = {
   merge: "Merge",
@@ -10,6 +13,10 @@ const OPERATION_LABEL: Record<string, string> = {
   revert: "Revert",
 };
 
+type Side = "ours" | "theirs";
+const SIDE_LABEL: Record<Side, string> = { ours: "current", theirs: "incoming" };
+
+/** A merge (or a rebase, …) that stopped: its files in conflict, and going on or giving up. */
 export function ConflictsSection({
   conflicted,
   operation,
@@ -24,170 +31,106 @@ export function ConflictsSection({
   operation: string;
   busy: string | null;
   onOpenFile: (file: GitFile) => void;
-  onAccept: (files: GitFile[], side: "ours" | "theirs") => void;
+  onAccept: (files: GitFile[], side: Side) => void;
   onMarkResolved: (files: GitFile[]) => void;
   onContinue: () => void;
   onAbort: () => void;
 }) {
   if (!operation && conflicted.length === 0) return null;
   const label = operation ? OPERATION_LABEL[operation] || operation : null;
+  const count = conflicted.length;
 
-  const confirmAbort = async () => {
+  const abort = async () => {
     const ok = await confirm({
-      title: `Abort ${label?.toLowerCase() || "operation"}?`,
-      description: "In-progress conflict resolution will be discarded.",
-      confirmLabel: "Abort",
+      title: `Abort the ${label?.toLowerCase() || "operation"}?`,
+      description: "What you resolved so far is discarded.",
+      confirmLabel: `Abort ${label?.toLowerCase() || "operation"}`,
       destructive: true,
     });
     if (ok) onAbort();
   };
 
-  const confirmAccept = async (file: GitFile, side: "ours" | "theirs") => {
-    const sideLabel = side === "ours" ? "current" : "incoming";
+  const accept = async (files: GitFile[], side: Side) => {
+    const which = SIDE_LABEL[side];
     const ok = await confirm({
-      title: `Use ${sideLabel} for ${file.path.split("/").pop() || file.path}?`,
-      description: `The ${sideLabel} version replaces the file and it is marked resolved.`,
-      confirmLabel: `Use ${sideLabel}`,
+      title:
+        files.length === 1
+          ? `Use the ${which} version of ${fileParts(files[0].path).name}?`
+          : `Use the ${which} version of all ${files.length} files?`,
+      description: files.length === 1 ? "It replaces the file, which is marked resolved." : "They are replaced and marked resolved.",
+      confirmLabel: `Use ${which}`,
       destructive: true,
     });
-    if (ok) onAccept([file], side);
+    if (ok) onAccept(files, side);
   };
 
-  const confirmBulkAccept = async (side: "ours" | "theirs") => {
-    const sideLabel = side === "ours" ? "current" : "incoming";
-    const ok = await confirm({
-      title: `Accept ${sideLabel} for all ${conflicted.length} files?`,
-      description: `Every conflicted file will use the ${sideLabel} version and be marked resolved.`,
-      confirmLabel: `Use ${sideLabel}`,
-      destructive: true,
-    });
-    if (ok) onAccept(conflicted, side);
-  };
+  const actions = (files: GitFile[]) => (
+    <>
+      <IconButton label={files.length > 1 ? "Accept all current" : "Accept current"} disabled={!!busy} onClick={() => void accept(files, "ours")}>
+        <ArrowUpToLine />
+      </IconButton>
+      <IconButton label={files.length > 1 ? "Accept all incoming" : "Accept incoming"} disabled={!!busy} onClick={() => void accept(files, "theirs")}>
+        <ArrowDownToLine />
+      </IconButton>
+      <IconButton label={files.length > 1 ? "Mark all resolved" : "Mark resolved"} disabled={!!busy} onClick={() => onMarkResolved(files)}>
+        <Check />
+      </IconButton>
+    </>
+  );
 
   return (
-    <div className="mx-2.5 mb-2 mt-2 space-y-2">
+    <div className="shrink-0 border-b border-sidebar-border/80 pb-1">
       {label ? (
-        <div className="rounded-md border border-status-waiting/25 bg-status-waiting/10 px-2.5 py-2 text-meta">
-          <div className="flex items-center gap-1.5 font-medium text-status-waiting">
+        <div className="mx-2 mt-2 rounded-md border border-status-waiting/30 bg-status-waiting/10 p-2">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-status-waiting">
             <GitMerge className="size-3.5 shrink-0" />
             {label} in progress
-          </div>
-          <p className="mt-0.5 text-muted-foreground">
-            {conflicted.length > 0
-              ? `Resolve ${conflicted.length} conflict${conflicted.length === 1 ? "" : "s"}, then continue.`
+          </p>
+          <p className="mt-0.5 text-meta text-muted-foreground">
+            {count > 0
+              ? `Resolve ${count} conflict${count === 1 ? "" : "s"}, then continue.`
               : "All conflicts resolved. Continue when ready."}
           </p>
           <div className="mt-2 flex gap-1.5">
-            <Button
-              size="sm"
-              className="h-6 flex-1 px-2 text-meta"
-              disabled={!!busy || conflicted.length > 0}
-              onClick={onContinue}
-            >
-              Continue {label.toLowerCase()}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-6 px-2 text-meta"
-              disabled={!!busy}
-              onClick={() => void confirmAbort()}
-            >
+            <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => void abort()}>
               Abort
+            </Button>
+            <Button size="sm" className="flex-1" disabled={!!busy || count > 0} onClick={onContinue}>
+              Continue {label.toLowerCase()}
             </Button>
           </div>
         </div>
       ) : null}
 
-      {conflicted.length > 0 ? (
-        <div className="rounded-md border border-border/60">
-          <div className="space-y-1 border-b border-border/60 px-2 py-1.5">
-            <div className="text-meta font-medium text-muted-foreground">
-              Conflicts ({conflicted.length})
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 gap-1 px-1.5 text-micro"
-                disabled={!!busy}
-                onClick={() => void confirmBulkAccept("ours")}
-              >
-                <ArrowUpToLine className="size-3" />
-                Current
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 gap-1 px-1.5 text-micro"
-                disabled={!!busy}
-                onClick={() => void confirmBulkAccept("theirs")}
-              >
-                <ArrowDownToLine className="size-3" />
-                Incoming
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 gap-1 px-1.5 text-micro"
-                disabled={!!busy}
-                onClick={() => onMarkResolved(conflicted)}
-              >
-                <Check className="size-3" />
-                Mark
-              </Button>
-            </div>
+      {count > 0 ? (
+        <>
+          <div className="flex items-center gap-0.5 py-1 pl-3 pr-1.5 text-meta text-muted-foreground">
+            <span className="flex-1">
+              Conflicts <span className="tabular-nums">{count}</span>
+            </span>
+            {actions(conflicted)}
           </div>
-          <ul className="max-h-40 overflow-auto py-1">
-            {conflicted.map((f) => (
-              <li key={f.path} className="flex items-center gap-1 px-2 py-0.5">
-                <button
-                  type="button"
-                  title={f.path}
-                  className="min-w-0 flex-1 truncate text-left text-xs hover:underline"
-                  onClick={() => onOpenFile(f)}
-                >
-                  {f.path.split("/").pop() || f.path}
-                </button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 shrink-0 px-1.5 text-micro"
-                  disabled={!!busy}
-                  onClick={() => void confirmAccept(f, "ours")}
-                >
-                  Ours
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 shrink-0 px-1.5 text-micro"
-                  disabled={!!busy}
-                  onClick={() => void confirmAccept(f, "theirs")}
-                >
-                  Theirs
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-6 shrink-0"
-                  aria-label="Mark resolved"
-                  title="Mark resolved"
-                  disabled={!!busy}
-                  onClick={() => onMarkResolved([f])}
-                >
-                  <Check className="size-3" />
-                </Button>
-              </li>
-            ))}
+          <ul className="max-h-40 overflow-y-auto">
+            {conflicted.map((file) => {
+              const { dir, name } = fileParts(file.path);
+              return (
+                <li key={file.path} className="group/row relative flex min-w-0 items-center gap-1.5 px-3 py-1.5 hover:bg-hover">
+                  <button
+                    type="button"
+                    title={file.path}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left text-xs leading-tight focus-ring"
+                    onClick={() => onOpenFile(file)}
+                  >
+                    <span className="truncate">{name}</span>
+                    {dir ? <span className="min-w-0 truncate text-muted-foreground">{dir}</span> : null}
+                  </button>
+                  <RowActions>{actions([file])}</RowActions>
+                  <StatusMark letter="!" spinning={busy === `resolve:${file.path}`} />
+                </li>
+              );
+            })}
           </ul>
-        </div>
+        </>
       ) : null}
     </div>
   );

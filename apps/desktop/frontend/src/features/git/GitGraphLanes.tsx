@@ -1,10 +1,11 @@
-import { GRAPH_LANE_COLORS, type GraphRow } from "./graphLayout";
+import { CHART_PALETTE } from "@/features/chat/chatChart";
+import type { GraphRow } from "./graphLayout";
 
 const LANE = 12;
 const PAD = 8;
 
 const laneX = (column: number) => PAD + column * LANE;
-const colorOf = (i: number) => GRAPH_LANE_COLORS[i % GRAPH_LANE_COLORS.length];
+const colorOf = (i: number) => CHART_PALETTE[i % CHART_PALETTE.length];
 
 /**
  * The lanes for one row. `continuation` draws only straight lanes, for the

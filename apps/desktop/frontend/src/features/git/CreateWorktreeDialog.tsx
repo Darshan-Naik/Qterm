@@ -11,6 +11,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DropdownMenuSearch } from "@/components/ui/menu-search";
+import { Reveal } from "@/components/ui/reveal";
+import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
@@ -21,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { keepKeysInField } from "@/lib/menuField";
+import { CHEVRON_TURN } from "@/lib/motion";
 import { createAgentChat, createTerminal } from "@/lib/sessions";
 import { fuzzyRank, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
@@ -38,6 +41,11 @@ import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./bra
 import { asWorktrees } from "./types";
 
 type Mode = "new-branch" | "existing";
+
+const MODE_OPTIONS = [
+  { value: "new-branch", label: "New branch" },
+  { value: "existing", label: "Existing branch" },
+] as const;
 
 const DETACHED_LABEL = "HEAD (detached)";
 
@@ -195,7 +203,7 @@ export function CreateWorktreeDialog({
 
       const res = await GitCreateWorktree(path, opts);
       if (!res?.ok || !res.path) {
-        setError(res?.stderr || "Could not create worktree");
+        setError(res?.stderr || "Couldn’t create worktree");
         return;
       }
       invalidateGit(path);
@@ -224,9 +232,14 @@ export function CreateWorktreeDialog({
     }
   };
 
+  const scriptsDirty =
+    setupScript !== (project?.worktreeSetup ?? "") ||
+    cleanupScript !== (project?.worktreeCleanup ?? "") ||
+    sharedPaths !== (project?.worktreeShared ?? "");
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange} dirty={scriptsDirty}>
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>New worktree</DialogTitle>
           <DialogDescription>
@@ -235,28 +248,14 @@ export function CreateWorktreeDialog({
         </DialogHeader>
 
         <DialogBody>
-          <div className="flex gap-1 rounded-lg bg-muted/50 p-1">
-            {(
-              [
-                ["new-branch", "New branch"],
-                ["existing", "Existing branch"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setMode(value)}
-                className={cn(
-                  "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                  mode === value
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Worktree branch mode"
+            options={MODE_OPTIONS}
+            value={mode}
+            onChange={setMode}
+            size="md"
+            fullWidth
+          />
 
           {mode === "new-branch" ? (
             <div className="mt-4 flex flex-col gap-3.5">
@@ -296,21 +295,11 @@ export function CreateWorktreeDialog({
                     ) : null}
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="max-h-72 w-[22rem] overflow-auto">
-                    <div
-                      className="flex items-center gap-1.5 px-2 py-1.5"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onKeyDown={keepKeysInField}
-                    >
-                      <Search className="size-3.5 text-muted-foreground" />
-                      <input
-                        autoFocus
-                        value={baseQuery}
-                        onChange={(e) => setBaseQuery(e.target.value)}
-                        placeholder="Search branches…"
-                        className="min-w-0 flex-1 bg-transparent text-xs outline-none"
-                      />
-                    </div>
-                    <DropdownMenuSeparator />
+                    <DropdownMenuSearch
+                      value={baseQuery}
+                      onChange={setBaseQuery}
+                      placeholder="Search branches…"
+                    />
                     {baseOptions.local.length + baseOptions.remote.length === 0 ? (
                       <p className="px-2 py-3 text-center text-xs text-muted-foreground">No branches match</p>
                     ) : null}
@@ -413,37 +402,36 @@ export function CreateWorktreeDialog({
 
           <button
             type="button"
+            aria-expanded={scriptsOpen}
             className="mt-3 flex w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
             onClick={() => setScriptsOpen((v) => !v)}
           >
-            <ChevronRight className={cn("size-3.5 transition-transform", scriptsOpen && "rotate-90")} />
+            <ChevronRight className={cn("size-3.5", CHEVRON_TURN, scriptsOpen && "rotate-90")} />
             Setup, cleanup, and shared paths
           </button>
-          {scriptsOpen ? (
-            <div className="mt-2.5 flex flex-col gap-2.5">
-              <Textarea
-                value={setupScript}
-                onChange={(e) => setSetupScript(e.target.value)}
-                placeholder="Setup script (runs in the new worktree)"
-                rows={3}
-                className="min-h-[72px] font-mono text-xs"
-              />
-              <Textarea
-                value={cleanupScript}
-                onChange={(e) => setCleanupScript(e.target.value)}
-                placeholder="Cleanup script (before remove)"
-                rows={2}
-                className="min-h-[60px] font-mono text-xs"
-              />
-              <Textarea
-                value={sharedPaths}
-                onChange={(e) => setSharedPaths(e.target.value)}
-                placeholder={"Shared paths (one per line)\ne.g. node_modules"}
-                rows={2}
-                className="min-h-[60px] font-mono text-xs"
-              />
-            </div>
-          ) : null}
+          <Reveal open={scriptsOpen} className="mt-2.5 flex flex-col gap-2.5">
+            <Textarea
+              value={setupScript}
+              onChange={(e) => setSetupScript(e.target.value)}
+              placeholder="Setup script (runs in the new worktree)"
+              rows={3}
+              className="min-h-[72px] font-mono text-xs"
+            />
+            <Textarea
+              value={cleanupScript}
+              onChange={(e) => setCleanupScript(e.target.value)}
+              placeholder="Cleanup script (before remove)"
+              rows={2}
+              className="min-h-[60px] font-mono text-xs"
+            />
+            <Textarea
+              value={sharedPaths}
+              onChange={(e) => setSharedPaths(e.target.value)}
+              placeholder={"Shared paths (one per line)\ne.g. node_modules"}
+              rows={2}
+              className="min-h-[60px] font-mono text-xs"
+            />
+          </Reveal>
 
           {error ? <p className="mt-3 text-xs text-destructive">{error}</p> : null}
 

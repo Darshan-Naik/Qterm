@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Cloud, GitBranch, Loader2, Plus, Search } from "lucide-react";
+import { Check, Cloud, GitBranch, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { DropdownMenuSearch } from "@/components/ui/menu-search";
 import { MatchText } from "@/components/ui/match-text";
 import { confirm } from "@/lib/confirm";
 import { fuzzySearch, TEXT_KEYS } from "@/lib/fuzzy";
-import { keepKeysInField } from "@/lib/menuField";
 import { invalidateGit, useGitBranchSet } from "@/queries";
 import {
   GitCheckout,
@@ -17,6 +17,8 @@ import {
   GitCreateBranch,
 } from "../../../wailsjs/go/main/App";
 import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./branchName";
+import { CheckoutTag } from "./CheckoutTag";
+import { useBranchesElsewhere } from "./useBranchesElsewhere";
 
 const NO_BRANCHES: string[] = [];
 
@@ -32,11 +34,13 @@ function stripRemotePrefix(full: string) {
  * while only the branch list scrolls.
  */
 export function BranchPickerMenu({
+  projectId,
   path,
   open,
   onClose,
   onAfterCheckout,
 }: {
+  projectId: string;
   path: string;
   open: boolean;
   onClose: () => void;
@@ -54,6 +58,8 @@ export function BranchPickerMenu({
   const local = branches?.local ?? NO_BRANCHES;
   const remote = branches?.remote ?? NO_BRANCHES;
   const current = branches?.current ?? "";
+
+  const elsewhere = useBranchesElsewhere(projectId, path, current, open);
 
   const trimmed = query.trim();
   const candidate = normalizeBranchName(trimmed);
@@ -79,6 +85,10 @@ export function BranchPickerMenu({
 
   const checkoutLocal = async (branch: string) => {
     if (busy || branch === current) return;
+    if (elsewhere.goThere(branch)) {
+      onClose();
+      return;
+    }
     setBusy(true);
     onClose();
     try {
@@ -88,7 +98,7 @@ export function BranchPickerMenu({
         toast.success(`Checked out ${branch}`);
         onAfterCheckout();
       } else {
-        toast.error(r?.stderr || `Could not switch to ${branch}`);
+        toast.error(r?.stderr || `Couldn’t switch to ${branch}`);
       }
     } catch (err) {
       toast.error(String((err as { message?: string })?.message || err || "Checkout failed"));
@@ -108,7 +118,7 @@ export function BranchPickerMenu({
         toast.success(`Checked out ${stripRemotePrefix(remoteBranch)}`);
         onAfterCheckout();
       } else {
-        toast.error(r?.stderr || `Could not check out ${remoteBranch}`);
+        toast.error(r?.stderr || `Couldn’t check out ${remoteBranch}`);
       }
     } catch (err) {
       toast.error(String((err as { message?: string })?.message || err || "Checkout failed"));
@@ -128,7 +138,7 @@ export function BranchPickerMenu({
         toast.success(`Created branch ${name}`);
         onAfterCheckout();
       } else {
-        toast.error(r?.stderr || `Could not create ${name}`);
+        toast.error(r?.stderr || `Couldn’t create ${name}`);
       }
     } catch (err) {
       toast.error(String((err as { message?: string })?.message || err || "Branch creation failed"));
@@ -163,29 +173,16 @@ export function BranchPickerMenu({
 
   return (
     <>
-      <div
-        className="flex shrink-0 items-center gap-1.5 rounded-sm px-2 py-1.5"
-        onPointerDown={(e) => e.stopPropagation()}
-        onPointerUp={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={keepKeysInField}
-      >
-        <Search className="size-3.5 shrink-0 text-muted-foreground" />
-        <input
-          value={query}
-          disabled={busy}
-          onChange={(e) => setQuery(sanitizeBranchInput(e.target.value))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-          placeholder="Search or create branch…"
-          className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground/70"
-        />
-      </div>
-      <DropdownMenuSeparator className="shrink-0" />
+      <DropdownMenuSearch
+        value={query}
+        onChange={(next) => setQuery(sanitizeBranchInput(next))}
+        placeholder="Search or create branch"
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          void submit();
+        }}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {loading ? (
@@ -197,29 +194,17 @@ export function BranchPickerMenu({
 
         {localHits.length > 0 ? (
           <>
-            <DropdownMenuLabel className="text-meta uppercase tracking-wider text-muted-foreground/70">
-              Local
-            </DropdownMenuLabel>
+            <DropdownMenuLabel>Local</DropdownMenuLabel>
             {localHits.map(({ item: name, indexes }) => {
               const isCurrent = name === current;
               return (
-                <DropdownMenuItem
-                  key={`l-${name}`}
-                  disabled={busy || isCurrent}
-                  onSelect={() => void checkoutLocal(name)}
-                  className="text-xs"
-                >
-                  {isCurrent ? (
-                    <Check className="size-3.5 shrink-0 opacity-80" />
-                  ) : (
-                    <GitBranch className="size-3.5 shrink-0 opacity-60" />
-                  )}
+                <DropdownMenuItem key={`l-${name}`} disabled={busy} onSelect={() => void checkoutLocal(name)}>
+                  <GitBranch className="size-3.5" />
                   <span className="min-w-0 flex-1 truncate">
                     <MatchText text={name} indexes={indexes[0]} />
                   </span>
-                  {isCurrent ? (
-                    <span className="ml-auto shrink-0 text-micro text-muted-foreground">current</span>
-                  ) : null}
+                  <CheckoutTag place={elsewhere.placeOf(name)} />
+                  {isCurrent ? <Check className="size-3.5 text-primary" aria-label="Current" /> : null}
                 </DropdownMenuItem>
               );
             })}
@@ -229,16 +214,9 @@ export function BranchPickerMenu({
         {remoteHits.length > 0 ? (
           <>
             {localHits.length > 0 ? <DropdownMenuSeparator className="mx-0" /> : null}
-            <DropdownMenuLabel className="text-meta uppercase tracking-wider text-muted-foreground/70">
-              Remote
-            </DropdownMenuLabel>
+            <DropdownMenuLabel>Remote</DropdownMenuLabel>
             {remoteHits.map(({ item: name, indexes }) => (
-              <DropdownMenuItem
-                key={`r-${name}`}
-                disabled={busy}
-                onSelect={() => void checkoutRemote(name)}
-                className="text-xs"
-              >
+              <DropdownMenuItem key={`r-${name}`} disabled={busy} onSelect={() => void checkoutRemote(name)}>
                 <Cloud className="size-3.5 shrink-0 opacity-50" />
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
                   <MatchText text={name} indexes={indexes[0]} />
@@ -250,20 +228,14 @@ export function BranchPickerMenu({
 
         {branches && trimmed && localHits.length === 0 && remoteHits.length === 0 ? (
           validCandidate ? (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() => void createBranch(candidate)}
-              className="text-xs"
-            >
+            <DropdownMenuItem disabled={busy} onSelect={() => void createBranch(candidate)}>
               <Plus className="size-3.5 shrink-0 opacity-70" />
               <span className="min-w-0 flex-1 truncate">
                 Create <span className="font-medium text-foreground">{candidate}</span>
               </span>
             </DropdownMenuItem>
           ) : (
-            <div className="px-2 py-1.5 text-meta text-muted-foreground">
-              Invalid branch name
-            </div>
+            <div className="px-2 py-1.5 text-meta text-muted-foreground">Invalid branch name</div>
           )
         ) : null}
 

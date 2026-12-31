@@ -119,6 +119,7 @@ export function BranchBadge({
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <BranchPickerMenu
+          projectId={projectId}
           path={path}
           open={open}
           onClose={() => setOpen(false)}
@@ -132,7 +133,7 @@ export function BranchBadge({
         <DropdownMenuItem
           onClick={() => void runRemoteOp("fetch")}
           disabled={activeOp !== null}
-          className="shrink-0 text-xs"
+          className="shrink-0"
         >
           <DownloadCloud className="size-3.5 opacity-70" />
           <span className="flex-1">{opLabels.fetch}</span>
@@ -140,7 +141,7 @@ export function BranchBadge({
         <DropdownMenuItem
           onClick={() => void runRemoteOp("pull")}
           disabled={activeOp !== null}
-          className="shrink-0 text-xs"
+          className="shrink-0"
         >
           <ArrowDownToLine className="size-3.5 opacity-70" />
           <span className="flex-1">{opLabels.pull}</span>
@@ -151,7 +152,7 @@ export function BranchBadge({
         <DropdownMenuItem
           onClick={() => void runRemoteOp("push")}
           disabled={activeOp !== null}
-          className="shrink-0 text-xs"
+          className="shrink-0"
         >
           <ArrowUpFromLine className="size-3.5 opacity-70" />
           <span className="flex-1">{hasUpstream ? "Push" : "Publish branch"}</span>
@@ -161,7 +162,7 @@ export function BranchBadge({
         </DropdownMenuItem>
         <DropdownMenuSeparator className="shrink-0" />
         <DropdownMenuItem
-          className="shrink-0 text-xs"
+          className="shrink-0"
           onClick={() => {
             setOpen(false);
             void openGitToolkitAt({ projectId, paneId, view: "main" });

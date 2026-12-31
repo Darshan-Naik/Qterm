@@ -253,3 +253,21 @@ func TestPathOps(t *testing.T) {
 		t.Fatalf("still dirty: %+v", snap.Files)
 	}
 }
+
+func TestStashesAreNamedByNumberWhateverTheDateFormat(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, dir, "a.txt", "1\n")
+	commitAll(t, dir, "one")
+	gitCmd(t, dir, "config", "log.date", "iso")
+	writeFile(t, dir, "a.txt", "2\n")
+	if r := Stash(dir, "half done"); !r.OK {
+		t.Fatalf("stash: %+v", r)
+	}
+	list := ListStashes(dir)
+	if len(list) != 1 || list[0].Ref != "stash@{0}" {
+		t.Fatalf("got %+v", list)
+	}
+	if r := StashApply(dir, list[0].Ref); !r.OK || readFile(t, dir, "a.txt") != "2\n" {
+		t.Fatalf("apply: %+v", r)
+	}
+}

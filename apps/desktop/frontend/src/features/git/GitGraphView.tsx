@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { ChevronLeft, History, Loader2, RefreshCw } from "lucide-react";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 import { GRAPH_PAGE, useGitGraph } from "@/queries";
 import { GitCommitFiles } from "./GitCommitFiles";
@@ -122,32 +123,25 @@ export function GitGraphView({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-sidebar">
       <div className="flex shrink-0 items-center gap-1 border-b border-sidebar-border/80 px-2 py-1.5">
-        <WithTooltip label="Back (Esc)">
-          <Button type="button" size="icon" variant="ghost" className="size-7" aria-label="Back" onClick={onBack}>
-            <ArrowLeft className="size-3.5" />
-          </Button>
-        </WithTooltip>
+        <IconButton size="md" label="Back (Esc)" onClick={onBack}>
+          <ChevronLeft />
+        </IconButton>
         <span className="flex-1 text-sm font-medium">History</span>
-        <WithTooltip label="Refresh">
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground"
-            aria-label="Refresh history"
-            onClick={() => void refetch()}
-          >
-            <RefreshCw className={cn("size-3.5", q.isFetching && commits.length > 0 && "animate-spin")} />
-          </Button>
-        </WithTooltip>
+        <IconButton size="md" label="Refresh" onClick={() => void refetch()}>
+          <RefreshCw className={cn(q.isFetching && commits.length > 0 && "animate-spin")} />
+        </IconButton>
       </div>
       {q.error && commits.length === 0 ? (
         <div className="px-3 py-2 text-meta text-destructive">{String(q.error)}</div>
       ) : null}
       {commits.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
-          {q.isFetching || !q.data ? <Loader2 className="size-4 animate-spin" /> : "No commits yet"}
-        </div>
+        q.isFetching || !q.data ? (
+          <DelayedLoading label="Loading history…" />
+        ) : (
+          <div className="p-2">
+            <EmptyState look="compact" icon={History} title="No commits yet" />
+          </div>
+        )
       ) : (
         <div
           ref={listRef}

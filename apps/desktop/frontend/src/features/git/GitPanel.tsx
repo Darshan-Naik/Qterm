@@ -54,10 +54,10 @@ import { DevToolProblems } from "@/features/dev-tools";
 import { GitFileList } from "./GitFileList";
 import { GitGraphView } from "./GitGraphView";
 import { GitOverflowMenu } from "./GitOverflowMenu";
-import { GitStashList } from "./GitStashList";
 import { GitWorktreeList } from "./GitWorktreeList";
 import { runGitInTerminal, type GitToolkitScope } from "./gitScope";
-import { asSnapshot, asWorktrees, type GitResult } from "./types";
+import { StashesSection } from "./StashesSection";
+import { asSnapshot, asWorktrees, type GitResult, type GitStash as Stash } from "./types";
 
 function asResult(raw: unknown): GitResult {
   const r = (raw || {}) as Partial<GitResult>;
@@ -98,16 +98,22 @@ export function GitPanel({
   const projectColor = useUI((s) => s.projects.find((p) => p.id === resolvedProjectId)?.color);
 
   const snapQuery = useGitSnapshot(path, open);
-  useLiveFolder(path, () => void snapQuery.refetch(), { enabled: open && !!path, pollMs: SNAPSHOT_POLL_MS });
+  useLiveFolder(path, () => void snapQuery.refetch(), { enabled: open && !!path && !busy, pollMs: SNAPSHOT_POLL_MS });
   const linked = scope === "worktree";
   const PlaceIcon = linked ? FolderTree : GitBranchIcon;
   const branchQuery = useGitBranchSet(path, open && view === "branches");
-  const stashQuery = useGitStashes(path, open && view === "stashes");
   // The repository's, asked from the project's folder: a worktree can be
   // removed from inside itself.
   const repoFolder = rootPath || path;
   const worktreeQuery = useGitWorktrees(repoFolder, open && view === "worktrees");
   const snap = asSnapshot(snapQuery.data);
+  const stashQuery = useGitStashes(path, open && !!snap?.stashCount);
+  // Stashed or popped in a terminal: the panel only hears how many there are.
+  const { refetch: refetchStashes } = stashQuery;
+  useEffect(() => {
+    if (snap?.stashCount) void refetchStashes();
+  }, [snap?.stashCount, refetchStashes]);
+  const stashes = snap?.stashCount ? ((stashQuery.data ?? []) as Stash[]) : [];
 
   useEffect(() => {
     if (open) setView(requestedView);
@@ -122,18 +128,6 @@ export function GitPanel({
     lastBranch.current = branch;
     if (was && branch && was !== branch) void branchChanged(path);
   }, [path, branch]);
-
-  useEffect(() => {
-    if (!open || busy) return;
-    // Debounced polling: coalesce with Go in-flight status, avoid storms.
-    let timer = 0;
-    const tick = () => {
-      if (!document.hidden) void snapQuery.refetch();
-      timer = window.setTimeout(tick, 4000);
-    };
-    timer = window.setTimeout(tick, 4000);
-    return () => window.clearTimeout(timer);
-  }, [open, busy, snapQuery.refetch]);
 
   const run = async (op: string, fn: () => Promise<unknown>): Promise<boolean> => {
     setBusy(op);
@@ -208,6 +202,8 @@ export function GitPanel({
     const branchError = branchQuery.error ? String(branchQuery.error) : undefined;
     return (
       <GitBranchSwitcher
+        projectId={resolvedProjectId}
+        path={path}
         local={set?.local ?? []}
         remote={set?.remote ?? []}
         current={set?.current || snap?.branch || ""}
@@ -264,33 +260,6 @@ export function GitPanel({
           }
         }}
         onClearError={() => setError(null)}
-      />
-    );
-  }
-
-  if (view === "stashes") {
-    const stashes = ((stashQuery.data || []) as Array<{ ref?: string; message?: string; age?: string }>).map(
-      (s) => ({
-        ref: s.ref || "",
-        message: s.message || "",
-        age: s.age || "",
-      })
-    );
-    return (
-      <GitStashList
-        stashes={stashes}
-        busy={busy}
-        error={!error?.ok ? error?.stderr : undefined}
-        onBack={() => setView("main")}
-        onPop={async (ref) => {
-          const ok = await run(`stash-pop:${ref}`, () => GitStashPop(path, ref));
-          if (ok) setView("main");
-        }}
-        onApply={(ref) => void run(`stash-apply:${ref}`, () => GitStashApply(path, ref))}
-        onDrop={async (ref) => {
-          const ok = await run(`stash-drop:${ref}`, () => GitStashDrop(path, ref));
-          if (ok) void stashQuery.refetch();
-        }}
       />
     );
   }
@@ -361,6 +330,7 @@ export function GitPanel({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="flex max-h-80 w-72 flex-col">
                 <BranchPickerMenu
+                  projectId={resolvedProjectId}
                   path={path}
                   open={branchMenuOpen}
                   onClose={() => setBranchMenuOpen(false)}
@@ -392,7 +362,6 @@ export function GitPanel({
           onFetch={() => void run("fetch", () => GitFetch(path))}
           onStash={() => void stash()}
           onPop={() => void run("stash-pop", () => GitStashPop(path, ""))}
-          onOpenStashes={() => setView("stashes")}
           onOpenWorktrees={() => setView("worktrees")}
           onOpenGraph={() => setView("graph")}
           onOpenPullRequests={() => openPullRequests(resolvedProjectId, path)}
@@ -517,6 +486,14 @@ export function GitPanel({
           onReview={() => openReview(projectId || resolvedProjectId, path, "all")}
         />
       )}
+
+      <StashesSection
+        stashes={stashes}
+        busy={busy}
+        onApply={(ref) => void run(`stash-apply:${ref}`, () => GitStashApply(path, ref))}
+        onPop={(ref) => void run(`stash-pop:${ref}`, () => GitStashPop(path, ref))}
+        onDrop={(ref) => void run(`stash-drop:${ref}`, () => GitStashDrop(path, ref))}
+      />
 
       <ReviewNotesTray scopeKey={path} projectId={projectId || resolvedProjectId} />
 

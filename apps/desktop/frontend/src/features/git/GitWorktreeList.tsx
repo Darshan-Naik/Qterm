@@ -1,11 +1,13 @@
 import { ChevronLeft, FolderTree, Loader2, Lock, MessageSquarePlus, Plus, Trash2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { GitWorktree } from "./types";
 
-const ROW_ACTION =
-  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-hover group-hover/wt:opacity-100 group-focus-within/wt:opacity-100";
+const ROW_ACTION = "opacity-0 group-hover/wt:opacity-100 group-focus-within/wt:opacity-100";
 
 /** Inside the repo, from its folder; elsewhere, the whole path. */
 function shortPath(path: string, root?: string): string {
@@ -36,9 +38,9 @@ export function GitWorktreeList({
 
   const remove = async (wt: GitWorktree) => {
     const ok = await confirm({
-      title: "Remove worktree?",
-      description: `${wt.branch} at ${wt.path} will be deleted from disk.`,
-      confirmLabel: "Remove",
+      title: `Remove worktree “${wt.branch}”?`,
+      description: "Its folder is deleted. The branch is kept.",
+      confirmLabel: "Remove worktree",
       destructive: true,
     });
     if (ok) onRemove(wt.path);
@@ -55,43 +57,32 @@ export function GitWorktreeList({
       }}
     >
       <div className="flex items-center gap-1 border-b border-border/70 px-1.5 py-1.5">
-        <WithTooltip label="Back (Esc)">
-          <button
-            type="button"
-            aria-label="Back"
-            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-            onClick={onBack}
-          >
-            <ChevronLeft className="size-3.5" />
-          </button>
-        </WithTooltip>
+        <IconButton size="md" label="Back (Esc)" onClick={onBack}>
+          <ChevronLeft />
+        </IconButton>
         <span className="min-w-0 flex-1 text-sm font-medium">Worktrees</span>
         {onCreate ? (
-          <button
-            type="button"
-            disabled={!!busy}
-            className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-meta text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
-            onClick={onCreate}
-          >
-            <Plus className="size-3" />
+          <Button size="sm" variant="ghost" disabled={!!busy} onClick={onCreate}>
+            <Plus />
             New
-          </button>
+          </Button>
         ) : null}
-        <button
-          type="button"
-          disabled={!!busy}
-          className="cursor-pointer rounded-md px-2 py-1 text-meta text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
-          onClick={onPrune}
-        >
-          {busy === "prune" ? <Loader2 className="inline size-3 animate-spin" /> : "Prune"}
-        </button>
+        <Button size="sm" variant="ghost" title="Forget worktrees whose folder is gone" disabled={!!busy} onClick={onPrune}>
+          {busy === "prune" ? <Loader2 className="animate-spin" /> : null}
+          Prune
+        </Button>
       </div>
       {error ? (
         <p className="border-b border-border/70 px-3 py-1.5 text-meta text-destructive">{error}</p>
       ) : null}
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {extras.length === 0 ? (
-          <p className="px-2 py-8 text-center text-xs text-muted-foreground">No extra worktrees.</p>
+          <EmptyState
+            look="compact"
+            icon={FolderTree}
+            title="No worktrees"
+            actions={onCreate ? [{ id: "new", label: "New worktree", onClick: onCreate, primary: true }] : []}
+          />
         ) : (
           extras.map((w) => {
             const spinning = busy === `worktree-remove:${w.path}`;
@@ -115,31 +106,22 @@ export function GitWorktreeList({
                   </WithTooltip>
                 ) : null}
                 {onNewSession && !w.prunable && !spinning ? (
-                  <WithTooltip label="New session here">
-                    <button
-                      type="button"
-                      aria-label="New session here"
-                      className={cn(ROW_ACTION, "hover:text-foreground")}
-                      onClick={() => onNewSession(w.path)}
-                    >
-                      <MessageSquarePlus className="size-3.5" />
-                    </button>
-                  </WithTooltip>
+                  <IconButton label="New session here" className={ROW_ACTION} onClick={() => onNewSession(w.path)}>
+                    <MessageSquarePlus />
+                  </IconButton>
                 ) : null}
                 {spinning ? (
                   <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
                 ) : w.prunable ? null : (
-                  <WithTooltip label="Remove worktree">
-                    <button
-                      type="button"
-                      disabled={!!busy}
-                      aria-label="Remove worktree"
-                      className={cn(ROW_ACTION, "hover:text-destructive disabled:opacity-0")}
-                      onClick={() => void remove(w)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </WithTooltip>
+                  <IconButton
+                    label="Remove worktree"
+                    tone="danger"
+                    disabled={!!busy}
+                    className={cn(ROW_ACTION, "disabled:opacity-0")}
+                    onClick={() => void remove(w)}
+                  >
+                    <Trash2 />
+                  </IconButton>
                 )}
               </div>
             );

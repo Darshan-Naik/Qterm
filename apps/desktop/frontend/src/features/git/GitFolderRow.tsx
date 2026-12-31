@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { FolderIcon } from "@/features/files/FolderIcon";
 import { cn } from "@/lib/utils";
 import { GitRowActions } from "./GitRowActions";
@@ -42,15 +42,12 @@ export function GitFolderRow({
         <FolderIcon path={path} open={open} />
         <span className="truncate text-foreground">{name}</span>
       </button>
-      <span className="shrink-0 text-meta tabular-nums text-muted-foreground">{count}</span>
-      <GitRowActions
-        action={action}
-        spinning={busy === `folder:${path}`}
-        disabled={!!busy}
-        subject="folder"
-        onToggle={onToggle}
-        onDiscard={onDiscard}
-      />
+      <GitRowActions action={action} disabled={!!busy} subject="folder" onToggle={onToggle} onDiscard={onDiscard} />
+      {busy === `folder:${path}` ? (
+        <Loader2 className="w-4 shrink-0 animate-spin text-muted-foreground" size={14} />
+      ) : (
+        <span className="w-4 shrink-0 text-center text-micro tabular-nums text-muted-foreground">{count}</span>
+      )}
     </div>
   );
 }

@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { FileDiff, List, ListTree, Search, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { confirm } from "@/lib/confirm";
 import { fuzzyFilter } from "@/lib/fuzzy";
 import { useTransitionedList, ViewTransitionScope } from "@/lib/viewTransition";
 import { discardPrompt } from "./discardPrompt";
 import { GitFileGroup } from "./GitFileGroup";
 import type { GitHeaderAction } from "./GitFileGroupHeader";
-import { GitIconButton } from "./GitIconButton";
 import type { GitFile } from "./types";
 import {
   gitFilesSignature,
@@ -71,17 +71,11 @@ export function GitFileList({
     const ok = await confirm({ ...discardPrompt(list, fromStaged, what), destructive: true });
     if (ok) onDiscard(list, fromStaged, busyId);
   };
-  const discardStaged = (list: GitFile[]): GitHeaderAction => ({
-    id: "discard-paths",
-    label: "Discard all",
-    danger: true,
-    onClick: () => void discard(list, true, `${list.length} staged ${list.length === 1 ? "file" : "files"}`),
-  });
 
   const discardAll = async () => {
     const ok = await confirm({
       title: "Discard all changes?",
-      description: "Unstaged and untracked files will be restored or deleted. This cannot be undone.",
+      description: "Unstaged and untracked files will be restored or deleted. This can’t be undone.",
       confirmLabel: "Discard all",
       destructive: true,
     });
@@ -105,7 +99,7 @@ export function GitFileList({
           },
           { id: filtered ? "stage-paths" : "stage-all", label: "Stage all", onClick: stageShown },
         ]
-      : [discardStaged(changeFiles), { id: filtered ? "unstage-paths" : "unstage-all", label: "Unstage all", onClick: () => unstageShown(changeFiles) }];
+      : [{ id: filtered ? "unstage-paths" : "unstage-all", label: "Unstage all", onClick: () => unstageShown(changeFiles) }];
 
   return (
     <div className="flex min-h-0 min-w-0 flex-auto flex-col">
@@ -130,35 +124,35 @@ export function GitFileList({
               aria-label="Filter changes"
               className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
             />
-            <GitIconButton
+            <IconButton
               label="Clear filter"
               onClick={() => {
                 setFilter("");
                 setFiltering(false);
               }}
             >
-              <X className="size-3" />
-            </GitIconButton>
+              <X />
+            </IconButton>
           </div>
         ) : (
           <>
             <span className="flex-1" />
-            <GitIconButton label="Filter changes" data-tool-search="" onClick={() => setFiltering(true)}>
-              <Search className="size-3.5" />
-            </GitIconButton>
+            <IconButton label="Filter changes" data-tool-search="" onClick={() => setFiltering(true)}>
+              <Search />
+            </IconButton>
           </>
         )}
-        <GitIconButton label={mode === "tree" ? "Show as list" : "Show as tree"} onClick={toggleMode}>
-          {mode === "tree" ? <List className="size-3.5" /> : <ListTree className="size-3.5" />}
-        </GitIconButton>
-        <GitIconButton label="Review changes" onClick={onReview}>
-          <FileDiff className="size-3.5" />
-        </GitIconButton>
+        <IconButton label={mode === "tree" ? "Show as list" : "Show as tree"} onClick={toggleMode}>
+          {mode === "tree" ? <List /> : <ListTree />}
+        </IconButton>
+        <IconButton label="Review changes" onClick={onReview}>
+          <FileDiff />
+        </IconButton>
       </div>
       <ViewTransitionScope.Provider value={scrollRef}>
         <div ref={scrollRef} className="min-h-0 min-w-0 flex-auto overflow-y-auto">
           {shown.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-muted-foreground">No matching changes</p>
+            <p className="px-3 py-3 text-xs text-muted-foreground">No matching changes</p>
           ) : (
             <>
               <GitFileGroup
@@ -182,7 +176,6 @@ export function GitFileList({
                   action="unstage"
                   busy={busy}
                   actions={[
-                    discardStaged(staged),
                     {
                       id: filtered ? "unstage-paths" : "unstage-all",
                       label: "Unstage all",

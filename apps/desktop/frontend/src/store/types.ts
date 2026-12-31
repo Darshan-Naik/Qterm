@@ -314,7 +314,7 @@ export type TabState = {
   reveal?: TabReveal;
 };
 
-export type GitPanelView = "main" | "branches" | "stashes" | "worktrees" | "graph";
+export type GitPanelView = "main" | "branches" | "worktrees" | "graph";
 
 export type GitPanelTarget = {
   projectId: string;

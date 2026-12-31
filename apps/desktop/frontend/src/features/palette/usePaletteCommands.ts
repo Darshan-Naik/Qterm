@@ -96,6 +96,7 @@ import {
   resolveGitTarget,
   runScopedGit,
 } from "@/features/git";
+import { stashesOpen } from "@/features/git/stashesOpen";
 import { asStatus } from "@/features/git/types";
 import { checkForUpdates } from "@/features/updates";
 import { jumpSessionCommand } from "@/features/terminal/terminalEntries";
@@ -555,7 +556,8 @@ export function usePaletteCommands(
         keywords: ["list", "saved"],
         available: hasProject,
         run: async () => {
-          await openGitToolkit("stashes");
+          stashesOpen.set(true);
+          await openGitToolkit();
         },
       },
       {

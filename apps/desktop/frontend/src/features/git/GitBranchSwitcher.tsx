@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Command } from "cmdk";
 import { Check, ChevronLeft, Cloud, Loader2, Plus, Trash2 } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { MatchText } from "@/components/ui/match-text";
 import { SearchCommand } from "@/components/ui/search-command";
 import { confirm } from "@/lib/confirm";
 import { fuzzySearch, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
+import { CheckoutTag } from "./CheckoutTag";
+import { useBranchesElsewhere } from "./useBranchesElsewhere";
 import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./branchName";
 
 const ITEM_CLASS =
@@ -15,6 +18,8 @@ const HEADING_CLASS =
   "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-meta [&_[cmdk-group-heading]]:text-muted-foreground";
 
 export function GitBranchSwitcher({
+  projectId,
+  path,
   local,
   remote,
   current,
@@ -29,6 +34,8 @@ export function GitBranchSwitcher({
   onDelete,
   onClearError,
 }: {
+  projectId: string;
+  path: string;
   local: string[];
   /** Remote branches like origin/feature. */
   remote: string[];
@@ -46,6 +53,7 @@ export function GitBranchSwitcher({
 }) {
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const elsewhere = useBranchesElsewhere(projectId, path, current, true);
   const query = q.trim();
   const candidate = normalizeBranchName(query);
   const valid = validBranchName(candidate);
@@ -76,7 +84,7 @@ export function GitBranchSwitcher({
   };
 
   const switchTo = async (name: string) => {
-    if (name === current || !!busy) return;
+    if (name === current || !!busy || elsewhere.goThere(name)) return;
     if (await confirmSwitch()) onCheckout(name);
   };
 
@@ -112,16 +120,9 @@ export function GitBranchSwitcher({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-sidebar">
       <div className="flex items-center gap-1 border-b border-border/70 px-1.5 py-1.5">
-        <WithTooltip label="Back (Esc)">
-          <button
-            type="button"
-            aria-label="Back"
-            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-            onClick={onBack}
-          >
-            <ChevronLeft className="size-3.5" />
-          </button>
-        </WithTooltip>
+        <IconButton size="md" label="Back (Esc)" onClick={onBack}>
+          <ChevronLeft />
+        </IconButton>
         <span className="text-sm font-medium">Switch branch</span>
       </div>
       <SearchCommand className="flex min-h-0 flex-1 flex-col" loop>
@@ -195,7 +196,8 @@ export function GitBranchSwitcher({
                     <span className="min-w-0 flex-1 truncate">
                       <MatchText text={name} indexes={indexes[0]} />
                     </span>
-                    {!isCurrent ? (
+                    <CheckoutTag place={elsewhere.placeOf(name)} />
+                    {!isCurrent && !elsewhere.placeOf(name) ? (
                       <WithTooltip label="Delete branch">
                         <button
                           type="button"

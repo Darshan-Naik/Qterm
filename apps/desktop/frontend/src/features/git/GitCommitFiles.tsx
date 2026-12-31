@@ -1,12 +1,12 @@
 import { FileSymlink, Loader2 } from "lucide-react";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { FileIcon } from "@/features/files/FileIcon";
 import { openDiffViewer, openFileViewer } from "@/features/files/open";
-import { cn } from "@/lib/utils";
 import { useGitCommitDetail } from "@/queries";
 import { GitGraphLanes } from "./GitGraphLanes";
 import type { GraphRow } from "./graphLayout";
-import { statusTone } from "./types";
+import { RowActions } from "./RowActions";
+import { StatusMark } from "./StatusMark";
 
 const FILE_ROW = 24;
 
@@ -52,7 +52,7 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
         return (
           <li
             key={file.path}
-            className="group/commit-file flex items-center rounded-md hover:bg-hover"
+            className="group/row relative flex items-center rounded-md pr-2 hover:bg-hover"
             style={{ height: FILE_ROW }}
           >
             <GitGraphLanes row={row} height={FILE_ROW} continuation />
@@ -76,23 +76,16 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
               {dir ? <span className="min-w-0 truncate text-meta text-muted-foreground">{dir}</span> : null}
             </button>
             {file.status !== "D" ? (
-              <WithTooltip label="Open file">
-                <button
-                  type="button"
-                  aria-label="Open file"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openFileViewer({ projectId, repoPath: path, path: file.path });
-                  }}
-                  className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground group-hover/commit-file:opacity-100 group-focus-within/commit-file:opacity-100"
+              <RowActions>
+                <IconButton
+                  label="Open file"
+                  onClick={() => openFileViewer({ projectId, repoPath: path, path: file.path })}
                 >
-                  <FileSymlink className="size-3" />
-                </button>
-              </WithTooltip>
+                  <FileSymlink />
+                </IconButton>
+              </RowActions>
             ) : null}
-            <span className={cn("w-6 shrink-0 text-center font-mono text-meta font-medium", statusTone(file.status))}>
-              {file.status}
-            </span>
+            <StatusMark letter={file.status} />
           </li>
         );
       })}

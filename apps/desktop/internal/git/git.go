@@ -66,7 +66,8 @@ func ListStashes(path string) []StashEntry {
 	if err != nil || root == "" {
 		return []StashEntry{}
 	}
-	out, _, err := runRead(root, timeoutQuick, "stash", "list", "--format=%gd%x00%s%x00%cr")
+	// A log.date of the user's would have git name stashes by when, not by number.
+	out, _, err := runRead(root, timeoutQuick, "-c", "log.date=default", "stash", "list", "--format=%gd%x00%s%x00%cr")
 	if err != nil {
 		return []StashEntry{}
 	}

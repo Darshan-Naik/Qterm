@@ -1,12 +1,13 @@
 import { FileSymlink } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { FileIcon } from "@/features/files/FileIcon";
 import { openFileViewer } from "@/features/files/open";
 import { cn } from "@/lib/utils";
 import { uiStore } from "@/store/ui";
-import { GitIconButton } from "./GitIconButton";
 import { GitRowActions } from "./GitRowActions";
 import { gitWorkingPath, resolveGitTarget } from "./gitScope";
-import { fileParts, statusLetter, statusTone, type GitFile } from "./types";
+import { StatusMark } from "./StatusMark";
+import { fileParts, statusLetter, type GitFile } from "./types";
 
 export function GitFileRow({
   file,
@@ -32,8 +33,6 @@ export function GitFileRow({
 }) {
   const letter = statusLetter(file.code);
   const { dir, name } = fileParts(file.path);
-  const spinning = busy === `file:${file.path}` || busy === `discard:${file.path}`;
-  const canOpenFile = letter !== "D";
 
   const handleOpenFile = () => {
     if (onOpenFile) {
@@ -68,24 +67,14 @@ export function GitFileRow({
         </span>
         {showDir && dir ? <span className="min-w-0 truncate text-muted-foreground">{dir}</span> : null}
       </button>
-      <span className={cn("w-4 shrink-0 text-center font-mono text-meta font-medium", statusTone(letter))}>
-        {letter}
-      </span>
-      {canOpenFile && !spinning ? (
-        <div className="pointer-events-none absolute inset-y-0 right-[54px] z-10 flex items-center bg-gradient-to-l from-accent from-60% to-transparent pl-4 opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100">
-          <GitIconButton label="Open file" disabled={!!busy} onClick={handleOpenFile}>
-            <FileSymlink className="size-3.5" />
-          </GitIconButton>
-        </div>
-      ) : null}
-      <GitRowActions
-        action={action}
-        spinning={spinning}
-        disabled={!!busy}
-        subject="file"
-        onToggle={onToggle}
-        onDiscard={onDiscard}
-      />
+      <GitRowActions action={action} disabled={!!busy} subject="file" onToggle={onToggle} onDiscard={onDiscard}>
+        {letter !== "D" ? (
+          <IconButton label="Open file" disabled={!!busy} onClick={handleOpenFile}>
+            <FileSymlink />
+          </IconButton>
+        ) : null}
+      </GitRowActions>
+      <StatusMark letter={letter} spinning={busy === `file:${file.path}` || busy === `discard:${file.path}`} />
     </div>
   );
 }

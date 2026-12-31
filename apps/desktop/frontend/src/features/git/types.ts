@@ -151,6 +151,7 @@ export function chipTooltip(st: GitStatus): string {
   return bits.join(" · ");
 }
 
+/** The one letter that says what happened to a file, from git's two. */
 export function statusLetter(code: string): string {
   const xy = (code || "  ").padEnd(2, " ");
   if (xy === "??") return "U";
@@ -158,19 +159,22 @@ export function statusLetter(code: string): string {
   return (mark || "?").trim() || "?";
 }
 
-export function statusTone(letter: string): string {
-  switch (letter) {
-    case "M":
-      return "text-status-waiting";
-    case "A":
-      return "text-git-added";
-    case "D":
-      return "text-destructive";
-    case "R":
-      return "text-status-running";
-    default:
-      return "text-muted-foreground";
-  }
+export type GitStatusLook = { letter: string; word: string; tone: string };
+
+const STATUS_LOOK: Record<string, Omit<GitStatusLook, "letter">> = {
+  "!": { word: "Conflicted", tone: "text-git-conflict" },
+  M: { word: "Modified", tone: "text-git-modified" },
+  T: { word: "Modified", tone: "text-git-modified" },
+  A: { word: "Added", tone: "text-git-added" },
+  D: { word: "Deleted", tone: "text-git-deleted" },
+  R: { word: "Renamed", tone: "text-git-renamed" },
+  C: { word: "Copied", tone: "text-git-renamed" },
+  U: { word: "Untracked", tone: "text-git-untracked" },
+};
+
+/** One look for what happened to a file, in every list and diff. */
+export function gitStatusLook(letter: string): GitStatusLook {
+  return { letter, ...(STATUS_LOOK[letter] ?? { word: "Changed", tone: "text-muted-foreground" }) };
 }
 
 export function fileParts(path: string): { dir: string; name: string } {

@@ -5,12 +5,11 @@ import {
   GitBranch,
   GitPullRequest,
   History,
-  Layers,
   Loader2,
   MoreHorizontal,
   RefreshCw,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +27,6 @@ export function GitOverflowMenu({
   onFetch,
   onStash,
   onPop,
-  onOpenStashes,
   onOpenWorktrees,
   onOpenGraph,
   onOpenPullRequests,
@@ -41,7 +39,6 @@ export function GitOverflowMenu({
   onFetch: () => void;
   onStash: () => void;
   onPop: () => void;
-  onOpenStashes: () => void;
   onOpenWorktrees: () => void;
   onOpenGraph?: () => void;
   onOpenPullRequests?: () => void;
@@ -51,24 +48,15 @@ export function GitOverflowMenu({
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
+        <IconButton
+          size="md"
+          label="Git actions"
           disabled={!!busy}
-          aria-label="More git actions"
-          className="relative size-7 shrink-0 text-muted-foreground"
+          className="[&_svg]:size-3.5"
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {spinning ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <MoreHorizontal className="size-3.5" />
-          )}
-          {stashCount > 0 ? (
-            <span className="absolute right-1 top-1 size-1.5 rounded-full bg-foreground/50" />
-          ) : null}
-        </Button>
+          {spinning ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
@@ -76,17 +64,17 @@ export function GitOverflowMenu({
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DropdownMenuItem disabled={!!busy} onClick={onSwitchBranch} shortcut={branch || undefined}>
-          <GitBranch className="size-3.5 opacity-70" />
+          <GitBranch className="size-3.5" />
           Switch branch
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!!busy} onClick={onFetch}>
-          <RefreshCw className="size-3.5 opacity-70" />
+          <RefreshCw className="size-3.5" />
           Fetch
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!!busy || !dirty} onClick={onStash}>
-          <Archive className="size-3.5 opacity-70" />
+          <Archive className="size-3.5" />
           Stash changes
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -94,27 +82,24 @@ export function GitOverflowMenu({
           onClick={onPop}
           shortcut={stashCount > 0 ? String(stashCount) : undefined}
         >
-          <ArchiveRestore className="size-3.5 opacity-70" />
+          <ArchiveRestore className="size-3.5" />
           Pop latest stash
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={!!busy} onClick={onOpenStashes}>
-          <Layers className="size-3.5 opacity-70" />
-          Stashes…
-        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!!busy} onClick={onOpenWorktrees}>
-          <FolderTree className="size-3.5 opacity-70" />
-          Worktrees…
+          <FolderTree className="size-3.5" />
+          Worktrees
         </DropdownMenuItem>
         {onOpenGraph ? (
           <DropdownMenuItem disabled={!!busy} onClick={onOpenGraph}>
-            <History className="size-3.5 opacity-70" />
-            History…
+            <History className="size-3.5" />
+            History
           </DropdownMenuItem>
         ) : null}
         {onOpenPullRequests ? (
           <DropdownMenuItem disabled={!!busy} onClick={onOpenPullRequests}>
-            <GitPullRequest className="size-3.5 opacity-70" />
-            Pull requests…
+            <GitPullRequest className="size-3.5" />
+            Pull requests
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>
