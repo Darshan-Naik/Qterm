@@ -7,6 +7,7 @@ import {
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
+import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { errorMessage } from "@/lib/errorMessage";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -60,6 +61,7 @@ export function InstructionsPage() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+  useSettingsChanged(refresh);
 
   const save = async (patch: Instructions) => {
     const next: Instructions = {

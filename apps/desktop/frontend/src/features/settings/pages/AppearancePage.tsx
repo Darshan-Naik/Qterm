@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { setLiveUsageShown } from "@/features/usage/liveUsagePref";
 import {
@@ -12,6 +12,7 @@ import {
   UI_ZOOM_MIN,
   useUI,
 } from "@/store/ui";
+import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { editorAutoSave } from "@/features/files/autoSavePref";
 import { useIconThemes } from "@/features/extensions/iconThemes";
 import { IconThemePicker, ThemePicker } from "@/features/themes";
@@ -46,9 +47,11 @@ export function AppearancePage() {
     setZoomDraft(String(uiZoom));
   }, [uiZoom]);
 
-  useEffect(() => {
+  const readLogin = useCallback(() => {
     void GetOpenAtLogin().then((s) => setLogin(s)).catch(() => setLogin(null));
   }, []);
+  useEffect(readLogin, [readLogin]);
+  useSettingsChanged(readLogin);
 
   const commitZoom = () => {
     const n = Number(zoomDraft);

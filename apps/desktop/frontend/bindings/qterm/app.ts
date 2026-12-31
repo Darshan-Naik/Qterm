@@ -2785,6 +2785,14 @@ export function ReportThemes(themes: $models.MenuThemes): $CancellablePromise<vo
 }
 
 /**
+ * ReportWindowSetting is the main window saying how one of its own switches
+ * stands, so an agent can be told and can change it.
+ */
+export function ReportWindowSetting(key: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3516892145, key, on);
+}
+
+/**
  * RequestDictationAccess prompts for microphone / speech recognition when
  * unset. Once refused, macOS won't ask again: its settings pane opens instead.
  */

@@ -21,6 +21,7 @@ export function createDeviceFlag(key: string, fallback: boolean) {
   return {
     get,
     set,
+    subscribe,
     toggle: () => set(!on),
     useValue: (): boolean => useSyncExternalStore(subscribe, get, get),
   };

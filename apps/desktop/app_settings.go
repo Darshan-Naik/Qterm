@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -85,17 +86,37 @@ func (a *App) themeSetting() control.Setting {
 		func(key string) error { a.emit("app:theme", key); return nil })
 }
 
+// activitySetting takes the app's own two styles, and what the extensions that
+// are on add.
+func (a *App) activitySetting() control.Setting {
+	styles := []string{config.ActivityOrbs, config.ActivityLoaders}
+	labels := map[string]string{config.ActivityOrbs: "Orbs", config.ActivityLoaders: "Loaders"}
+	if a.appext != nil {
+		for _, ext := range a.appext.Registry().ListInfo() {
+			orbs := ext.Contributes.Orbs
+			if orbs == nil || !ext.Enabled || ext.Paused {
+				continue
+			}
+			style := config.ActivityExtension + ext.ID
+			styles, labels[style] = append(styles, style), cmp.Or(orbs.Label, ext.Name)
+		}
+	}
+	return choiceSetting("activityStyle", "Activity", "What shows an agent at work: dot orbs, simple loaders, or an extension's art.", styles, labels,
+		func() string { return config.NormalizeActivityStyle(a.store.Get().ActivityStyle) }, a.SaveActivityStyle)
+}
+
 func (a *App) lookSettings() []control.Setting {
 	cfg := a.store.Get
 	return []control.Setting{
 		a.themeSetting(),
 		choiceSetting("motionLevel", "Motion", "How much the interface animates.",
-			[]string{config.MotionFull, config.MotionReduced, config.MotionOff},
-			map[string]string{config.MotionFull: "Full", config.MotionReduced: "Reduced", config.MotionOff: "Off"},
+			[]string{config.MotionSystem, config.MotionFull, config.MotionReduced, config.MotionOff},
+			map[string]string{config.MotionSystem: "System", config.MotionFull: "Full", config.MotionReduced: "Reduced", config.MotionOff: "Off"},
 			func() string { return config.NormalizeMotionLevel(cfg().MotionLevel) }, a.SaveMotionLevel),
-		numberSetting("uiZoom", "UI scale", "Size of the whole app, in percent.", config.MinUiZoom, config.MaxUiZoom,
+		a.activitySetting(),
+		numberSetting("uiZoom", "UI scale", "Size of the whole app, in percent, by tens.", config.MinUiZoom, config.MaxUiZoom,
 			func() int { return config.ClampUiZoom(cfg().UiZoom) },
-			func(n int) error { return a.editConfig(func(c *config.AppConfig) { c.UiZoom = n }) }),
+			func(n int) error { return a.editConfig(func(c *config.AppConfig) { c.UiZoom = config.ClampUiZoom(n) }) }),
 		numberSetting("fontSize", "Terminal font size", "Size of the terminal text, in points.", config.MinFontSize, config.MaxFontSize,
 			func() int { return cfg().FontSize }, a.SaveFontSize),
 		choiceSetting("sidebarGroupBy", "Group sessions by", "What the sidebar groups sessions by.",

@@ -11,6 +11,7 @@ import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { openPullRequest } from "@/features/pull-request/openPullRequest";
 import { openTabFromWindow } from "@/features/panels/moveTab";
+import { forgetProject } from "@/lib/panes";
 import { pruneTabStates } from "@/lib/panelTabs";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { scheduleHasTab, tabProjectId, orchestratorHasTab } from "@/lib/workspaceTabs";
@@ -93,6 +94,10 @@ export function subscribeAppEvents(): () => void {
     on("projects:changed", async () => {
       const projects = await ListProjects();
       uiStore.set({ projects: (projects || []).slice() });
+    }),
+
+    on("projects:removed", (id?: string) => {
+      if (id) void forgetProject(id);
     }),
 
     on("sessions:changed", async () => {

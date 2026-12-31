@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { rescanAgents, useAgentCatalog } from "@/hooks/useAgentAdapters";
+import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { cn } from "@/lib/utils";
 import { saveNotifyPrefs, uiStore, useUI } from "@/store/ui";
 import { DefaultAdapterID } from "../../../../wailsjs/go/main/App";
@@ -37,6 +38,7 @@ export function AgentPage() {
   }, []);
   // The default falls to another agent when its own goes away.
   useEffect(readDefault, [readDefault, clis, disabled]);
+  useSettingsChanged(readDefault);
   const actions = useProviderActions(readDefault);
 
   const { here, missing } = useMemo(

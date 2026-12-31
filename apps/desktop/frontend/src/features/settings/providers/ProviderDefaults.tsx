@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Segmented } from "@/components/ui/segmented";
 import { CHANNEL_OPTIONS, useReleaseChannel } from "@/features/provider-updates";
+import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { errorMessage } from "@/lib/errorMessage";
 import { GetConfig, SaveDefaultSessionView } from "../../../../wailsjs/go/main/App";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -20,15 +21,13 @@ export function ProviderDefaults() {
   const [view, setView] = useState<SessionView>("chat");
   const release = useReleaseChannel();
 
-  useEffect(() => {
-    let cancelled = false;
+  const refresh = useCallback(() => {
     void GetConfig()
-      .then((cfg) => !cancelled && setView(cfg.defaultSessionView === "cli" ? "cli" : "chat"))
+      .then((cfg) => setView(cfg.defaultSessionView === "cli" ? "cli" : "chat"))
       .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
   }, []);
+  useEffect(refresh, [refresh]);
+  useSettingsChanged(refresh);
 
   const changeView = (next: SessionView) => {
     const before = view;

@@ -1,4 +1,4 @@
-import { currentScope, isUnbound } from "@/lib/sessions";
+import { currentScope, DEFAULT_SCOPE, isUnbound, scopeKey, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { confirm } from "@/lib/confirm";
 import { resolveFileTabAbsPath } from "@/features/files/open";
@@ -135,6 +135,18 @@ function projectTabs(projectId: string): string[] {
 export async function closeProjectPanes(projectId: string): Promise<boolean> {
   const ids = projectTabs(projectId);
   return ids.length === 0 || closeTabs((tree) => without(tree, ids));
+}
+
+/** A project was taken off the app, by the user or an agent: its tabs, sessions and scope go with it. */
+export async function forgetProject(projectId: string) {
+  const tabs = projectTabs(projectId);
+  const { projects, sessions, activeScope } = uiStore.get();
+  uiStore.set({
+    projects: projects.filter((p) => p.id !== projectId),
+    sessions: sessions.filter((s) => s.projectId !== projectId),
+  });
+  if (activeScope === scopeKey(projectId)) await setActiveScope(DEFAULT_SCOPE);
+  await detachTab(...tabs);
 }
 
 /** Ask to delete every session in a project (or Home), then kill PTYs / erase history. */

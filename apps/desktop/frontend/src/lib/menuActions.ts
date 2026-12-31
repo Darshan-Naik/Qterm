@@ -1,9 +1,7 @@
 import { toast } from "sonner";
 import {
-  DEFAULT_SCOPE,
   createAgentChat,
   createDefaultAgentChat,
-  setActiveScope,
 } from "@/lib/sessions";
 import { selectActiveProjectId } from "@/lib/activeProject";
 import { archiveSession } from "@/lib/sessionArchive";
@@ -13,13 +11,12 @@ import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
 import { addProjects } from "@/lib/addProjects";
 import { errorMessage } from "@/lib/errorMessage";
-import { listLeaves, removeSessionFromTree, uiStore, type ProjectInfo } from "@/store/ui";
+import { uiStore, type ProjectInfo } from "@/store/ui";
 import {
   OpenInFinder,
   PickFolder,
   RemoveProject,
   RenameProject,
-  SaveLayout,
 } from "../../wailsjs/go/main/App";
 
 /** The session in front; none while another kind of tab is. */
@@ -141,24 +138,6 @@ export async function removeProjectById(id: string) {
   // Its files may hold edits that aren't saved.
   if (!(await closeProjectPanes(id))) return;
 
+  // The window lets go of it when the app says it is gone (forgetProject).
   await RemoveProject(id);
-  const nextState = uiStore.get();
-  const removedIds = new Set(nextState.sessions.filter((s) => s.projectId === id).map((s) => s.id));
-  let tree = nextState.splitTree;
-  if (tree && removedIds.size) {
-    for (const sid of removedIds) {
-      tree = removeSessionFromTree(tree, sid);
-      if (!tree) break;
-    }
-  }
-  const leaves = listLeaves(tree);
-  uiStore.set({
-    projects: nextState.projects.filter((p) => p.id !== id),
-    sessions: nextState.sessions.filter((s) => s.projectId !== id),
-    splitTree: tree,
-    focusedPaneId: leaves[0]?.id ?? null,
-    focusedSessionId: leaves[0]?.sessionId ?? null,
-  });
-  await setActiveScope(DEFAULT_SCOPE);
-  await SaveLayout(DEFAULT_SCOPE, (tree || { type: "" }) as any);
 }

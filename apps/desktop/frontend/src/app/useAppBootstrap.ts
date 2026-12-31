@@ -3,6 +3,7 @@ import { useExtensionRuntime, useExtensionWindowEvents } from "@/features/extens
 import { startNavHistory } from "@/lib/navHistory";
 import { followAppQuestions } from "@/lib/appQuestions";
 import { useThemeReport, useThemeSync } from "@/features/themes";
+import { followSettings } from "./followSettings";
 import { hydrateWorkspace } from "./hydrateWorkspace";
 import { keepTabsForRestart, restoreTabsAfterRestart } from "./restartTabsBridge";
 import { splitFocused } from "./splitActions";
@@ -38,6 +39,7 @@ export function useAppBootstrap() {
     const offTabs = keepTabsForRestart();
     const offDrop = subscribeFileDrop();
     const offQuestions = followAppQuestions();
+    const offSettings = followSettings();
     return () => {
       cancelled = true;
       offNav?.();
@@ -46,6 +48,7 @@ export function useAppBootstrap() {
       offTabs();
       offDrop();
       offQuestions();
+      offSettings();
     };
   }, []);
 

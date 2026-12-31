@@ -77,6 +77,8 @@ export { applyTheme, isDarkTheme } from "./theme";
 export {
   adjustUiZoom,
   applyConfigChrome,
+  applySavedSettings,
+  settingsFrom,
   applyUiZoom,
   persistUIPrefs,
   resetAllKeybindings,

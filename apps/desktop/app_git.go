@@ -40,7 +40,14 @@ func (a *App) RemoveProject(id string) error {
 	if p, ok := a.projects.Get(id); ok {
 		oldPath = p.Path
 	}
-	if err := a.removeProjectWork(id, func() error { return a.projects.Remove(id) }); err != nil {
+	if err := a.removeProjectWork(id, func() error {
+		err := a.projects.Remove(id)
+		if err == nil {
+			// Before its sessions go: the window still knows which tabs were its.
+			a.emit("projects:removed", id)
+		}
+		return err
+	}); err != nil {
 		return err
 	}
 	if oldPath != "" {

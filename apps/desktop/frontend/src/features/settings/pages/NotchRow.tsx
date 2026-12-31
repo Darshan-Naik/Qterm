@@ -30,10 +30,10 @@ export function NotchRow() {
         })
         .catch(() => undefined);
     refresh();
-    const off = EventsOn("notch:changed", refresh);
+    const offs = [EventsOn("notch:changed", refresh), EventsOn("settings:changed", refresh)];
     return () => {
       alive = false;
-      off?.();
+      offs.forEach((off) => off?.());
     };
   }, []);
 

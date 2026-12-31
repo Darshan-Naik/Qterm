@@ -9,12 +9,15 @@ import { browserProjectOf } from "./project";
 let inApp = true;
 const listeners = new Set<() => void>();
 
-void GetOpenLinksInApp()
-  .then((on) => {
-    inApp = on !== false;
-    for (const fn of listeners) fn();
-  })
-  .catch(() => {});
+export function readLinkSetting() {
+  void GetOpenLinksInApp()
+    .then((on) => {
+      inApp = on !== false;
+      for (const fn of listeners) fn();
+    })
+    .catch(() => {});
+}
+readLinkSetting();
 
 export function opensLinksInApp(): boolean {
   return inApp;
