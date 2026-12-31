@@ -1746,6 +1746,14 @@ export function GetGitGraph(path: string, limit: number): $CancellablePromise<gi
     return $Call.ByID(2526641559, path, limit);
 }
 
+/**
+ * GetGitRangeBase is where head's branch left base, "" when this repository
+ * doesn't have both commits.
+ */
+export function GetGitRangeBase(path: string, base: string, head: string): $CancellablePromise<string> {
+    return $Call.ByID(4282871743, path, base, head);
+}
+
 export function GetGitReviewDiff(path: string, scope: git$0.ReviewScope): $CancellablePromise<git$0.ReviewDiff> {
     return $Call.ByID(2697428078, path, scope);
 }

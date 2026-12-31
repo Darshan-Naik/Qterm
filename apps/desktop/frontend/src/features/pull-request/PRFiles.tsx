@@ -10,9 +10,11 @@ import { longestLine, ROW_HEIGHT } from "@/features/diff/rowLook";
 import { UnderRow } from "@/features/diff/UnderRow";
 import { useDiffFolds } from "@/features/diff/useDiffFolds";
 import { useDiffHighlights } from "@/features/diff/useDiffHighlights";
+import { openDiffViewer } from "@/features/files/open";
 import { ReviewFileSidebar } from "@/features/review/ReviewFileSidebar";
 import { createDeviceFlag } from "@/lib/deviceFlag";
 import { cn } from "@/lib/utils";
+import { useGitRangeBase } from "@/queries";
 import { CommentPullRequestLine } from "../../../wailsjs/go/main/App";
 import { buildDiffRows, fileAtRow } from "./diffRows";
 import { anchorOf, placeThreads } from "./diffThreads";
@@ -43,6 +45,7 @@ export type PRFileFocus = { path: string; token: number };
  * request opens and scrolls like a small one.
  */
 export function PRFiles({
+  projectId,
   path,
   pr,
   busy,
@@ -50,6 +53,7 @@ export function PRFiles({
   focus,
   showAll = false,
 }: {
+  projectId: string;
   path: string;
   pr: PullRequestDetail;
   busy: boolean;
@@ -59,6 +63,7 @@ export function PRFiles({
   showAll?: boolean;
 }) {
   const { files: byPath, error } = usePullRequestDiff(path, pr.number, pr.headOid);
+  const rangeBase = useGitRangeBase(path, pr.baseOid, pr.headOid);
   const files = useMemo(() => (byPath ? [...byPath.values()] : null), [byPath]);
   // A tick is for the diff that was looked at, as in the changes review.
   const folds = useDiffFolds(files, `qterm.prViewed.${pr.url}`);
@@ -240,6 +245,23 @@ export function PRFiles({
           <PRDiffFileHeader
             file={file}
             threads={counts.get(file.path)}
+            onOpenDiff={
+              rangeBase
+                ? () =>
+                    openDiffViewer(
+                      {
+                        projectId,
+                        repoPath: path,
+                        path: file.path,
+                        oldPath: file.oldPath,
+                        staged: false,
+                        commit: pr.headOid,
+                        base: rangeBase,
+                      },
+                      { keep: true }
+                    )
+                : undefined
+            }
             expanded={isExpanded(file)}
             viewed={isViewed(file)}
             onToggleExpanded={(p) => {

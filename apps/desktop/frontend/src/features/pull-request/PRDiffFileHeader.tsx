@@ -1,4 +1,5 @@
-import { MessageSquare } from "lucide-react";
+import { Columns2, MessageSquare } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import type { DiffFile } from "@/features/diff";
 import { DiffFileHeader } from "@/features/diff/DiffFileHeader";
 import { cn } from "@/lib/utils";
@@ -8,10 +9,13 @@ export type PRFileThreads = { total: number; open: number; queued: number };
 /** A changed file's bar above its diff, with the conversations on it. */
 export function PRDiffFileHeader({
   threads,
+  onOpenDiff,
   ...header
 }: {
   file: DiffFile;
   threads?: PRFileThreads;
+  /** Left out while the pull request's commits aren't in this repository. */
+  onOpenDiff?: () => void;
   expanded: boolean;
   viewed: boolean;
   onToggleExpanded: (path: string) => void;
@@ -40,6 +44,17 @@ export function PRDiffFileHeader({
             </span>
           ) : null}
         </>
+      }
+      actions={
+        <IconButton
+          label={onOpenDiff ? "Open diff" : "Fetch this pull request to open its diff"}
+          aria-label="Open diff"
+          aria-disabled={!onOpenDiff}
+          className={cn(!onOpenDiff && "opacity-40")}
+          onClick={onOpenDiff}
+        >
+          <Columns2 />
+        </IconButton>
       }
     />
   );

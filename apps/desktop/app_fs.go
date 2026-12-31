@@ -243,6 +243,12 @@ func (a *App) GetGitReviewDiff(path string, scope git.ReviewScope) git.ReviewDif
 	return git.GetReviewDiff(path, scope)
 }
 
+// GetGitRangeBase is where head's branch left base, "" when this repository
+// doesn't have both commits.
+func (a *App) GetGitRangeBase(path, base, head string) string {
+	return git.RangeBase(path, base, head)
+}
+
 func (a *App) GetGitFileVersions(path, filePath string, staged bool, commit, oldPath, base string) git.FileVersions {
 	return git.GetFileVersions(path, filePath, staged, commit, oldPath, base)
 }

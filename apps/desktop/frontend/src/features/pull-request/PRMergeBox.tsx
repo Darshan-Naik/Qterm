@@ -15,9 +15,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { openWebLink } from "@/features/browser/openLink";
 import { confirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import {
   DisablePullRequestAutoMerge,
   MarkPullRequestReady,
@@ -161,7 +161,7 @@ export function PRMergeBox({
                   <WithTooltip label="Open on GitHub">
                     <button
                       type="button"
-                      onClick={() => BrowserOpenURL(c.url)}
+                      onClick={(e) => openWebLink(c.url, e)}
                       className="min-w-0 flex-1 truncate text-left text-muted-foreground hover:text-foreground hover:underline"
                     >
                       {c.name}

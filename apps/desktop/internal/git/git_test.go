@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -265,6 +266,36 @@ func TestUnstageAllAndDiscardAll(t *testing.T) {
 	st := Probe(dir)
 	if st.Dirty {
 		t.Fatal("expected clean after discard all")
+	}
+}
+
+func TestRangeBaseIsWhereTheBranchLeft(t *testing.T) {
+	gitAvail(t)
+	dir := t.TempDir()
+	commit := func(name string) string {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitCmd(t, dir, "add", name)
+		gitCmd(t, dir, "commit", "-m", name)
+		return LoadSnapshot(dir).Head
+	}
+	gitCmd(t, dir, "init", "-b", "main")
+	gitCmd(t, dir, "config", "user.email", "t@example.com")
+	gitCmd(t, dir, "config", "user.name", "t")
+	left := commit("a.txt")
+	gitCmd(t, dir, "checkout", "-b", "topic")
+	head := commit("b.txt")
+	gitCmd(t, dir, "checkout", "main")
+	base := commit("c.txt")
+	if got := RangeBase(dir, base, head); !strings.HasPrefix(got, left) {
+		t.Fatalf("got %q, want %q", got, left)
+	}
+	if got := RangeBase(dir, base, strings.Repeat("0", 40)); got != "" {
+		t.Fatalf("a commit that isn't here gave %q", got)
+	}
+	if got := RangeBase(dir, "--all", head); got != "" {
+		t.Fatalf("an option gave %q", got)
 	}
 }
 

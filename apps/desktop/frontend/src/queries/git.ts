@@ -4,6 +4,7 @@ import {
   GetGitCommitDetail,
   GetGitFileVersions,
   GetGitGraph,
+  GetGitRangeBase,
   GetGitReviewDiff,
   ListGitBranchSet,
 } from "../../wailsjs/go/main/App";
@@ -120,6 +121,17 @@ export function useGitFileVersions(input: GitFileVersionsInput, enabled: boolean
     persist: false,
   });
   return res;
+}
+
+/** Where head's branch left base; "" while this repository doesn't have both commits. */
+export function useGitRangeBase(path: string, base: string, head: string): string {
+  const res = useQueryWhen(["git-range-base", path, base, head], {
+    fetcher: () => GetGitRangeBase(path, base, head),
+    enabled: !!path && !!base && !!head,
+    staleTime: 15_000,
+    persist: false,
+  });
+  return res.data ?? "";
 }
 
 const VIEW_KINDS = new Set(["git-branchset", "git-graph", "git-review"]);

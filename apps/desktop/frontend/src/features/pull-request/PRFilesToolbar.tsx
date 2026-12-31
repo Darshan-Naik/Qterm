@@ -3,7 +3,6 @@ import { PanelLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DiffCounts } from "@/features/diff/DiffCounts";
 import { ExpandAllButton } from "@/features/diff/ExpandAllButton";
 import { FileJumpMenu } from "@/features/diff/FileJumpMenu";
 import { WrapLinesButton } from "@/features/diff/WrapLinesButton";
@@ -57,7 +56,6 @@ export function PRFilesToolbar({
       <span className="min-w-0 truncate tabular-nums">
         {fileCount} file{fileCount === 1 ? "" : "s"}
       </span>
-      <DiffCounts additions={pr.additions} deletions={pr.deletions} />
       <span className="flex-1" />
       <span className="shrink-0 tabular-nums">
         {viewedCount} of {fileCount} viewed

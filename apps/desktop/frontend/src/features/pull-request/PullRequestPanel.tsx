@@ -9,11 +9,12 @@ import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FindBar } from "@/components/ui/find-bar";
 import { IconButton } from "@/components/ui/icon-button";
+import { openWebLink } from "@/features/browser/openLink";
 import { useChatFind } from "@/features/chat/useChatFind";
+import { DiffCounts } from "@/features/diff/DiffCounts";
 import { registerFindHandler } from "@/lib/findController";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { deliverBriefToTarget, sendBriefToAgent, type BriefKind } from "./agentBrief";
 import { openPullRequestTab } from "./openPullRequest";
 import { PRCheckLog } from "./PRCheckLog";
@@ -68,8 +69,10 @@ export function PullRequestPanel({
   const [findOpen, setFindOpen] = useState(false);
   const [findFocus, setFindFocus] = useState(0);
   const [queuedThreadIds, setQueuedThreadIds] = useState<Set<string>>(() => new Set());
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const find = useChatFind(bodyRef, shown && findOpen);
+  // What is in front: the find looks through that and nothing behind it.
+  const front = logCheck ? "log" : tab;
+  const frontRef = useMemo(() => ({ key: front, current: null as HTMLDivElement | null }), [front]);
+  const find = useChatFind(frontRef, findOpen, undefined, shown);
   const projects = useUI((s) => s.projects);
   const repoProjectId = useMemo(() => findProjectIdForPath(projects, path), [projects, path]);
   const agentTarget = useAgentTarget(repoProjectId);
@@ -218,6 +221,7 @@ export function PullRequestPanel({
     }
   };
 
+  const unresolved = pr ? pr.threads.filter((t) => !t.resolved).length : 0;
   const unavailable = lookup.data && !lookup.data.available ? lookup.data.reason || "Pull requests are unavailable." : "";
   const loading = refreshing || detail.isFetching || lookup.isFetching;
   const tabs: [Tab, string, number | null][] = [
@@ -235,7 +239,7 @@ export function PullRequestPanel({
         ] satisfies [Tab, string, null][])),
   ];
 
-  let body: ReactNode;
+  let body: ReactNode = null;
   const again = { id: "retry", label: "Try again", onClick: () => void refresh(), primary: true };
   if (unavailable) {
     body = <EmptyState icon={GitPullRequest} title="Pull requests aren’t available" description={unavailable} actions={[again]} />;
@@ -281,34 +285,15 @@ export function PullRequestPanel({
       ) : (
         <DelayedLoading label="Loading the pull request…" />
       );
-  } else if (tab === "files") {
-    body = (
-      <PRFiles
-        key={pr.number}
-        path={path}
-        pr={pr}
-        busy={writes > 0}
-        act={act}
-        focus={file}
-        showAll={findOpen}
-      />
-    );
-  } else {
-    body = (
-      <PRConversation
-        path={path}
-        pr={pr}
-        busy={writes > 0}
-        act={act}
-        onShowFile={(f) => {
-          setFile({ path: f, token: Date.now() });
-          setTab("files");
-        }}
-        onShowLog={setLogCheck}
-        onBrief={(kind) => void brief(kind)}
-      />
-    );
   }
+
+  // Once opened, the files stay as they are left behind the conversation.
+  const filesOpened = useRef(0);
+  if (tab === "files" && pr) filesOpened.current = pr.number;
+  const paneProps = (id: Tab | "log", className: string) => ({
+    ref: id === front ? frontRef : undefined,
+    className: cn("absolute inset-0", className, id !== front && "invisible"),
+  });
 
   return (
     <div tabIndex={-1} data-tab-focus="" className="flex size-full min-h-0 min-w-0 flex-col bg-background outline-none">
@@ -334,7 +319,7 @@ export function PullRequestPanel({
               <RefreshCw className={cn(loading && "animate-spin")} />
             </IconButton>
             {pr?.url ? (
-              <IconButton size="md" label="Open on GitHub" onClick={() => BrowserOpenURL(pr.url)}>
+              <IconButton size="md" label="Open on GitHub" onClick={(e) => openWebLink(pr.url, e)}>
                 <ExternalLink />
               </IconButton>
             ) : null}
@@ -378,6 +363,12 @@ export function PullRequestPanel({
               ) : null}
             </button>
           ))}
+          {pr ? (
+            <span className="ml-auto flex min-w-0 items-center gap-2 pb-1.5 text-meta">
+              {unresolved > 0 ? <span className="truncate text-status-waiting">{unresolved} unresolved</span> : null}
+              <DiffCounts additions={pr.additions} deletions={pr.deletions} />
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -402,26 +393,46 @@ export function PullRequestPanel({
             />
           ) : null}
           {logCheck && pr ? (
-            <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col">
+            <div {...paneProps("log", "flex flex-col")}>
               <PRCheckLog path={path} number={pr.number} check={logCheck} act={act} onBack={() => setLogCheck(null)} />
             </div>
-          ) : (
-            <div
-              ref={bodyRef}
-              className={cn(
-                "min-h-0 flex-1",
-                tab === "files" && pr ? "flex flex-col overflow-hidden" : "px-4 py-3",
-                tab === "list" && "flex flex-col overflow-hidden",
-                tab !== "list" && !(tab === "files" && pr) && "overflow-auto"
-              )}
-            >
-              {tab === "files" && pr ? (
-                body
-              ) : (
-                <div className={cn("mx-auto w-full max-w-4xl", tab === "list" && "flex min-h-0 flex-1 flex-col")}>{body}</div>
-              )}
+          ) : null}
+          {pr && !unavailable ? (
+            <div key={`conversation:${pr.number}`} {...paneProps("conversation", "overflow-auto px-4 py-3")}>
+              <div className="mx-auto w-full max-w-4xl">
+                <PRConversation
+                  path={path}
+                  pr={pr}
+                  busy={writes > 0}
+                  act={act}
+                  onShowFile={(f) => {
+                    setFile({ path: f, token: Date.now() });
+                    setTab("files");
+                  }}
+                  onShowLog={setLogCheck}
+                  onBrief={(kind) => void brief(kind)}
+                />
+              </div>
             </div>
-          )}
+          ) : null}
+          {pr && !unavailable && filesOpened.current === pr.number ? (
+            <div key={`files:${pr.number}`} {...paneProps("files", "flex flex-col overflow-hidden")}>
+              <PRFiles
+                projectId={projectId}
+                path={path}
+                pr={pr}
+                busy={writes > 0}
+                act={act}
+                focus={file}
+                showAll={findOpen && front === "files"}
+              />
+            </div>
+          ) : null}
+          {body ? (
+            <div {...paneProps(tab, cn("px-4 py-3", tab === "list" ? "flex flex-col overflow-hidden" : "overflow-auto"))}>
+              <div className={cn("mx-auto w-full max-w-4xl", tab === "list" && "flex min-h-0 flex-1 flex-col")}>{body}</div>
+            </div>
+          ) : null}
         </div>
 
         {pr && queuedThreads.length > 0 && !logCheck ? (

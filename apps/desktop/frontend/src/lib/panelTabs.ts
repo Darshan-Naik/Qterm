@@ -166,6 +166,7 @@ export function panelTabDetail(tab: PanelTab): string {
 
 /** Which change a diff shows. */
 export function diffScopeLabel(tab: Pick<DiffTab, "staged" | "commit" | "base">): string {
+  if (tab.commit && tab.base) return `${tab.base.slice(0, 7)}..${tab.commit.slice(0, 7)}`;
   if (tab.commit) return `Commit ${tab.commit.slice(0, 7)}`;
   if (tab.base === "HEAD") return "Uncommitted";
   if (tab.base) return `vs ${tab.base.replace(/^origin\//, "")}`;

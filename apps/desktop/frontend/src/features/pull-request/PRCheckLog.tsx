@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { openWebLink } from "@/features/browser/openLink";
 import { GetPullRequestCheckLog, RerunPullRequestChecks } from "../../../wailsjs/go/main/App";
 import { errorText, type PRAct, type PullRequestCheck } from "./types";
 
@@ -50,7 +50,7 @@ export function PRCheckLog({
           </Button>
         ) : null}
         {check.url ? (
-          <IconButton size="md" label="Open on GitHub" onClick={() => BrowserOpenURL(check.url)}>
+          <IconButton size="md" label="Open on GitHub" onClick={(e) => openWebLink(check.url, e)}>
             <ExternalLink />
           </IconButton>
         ) : null}

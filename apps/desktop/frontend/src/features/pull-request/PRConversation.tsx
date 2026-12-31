@@ -128,10 +128,6 @@ export function PRConversation({
             <ArrowRight className="size-3 shrink-0" />
             <span className="truncate">{pr.baseRefName}</span>
           </span>
-          <span className="tabular-nums">
-            <span className="text-status-success">+{pr.additions}</span>{" "}
-            <span className="text-status-error">−{pr.deletions}</span>
-          </span>
           {pr.labels.map((l) => (
             <span key={l} className="rounded-full border border-border/60 px-1.5 py-px text-meta">
               {l}

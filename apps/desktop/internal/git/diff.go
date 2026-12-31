@@ -105,6 +105,23 @@ func GetReviewDiff(path string, scope ReviewScope) ReviewDiff {
 	}
 }
 
+// RangeBase is the commit head's branch left base at, which is what a pull
+// request is compared with. Empty when either commit isn't in this repository.
+func RangeBase(path, base, head string) string {
+	if !commitHashRE.MatchString(base) || !commitHashRE.MatchString(head) {
+		return ""
+	}
+	root, err := findRoot(path)
+	if err != nil || root == "" {
+		return ""
+	}
+	out, _, err := runRead(root, timeoutQuick, "merge-base", base, head)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
 func GetFileVersions(path, filePath string, staged bool, commit, oldPath, base string) FileVersions {
 	v := fileVersions(path, filePath, staged, commit, oldPath, base)
 	if isBinary(v.Original) || isBinary(v.Modified) {
