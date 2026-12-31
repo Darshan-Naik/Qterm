@@ -1,55 +1,110 @@
-import { parseMcpToolName } from "../prompt/invocations.ts";
 import {
   Bot,
   FileText,
   Globe,
   ListChecks,
+  MessagesSquare,
   PencilLine,
+  Plug,
   Search,
+  Sparkles,
   SquareTerminal,
   Wrench,
-  Plug,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
+import { appToolName, parseMcpToolName } from "../prompt/invocations.ts";
+import { ownToolWords } from "./ownTools.ts";
+import { asRecord } from "./toolInput.ts";
 
-// How a call reads in the timeline: a past-tense verb and an icon, so a run of
-// calls scans as "Read x, Edited y, Ran z" rather than as tool names.
-const TOOL_LOOK: Record<string, { verb: string; Icon: LucideIcon }> = {
-  Read: { verb: "Read", Icon: FileText },
-  Edit: { verb: "Edited", Icon: PencilLine },
-  MultiEdit: { verb: "Edited", Icon: PencilLine },
-  NotebookEdit: { verb: "Edited", Icon: PencilLine },
-  Write: { verb: "Wrote", Icon: PencilLine },
-  Bash: { verb: "Ran", Icon: SquareTerminal },
-  Grep: { verb: "Searched", Icon: Search },
-  Glob: { verb: "Searched", Icon: Search },
-  WebFetch: { verb: "Fetched", Icon: Globe },
-  WebSearch: { verb: "Searched the web", Icon: Globe },
-  Agent: { verb: "Delegated", Icon: Bot },
-  Task: { verb: "Delegated", Icon: Bot },
-  Skill: { verb: "Used skill", Icon: Sparkles },
-  TodoWrite: { verb: "Updated tasks", Icon: ListChecks },
+/** Where a call stands, for its words. */
+export type ToolPhase = "running" | "waiting" | "done" | "failed" | "declined";
+
+// How a call reads in the timeline: under way, over or failed, so a run of calls
+// scans as "Read x, Edited y, Running z" and none claims to have run before it has.
+type Look = { done: string; running: string; failed: string; waiting?: string; Icon: LucideIcon };
+
+const EDIT: Look = { done: "Edited", running: "Editing", failed: "Failed to edit", Icon: PencilLine };
+const COMMAND: Look = { done: "Ran", running: "Running", failed: "Command failed", Icon: SquareTerminal };
+const SEARCH: Look = { done: "Searched", running: "Searching", failed: "Search failed", Icon: Search };
+const DELEGATE: Look = { done: "Delegated", running: "Delegating", failed: "Delegation failed", Icon: Bot };
+
+const TOOL_LOOK: Record<string, Look> = {
+  Read: { done: "Read", running: "Reading", failed: "Failed to read", Icon: FileText },
+  Edit: EDIT,
+  MultiEdit: EDIT,
+  NotebookEdit: EDIT,
+  Write: { done: "Wrote", running: "Writing", failed: "Failed to write", Icon: PencilLine },
+  Bash: COMMAND,
+  PowerShell: COMMAND,
+  Monitor: { done: "Monitored", running: "Monitoring", failed: "Failed to monitor", Icon: SquareTerminal },
+  Grep: SEARCH,
+  Glob: SEARCH,
+  WebFetch: { done: "Fetched", running: "Fetching", failed: "Failed to fetch", Icon: Globe },
+  WebSearch: { done: "Searched the web", running: "Searching the web", failed: "Web search failed", Icon: Globe },
+  Agent: DELEGATE,
+  Task: DELEGATE,
+  Skill: { done: "Used skill", running: "Running skill", failed: "Skill failed", Icon: Sparkles },
+  TodoWrite: { done: "Updated tasks", running: "Updating tasks", failed: "Failed to update tasks", Icon: ListChecks },
+  AskUserQuestion: {
+    done: "Asked a question",
+    running: "Asking a question",
+    failed: "Question failed",
+    waiting: "Waiting for an answer",
+    Icon: MessagesSquare,
+  },
+  EnterPlanMode: { done: "Entered plan mode", running: "Entering plan mode", failed: "Plan failed", Icon: ListChecks },
+  ExitPlanMode: {
+    done: "Proposed a plan",
+    running: "Proposing a plan",
+    failed: "Plan failed",
+    waiting: "Waiting on plan approval",
+    Icon: ListChecks,
+  },
 };
 
-/** "mcp__server__tool_name" reads as "tool name". */
-export function connectedToolName(name: string): string {
-  const parts = name.split("__");
-  const last = parts.length > 2 ? parts.slice(2).join("__") : name;
-  return last.replace(/_/g, " ");
+/** The request below says what is asked for, so the step doesn't say it again. */
+const WAITING = "Waiting for you";
+
+/**
+ * A tool's own name read as words: "mcp__server__bot_dispatch" is "Bot dispatch",
+ * "getPRStatus" is "Get PR status". The server says where it came from, not what
+ * was done.
+ */
+export function toolWords(name: string): string {
+  const words = (parseMcpToolName(name)?.tool ?? name)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((word) => (/^[A-Z]{2,}$/.test(word) ? word : word.toLowerCase()))
+    .join(" ");
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
 }
 
-export function toolLook(name?: string): { verb: string; Icon: LucideIcon } {
-  const n = name || "Tool";
-  return TOOL_LOOK[n] ?? { verb: connectedToolName(n), Icon: parseMcpToolName(n) ? Plug : Wrench };
+/** How a call reads: its words for where it stands, and its icon. */
+export function toolLook(name: string | undefined, phase: ToolPhase, input?: unknown): { verb: string; Icon: LucideIcon } {
+  const known = TOOL_LOOK[name || ""];
+  if (known) return { verb: phase === "declined" ? "Declined" : phase === "waiting" ? (known.waiting ?? WAITING) : known[phase], Icon: known.Icon };
+  const Icon = parseMcpToolName(name) ? Plug : Wrench;
+  if (phase === "waiting") return { verb: WAITING, Icon };
+  const own = appToolName(name);
+  const words = toolWords(name || "Tool");
+  const verb =
+    phase === "declined"
+      ? `Declined ${words.toLowerCase()}`
+      : phase === "failed"
+        ? `${words} failed`
+        : ((own && ownToolWords(own, input, phase === "running")) ?? words);
+  return { verb: verb || words, Icon };
 }
 
-/** The skill or MCP server a call went to, shown as a chip on its row. */
+/** The skill or MCP server a call went to, shown as a chip on its row. The app's own tools carry its badge instead. */
 export function toolInvocation(name: string | undefined, input: unknown): { kind: "skill" | "mcp"; label: string } | null {
+  if (appToolName(name)) return null;
   const mcp = parseMcpToolName(name);
   if (mcp) return { kind: "mcp", label: mcp.server };
-  if (name !== "Skill" || !input || typeof input !== "object") return null;
-  const { skill, name: named } = input as { skill?: unknown; name?: unknown };
+  if (name !== "Skill") return null;
+  const { skill, name: named } = asRecord(input);
   const label = [skill, named].find((v): v is string => typeof v === "string" && v.trim() !== "");
   return label ? { kind: "skill", label: label.trim() } : null;
 }

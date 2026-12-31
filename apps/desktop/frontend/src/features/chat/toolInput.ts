@@ -62,10 +62,15 @@ function fieldText(key: string, value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
-/** Paths shown relative to the session's folder: the shared prefix only hides what matters. */
-export function relativeTo(cwd: string, text: string): string {
-  const root = (cwd || "").replace(/\/+$/, "");
-  return root ? text.split(`${root}/`).join("") : text;
+/** One path, from the session's folder when it is inside it: the shared prefix only hides what matters. */
+export function relativeTo(cwd: string, path: string): string {
+  const root = (cwd || "").replace(/\/+$/, "").replace(/^\/private(?=\/)/, "");
+  if (!root) return path;
+  // macOS writes /tmp and /var with /private in front as often as without.
+  for (const from of [`/private${root}/`, `${root}/`]) {
+    if (path.startsWith(from)) return path.slice(from.length);
+  }
+  return path;
 }
 
 const PATH_FIELDS = new Set(["file_path", "notebook_path", "path"]);
@@ -132,7 +137,58 @@ export function describeToolInput(input: unknown, cwd = ""): ToolInputView {
   return { type: "raw", text: JSON.stringify(input, null, 2) };
 }
 
-const lineCount = (text: string): number => (text ? text.replace(/\n$/, "").split("\n").length : 0);
+const linesOf = (text: string): string[] => (text ? text.replace(/\n$/, "").split("\n") : []);
+
+/** Past this many cells, lines are told apart by where the change starts and ends only. */
+const MAX_LCS_CELLS = 250_000;
+
+/**
+ * What becomes of each line when one text replaces another, as the rows of a diff
+ * (" kept", "-gone", "+new"): what an edit left alone isn't counted as changed.
+ */
+export function lineDiff(oldText: string, newText: string): string[] {
+  const before = linesOf(oldText);
+  const after = linesOf(newText);
+  let head = 0;
+  while (head < before.length && head < after.length && before[head] === after[head]) head++;
+  let tail = 0;
+  while (
+    tail < before.length - head &&
+    tail < after.length - head &&
+    before[before.length - 1 - tail] === after[after.length - 1 - tail]
+  )
+    tail++;
+  const gone = before.slice(head, before.length - tail);
+  const come = after.slice(head, after.length - tail);
+  const out = before.slice(0, head).map((l) => ` ${l}`);
+  if (gone.length * come.length > MAX_LCS_CELLS) {
+    out.push(...gone.map((l) => `-${l}`), ...come.map((l) => `+${l}`));
+  } else {
+    // shared[i][j]: the most lines gone[i..] and come[j..] have in common, in order.
+    const width = come.length + 1;
+    const shared = new Uint32Array((gone.length + 1) * width);
+    for (let i = gone.length - 1; i >= 0; i--) {
+      for (let j = come.length - 1; j >= 0; j--) {
+        shared[i * width + j] =
+          gone[i] === come[j]
+            ? shared[(i + 1) * width + j + 1] + 1
+            : Math.max(shared[(i + 1) * width + j], shared[i * width + j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < gone.length || j < come.length) {
+      if (i < gone.length && j < come.length && gone[i] === come[j]) {
+        out.push(` ${gone[i++]}`);
+        j++;
+      } else if (i < gone.length && (j >= come.length || shared[(i + 1) * width + j] >= shared[i * width + j + 1])) {
+        out.push(`-${gone[i++]}`);
+      } else out.push(`+${come[j++]}`);
+    }
+  }
+  out.push(...before.slice(before.length - tail).map((l) => ` ${l}`));
+  return out;
+}
 
 /** Lines an edit adds and removes, from its input, when no diff was reported. */
 export function inputEditStats(input: unknown): { additions: number; deletions: number } | null {
@@ -141,8 +197,10 @@ export function inputEditStats(input: unknown): { additions: number; deletions: 
   let additions = 0;
   let deletions = 0;
   for (const e of view.edits) {
-    additions += lineCount(e.newText);
-    deletions += lineCount(e.oldText);
+    for (const row of lineDiff(e.oldText, e.newText)) {
+      if (row[0] === "+") additions += 1;
+      else if (row[0] === "-") deletions += 1;
+    }
   }
   return { additions, deletions };
 }
@@ -151,11 +209,19 @@ export function inputEditStats(input: unknown): { additions: number; deletions: 
 export function editsToDiff(edits: { oldText: string; newText: string }[]): string {
   const out: string[] = [];
   for (const e of edits) {
-    const oldLines = e.oldText ? e.oldText.replace(/\n$/, "").split("\n") : [];
-    const newLines = e.newText ? e.newText.replace(/\n$/, "").split("\n") : [];
-    out.push(`@@ -${oldLines.length ? 1 : 0},${oldLines.length} +${newLines.length ? 1 : 0},${newLines.length} @@`);
-    for (const l of oldLines) out.push(`-${l}`);
-    for (const l of newLines) out.push(`+${l}`);
+    const rows = lineDiff(e.oldText, e.newText);
+    const olds = rows.filter((r) => r[0] !== "+").length;
+    const news = rows.filter((r) => r[0] !== "-").length;
+    out.push(`@@ -${olds ? 1 : 0},${olds} +${news ? 1 : 0},${news} @@`, ...rows);
   }
   return out.join("\n");
+}
+
+/** What a call works on, for its row: shortened only when it is exactly a path the call names. A command is shown to the letter. */
+export function callSummary(summary: string, input: unknown, cwd: string): string {
+  const args = asRecord(input);
+  const files = Array.isArray(args.files) ? args.files : [];
+  const paths = [...[...PATH_FIELDS].map((key) => args[key]), ...files];
+  const parts = summary.split(", ");
+  return parts.every((part) => paths.includes(part)) ? parts.map((part) => relativeTo(cwd, part)).join(", ") : summary;
 }

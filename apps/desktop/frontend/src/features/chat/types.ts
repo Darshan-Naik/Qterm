@@ -48,6 +48,8 @@ export type ChatApprovalForm = {
 
 export type ChatApproval = {
   id: string;
+  /** The timeline item it is about, where it is about one. */
+  itemId?: string;
   toolName?: string;
   title?: string;
   reason?: string;
@@ -103,6 +105,8 @@ export type ChatQueuedMessage = {
   id: string;
   text: string;
   imageCount?: number;
+  /** The texts it was grouped from: they go together, as one prompt. */
+  parts?: string[] | null;
 };
 
 export type ChatItem = {
@@ -131,6 +135,10 @@ export type ChatItem = {
   language?: string;
   code?: string;
   imageCount?: number;
+  /** User and assistant items: when it was said, epoch ms. Absent where the agent's record doesn't say. */
+  at?: number;
+  /** Tool calls: the user said no, so it neither ran nor failed. */
+  declined?: boolean;
   /**
    * User items: a thumbnail per attached image that has one, and the path of
    * each one's full-size copy. Tool calls: the pictures the tool handed back.
@@ -165,7 +173,15 @@ export type ChatItem = {
   /** User items the current agent can't go back to (another agent held that part, or only a summary is left). */
   earlier?: boolean;
   /** Notices: the divider where the chat moved to another agent. */
-  handoff?: { agentId: string; agentName: string; model?: string };
+  handoff?: {
+    agentId: string;
+    agentName: string;
+    model?: string;
+    /** Who it was handed over by, where that is known. */
+    fromId?: string;
+    fromName?: string;
+    fromModel?: string;
+  };
   /** Notices: the divider where the agent summarised everything above it. */
   summarised?: boolean;
   /** Notices: the usage limit that stopped the turn (resetsAt in epoch ms). */
@@ -204,6 +220,9 @@ export type ChatState = {
   steers?: boolean;
   /** Which settings the agent applies to a turn under way. Absent until it runs. */
   midTurn?: ChatMidTurnChanges;
+  /** When the turn under way began, and what came last with when (epoch ms): what the clocks count from. */
+  turnStartedAt?: number;
+  newest?: { id: string; at: number };
 };
 
 export type ChatMidTurnChanges = { permissionMode: boolean; model: boolean; effort: boolean };
@@ -227,6 +246,7 @@ export type ChatEvent = {
   state?: ChatState;
   item?: ChatItem;
   working?: boolean;
+  turnStartedAt?: number;
   error?: string;
 };
 

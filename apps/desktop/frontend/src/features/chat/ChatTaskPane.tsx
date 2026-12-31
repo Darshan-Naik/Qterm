@@ -9,7 +9,7 @@ import { ChatReadTask, ChatStopTask } from "../../../wailsjs/go/main/App";
 import { ChatItemView } from "./ChatItemView";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
-import { ChatTimelineContext, type ChatTimelineActions } from "./chatTimelineContext";
+import { ChatTimelineContext, NO_CALLS, type ChatTimelineActions } from "./chatTimelineContext";
 import { isPlanLikeItem } from "./planSteps";
 import { taskStats } from "./taskStats";
 import { buildTimeline, type Timeline } from "./timeline";
@@ -70,10 +70,10 @@ export function ChatTaskPane({
 
   const timeline = useMemo(() => {
     if (log?.kind !== "agent") return null;
-    const next = buildTimeline(log.items || [], running, isPlanLikeItem, timelineRef.current);
+    const next = buildTimeline(log.items || [], isPlanLikeItem, timelineRef.current);
     timelineRef.current = next;
     return next;
-  }, [log, running]);
+  }, [log]);
 
   // Follow the work as it grows.
   useEffect(() => {
@@ -93,6 +93,7 @@ export function ChatTaskPane({
       canRetry: false,
       onOpenFile,
       onOpenDiff,
+      waitingCalls: NO_CALLS,
       extensionBlocks: [],
     }),
     [sessionId, cwd, projectId, onOpenFile, onOpenDiff]
@@ -163,7 +164,7 @@ export function ChatTaskPane({
             <div className="flex flex-col gap-2">
               {timeline.entries.map((entry) =>
                 entry.kind === "steps" ? (
-                  <ChatStepGroup key={entry.key} items={entry.items} live={entry.live} sub={entry.sub} />
+                  <ChatStepGroup key={entry.key} items={entry.items} sub={entry.sub} />
                 ) : (
                   <ChatItemView key={entry.key} item={entry.item} disabled />
                 )

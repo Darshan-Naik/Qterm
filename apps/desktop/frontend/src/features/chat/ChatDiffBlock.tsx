@@ -16,7 +16,7 @@ export const ChatDiffBlock = memo(function ChatDiffBlock({
   cwd?: string;
   /** False for edits known only by their input: they have no place in the file to number from. */
   numbered?: boolean;
-  onOpenDiff?: (path: string) => void;
+  onOpenDiff?: (path: string) => Promise<boolean>;
 }) {
   const files = useMemo(() => parseChatDiff(diff), [diff]);
   if (files.length === 0) return null;

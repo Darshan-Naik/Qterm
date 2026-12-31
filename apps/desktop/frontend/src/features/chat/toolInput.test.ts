@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeToolInput, editsToDiff, fieldLabel, filePathOf, inputEditStats, relativeTo } from "./toolInput.ts";
+import { describeToolInput, editsToDiff, fieldLabel, filePathOf, inputEditStats, lineDiff, callSummary, relativeTo } from "./toolInput.ts";
 
 test("an edit reads as the text it replaces, with its path relative to the session", () => {
   const view = describeToolInput({ file_path: "/repo/src/a.ts", old_string: "a", new_string: "b\nc" }, "/repo");
@@ -48,6 +48,21 @@ test("helpers", () => {
   assert.equal(fieldLabel("max_results"), "Max results");
   assert.equal(filePathOf({ notebook_path: "n.ipynb" }), "n.ipynb");
   assert.equal(filePathOf({}), null);
-  assert.equal(relativeTo("/a/b/", "see /a/b/c.ts and /a/b/d"), "see c.ts and d");
+  assert.equal(relativeTo("/a/b/", "/a/b/c.ts"), "c.ts");
+  assert.equal(relativeTo("/a/b", "/x/a/b/c.ts"), "/x/a/b/c.ts");
+  assert.equal(relativeTo("/private/tmp/w", "/tmp/w/c.ts"), "c.ts");
+  assert.equal(relativeTo("/tmp/w", "/private/tmp/w/c.ts"), "c.ts");
   assert.equal(editsToDiff([{ oldText: "x\n", newText: "" }]), "@@ -1,1 +0,0 @@\n-x");
+});
+
+test("only what an edit changed counts as changed", () => {
+  assert.deepEqual(lineDiff("a\nb\nc\n", "a\nx\nc\nd\n"), [" a", "-b", "+x", " c", "+d"]);
+  assert.deepEqual(lineDiff("", "a"), ["+a"]);
+  assert.deepEqual(inputEditStats({ file_path: "f", old_string: "a\nb", new_string: "a\nc" }), { additions: 1, deletions: 1 });
+  assert.equal(editsToDiff([{ oldText: "a\nb", newText: "a\nc" }]), "@@ -1,2 +1,2 @@\n a\n-b\n+c");
+});
+
+test("a command is shown to the letter, a path from the session's folder", () => {
+  assert.equal(callSummary("cat /r/a.ts", { command: "cat /r/a.ts" }, "/r"), "cat /r/a.ts");
+  assert.equal(callSummary("/r/a.ts", { file_path: "/r/a.ts" }, "/r"), "a.ts");
 });

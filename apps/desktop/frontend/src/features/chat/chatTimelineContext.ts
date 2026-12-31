@@ -26,7 +26,10 @@ export type ChatTimelineActions = {
   onFix?: (fix: ChatFix) => Promise<boolean>;
   onRunShell?: (command: string) => void | Promise<void>;
   onOpenFile?: (path: string) => void;
-  onOpenDiff?: (path: string) => void;
+  /** The calls held on a request to the user: not under way, whatever their agent says. */
+  waitingCalls: ReadonlySet<string>;
+  /** False when git has no diff of the file to open. */
+  onOpenDiff?: (path: string) => Promise<boolean>;
   /** Rewind and fork from a user message, where the agent can. */
   onRewind?: (item: ChatItem) => void;
   onFork?: (item: ChatItem) => void;
@@ -41,12 +44,15 @@ export type ChatTimelineActions = {
   commands?: ChatCommand[];
 };
 
+export const NO_CALLS: ReadonlySet<string> = new Set();
+
 const EMPTY: ChatTimelineActions = {
   sessionId: "",
   cwd: "",
   projectId: "",
   disabled: true,
   canRetry: false,
+  waitingCalls: NO_CALLS,
   extensionBlocks: [],
 };
 

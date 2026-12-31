@@ -1,21 +1,22 @@
-import { memo, useEffect, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-
-export type ChatMinimapEntry = { id: string; prompt: string; reply?: string };
+import { MinimapTick } from "./MinimapTick";
+import { entryBeingRead, type ChatMinimapEntry } from "./minimapEntries";
 
 // Not worth a map until there is somewhere to go.
 const MIN_ENTRIES = 3;
 // How far below the top of the view a message may start and still count as the one being read.
 const READING_LINE_PX = 96;
+// How long the pointer rests on the strip before it says what is there. From then on each tick answers at once.
+const HINT_DELAY_MS = 80;
 
 export const userMessageElement = (scroller: HTMLElement, id: string): HTMLElement | null =>
   scroller.querySelector<HTMLElement>(`[data-chat-user="${CSS.escape(id)}"]`);
 
 /**
- * The conversation's table of contents: a tick per message the user sent,
- * down the right edge. The one being read is long; hover shows what was
- * asked, click goes there.
+ * The conversation's table of contents: a tick per message the user sent, down
+ * the right edge. The one being read is long; hover shows what was asked and where
+ * it ended up, click goes there.
  */
 export const ChatMinimap = memo(function ChatMinimap({
   entries,
@@ -28,6 +29,11 @@ export const ChatMinimap = memo(function ChatMinimap({
   onJump: (id: string) => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  // One tooltip for the whole strip, moved to the tick under the pointer. What it
+  // said last stays with it while it fades.
+  const [hint, setHint] = useState<{ entry: ChatMinimapEntry; top: number; height: number } | null>(null);
+  const [hinting, setHinting] = useState(false);
+  const hintTimer = useRef(0);
   const shown = entries.length >= MIN_ENTRIES;
 
   // Follows the scroll position at most once a frame.
@@ -37,18 +43,15 @@ export const ChatMinimap = memo(function ChatMinimap({
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const line = scroller.getBoundingClientRect().top + READING_LINE_PX;
-      let current: string | null = null;
-      for (const entry of entries) {
-        const el = userMessageElement(scroller, entry.id);
-        if (!el) continue;
-        if (el.getBoundingClientRect().top > line) break;
-        current = entry.id;
-      }
+      // At the very end the last message may be too short to reach the line.
       if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 4) {
-        current = entries[entries.length - 1]?.id ?? current;
+        setActiveId(entries[entries.length - 1].id);
+        return;
       }
-      setActiveId(current);
+      const line = scroller.getBoundingClientRect().top + READING_LINE_PX;
+      setActiveId(
+        entryBeingRead(entries, line, (id) => userMessageElement(scroller, id)?.getBoundingClientRect().top)
+      );
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -61,44 +64,52 @@ export const ChatMinimap = memo(function ChatMinimap({
     };
   }, [entries, scrollRef, shown]);
 
+  const dropHint = useCallback(() => {
+    window.clearTimeout(hintTimer.current);
+    setHinting(false);
+  }, []);
+  const onHint = useCallback(
+    (entry: ChatMinimapEntry | null, tick: HTMLElement) => {
+      dropHint();
+      if (!entry) return;
+      setHint({ entry, top: tick.offsetTop, height: tick.offsetHeight });
+      hintTimer.current = window.setTimeout(() => setHinting(true), hinting ? 0 : HINT_DELAY_MS);
+    },
+    [dropHint, hinting]
+  );
+  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
+
   if (!shown) return null;
+  // The entry as it is now: its reply may arrive while the pointer rests on it.
+  const said = hint && (entries.find((e) => e.id === hint.entry.id) ?? hint.entry);
 
   return (
     <nav
       aria-label="Messages in this conversation"
-      className="absolute right-2.5 top-1/2 z-10 flex max-h-[70%] -translate-y-1/2 flex-col"
+      onPointerLeave={dropHint}
+      // Left out of a narrow split, where what is said reaches the edge.
+      className="absolute right-2.5 top-1/2 z-10 hidden max-h-[70%] -translate-y-1/2 flex-col @lg/chat-body:flex"
     >
-      {entries.map((entry) => {
-        const active = entry.id === activeId;
-        return (
-          <Tooltip key={entry.id} delayDuration={80}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={entry.prompt.slice(0, 80)}
-                aria-current={active ? "true" : undefined}
-                onClick={() => onJump(entry.id)}
-                className="group/tick flex h-2.5 min-h-[3px] w-5 shrink items-center justify-end focus-visible:outline-none"
-              >
-                <span
-                  className={cn(
-                    "h-[2px] rounded-full transition-[width,background-color] duration-150 ease-out group-hover/tick:w-4 group-hover/tick:bg-foreground group-focus-visible/tick:w-4 group-focus-visible/tick:bg-foreground",
-                    active ? "w-4 bg-foreground" : "w-2 bg-muted-foreground/45"
-                  )}
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="left" align="center" className="max-w-sm space-y-1 px-3 py-2">
-              <p className="line-clamp-2 text-xs font-medium leading-snug">{entry.prompt}</p>
-              {entry.reply ? (
-                <p className="line-clamp-2 border-t border-border/50 pt-1 text-meta leading-snug text-muted-foreground">
-                  {entry.reply}
-                </p>
-              ) : null}
-            </TooltipContent>
-          </Tooltip>
-        );
-      })}
+      {entries.map((entry) => (
+        <MinimapTick key={entry.id} entry={entry} active={entry.id === activeId} onJump={onJump} onHint={onHint} />
+      ))}
+      {hint && said ? (
+        <Tooltip open={hinting} onOpenChange={(open) => !open && dropHint()}>
+          <TooltipTrigger asChild>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute right-0 w-5"
+              style={{ top: hint.top, height: hint.height }}
+            />
+          </TooltipTrigger>
+          <TooltipContent side="left" align="center" className="max-w-sm space-y-1 px-3 py-2">
+            <p className="line-clamp-2 text-xs font-medium">{said.prompt}</p>
+            {said.reply ? (
+              <p className="line-clamp-2 border-t border-border/60 pt-1 text-xs text-muted-foreground">{said.reply}</p>
+            ) : null}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
     </nav>
   );
 });

@@ -17,7 +17,7 @@ export const ChatToolInput = memo(function ChatToolInput({
   cwd?: string;
   /** The file is already named on the step's row, so a read doesn't repeat it. */
   pathShown?: boolean;
-  onOpenDiff?: (path: string) => void;
+  onOpenDiff?: (path: string) => Promise<boolean>;
 }) {
   const view = useMemo(() => describeToolInput(input, cwd), [input, cwd]);
   switch (view.type) {

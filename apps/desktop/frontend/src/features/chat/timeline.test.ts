@@ -15,24 +15,21 @@ test("groupSteps folds consecutive tools and thoughts, keeps text apart", () => 
     { kind: "assistant", id: "r1", text: "done" },
     { kind: "thinking", id: "t2", text: "again" },
   ];
-  const out = groupSteps(items, true, noPlan);
+  const out = groupSteps(items, noPlan);
   assert.deepEqual(
-    out.map((e) => (e.kind === "steps" ? `steps:${e.items.length}:${e.live}` : e.item.id)),
-    ["u1", "steps:3:false", "r1", "t2"]
+    out.map((e) => (e.kind === "steps" ? `steps:${e.items.length}` : e.item.id)),
+    ["u1", "steps:3", "r1", "t2"]
   );
 });
 
-test("groupSteps marks only the trailing run live, and leaves answered questions out", () => {
+test("groupSteps leaves answered questions out", () => {
   const items: ChatItem[] = [
     tool("a"),
     { kind: "tool", id: "q", name: "AskUserQuestion", answers: { "Which?": "This" } },
     tool("b"),
   ];
-  const out = groupSteps(items, true, noPlan);
-  assert.equal(out.length, 3);
-  assert.equal(out[0].kind === "steps" && out[0].live, false);
-  assert.equal(out[1].kind, "item");
-  assert.equal(out[2].kind === "steps" && out[2].live, true);
+  const out = groupSteps(items, noPlan);
+  assert.deepEqual(out.map((e) => e.kind), ["steps", "item", "steps"]);
 });
 
 test("splitSubAgentSteps files a sub-agent's steps under the call that started it", () => {
@@ -63,8 +60,8 @@ test("buildTimeline reuses unchanged entries and sub-step lists", () => {
   const task: ChatItem = tool("task", { name: "Task", agentId: "x" });
   const sub: ChatItem = tool("s", { agentId: "x" });
   const reply: ChatItem = { kind: "assistant", id: "r", text: "a", streaming: true };
-  const first = buildTimeline([user, task, sub, reply], true, noPlan);
-  const second = buildTimeline([user, task, sub, { ...reply, text: "ab" }], true, noPlan, first);
+  const first = buildTimeline([user, task, sub, reply], noPlan);
+  const second = buildTimeline([user, task, sub, { ...reply, text: "ab" }], noPlan, first);
   assert.equal(second.entries[0], first.entries[0]);
   assert.equal(second.entries[1], first.entries[1]);
   assert.notEqual(second.entries[2], first.entries[2]);
@@ -75,10 +72,9 @@ test("buildTimeline reuses unchanged entries and sub-step lists", () => {
 
 test("buildTimeline gives a step run a new identity when a sub-agent step lands", () => {
   const task: ChatItem = tool("task", { name: "Task", agentId: "x" });
-  const first = buildTimeline([task, tool("s1", { agentId: "x" })], true, noPlan);
+  const first = buildTimeline([task, tool("s1", { agentId: "x" })], noPlan);
   const second = buildTimeline(
     [task, tool("s1", { agentId: "x" }), tool("s2", { agentId: "x" })],
-    true,
     noPlan,
     first
   );

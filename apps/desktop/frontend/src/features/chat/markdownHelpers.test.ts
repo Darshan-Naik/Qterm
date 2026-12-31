@@ -63,8 +63,8 @@ describe("computeTurnSummaries & closingReplyPreview", () => {
     assert.deepEqual([...done], [["a2", { files: [], durationMs: 9000 }]]);
   });
 
-  it("strips code fences and headings for minimap reply preview", () => {
+  it("previews a reply by how it ended, without its markup", () => {
     const preview = closingReplyPreview("## Done\n```ts\nconst x = 1;\n```\nUpdated **three** files.");
-    assert.equal(preview, "Done Updated three files.");
+    assert.equal(preview, "Updated three files.");
   });
 });

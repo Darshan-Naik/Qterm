@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, FileDiff } from "lucide-react";
+import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ChatDiffRow } from "./ChatDiffRow";
@@ -21,7 +22,7 @@ export function ChatDiffFileView({
   path?: string;
   cwd: string;
   numbered: boolean;
-  onOpenDiff?: (path: string) => void;
+  onOpenDiff?: (path: string) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(true);
   const [showAll, setShowAll] = useState(false);
@@ -31,6 +32,8 @@ export function ChatDiffFileView({
     () => String(file.lines.reduce((max, l) => Math.max(max, l.oldNo ?? 0, l.newNo ?? 0), 0)).length,
     [file.lines]
   );
+  const openDiff = (at: string) =>
+    void onOpenDiff?.(at).then((opened) => !opened && toast.info("Git has no changes to this file now"));
   const shownPath = path ? relativeTo(cwd, path) : "";
 
   return (
@@ -56,7 +59,7 @@ export function ChatDiffFileView({
             <button
               type="button"
               aria-label="Open in diff viewer"
-              onClick={() => onOpenDiff(path)}
+              onClick={() => openDiff(path)}
               className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               <FileDiff className="size-3" />

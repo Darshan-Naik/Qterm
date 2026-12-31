@@ -42,6 +42,8 @@ export function mapChatState(
     canUndoRewind: !!raw.canUndoRewind,
     steers: !!raw.steers,
     midTurn: raw.midTurn ?? undefined,
+    turnStartedAt: raw.turnStartedAt || undefined,
+    newest: raw.newest ?? undefined,
   };
 }
 
@@ -83,6 +85,7 @@ export function applyChatEvent(prev: ChatState, sessionId: string, ev: ChatEvent
         ...prev,
         seq: ev.seq ?? prev.seq,
         working: ev.working,
+        turnStartedAt: ev.working ? ev.turnStartedAt || prev.turnStartedAt : undefined,
         canRetry: ev.working ? false : prev.canRetry,
         activity: ev.working ? prev.activity : undefined,
         error: ev.working ? undefined : prev.error,

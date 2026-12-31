@@ -19,15 +19,18 @@ const REVEAL_MAX_STEPS = 40;
 export const ChatStepGroup = memo(function ChatStepGroup({
   items,
   sub,
+  reveal = false,
 }: {
   items: ChatItem[];
-  live?: boolean;
+  /** Something in it is being gone to: it opens. */
+  reveal?: boolean;
   /** Steps of sub-agents started in this run, by the delegating call's id. */
   sub?: ReadonlyMap<string, ChatItem[]>;
 }) {
-  const { disabled, onFix } = useChatTimeline();
+  const { disabled, onFix, waitingCalls } = useChatTimeline();
   const [expanded, setExpanded] = useState(false);
-  const summary = useMemo(() => summarizeSteps(items), [items]);
+  if (reveal && !expanded) setExpanded(true);
+  const summary = useMemo(() => summarizeSteps(items, waitingCalls), [items, waitingCalls]);
   // Closed, the group still offers the way out of a step that failed.
   const hiddenFixes = useMemo(() => (expanded ? [] : fixesIn(items)), [expanded, items]);
 

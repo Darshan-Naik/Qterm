@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatToolCard } from "./ChatToolCard";
 import { useChatTimeline } from "./chatTimelineContext";
-import { relativeTo } from "./toolInput";
+import { isDeclined } from "./toolCalls";
+import { callSummary } from "./toolInput";
 import { toolLook } from "./toolLook";
 import type { ChatItem } from "./types";
 
@@ -24,9 +25,11 @@ export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
   const { cwd } = useChatTimeline();
   const [open, setOpen] = useState(false);
   const last = steps[steps.length - 1];
-  const failed = steps.filter((s) => s.status === "error").length;
+  const failed = steps.filter((s) => s.status === "error" && !isDeclined(s)).length;
   const count = steps.filter((s) => s.kind === "tool").length;
-  const latest = last ? `${toolLook(last.name).verb} ${relativeTo(cwd, last.summary || "")}`.trim() : "";
+  const latest = last
+    ? `${toolLook(last.name, last.status === "running" ? "running" : "done", last.input).verb} ${callSummary(last.summary || "", last.input, cwd)}`.trim()
+    : "";
 
   return (
     <div className="ml-5">

@@ -235,7 +235,7 @@ const EDIT_TOOL_NAMES = new Set([
 ]);
 
 function editedFilesFromItem(item: ChatItem, cwd: string): string[] {
-  if (item.kind !== "tool" || item.status === "error") return [];
+  if (item.kind !== "tool" || item.status === "error" || item.declined) return [];
   const name = (item.name || "").toLowerCase();
   const isEdit =
     !!item.diff || EDIT_TOOL_NAMES.has(name) || describeToolInput(item.input).type === "edits";
@@ -298,16 +298,13 @@ export function computeTurnSummaries(
   return out;
 }
 
-/** Strips markdown noise into a short plain preview for the minimap tooltip. */
+/** Where a reply ended up: its last line, as plain text. What tells one exchange from another at a glance. */
 export function closingReplyPreview(text: string, maxLen = 180): string {
-  const cleaned = text
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[*_`~>]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!cleaned) return "";
-  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen).trimEnd()}…` : cleaned;
+  const lines = text
+    .replace(/```[\s\S]*?(```|$)/g, "\n")
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .split("\n")
+    .map((line) => line.replace(/^\s*(#{1,6}|[-*+>]|\d+\.)\s+/, "").replace(/[*_`~]|^[-|:\s]+$/g, "").replace(/\s+/g, " ").trim());
+  const last = lines.findLast(Boolean) ?? "";
+  return last.length > maxLen ? `${last.slice(0, maxLen).trimEnd()}…` : last;
 }

@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { keepsFollowing } from "./followScroll";
+import { FOLLOW_THRESHOLD_PX, keepsFollowing } from "./followScroll";
 import type { ChatItem } from "./types";
 import { useReaderInput } from "./useReaderInput";
 
 /** Rows carry this with their timeline key, so a reader's spot can be found again. */
 export const ENTRY_ATTR = "data-chat-entry";
 
-/** Where a reader who scrolled up was: the first row in view and how far it sat from the top. */
-type ReaderSpot = { anchor: string; offset: number; mountTail: number };
+/**
+ * Where a reader who scrolled up was: the first row in view and how far it sat from
+ * the top, and the last item there was when they left the end.
+ */
+type ReaderSpot = { anchor: string; offset: number; mountTail: number; leftAt?: string };
+
+/** Longer than a fold takes to open or shut. */
+const FOLD_SETTLE_MS = 500;
 
 // Per session, for the life of the window. A session missing here is followed at the bottom.
 const readerSpots = new Map<string, ReaderSpot>();
@@ -82,15 +88,69 @@ export function useReaderScroll({
   const sizeRef = useRef({ w: 0, h: 0 });
   const lastTopRef = useRef(0);
   const byReader = useReaderInput(scrollRef);
+  const lastIdRef = useRef<string | undefined>(undefined);
+  lastIdRef.current = items[items.length - 1]?.id;
+  // The end is out of view with the reader not following, and what came last
+  // before that: what they are told they missed is what came after it.
+  const [away, setAway] = useState(false);
+  const [leftAt, setLeftAt] = useState<string | undefined>(undefined);
+  // Until when a scroll near the bottom isn't the reader coming back to it: a fold
+  // they opened is still moving, and the page scrolls by itself as it does.
+  const foldUntilRef = useRef(0);
+  const foldTimerRef = useRef(0);
+  useEffect(() => () => window.clearTimeout(foldTimerRef.current), []);
 
   const setFollow = useCallback((follow: boolean) => {
+    if (follow !== followRef.current) setLeftAt(follow ? undefined : lastIdRef.current);
     followRef.current = follow;
     setPinnedState(follow);
     if (follow) {
+      setAway(false);
       readerSpots.delete(sessionRef.current);
       pendingRef.current = null;
     }
   }, []);
+
+  // Asked on every scroll and whenever the conversation grows, so nothing arrives
+  // below the fold unannounced.
+  const syncAway = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || el.clientHeight === 0) return;
+    setAway(!followRef.current && el.scrollHeight - el.scrollTop - el.clientHeight >= FOLLOW_THRESHOLD_PX);
+  }, [scrollRef]);
+
+  // Remembers the row the reader is on.
+  const keepSpot = useCallback(() => {
+    const entry = scrollRef.current && firstVisibleEntry(scrollRef.current);
+    if (!entry) return;
+    // Find mounts everything; the restore mounts back as far as it needs instead.
+    const mounted = Number.isFinite(mountTailRef.current) ? mountTailRef.current : defaultMountTail;
+    const before = readerSpots.get(sessionRef.current);
+    readerSpots.set(sessionRef.current, {
+      ...entry,
+      mountTail: mounted,
+      leftAt: before ? before.leftAt : lastIdRef.current,
+    });
+  }, [scrollRef, defaultMountTail]);
+
+  // Opening a fold at the end mustn't push what was opened out of view, as following
+  // the end would. They read on from there, and what arrives meanwhile is counted.
+  const holdForFold = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setFollow(false);
+    keepSpot();
+    foldUntilRef.current = performance.now() + FOLD_SETTLE_MS;
+    // The browser's own anchoring slips a fold opened at the very end by a line or two.
+    el.style.overflowAnchor = "none";
+    window.clearTimeout(foldTimerRef.current);
+    foldTimerRef.current = window.setTimeout(() => {
+      el.style.overflowAnchor = "";
+    }, FOLD_SETTLE_MS);
+  }, [scrollRef, setFollow, keepSpot]);
+
+  // What is there now has been seen, though the reader is still away.
+  const markSeen = useCallback(() => setLeftAt(lastIdRef.current), []);
 
   // Puts the anchor row back at its offset. False while it isn't on the page.
   const restore = useCallback(
@@ -113,6 +173,8 @@ export function useReaderScroll({
     pendingRef.current = spot;
     followRef.current = !spot;
     setPinnedState(!spot);
+    setLeftAt(spot?.leftAt);
+    setAway(!!spot);
     setMountTail(spot ? Math.max(spot.mountTail, defaultMountTail) : defaultMountTail);
     if (!spot) {
       const el = scrollRef.current;
@@ -165,12 +227,14 @@ export function useReaderScroll({
         if (spot) restore(spot);
       }
       hiddenRef.current = false;
+      // Grown while the reader isn't following: the end may have left the view without a scroll.
+      if (!followRef.current) syncAway();
     });
     observer.observe(el);
     if (content) observer.observe(content);
     return () => observer.disconnect();
     // The list replaces the loading and empty states, so it is observed once shown.
-  }, [scrollRef, contentRef, restore, listShown]);
+  }, [scrollRef, contentRef, restore, listShown, syncAway]);
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -183,24 +247,15 @@ export function useReaderScroll({
       fromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
       byReader: byReader(),
     };
-    const follow = keepsFollowing(at, followRef.current);
+    const follow = keepsFollowing(at, followRef.current) && performance.now() >= foldUntilRef.current;
     // The page moved itself and its size is as it was, so nothing else puts it back.
     if (follow && at.fromBottom > 1 && !at.byReader) el.scrollTop = el.scrollHeight;
     lastTopRef.current = el.scrollTop;
-    if (follow !== followRef.current) {
-      followRef.current = follow;
-      setPinnedState(follow);
-    }
-    if (follow) {
-      readerSpots.delete(sessionRef.current);
-      return;
-    }
-    const entry = firstVisibleEntry(el);
-    if (!entry) return;
-    // Find mounts everything; the restore mounts back as far as it needs instead.
-    const mounted = Number.isFinite(mountTailRef.current) ? mountTailRef.current : defaultMountTail;
-    readerSpots.set(sessionRef.current, { ...entry, mountTail: mounted });
-  }, [scrollRef, defaultMountTail, byReader]);
+    if (follow !== followRef.current) setFollow(follow);
+    if (follow) return;
+    keepSpot();
+    syncAway();
+  }, [scrollRef, byReader, setFollow, keepSpot, syncAway]);
 
-  return { pinnedToBottom, setFollow, handleScroll };
+  return { pinnedToBottom, away, leftAt, setFollow, holdForFold, markSeen, handleScroll };
 }

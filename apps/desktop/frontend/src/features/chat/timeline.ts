@@ -9,7 +9,6 @@ export type TimelineEntry =
       kind: "steps";
       key: string;
       items: ChatItem[];
-      live: boolean;
       /** Steps of the sub-agents started by calls in this run, by the call's id. */
       sub?: ReadonlyMap<string, ChatItem[]>;
     };
@@ -70,18 +69,17 @@ export function splitSubAgentSteps(items: ChatItem[]): {
  */
 export function groupSteps(
   items: ChatItem[],
-  working: boolean,
   isPlanLike: (item: ChatItem) => boolean
 ): TimelineEntry[] {
   const out: TimelineEntry[] = [];
   let buf: ChatItem[] = [];
 
-  const flush = (isTail: boolean) => {
+  const flush = () => {
     if (buf.length === 0) return;
     if (buf.length === 1 && buf[0].kind === "thinking") {
       out.push({ kind: "item", key: buf[0].id, item: buf[0] });
     } else {
-      out.push({ kind: "steps", key: `steps-${buf[0].id}`, items: buf, live: isTail && working });
+      out.push({ kind: "steps", key: `steps-${buf[0].id}`, items: buf });
     }
     buf = [];
   };
@@ -94,10 +92,10 @@ export function groupSteps(
       buf.push(it);
       continue;
     }
-    flush(false);
+    flush();
     out.push({ kind: "item", key: it.id, item: it });
   }
-  flush(true);
+  flush();
   return out;
 }
 
@@ -115,7 +113,7 @@ function sameSub(a?: ReadonlyMap<string, ChatItem[]>, b?: ReadonlyMap<string, Ch
 function sameEntry(a: TimelineEntry, b: TimelineEntry): boolean {
   if (a.kind === "item") return b.kind === "item" && a.item === b.item;
   return (
-    b.kind === "steps" && a.live === b.live && sameItems(a.items, b.items) && sameSub(a.sub, b.sub)
+    b.kind === "steps" && sameItems(a.items, b.items) && sameSub(a.sub, b.sub)
   );
 }
 
@@ -138,7 +136,6 @@ function attachSub(entry: TimelineEntry, subSteps: ReadonlyMap<string, ChatItem[
  */
 export function buildTimeline(
   items: ChatItem[],
-  working: boolean,
   isPlanLike: (item: ChatItem) => boolean,
   prev?: Timeline | null
 ): Timeline {
@@ -149,7 +146,7 @@ export function buildTimeline(
       if (was && sameItems(was, list)) subSteps.set(id, was);
     }
   }
-  const fresh = groupSteps(main, working, isPlanLike).map((e) => attachSub(e, subSteps));
+  const fresh = groupSteps(main, isPlanLike).map((e) => attachSub(e, subSteps));
   if (!prev) return { entries: fresh, subSteps };
 
   const before = new Map(prev.entries.map((e) => [e.key, e]));

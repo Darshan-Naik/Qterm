@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState , type ReactNode } from "react";
-import { ArrowDown } from "lucide-react";
 import { ChatStopTask } from "../../../wailsjs/go/main/App";
 import { ChatOrb } from "@/features/orb";
-import { readablePrompt } from "@/features/prompt";
+import { readablePrompt } from "@/features/prompt/readable";
 import { openReview } from "@/features/review/openReview";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
@@ -10,12 +9,13 @@ import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
 import { ChatFindBar } from "./ChatFindBar";
 import { ChatItemView } from "./ChatItemView";
-import { ChatMinimap, userMessageElement, type ChatMinimapEntry } from "./ChatMinimap";
+import { ChatMinimap, userMessageElement } from "./ChatMinimap";
 import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { ChatTurnFooter } from "./ChatTurnFooter";
 import { ChatWorkingLine } from "./ChatWorkingLine";
-import { hideQuietBotTurns } from "./botMessages";
+import { SinceLeftPill } from "./SinceLeftPill";
+import { hideQuietBotTurns, isBotInternalMessage } from "./botMessages";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
 import { isChatUnstarted } from "./chatEvents";
 import { noticeTone } from "./chatItemTone";
@@ -24,21 +24,33 @@ import {
   type ChatExtensionBlock,
   type ChatTimelineActions,
 } from "./chatTimelineContext";
-import { closingReplyPreview, computeTurnSummaries } from "./markdownHelpers";
+import { parseTaskReport } from "./delegation/taskMessages";
+import { computeTurnSummaries } from "./markdownHelpers";
+import { minimapEntries as toMinimapEntries, type ChatMinimapEntry } from "./minimapEntries";
 import { isPlanLikeItem } from "./planSteps";
+import { summarizeSinceLeft } from "./sinceLeft";
 import { buildTimeline, type Timeline } from "./timeline";
 import { withoutBookkeeping } from "./turnCalls";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
 import { useChatJump } from "./useChatJump";
 import { ENTRY_ATTR, useReaderScroll } from "./useReaderScroll";
-import type { ChatBackgroundTask, ChatCommand, ChatItem, ChatModelOption, ChatState } from "./types";
+import { useWaitingCalls } from "./useWaitingCalls";
+import type { ChatApproval, ChatBackgroundTask, ChatCommand, ChatItem, ChatModelOption, ChatState } from "./types";
 
 /** Keep the live tail mounted; grow upward on demand for long chats. */
 const CHAT_MOUNT_TAIL = 80;
 // Rows this close to the end are always laid out; older ones skip layout and
 // paint while off screen.
 const ALWAYS_LAID_OUT = 6;
+const NO_APPROVALS: ChatApproval[] = [];
+
+/** What the user asked, for the minimap; null for a message an agent or the app sent. */
+function askedIn(item: ChatItem): string | null {
+  const text = item.text ?? "";
+  if (isBotInternalMessage(text) || parseTaskReport(text)) return null;
+  return readablePrompt(text).trim().slice(0, 400) || (item.imageCount ? "Sent an attachment" : "Message");
+}
 
 /** The conversation above the composer: grouped steps, cards, find, minimap and jump to latest. */
 export function ChatTimeline({
@@ -136,16 +148,16 @@ export function ChatTimeline({
   // Rebuilt per update, reusing every entry that didn't change, so memoised
   // rows above a streaming reply skip rendering.
   const timeline = useMemo(() => {
-    const next = buildTimeline(visibleItems, state.working, isPlanLikeItem, timelineRef.current);
+    const next = buildTimeline(visibleItems, isPlanLikeItem, timelineRef.current);
     timelineRef.current = next;
     return next;
-  }, [visibleItems, state.working]);
+  }, [visibleItems]);
   const entries = timeline.entries;
 
   const listShown = state.items.length > 0 || (loaded && !!state.error);
   // For one render after a switch the state is still the last session's.
   const ready = loaded && state.sessionId === sessionId;
-  const { pinnedToBottom, setFollow, handleScroll } = useReaderScroll({
+  const { pinnedToBottom, away, leftAt, setFollow, holdForFold, markSeen, handleScroll } = useReaderScroll({
     sessionId,
     scrollRef,
     contentRef: listRef,
@@ -179,10 +191,42 @@ export function ChatTimeline({
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [tailSig, pinnedToBottom, findOpen]);
 
-  const jumpToBottom = useCallback(() => {
+  const approvals = state.approvals ?? NO_APPROVALS;
+  const waitingCalls = useWaitingCalls(approvals, state.items);
+
+  const sinceLeft = useMemo(() => {
+    if (!away) return null;
+    const from = leftAt ? items.findIndex((it) => it.id === leftAt) : -1;
+    return summarizeSinceLeft(from < 0 ? [] : items.slice(from + 1), approvals, state.working);
+  }, [away, leftAt, items, approvals, state.working]);
+  // The step a jump is for, which its group opens to show.
+  const [revealId, setRevealId] = useState<string | null>(null);
+  const goToNew = () => {
+    const errorId = sinceLeft?.errorItemId;
+    if (errorId) {
+      setRevealId(errorId);
+      markSeen();
+      return;
+    }
     setFollow(true);
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [setFollow]);
+    if (sinceLeft?.target !== "approval") return;
+    // The request stands above the message box, outside the conversation.
+    const panel = scrollRef.current?.closest('[data-chat="panel"]');
+    panel?.querySelector<HTMLElement>('[data-chat="approval-card"]')?.focus();
+  };
+  useEffect(() => {
+    if (!revealId) return;
+    // After the group it is in has opened.
+    const frame = requestAnimationFrame(() => {
+      const id = CSS.escape(revealId);
+      scrollRef.current
+        ?.querySelector(`[data-chat-item="${id}"], [${ENTRY_ATTR}="${id}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setRevealId(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [revealId]);
 
   // A failed turn already shows as a card; the banner is for errors nothing else shows.
   const tailError = useMemo(() => {
@@ -199,35 +243,11 @@ export function ChatTimeline({
   const showStateError =
     !!state.error && !tailError && !state.items.slice(-3).some((i) => i.kind === "recovery");
 
-  // The user's messages + closing reply preview, for the minimap; same array while unchanged.
   const minimapRef = useRef<ChatMinimapEntry[]>([]);
-  const minimapEntries = useMemo(() => {
-    const next: ChatMinimapEntry[] = [];
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.kind !== "user" || !it.text?.trim()) continue;
-      let closing = "";
-      for (let j = i + 1; j < items.length; j++) {
-        const after = items[j];
-        if (after.kind === "user") break;
-        if (after.kind === "assistant" && after.text?.trim()) {
-          closing = after.text;
-        }
-      }
-      const reply = closing ? closingReplyPreview(closing) : undefined;
-      const prompt = readablePrompt(it.text);
-      next.push(reply ? { id: it.id, prompt, reply } : { id: it.id, prompt });
-    }
-    const prev = minimapRef.current;
-    if (
-      prev.length === next.length &&
-      prev.every((e, i) => e.id === next[i].id && e.prompt === next[i].prompt && e.reply === next[i].reply)
-    ) {
-      return prev;
-    }
-    minimapRef.current = next;
-    return next;
-  }, [items]);
+  const minimapEntries = useMemo(
+    () => (minimapRef.current = toMinimapEntries(items, state.working, askedIn, minimapRef.current)),
+    [items, state.working]
+  );
 
   // Files changed and time taken, keyed by the last item id of each completed turn.
   const turnSummaries = useMemo(
@@ -272,7 +292,7 @@ export function ChatTimeline({
         openReview(projectId, cwd, "uncommitted");
         return;
       }
-      openChatDiff(projectId, cwd, firstFile);
+      void openChatDiff(projectId, cwd, firstFile);
     },
     [projectId, cwd]
   );
@@ -293,6 +313,7 @@ export function ChatTimeline({
       onRunShell: readOnly ? undefined : onRunShell,
       onOpenFile,
       onOpenDiff,
+      waitingCalls,
       onRewind: readOnly ? undefined : onRewind,
       onFork,
       branchBlocked,
@@ -313,6 +334,7 @@ export function ChatTimeline({
       onRunShell,
       onOpenFile,
       onOpenDiff,
+      waitingCalls,
       onRewind,
       onFork,
       branchBlocked,
@@ -329,7 +351,7 @@ export function ChatTimeline({
 
   return (
     <ChatTimelineContext.Provider value={actions}>
-      <div className="relative min-h-0 flex-1">
+      <div className="@container/chat-body relative min-h-0 flex-1">
         <div ref={scrollRef} onScroll={handleScroll} className="relative h-full overflow-y-auto">
           {!loaded && state.items.length === 0 ? (
             <div className="flex h-full items-center justify-center gap-2 px-6 py-10 text-sm text-muted-foreground">
@@ -352,6 +374,10 @@ export function ChatTimeline({
           ) : (
             <div
               ref={listRef}
+              onClickCapture={(e) => {
+                if (state.working || !(e.target instanceof Element)) return;
+                if (e.target.closest("button[aria-expanded]")) holdForFold();
+              }}
               className={cn(
                 "mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-6 pt-6",
                 underDoodle ? "pb-14" : "pb-6"
@@ -380,7 +406,11 @@ export function ChatTimeline({
                   const summary = lastStepId ? turnSummaries.get(lastStepId) : undefined;
                   return (
                     <div key={entry.key} className={lazy} {...{ [ENTRY_ATTR]: entry.key }}>
-                      <ChatStepGroup items={entry.items} live={entry.live} sub={entry.sub} />
+                      <ChatStepGroup
+                        items={entry.items}
+                        sub={entry.sub}
+                        reveal={!!revealId && entry.items.some((it) => it.id === revealId)}
+                      />
                       {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
                     </div>
                   );
@@ -408,10 +438,12 @@ export function ChatTimeline({
 
               {upNext}
 
-              {state.working ? (
+              {/* Not while it waits on the user: then the step and the request say so. */}
+              {state.working && approvals.length === 0 ? (
                 <ChatWorkingLine
-                  sessionId={sessionId}
                   activity={state.activity}
+                  startedAt={state.turnStartedAt}
+                  newest={state.newest}
                   liveItem={lastItem && lastItem.kind !== "user" ? lastItem : undefined}
                 />
               ) : null}
@@ -439,22 +471,8 @@ export function ChatTimeline({
         ) : null}
         <ChatMinimap entries={minimapEntries} scrollRef={scrollRef} onJump={jumpToMessage} />
 
-        {!pinnedToBottom && state.items.length > 0 ? (
-          <div
-            className={cn(
-              "pointer-events-none absolute inset-x-0 z-20 flex justify-center",
-              underDoodle ? "bottom-11" : "bottom-2"
-            )}
-          >
-            <button
-              type="button"
-              onClick={jumpToBottom}
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/95 px-3 py-1 text-xs text-muted-foreground shadow-md backdrop-blur transition-colors hover:text-foreground"
-            >
-              <ArrowDown className="size-3.5" />
-              <span>Jump to latest</span>
-            </button>
-          </div>
+        {sinceLeft && state.items.length > 0 ? (
+          <SinceLeftPill since={sinceLeft} raised={underDoodle} onGo={goToNew} />
         ) : null}
       </div>
     </ChatTimelineContext.Provider>

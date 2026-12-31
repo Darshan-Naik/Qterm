@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
 import { ChatOrb } from "@/features/orb";
 import { PromptChip } from "@/features/prompt";
+import { appToolName } from "@/features/prompt/invocations";
 import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatFileRead } from "./ChatFileRead";
@@ -11,12 +12,16 @@ import { ChatFixes } from "./ChatFixes";
 import { ChatSubAgentSteps } from "./ChatSubAgentSteps";
 import { ChatToolImages } from "./ChatToolImages";
 import { ChatToolInput } from "./ChatToolInput";
+import { OwnToolBadge } from "./OwnToolBadge";
+import { ToolLineStats } from "./ToolLineStats";
 import { useChatTimeline } from "./chatTimelineContext";
 import { diffStats, parseChatDiff } from "./chatDiff";
 import { parseReadResult } from "./readResult";
-import { filePathOf, inputEditStats, relativeTo } from "./toolInput";
-import { isShellTool, toolInvocation, toolLook } from "./toolLook";
+import { isDeclined } from "./toolCalls";
+import { callSummary, filePathOf, inputEditStats } from "./toolInput";
+import { isShellTool, toolInvocation, toolLook, type ToolPhase } from "./toolLook";
 import type { ChatItem } from "./types";
+import { useOwnToolTarget } from "./useOwnToolTarget";
 
 /** One tool call: a row that reads as what it did, opening onto its input, diff and result. */
 export const ChatToolCard = memo(function ChatToolCard({
@@ -27,24 +32,34 @@ export const ChatToolCard = memo(function ChatToolCard({
   /** The steps of the sub-agent this call started. */
   subSteps?: ChatItem[];
 }) {
-  const { cwd, disabled, onFix, onRunShell, onOpenFile, onOpenDiff } = useChatTimeline();
+  const { cwd, disabled, waitingCalls, onFix, onRunShell, onOpenFile, onOpenDiff } = useChatTimeline();
   const running = item.status === "running" || !!item.streaming;
-  const isError = item.status === "error";
+  // The user said no to it: it didn't run, and it didn't fail either.
+  const declined = isDeclined(item);
+  const isError = item.status === "error" && !declined;
+  const waiting = running && waitingCalls.has(item.id);
+  const phase: ToolPhase = waiting ? "waiting" : running ? "running" : declined ? "declined" : isError ? "failed" : "done";
   const [open, setOpen] = useState(false);
   const [rerunning, setRerunning] = useState(false);
   const shellish = isShellTool(item.name);
   const command = (item.summary || item.code || "").trim();
-  const look = toolLook(item.name);
+  const own = appToolName(item.name) !== null;
+  const ownTarget = useOwnToolTarget(item);
+  const look = toolLook(item.name, phase, item.input);
   const invocation = toolInvocation(item.name, item.input);
   const filePath = filePathOf(item.input);
-  const summary = relativeTo(cwd, item.summary || "");
+  // While it waits the request says what it is of.
+  const summary = waiting ? "" : callSummary(item.summary || "", item.input, cwd) || ownTarget;
   const hasInput = item.input !== undefined && item.input !== null;
   const hasDetails = !!(item.diff || hasInput || item.result || item.summary || (shellish && command));
 
+  // Nothing was written by an edit that was declined or failed.
+  const wrote = !declined && !isError;
   const stats = useMemo(() => {
+    if (!wrote) return null;
     if (item.diff) return diffStats(parseChatDiff(item.diff));
     return inputEditStats(item.input);
-  }, [item.diff, item.input]);
+  }, [wrote, item.diff, item.input]);
 
   const toggle = () => {
     if (!hasDetails) return;
@@ -60,7 +75,7 @@ export const ChatToolCard = memo(function ChatToolCard({
   );
 
   return (
-    <div className="text-sm">
+    <div className="text-sm" data-chat-item={item.id}>
       <div
         className={cn(
           "group/step relative flex w-full items-center gap-2 rounded-md py-1 text-left text-muted-foreground transition-colors",
@@ -77,8 +92,13 @@ export const ChatToolCard = memo(function ChatToolCard({
           className="absolute inset-0 rounded-md focus-ring"
         />
         {running ? (
-          <ChatOrb tool={item.name} size={16} className="pointer-events-none shrink-0" />
-        ) : (
+          <ChatOrb
+            kind={waiting ? "waiting" : undefined}
+            tool={waiting ? undefined : item.name}
+            size={16}
+            className="pointer-events-none shrink-0"
+          />
+        ) : own ? null : (
           <look.Icon
             className={cn(
               "pointer-events-none size-3.5 shrink-0",
@@ -86,6 +106,7 @@ export const ChatToolCard = memo(function ChatToolCard({
             )}
           />
         )}
+        {own ? <OwnToolBadge /> : null}
         <span className={cn("pointer-events-none shrink-0", isError && "text-status-error")}>{look.verb}</span>
         {invocation ? (
           <PromptChip {...invocation} className="pointer-events-none shrink-0" />
@@ -95,7 +116,7 @@ export const ChatToolCard = memo(function ChatToolCard({
             <button
               type="button"
               onClick={() => onOpenFile(filePath)}
-              title="Open the file"
+              title={filePath}
               className="relative z-10 min-w-0 truncate font-mono text-xs text-foreground/85 underline-offset-2 transition-colors hover:text-primary hover:underline"
             >
               {summary}
@@ -107,13 +128,16 @@ export const ChatToolCard = memo(function ChatToolCard({
             {summary}
           </span>
         )}
-        {stats && (stats.additions > 0 || stats.deletions > 0) ? (
-          <span className="pointer-events-none shrink-0 font-mono text-xs tabular-nums">
-            {stats.additions > 0 ? <span className="text-status-success">+{stats.additions}</span> : null}
-            {stats.deletions > 0 ? (
-              <span className="ml-1.5 text-status-error">-{stats.deletions}</span>
-            ) : null}
-          </span>
+        {stats ? (
+          <ToolLineStats
+            {...stats}
+            onOpen={
+              filePath && onOpenDiff
+                ? // No diff of the file to open (committed since, say): the edit's own lines are under its row.
+                  () => void onOpenDiff(filePath).then((opened) => !opened && setOpen(true))
+                : undefined
+            }
+          />
         ) : null}
         {hasDetails ? (
           <ChevronRight

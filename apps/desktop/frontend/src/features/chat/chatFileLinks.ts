@@ -1,4 +1,6 @@
+import { GetGitSnapshot } from "../../../wailsjs/go/main/App";
 import { openAbsoluteFile, openDiffViewer } from "@/features/files/open";
+import { diffTargetFor } from "./diffTarget";
 import { splitPathAndLine } from "./markdownHelpers";
 import { relativeTo } from "./toolInput";
 import { findMentionedFile } from "./useMentionedFile";
@@ -17,12 +19,17 @@ export function openChatFile(cwd: string, target: string) {
   void findMentionedFile(cwd, path).then((abs) => openAbsoluteFile(abs ?? absolute(cwd, path), line));
 }
 
-/** Opens the working-tree diff of a file the agent changed; a file outside the folder opens as a file. */
-export function openChatDiff(projectId: string, cwd: string, path: string) {
+/**
+ * Opens the diff of a file the agent changed, as git has it now: unstaged, or
+ * staged since. False when there is none to open (it was committed or undone, or
+ * the file is outside the folder), so the caller can show the change it knows of.
+ */
+export async function openChatDiff(projectId: string, cwd: string, path: string): Promise<boolean> {
   const rel = relativeTo(cwd, path);
-  if (rel.startsWith("/") || !cwd || !projectId) {
-    openChatFile(cwd, path);
-    return;
-  }
-  openDiffViewer({ projectId, repoPath: cwd, path: rel, staged: false });
+  if (rel.startsWith("/") || !cwd || !projectId) return false;
+  const status = await GetGitSnapshot(cwd).catch(() => null);
+  const target = diffTargetFor(status?.files ?? [], rel);
+  if (!target) return false;
+  openDiffViewer({ projectId, repoPath: cwd, ...target });
+  return true;
 }

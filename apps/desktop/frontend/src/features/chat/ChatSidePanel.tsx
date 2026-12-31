@@ -15,6 +15,7 @@ import { ChatTimelineContext, type ChatTimelineActions } from "./chatTimelineCon
 import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
 import type { ChatApproval, ChatApprovalResponse, ChatState } from "./types";
+import { useWaitingCalls } from "./useWaitingCalls";
 
 const WIDTH_KEY = "qterm.chatSidePaneWidth";
 const DEFAULT_WIDTH = 380;
@@ -25,6 +26,8 @@ function readSavedWidth(): number {
   return readDeviceNumber(WIDTH_KEY, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH);
 }
 
+const NO_APPROVALS: ChatApproval[] = [];
+
 /**
  * Ephemeral side conversation beside the main timeline: answers quick
  * questions from a copy of the conversation without interrupting or adding to
@@ -34,7 +37,7 @@ export function ChatSidePanel({
   open,
   sessionId,
   state,
-  approvals = [],
+  approvals = NO_APPROVALS,
   readOnly = false,
   onClose,
   onSend,
@@ -62,10 +65,10 @@ export function ChatSidePanel({
   }, [sessionId]);
 
   const timeline = useMemo(() => {
-    const next = buildTimeline(state.items, state.working, isPlanLikeItem, timelineRef.current);
+    const next = buildTimeline(state.items, isPlanLikeItem, timelineRef.current);
     timelineRef.current = next;
     return next;
-  }, [state.items, state.working]);
+  }, [state.items]);
 
   const lastItem = state.items[state.items.length - 1];
   const scrollSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${approvals.length}:${state.working ? 1 : 0}:${state.error || ""}`;
@@ -80,6 +83,7 @@ export function ChatSidePanel({
 
   // Items inside the side chat are read-only (no rewind, fork, fix or shell run),
   // while file and diff links still open in the workspace.
+  const waitingCalls = useWaitingCalls(approvals, state.items);
   const actions = useMemo<ChatTimelineActions>(
     () => ({
       sessionId,
@@ -89,9 +93,10 @@ export function ChatSidePanel({
       canRetry: false,
       onOpenFile,
       onOpenDiff,
+      waitingCalls,
       extensionBlocks: [],
     }),
-    [sessionId, cwd, projectId, onOpenFile, onOpenDiff]
+    [sessionId, cwd, projectId, onOpenFile, onOpenDiff, waitingCalls]
   );
 
   const widthRef = useRef(width);
@@ -162,7 +167,7 @@ export function ChatSidePanel({
             if (entry.kind === "steps") {
               return (
                 <div key={entry.key} className={lazy}>
-                  <ChatStepGroup items={entry.items} live={entry.live} sub={entry.sub} />
+                  <ChatStepGroup items={entry.items} sub={entry.sub} />
                 </div>
               );
             }
@@ -185,7 +190,7 @@ export function ChatSidePanel({
             />
           ))}
 
-          {state.working ? (
+          {state.working && approvals.length === 0 ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <ChatOrb size={16} />
               <span>Thinking…</span>
