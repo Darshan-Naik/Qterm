@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Archive,
+  Bot,
   ChevronRight,
   CircleStop,
   Hand,
@@ -30,7 +31,9 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { botActions } from "@/features/bots/botActions";
 import { GiveBackMenuItem } from "@/features/bots/GiveBackMenuItem";
+import type { BotRowData } from "@/features/bots/types";
 import { confirm } from "@/lib/confirm";
 import { CHEVRON_TURN } from "@/lib/motion";
 import { isWorkingState } from "@/lib/workingStates";
@@ -38,6 +41,7 @@ import { focusSession } from "@/lib/sessions";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
 import { scopeOf, transitionIn } from "@/lib/viewTransition";
+import { useBots } from "@/queries";
 import { useUI } from "@/store/ui";
 import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
 import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
@@ -116,11 +120,13 @@ function OrchestratorMemberItem({
   member,
   roles,
   clis,
+  kept,
 }: {
   orchestratorId: string;
   member: OrchestratorMember;
   roles: OrchestratorRoleOpt[];
   clis: AgentCLIOption[];
+  kept?: boolean;
 }) {
   const focused = useUI((s) => s.focusedSessionId === member.sessionId);
   const anim = useUI((s) => s.paneAnimations[member.sessionId] || "none");
@@ -128,6 +134,8 @@ function OrchestratorMemberItem({
   const seat = roleDisplay(member, roles);
   const label = member.name || seat;
   const status = memberStatusLabel(member.state, anim);
+  const adapter = member.adapterId ? adapterLabel(clis, member.adapterId) : "";
+  const meta = adapter ? `${seat} · ${adapter}` : seat;
 
   return (
     <div
@@ -147,16 +155,16 @@ function OrchestratorMemberItem({
         type="button"
         role="button"
         data-nav-row=""
-        className={cn("flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left", NAV_ROW_FOCUS)}
+        title={`${label} (${meta})`}
+        className={cn("flex min-w-0 flex-1 items-baseline gap-1.5 text-left", NAV_ROW_FOCUS)}
         onClick={() => void focusSession(member.sessionId)}
       >
-        <span className="truncate">{label}</span>
-        <span className="shrink-0 text-meta font-normal opacity-65">
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="max-w-[42%] shrink truncate text-meta font-normal opacity-65">
           {seat}
-          {member.adapterId ? ` · ${adapterLabel(clis, member.adapterId)}` : ""}
         </span>
       </button>
-      {!isLead && member.state !== "dismissed" ? (
+      {!kept && !isLead && member.state !== "dismissed" ? (
         <button
           type="button"
           className="shrink-0 text-micro opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/member:opacity-100 group-hover/member:opacity-100 hover:text-foreground"
@@ -192,6 +200,11 @@ export function OrchestratorRow({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const { data: bots } = useBots();
+  const kept = Boolean(orchestrator.keptBy);
+  const keeper = orchestrator.keptBy
+    ? (bots as BotRowData[] | undefined)?.find((b) => b.id === orchestrator.keptBy)
+    : undefined;
   const pulseRaw = useUI((s) => orchestratorPulseKey(orchestrator, s.paneAnimations));
   const leadFocused = useUI(
     (s) => Boolean(orchestrator.leadSessionId && s.focusedSessionId === orchestrator.leadSessionId)
@@ -312,19 +325,21 @@ export function OrchestratorRow({
                 <Workflow className="size-3.5" />
               </button>
             </WithTooltip>
-            <WithTooltip label="Archive">
-              <button
-                type="button"
-                aria-label={`Archive ${orchestrator.title}`}
-                className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void onArchive();
-                }}
-              >
-                <Archive className="size-3" />
-              </button>
-            </WithTooltip>
+            {!kept ? (
+              <WithTooltip label="Archive">
+                <button
+                  type="button"
+                  aria-label={`Archive ${orchestrator.title}`}
+                  className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onArchive();
+                  }}
+                >
+                  <Archive className="size-3" />
+                </button>
+              </WithTooltip>
+            ) : null}
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-[13rem]">
@@ -338,57 +353,78 @@ export function OrchestratorRow({
               Open lead session
             </ContextMenuItem>
           ) : null}
-          {active ? (
-            <ContextMenuItem
-              onClick={() =>
-                void (paused ? ResumeOrchestrator(orchestrator.id) : PauseOrchestrator(orchestrator.id))
-                  .then(() => refreshOrchestrators())
-                  .catch(reportErr(paused ? "Could not resume orchestrator" : "Could not pause orchestrator"))
-              }
-            >
-              {paused ? <Play className="size-3.5 opacity-75" /> : <Pause className="size-3.5 opacity-75" />}
-              {paused ? "Resume orchestrator" : "Pause orchestrator"}
-            </ContextMenuItem>
-          ) : null}
-          {active ? (
-            <ContextMenuItem
-              onClick={() =>
-                void SetOrchestratorApprovalMode(orchestrator.id, gated ? "autonomous" : "gated")
-                  .then(() => refreshOrchestrators())
-                  .catch(reportErr("Could not change approval mode"))
-              }
-            >
-              <ShieldCheck className="size-3.5 opacity-75" />
-              {gated ? "Switch to autonomous" : "Switch to gated"}
-            </ContextMenuItem>
-          ) : null}
-          {active && !orchestrator.openGate && orchestrator.leadSessionId ? (
-            <ContextMenuItem
-              onClick={() => openHoldOrchestratorGate(orchestrator.id, orchestrator.title, orchestrator.leadSessionId!)}
-            >
-              <Hand className="size-3.5 opacity-70" />
-              Hold approval gate
-            </ContextMenuItem>
-          ) : null}
-          <GiveBackMenuItem sessionId={orchestrator.leadSessionId} />
-          <ContextMenuSeparator />
-          {active ? (
-            <ContextMenuItem onClick={() => void onCancel()}>
-              <CircleStop className="size-3.5 opacity-75" />
-              Cancel orchestrator
-            </ContextMenuItem>
-          ) : null}
-          <ContextMenuItem onClick={() => void onArchive()}>
-            <Archive className="size-3.5 opacity-75" />
-            Archive orchestrator
-          </ContextMenuItem>
-          <ContextMenuItem
-            tone="danger"
-            onClick={() => void onRemove()}
-          >
-            <Trash2 className="size-3.5 opacity-75" />
-            Delete orchestrator
-          </ContextMenuItem>
+          {kept && orchestrator.leadSessionId ? (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuItem onClick={() => void botActions.setRunAccess(orchestrator.leadSessionId!, false)}>
+                <Bot className="size-3.5 opacity-75" />
+                Take over from {keeper?.name || "bot"}
+              </ContextMenuItem>
+              {active ? (
+                <ContextMenuItem
+                  tone="danger"
+                  onClick={() => void botActions.stopRun(orchestrator.leadSessionId!)}
+                >
+                  <CircleStop className="size-3.5 opacity-75" />
+                  Stop
+                </ContextMenuItem>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {active ? (
+                <ContextMenuItem
+                  onClick={() =>
+                    void (paused ? ResumeOrchestrator(orchestrator.id) : PauseOrchestrator(orchestrator.id))
+                      .then(() => refreshOrchestrators())
+                      .catch(reportErr(paused ? "Could not resume orchestrator" : "Could not pause orchestrator"))
+                  }
+                >
+                  {paused ? <Play className="size-3.5 opacity-75" /> : <Pause className="size-3.5 opacity-75" />}
+                  {paused ? "Resume orchestrator" : "Pause orchestrator"}
+                </ContextMenuItem>
+              ) : null}
+              {active ? (
+                <ContextMenuItem
+                  onClick={() =>
+                    void SetOrchestratorApprovalMode(orchestrator.id, gated ? "autonomous" : "gated")
+                      .then(() => refreshOrchestrators())
+                      .catch(reportErr("Could not change approval mode"))
+                  }
+                >
+                  <ShieldCheck className="size-3.5 opacity-75" />
+                  {gated ? "Switch to autonomous" : "Switch to gated"}
+                </ContextMenuItem>
+              ) : null}
+              {active && !orchestrator.openGate && orchestrator.leadSessionId ? (
+                <ContextMenuItem
+                  onClick={() => openHoldOrchestratorGate(orchestrator.id, orchestrator.title, orchestrator.leadSessionId!)}
+                >
+                  <Hand className="size-3.5 opacity-70" />
+                  Hold approval gate
+                </ContextMenuItem>
+              ) : null}
+              <GiveBackMenuItem sessionId={orchestrator.leadSessionId} />
+              <ContextMenuSeparator />
+              {active ? (
+                <ContextMenuItem onClick={() => void onCancel()}>
+                  <CircleStop className="size-3.5 opacity-75" />
+                  Cancel orchestrator
+                </ContextMenuItem>
+              ) : null}
+              <ContextMenuItem onClick={() => void onArchive()}>
+                <Archive className="size-3.5 opacity-75" />
+                Archive orchestrator
+              </ContextMenuItem>
+              <ContextMenuItem
+                tone="danger"
+                onClick={() => void onRemove()}
+              >
+                <Trash2 className="size-3.5 opacity-75" />
+                Delete orchestrator
+              </ContextMenuItem>
+            </>
+          )}
         </ContextMenuContent>
       </ContextMenu>
 
@@ -414,6 +450,7 @@ export function OrchestratorRow({
               member={member}
               roles={roles}
               clis={clis}
+              kept={kept}
             />
           ))}
         </div>
