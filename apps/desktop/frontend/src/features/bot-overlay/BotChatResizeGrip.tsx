@@ -11,6 +11,7 @@ export function BotChatResizeGrip({ botID, corner }: { botID: string; corner: "l
     void StartBotChatResize(botID, corner);
   };
   const end = () => void EndBotChatResize();
+  // It reaches from the clear strip round the card to just inside its corner, where the mark is.
   return (
     <div
       aria-hidden
@@ -19,9 +20,16 @@ export function BotChatResizeGrip({ botID, corner }: { botID: string; corner: "l
       onPointerCancel={end}
       onLostPointerCapture={end}
       className={cn(
-        "absolute bottom-1 z-20 size-4",
-        corner === "left" ? "left-1 cursor-nesw-resize" : "right-1 cursor-nwse-resize"
+        "group/grip absolute bottom-1 z-20 flex size-6 items-end",
+        corner === "left" ? "left-1 cursor-nesw-resize justify-start" : "right-1 cursor-nwse-resize justify-end"
       )}
-    />
+    >
+      <span
+        className={cn(
+          "mb-3.5 size-2 border-b-2 border-muted-foreground/40 transition-colors group-hover/grip:border-foreground/70",
+          corner === "left" ? "ml-3.5 rounded-bl-[5px] border-l-2" : "mr-3.5 rounded-br-[5px] border-r-2"
+        )}
+      />
+    </div>
   );
 }
