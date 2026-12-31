@@ -1,33 +1,15 @@
-import { memo, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { memo } from "react";
+import { CodeHead } from "@/components/markdown/CodeHead";
 import { HighlightedLine } from "../HighlightedLine";
 import { useHighlight } from "../useHighlight";
 
 /** A block of code, coloured once its language is loaded, with a copy button. */
 export const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string; code: string }) {
-  const [copied, setCopied] = useState(false);
   const tokens = useHighlight(code, lang);
-
-  const copy = () => {
-    void navigator.clipboard?.writeText(code).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1400);
-    });
-  };
 
   return (
     <div className="my-2 overflow-hidden rounded-md border border-border/60 bg-muted/60">
-      <div className="flex items-center justify-between border-b border-border/50 px-3 py-1 text-meta text-muted-foreground">
-        <span className="font-mono">{lang || "code"}</span>
-        <button
-          type="button"
-          onClick={copy}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-        >
-          {copied ? <Check className="size-3 text-status-success" /> : <Copy className="size-3" />}
-          <span>{copied ? "Copied" : "Copy"}</span>
-        </button>
-      </div>
+      <CodeHead lang={lang} code={code} />
       <pre className="max-h-[28rem] overflow-auto px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground/90">
         {tokens ? (
           <code>

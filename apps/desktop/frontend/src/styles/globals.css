@@ -1189,6 +1189,19 @@ html[data-transparent] #root {
   border-radius: 6px;
   background: color-mix(in oklab, var(--muted) 70%, transparent);
 }
+.markdown-view .code-block {
+  margin: 0.75em 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
+}
+.markdown-view .code-block pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 .markdown-view pre code {
   padding: 0;
   background: transparent;

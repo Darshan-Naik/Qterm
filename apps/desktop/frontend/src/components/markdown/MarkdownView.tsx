@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { classifyLink } from "./links";
 import { findHeading, renderMarkdown } from "./renderMarkdown";
 import { useCodeColors } from "./useCodeColors";
+import { useCodeHeads } from "./useCodeHeads";
 
 /** Reads a picture the document names by path; null when there isn't one. */
 export type LoadImage = (path: string) => Promise<Blob | null>;
@@ -31,6 +32,7 @@ export function MarkdownView({
   // the colours and pictures put in below.
   const html = useMemo(() => ({ __html: renderMarkdown(source, { breaks }) }), [source, breaks]);
   useCodeColors(ref, html);
+  const codeHeads = useCodeHeads(ref, html);
 
   useEffect(() => {
     const root = ref.current;
@@ -66,6 +68,9 @@ export function MarkdownView({
   };
 
   return (
-    <div ref={ref} className={cn("markdown-view", className)} onClick={onClick} dangerouslySetInnerHTML={html} />
+    <>
+      <div ref={ref} className={cn("markdown-view", className)} onClick={onClick} dangerouslySetInnerHTML={html} />
+      {codeHeads}
+    </>
   );
 }
