@@ -443,6 +443,20 @@ type Activity struct {
 	Running []ActivityBucket `json:"running"`
 }
 
+// What an agent at work is doing, as SessionInfo.Doing and the event
+// session.doing say it. The names are the API's own: the app's may change.
+const (
+	DoingThinking   = "thinking"
+	DoingSearching  = "searching"
+	DoingEditing    = "editing"
+	DoingCommand    = "command"
+	DoingTool       = "tool"
+	DoingConnecting = "connecting"
+	DoingCompacting = "compacting"
+	// DoingBackground: its turn is over, and what it left running isn't.
+	DoingBackground = "background"
+)
+
 // SessionInfo is a session summary for host API callers.
 type SessionInfo struct {
 	ID        string `json:"id"`
@@ -452,7 +466,14 @@ type SessionInfo struct {
 	Agent     string `json:"agent,omitempty"`
 	View      string `json:"view,omitempty"`
 	State     string `json:"state,omitempty"`
-	IsBot     bool   `json:"isBot"`
+	// Doing is what State's "running" is made of (see Doing*), "" at rest.
+	// Always sent, so an extension can tell an app that says from one that
+	// doesn't.
+	Doing string `json:"doing"`
+	// Worktree is the name of the worktree it works in, when that isn't the
+	// project's own folder.
+	Worktree string `json:"worktree,omitempty"`
+	IsBot    bool   `json:"isBot"`
 	CreatedAt int64  `json:"createdAt"`
 	// ExtensionID is the extension that started it, if one did.
 	ExtensionID string `json:"extensionId,omitempty"`

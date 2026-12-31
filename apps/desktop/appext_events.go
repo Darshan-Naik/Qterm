@@ -146,14 +146,22 @@ func (a *App) emitAppextStateDiff(cfg config.AppConfig, seen, next appextStateSe
 	}
 }
 
-// emitAppextSessionStatus tells extensions a session's bucket moved.
+// emitAppextSessionStatus tells extensions a session's bucket moved, or what
+// it is doing within one.
 func (a *App) emitAppextSessionStatus(c activity.Change) {
 	if a.appext == nil || !a.appext.HasListeners("workspace:read") {
 		return
 	}
-	a.appext.EmitEvent("session.status", map[string]any{
-		"sessionId": c.After.SessionID, "state": string(c.After.Bucket()),
-	}, "workspace:read")
+	if c.Before.Bucket() != c.After.Bucket() {
+		a.appext.EmitEvent("session.status", map[string]any{
+			"sessionId": c.After.SessionID, "state": string(c.After.Bucket()),
+		}, "workspace:read")
+	}
+	if doing := appextDoing(c.After); doing != appextDoing(c.Before) {
+		a.appext.EmitEvent("session.doing", map[string]any{
+			"sessionId": c.After.SessionID, "doing": doing,
+		}, "workspace:read")
+	}
 }
 
 // forwardChatEventToAppext passes a chat's growth and status to extensions.

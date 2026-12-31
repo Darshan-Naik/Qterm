@@ -3,10 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
@@ -143,6 +145,7 @@ func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionIn
 			view = "cli"
 		}
 	}
+	state := c.app.activity.State(s.ID)
 	return appext.SessionInfo{
 		ID:          s.ID,
 		Name:        s.Name,
@@ -150,7 +153,9 @@ func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionIn
 		Cwd:         s.Cwd,
 		Agent:       agent,
 		View:        view,
-		State:       string(c.app.activity.State(s.ID).Bucket()),
+		State:       string(state.Bucket()),
+		Doing:       appextDoing(state),
+		Worktree:    c.worktreeName(s),
 		IsBot:       s.BotID != "",
 		CreatedAt:   s.CreatedAt.UnixMilli(),
 		ExtensionID: s.ExtensionID,
@@ -158,6 +163,38 @@ func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionIn
 		Archived:    s.Archived,
 		ReadOnly:    managed.IsReadOnly(c.app.harnessState(), s.ID),
 	}
+}
+
+// worktreeName is the worktree a session works in, "" in the project's own folder.
+func (c *appextCallbacks) worktreeName(s config.SessionMeta) string {
+	if root := c.app.sessionWorktree(s.ProjectID, s.Cwd); root != "" {
+		return filepath.Base(root)
+	}
+	return ""
+}
+
+// appextDoing is what an agent at work is doing, in the words extensions get.
+func appextDoing(s activity.State) string {
+	if s.Bucket() != activity.BucketRunning {
+		return ""
+	}
+	switch s.Status {
+	case activity.StatusSearching:
+		return appext.DoingSearching
+	case activity.StatusEditing:
+		return appext.DoingEditing
+	case activity.StatusRunning:
+		return appext.DoingCommand
+	case activity.StatusToolUse:
+		return appext.DoingTool
+	case activity.StatusConnecting:
+		return appext.DoingConnecting
+	case activity.StatusCompacting:
+		return appext.DoingCompacting
+	case activity.StatusBackground:
+		return appext.DoingBackground
+	}
+	return appext.DoingThinking
 }
 
 // GetActivity is what the menu bar lists: sessions by what they want of the

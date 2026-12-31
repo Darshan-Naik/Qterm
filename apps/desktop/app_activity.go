@@ -135,9 +135,9 @@ func (a *App) onActivityChange(c activity.Change) {
 	if c.Before.AtWork() != c.After.AtWork() {
 		a.syncKeepAwake()
 	}
+	a.emitAppextSessionStatus(c)
 	if c.Before.Bucket() != c.After.Bucket() {
 		a.emitActivityChanged()
-		a.emitAppextSessionStatus(c)
 		a.scheduleTrayRefresh()
 	}
 }

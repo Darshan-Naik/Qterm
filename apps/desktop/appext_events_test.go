@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
+	"qterm/internal/activity"
 	"qterm/internal/appext"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -70,6 +72,30 @@ func TestExtensionsSeeAgentsAndShellsApart(t *testing.T) {
 	}
 	if got := c.ListProjects(); got[0].Color != "#60a5fa" {
 		t.Fatalf("projects %+v", got)
+	}
+}
+
+func TestExtensionsAreToldWhatASessionIsAt(t *testing.T) {
+	for _, c := range []struct {
+		status activity.Status
+		want   string
+	}{
+		{activity.StatusThinking, "thinking"},
+		{activity.StatusEditing, "editing"},
+		{activity.StatusRunning, "command"},
+		{activity.StatusBackground, "background"},
+		{activity.StatusActionRequired, ""},
+		{activity.StatusTaskComplete, ""},
+		{activity.StatusNone, ""},
+	} {
+		if got := appextDoing(activity.State{Status: c.status}); got != c.want {
+			t.Errorf("%s: doing %q, want %q", c.status, got, c.want)
+		}
+	}
+	// Said even when it is nothing: that it is there tells an extension it can count on it.
+	raw, _ := json.Marshal(extensionApp(t).ListSessions("")[0])
+	if !strings.Contains(string(raw), `"doing":""`) {
+		t.Fatalf("session %s", raw)
 	}
 }
 

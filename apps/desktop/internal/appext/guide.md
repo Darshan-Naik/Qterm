@@ -610,7 +610,7 @@ All take one object and return a promise.
 | `ui.openSettings` | `{ section? }` | opens Settings (the extensions page by default) |
 | `workspace.active` | | `{ projectId, sessionId, cwd }` in front |
 | `projects.list` | | `[{ id, name, path, color }]` (also `workspace.projects`) |
-| `sessions.list` | `{ projectId?, archived? }` | `[{ id, name, projectId, cwd, agent, view, state, isBot, extensionId, background, archived, readOnly, createdAt }]`; `archived: true` lists archived ones instead |
+| `sessions.list` | `{ projectId?, archived? }` | `[{ id, name, projectId, cwd, agent, view, state, doing, worktree?, isBot, extensionId, background, archived, readOnly, createdAt }]`; `archived: true` lists archived ones instead |
 | `sessions.get` | `{ sessionId }` | one of the above; rejects if it is gone |
 | `activity.get` | | `{ input, done, running }`: sessions blocked on the user, finished unread, and mid-turn, the latest to change first, each `[{ sessionId, name, project?, color? }]` |
 | `agents.list` | | `[{ id, name, isDefault, chat, defaultView, models: [{ id, label, description, efforts }], permissionModes }]`: the agents the user has on. `models` may be empty until that agent has run in a chat once |
@@ -652,7 +652,11 @@ All take one object and return a promise.
 | `system.usage` | `{ breakdown? }` | `{ cpuPercent, cores, memoryUsedBytes, memoryTotalBytes, memoryPressure, app, groups }`; `breakdown: true` fills `groups` (per session or terminal, with `name` and `projectId`) and `app` (all of them together), and costs a process listing, so ask for it only while it is shown |
 
 `state` is `running`, `waiting` (the agent needs the user), `done` (finished,
-not looked at yet) or `idle`. Sessions run by a bot or an orchestrator's lead
+not looked at yet) or `idle`. `doing` is what one that is `running` is at:
+`thinking`, `searching`, `editing`, `command`, `tool`, `connecting`,
+`compacting` or `background` (its turn is over, what it started isn't); `""`
+otherwise. `worktree` names the git worktree it works in, when that isn't the
+project's own folder. Apps before 2.9 send neither. Sessions run by a bot or an orchestrator's lead
 (`readOnly`) refuse `sessions.prompt` and `sessions.interrupt`, as they do for
 the user. `sessions.archive`, `sessions.remove` and `sessions.reset` refuse any
 session the extension didn't start itself.
@@ -666,6 +670,7 @@ for a terminal, `message`, `ok` and `cancel` in `ui.confirm`, `durationMs` in
 | Event | Payload | Needs |
 | --- | --- | --- |
 | `session.status` | `{ sessionId, state }` | `workspace:read` |
+| `session.doing` | `{ sessionId, doing }`: what a running session is at now, `""` once it isn't | `workspace:read` |
 | `session.created` | a session, as in `sessions.list` | `workspace:read` |
 | `session.renamed` | `{ sessionId, name }` | `workspace:read` |
 | `session.removed` | `{ sessionId }` | `workspace:read` |
