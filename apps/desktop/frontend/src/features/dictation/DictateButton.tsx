@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { Mic } from "lucide-react";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { withKeys } from "@/components/ui/hint";
+import { IconButton } from "@/components/ui/icon-button";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { cn } from "@/lib/utils";
 import { toggleDictation, useDictatingInto } from "./dictation";
@@ -19,25 +20,20 @@ export function DictateButton({
   const shortcut = useShortcutLabel("toggleDictation");
   const label = dictating ? "Stop dictating" : "Dictate";
   return (
-    <WithTooltip label={label} shortcut={shortcut} side="top">
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label={label}
-        aria-pressed={dictating}
-        // Pressing it keeps the caret where the words should go.
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => void toggleDictation(inputRef.current)}
-        className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover disabled:opacity-40",
-          dictating
-            ? "text-status-waiting"
-            : "text-muted-foreground hover:text-accent-foreground",
-          className
-        )}
-      >
-        <Mic className="size-4" />
-      </button>
-    </WithTooltip>
+    <IconButton
+      size="md"
+      disabled={disabled}
+      label={withKeys(label, shortcut)}
+      aria-pressed={dictating}
+      // Pressing it keeps the caret where the words should go.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => void toggleDictation(inputRef.current)}
+      className={cn(
+        dictating && "text-status-waiting hover:text-status-waiting",
+        className
+      )}
+    >
+      <Mic />
+    </IconButton>
   );
 }

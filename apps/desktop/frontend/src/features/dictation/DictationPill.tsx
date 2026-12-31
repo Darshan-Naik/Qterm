@@ -14,7 +14,7 @@ export function DictationPill() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-10 z-[120] flex justify-center px-6">
-      <div className="pointer-events-auto min-w-[300px] max-w-[640px] rounded-2xl border border-border/70 bg-popover py-2 pl-2 pr-3 text-popover-foreground shadow-lg">
+      <div className="pointer-events-auto min-w-[320px] max-w-[640px] rounded-2xl border border-border/60 bg-popover py-2 pl-2 pr-3 text-popover-foreground shadow-dialog">
         <DictationView phase={phase} text={text} />
       </div>
     </div>

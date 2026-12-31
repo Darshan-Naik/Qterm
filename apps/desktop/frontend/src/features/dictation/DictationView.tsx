@@ -166,7 +166,6 @@ export function DictationView({ phase, text, before, className }: DictationViewP
             type="button"
             variant="secondary"
             size="sm"
-            className="h-7 px-2.5"
             onClick={(event) => {
               event.stopPropagation();
               void toggleDictation();

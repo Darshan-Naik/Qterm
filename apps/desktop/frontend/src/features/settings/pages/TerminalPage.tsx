@@ -79,7 +79,7 @@ export function TerminalPage() {
           control={
             <Input
               inputMode="numeric"
-              className="h-8 w-20 rounded-lg border-border/60 bg-secondary/50 text-center text-sm shadow-none"
+              className="w-20 text-center"
               value={fontDraft}
               onChange={(e) => setFontDraft(e.target.value)}
               onBlur={() => void commitFontSize()}
@@ -100,7 +100,7 @@ export function TerminalPage() {
             description="Leave empty to use the system default shell."
             control={
               <Input
-                className="h-8 w-52 rounded-lg border-border/60 bg-secondary/50 text-sm shadow-none"
+                className="w-52"
                 placeholder="/bin/zsh"
                 value={shellDraft}
                 onChange={(e) => setShellDraft(e.target.value)}
@@ -140,7 +140,7 @@ export function TerminalPage() {
             control={
               <Input
                 inputMode="numeric"
-                className="h-8 w-20 rounded-lg border-border/60 bg-secondary/50 text-center text-sm shadow-none"
+                className="w-20 text-center"
                 value={minSecDraft}
                 onChange={(e) => setMinSecDraft(e.target.value)}
                 onBlur={commitMinSec}
