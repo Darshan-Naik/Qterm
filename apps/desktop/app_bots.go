@@ -8,6 +8,7 @@ import (
 
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/fsx"
 	"qterm/internal/project"
 	"qterm/internal/schedules"
 	"qterm/internal/sessionlaunch"
@@ -131,7 +132,9 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 	updated, err := a.updateBotMeta(botID, func(b *config.BotMeta) {
 		b.Name = name
 		b.Purpose = strings.TrimSpace(input.Purpose)
-		b.Soul = strings.TrimSpace(input.Soul)
+		if !input.KeepSoul {
+			b.Soul = strings.TrimSpace(input.Soul)
+		}
 		b.AdapterID = adapter
 		if color := strings.TrimSpace(input.Color); color != "" {
 			b.Color = color
@@ -159,6 +162,31 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 	a.emit("sessions:changed")
 	a.emit("bot-overlay:changed", botID)
 	return updated, nil
+}
+
+// SaveBotSoul saves a soul edited from was. Refused, like a file changed on disk,
+// when an agent wrote another meanwhile.
+func (a *App) SaveBotSoul(botID, soul, was string) fsx.WriteResult {
+	before, ok := a.botByID(botID)
+	if !ok {
+		return fsx.WriteResult{Error: "That bot no longer exists."}
+	}
+	soul = strings.TrimSpace(soul)
+	changed := false
+	updated, err := a.updateBotMeta(botID, func(b *config.BotMeta) {
+		if changed = b.Soul != was && b.Soul != soul; !changed {
+			b.Soul = soul
+		}
+	})
+	if err != nil {
+		return fsx.WriteResult{Error: err.Error()}
+	}
+	if changed {
+		return fsx.WriteResult{Reason: fsx.ReasonChanged, Error: "The soul was changed meanwhile."}
+	}
+	a.applyBotIdentity(before, updated)
+	a.emit("bots:changed")
+	return fsx.WriteResult{OK: true, Version: soul}
 }
 
 // applyBotIdentity carries a changed bot over to its session.

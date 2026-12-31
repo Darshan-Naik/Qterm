@@ -8,6 +8,7 @@ export interface Input {
     "name": string;
     "purpose": string;
     "soul": string;
+    "keepSoul"?: boolean;
     "adapterId"?: string;
     "icon"?: string;
     "color"?: string;

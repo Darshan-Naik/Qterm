@@ -70,7 +70,7 @@ const compilerOptions: typescript.CompilerOptions = {
 typescript.typescriptDefaults.setCompilerOptions(compilerOptions);
 typescript.javascriptDefaults.setCompilerOptions(compilerOptions);
 
-// Definitions and usages come from features/files/navigation, which sees the
+// Definitions and references come from features/files/navigation, which sees the
 // whole project; this service would answer beside it from the one buffer.
 for (const defaults of [typescript.typescriptDefaults, typescript.javascriptDefaults]) {
   defaults.setModeConfiguration({ ...defaults.modeConfiguration, definitions: false, references: false });

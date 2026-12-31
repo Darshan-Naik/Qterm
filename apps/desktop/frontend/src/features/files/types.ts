@@ -13,6 +13,10 @@ export type FileRead = {
   size?: number;
   mtimeMs?: number;
   content?: string;
+  /** What a save made from this read says it was made from. */
+  version?: string;
+  /** There is no such file, rather than one that can't be read. */
+  missing?: boolean;
   error?: string;
 };
 
@@ -20,6 +24,9 @@ export type WriteResult = {
   ok: boolean;
   size?: number;
   mtimeMs?: number;
+  version?: string;
+  /** Someone else got there first and nothing was written: "changed" or "missing". */
+  reason?: string;
   error?: string;
 };
 

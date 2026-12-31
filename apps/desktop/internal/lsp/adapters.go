@@ -115,10 +115,11 @@ func fileExists(path string) bool {
 	return err == nil && !st.IsDir()
 }
 
+// trimErr is what a failed command said, short of a runaway one.
 func trimErr(out []byte) string {
 	s := strings.TrimSpace(string(out))
-	if len(s) > 300 {
-		return s[:300]
+	if len(s) > maxDetailBytes {
+		return s[:maxDetailBytes]
 	}
 	return s
 }

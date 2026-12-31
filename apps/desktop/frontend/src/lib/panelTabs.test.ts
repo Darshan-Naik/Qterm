@@ -69,8 +69,7 @@ describe("previewTabOf", () => {
     assert.equal(previewTabOf("review", [a, diff, b], states), null);
   });
 
-  it("leaves an edited or pinned one alone", () => {
-    assert.equal(previewTabOf("file", [a], { [a]: { preview: true, dirty: true } }), null);
+  it("leaves a pinned one alone", () => {
     assert.equal(previewTabOf("file", [a], { [a]: { preview: true, pinned: true } }), null);
   });
 });

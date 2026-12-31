@@ -1,7 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { Maximize, Minus, Plus } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import { ImageOff } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { clampScale, fitScale, PADDING, scrollFor, toggledScale, type Point, type Size } from "./zoom";
+import { ZoomControls } from "./ZoomControls";
 
 /** How far one press of a zoom button goes. */
 const BUTTON_ZOOM = 1.25;
@@ -11,17 +22,23 @@ const PINCH_RATE = 0.01;
 /** For a drawing that doesn't say how big it is. */
 const UNSIZED: Size = { w: 512, h: 512 };
 
-const CONTROL =
-  "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded px-1 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
-
 // WebKit's own pinch events; the DOM types don't have them.
 type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
 
 /**
- * A picture fitted to the pane. Pinch, ⌘-scroll or the buttons zoom, scroll
- * and drag pan, a double click goes between fitted and actual size.
+ * A picture fitted to the pane. Pinch, ⌘-scroll, + and - or the buttons zoom,
+ * scroll and drag pan, a double click goes between fitted and actual size.
  */
-export function ImageView({ url, name }: { url: string; name: string }) {
+export function ImageView({
+  url,
+  name,
+  bar,
+}: {
+  url: string;
+  name: string;
+  /** The end of the bar above it, for the zoom controls. */
+  bar: HTMLElement | null;
+}) {
   const paneRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [pane, setPane] = useState<Size>({ w: 0, h: 0 });
@@ -121,19 +138,27 @@ export function ImageView({ url, name }: { url: string; name: string }) {
     setDragging(true);
   };
 
-  if (failed) {
-    return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-        This image can't be shown
-      </div>
-    );
-  }
+  if (failed) return <EmptyState icon={ImageOff} title="This image can’t be shown" />;
+
+  const zoomIn = () => zoomTo(scale * BUTTON_ZOOM);
+  const zoomOut = () => zoomTo(scale / BUTTON_ZOOM);
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "+" || e.key === "=") zoomIn();
+    else if (e.key === "-") zoomOut();
+    else if (e.key === "0") setZoom(null);
+    else return;
+    e.preventDefault();
+  };
 
   return (
     <div className="relative h-full min-h-0 w-full">
       <div
         ref={paneRef}
-        className={cn("h-full w-full overflow-auto", dragging ? "cursor-grabbing" : "cursor-grab")}
+        data-tab-focus=""
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        className={cn("h-full w-full overflow-auto outline-none", dragging ? "cursor-grabbing" : "cursor-grab")}
         onPointerDown={onPointerDown}
         onDoubleClick={(e) => zoomTo(toggledScale(scale, fit), { x: e.clientX, y: e.clientY })}
       >
@@ -160,25 +185,19 @@ export function ImageView({ url, name }: { url: string; name: string }) {
           />
         </div>
       </div>
-      {size ? (
-        <div className="absolute bottom-3 right-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-popover/90 px-1 py-0.5 text-micro text-muted-foreground shadow-sm backdrop-blur">
-          <span className="px-1.5 tabular-nums">
-            {size.w} × {size.h}
-          </span>
-          <button type="button" aria-label="Zoom out" title="Zoom out" className={CONTROL} onClick={() => zoomTo(scale / BUTTON_ZOOM)}>
-            <Minus className="size-3" />
-          </button>
-          <button type="button" title="Actual size" className={cn(CONTROL, "w-11 tabular-nums")} onClick={() => zoomTo(1)}>
-            {Math.round(scale * 100)}%
-          </button>
-          <button type="button" aria-label="Zoom in" title="Zoom in" className={CONTROL} onClick={() => zoomTo(scale * BUTTON_ZOOM)}>
-            <Plus className="size-3" />
-          </button>
-          <button type="button" aria-label="Fit" title="Fit" className={CONTROL} onClick={() => setZoom(null)}>
-            <Maximize className="size-3" />
-          </button>
-        </div>
-      ) : null}
+      {size && bar
+        ? createPortal(
+            <ZoomControls
+              size={`${size.w} × ${size.h}`}
+              percent={Math.round(scale * 100)}
+              onOut={zoomOut}
+              onIn={zoomIn}
+              onActual={() => zoomTo(1)}
+              onFit={() => setZoom(null)}
+            />,
+            bar,
+          )
+        : null}
     </div>
   );
 }

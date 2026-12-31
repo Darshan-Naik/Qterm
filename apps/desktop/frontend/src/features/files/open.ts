@@ -5,6 +5,7 @@ import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { checkoutOfFile, splitCheckoutId } from "@/lib/checkout";
 import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { panelTabId, parseFileTab, type DiffTab, type FileTab } from "@/lib/panelTabs";
+import { setDocumentReveal } from "./documents";
 import { resolveFileGitTarget as resolveFileGitTargetCore, type FileGitTarget } from "./fileGitTarget";
 
 export type { FileGitTarget };
@@ -124,17 +125,12 @@ export function togglePanelTabPin(tabId: string) {
   patchTab(tabId, pinned ? { pinned, preview: false } : { pinned });
 }
 
-/** An edited file's tab is there to stay. */
-export function setFileTabDirty(tabId: string, dirty: boolean) {
-  const cur = uiStore.get().tabStates[tabId];
-  if (!!cur?.dirty === dirty && !(dirty && cur?.preview)) return;
-  patchTab(tabId, dirty ? { dirty, preview: false } : { dirty });
-}
-
 /** Open an absolute path in the viewer, in the project that owns it when there is one. */
 export function openAbsoluteFile(abs: string, line?: number, column?: number) {
   openFileViewer({ projectId: null, path: abs, revealLine: line, revealColumn: column, revealToken: Date.now() });
 }
+
+setDocumentReveal(openAbsoluteFile);
 
 /**
  * Opens a diff as a tab. Going through a list of changes shows each in the

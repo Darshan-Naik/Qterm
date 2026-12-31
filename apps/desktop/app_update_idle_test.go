@@ -59,13 +59,13 @@ func TestWorkUnderWayHoldsARestartOff(t *testing.T) {
 
 func TestUnsavedWorkHoldsARestartOff(t *testing.T) {
 	a := &App{}
-	a.SetUnsavedWork("main", true)
-	a.SetUnsavedWork("prompt", true)
-	a.SetUnsavedWork("main", false)
+	a.SetUnsavedWork("main", true, nil)
+	a.SetUnsavedWork("prompt", true, nil)
+	a.SetUnsavedWork("main", false, nil)
 	if !a.someoneThere() {
 		t.Fatal("the other window still holds something")
 	}
-	a.SetUnsavedWork("prompt", false)
+	a.SetUnsavedWork("prompt", false, nil)
 	if a.someoneThere() {
 		t.Fatal("nothing is held")
 	}

@@ -110,6 +110,16 @@ func List(projectPath string) []Symbol {
 	return syms
 }
 
+// In reads one file's text, which may not be what is on disk. path says its
+// language.
+func In(path, text string) []Symbol {
+	pats := patternsFor(path)
+	if pats == nil || len(text) > maxSymbolFileBytes {
+		return []Symbol{}
+	}
+	return extract(path, text, pats)
+}
+
 func ListVersioned(projectPath string, knownVersion uint64) VersionedSymbols {
 	syms, ver := listWithVersion(projectPath)
 	if knownVersion > 0 && knownVersion == ver {

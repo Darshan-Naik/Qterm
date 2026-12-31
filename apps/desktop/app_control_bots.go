@@ -432,16 +432,16 @@ func (h *controlHost) BotRemember(caller string, args map[string]any) (any, erro
 	}
 	note = strings.Join(strings.Fields(note), " ")
 	line := fmt.Sprintf("- %s: %s", time.Now().Format("2006-01-02"), note)
-	cur, err := h.app.BotMemoryRead(bot.ID)
+	was, err := h.app.BotMemoryRead(bot.ID)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	cur = strings.TrimSpace(cur)
+	cur := strings.TrimSpace(was.Text)
 	next := line
 	if cur != "" {
 		next = cur + "\n" + line
 	}
-	res := h.app.BotMemoryWrite(bot.ID, next+"\n")
+	res := h.app.BotMemoryWrite(bot.ID, next, was.Version)
 	if !res.OK {
 		return nil, control.Fail(res.Error)
 	}
@@ -461,7 +461,7 @@ func (h *controlHost) BotReadMemory(caller string, args map[string]any) (any, er
 		}
 		return map[string]any{"name": noteName, "content": text}, nil
 	}
-	text, err := h.app.BotMemoryRead(bot.ID)
+	text, err := memory.ReadBot(h.app.store.DataDir(), bot.ID)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
@@ -482,7 +482,7 @@ func (h *controlHost) BotWriteMemory(caller string, args map[string]any) (any, e
 		return nil, err
 	}
 	content, _ := args["content"].(string)
-	res := h.app.BotMemoryWrite(bot.ID, content)
+	res := memory.WriteBot(h.app.store.DataDir(), bot.ID, content)
 	if !res.OK {
 		return nil, control.Fail(res.Error)
 	}

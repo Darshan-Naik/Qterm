@@ -1,24 +1,7 @@
-import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { editorAutoSave } from "@/features/files/autoSavePref";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { useShownUnsaved } from "@/hooks/useUnsaved";
 import { cn } from "@/lib/utils";
-
-/** With auto save on, text is unsaved for a moment at every pause: the dot is for what stays so. */
-const AUTO_SAVE_MS = 2000;
-
-function useLasting(on: boolean, ms: number): boolean {
-  const [lasted, setLasted] = useState(false);
-  useEffect(() => {
-    if (!on || ms === 0) return;
-    const timer = window.setTimeout(() => setLasted(true), ms);
-    return () => {
-      window.clearTimeout(timer);
-      setLasted(false);
-    };
-  }, [on, ms]);
-  return on && (ms === 0 || lasted);
-}
 
 /** A tab's cross. Over unsaved text a dot stands in for it until the pointer is there. */
 export function TabCloseButton({
@@ -31,8 +14,7 @@ export function TabCloseButton({
   onClose: () => void;
 }) {
   const shortcut = useShortcutLabel("closePane");
-  const autoSave = editorAutoSave.useValue();
-  const unsaved = useLasting(dirty, autoSave ? AUTO_SAVE_MS : 0);
+  const unsaved = useShownUnsaved(dirty);
   return (
     <button
       type="button"

@@ -5,6 +5,7 @@ import { useExtensionRuntime } from "@/features/extensions";
 import { markThemeRead, useThemeFollow, useThemeSync } from "@/features/themes";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
+import { UnsavedHost } from "@/lib/askUnsaved";
 import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
 import { isThemeMode, uiStore } from "@/store/ui";
@@ -41,6 +42,7 @@ export function BaseProviders({ children }: { children: ReactNode }) {
       <TooltipProvider delayDuration={500} skipDelayDuration={0}>
         {children}
         <ConfirmHost />
+        <UnsavedHost />
         <PromptHost />
         <ExclusiveMenuDismiss />
         <ThemedToaster />

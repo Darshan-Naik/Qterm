@@ -59,11 +59,3 @@ export interface BotFolder {
     "memoryPath": string;
     "files": BotFile[] | null;
 }
-
-/**
- * Result is a save outcome.
- */
-export interface Result {
-    "ok": boolean;
-    "error"?: string;
-}

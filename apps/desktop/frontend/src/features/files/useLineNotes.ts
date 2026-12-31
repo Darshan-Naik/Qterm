@@ -12,8 +12,6 @@ const ASK_DELAY_MS = 60;
 
 type TLineNotesArgs = {
   editor: MonacoEditor.IStandaloneCodeEditor | null;
-  /** Bumped on each editor mount. */
-  editorGen: number;
   projectId: string | null;
   path: string | null;
   /** Changes when the file on disk does (its modified time). */
@@ -23,7 +21,7 @@ type TLineNotesArgs = {
   held: boolean;
 };
 
-export function useLineNotes({ editor, editorGen, projectId, path, version, dirty, held }: TLineNotesArgs): void {
+export function useLineNotes({ editor, projectId, path, version, dirty, held }: TLineNotesArgs): void {
   const enabled = useLineNotesOn();
   const refresh = useLineNotesRefresh();
 
@@ -88,5 +86,5 @@ export function useLineNotes({ editor, editorGen, projectId, path, version, dirt
         /* editor already disposed */
       }
     };
-  }, [editor, editorGen, enabled, projectId, path, version, dirty, held, refresh]);
+  }, [editor, enabled, projectId, path, version, dirty, held, refresh]);
 }

@@ -22,8 +22,8 @@ func TestTabPanelKeys(t *testing.T) {
 
 func TestHandedTextIsTakenOnce(t *testing.T) {
 	a := &App{}
-	a.HandOverText("tab", "")
-	if got := a.TakeHandedText("tab"); !got.Found || got.Text != "" {
+	a.HandOverText("tab", TextDraft{Version: "v"})
+	if got := a.TakeHandedText("tab"); !got.Found || got.Draft.Version != "v" {
 		t.Fatalf("an emptied file is still an edit: %+v", got)
 	}
 	if got := a.TakeHandedText("tab"); got.Found {

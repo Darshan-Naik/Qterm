@@ -1,12 +1,13 @@
 // The editor's side of the language servers. Keeps each open file in sync
 // with its server (didOpen, debounced didChange, didClose on unmount),
 // registers the Monaco providers that forward to it, and shows its
-// diagnostics as editor markers. Definitions and usages are asked for from
+// diagnostics as editor markers. Definitions and references are provided from
 // navigation/, which has an answer without a server too.
 //
 // A model's URI is its file's: the editor is given the absolute path.
 import * as monaco from "monaco-editor";
 import { typescript } from "monaco-editor";
+import type { OutlineNode } from "@/lib/fileOutline";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { LspEnsure, LspLanguageForPath, LspNotify, LspRequest } from "../../../wailsjs/go/main/App";
 import {
@@ -16,8 +17,10 @@ import {
   toMonacoDocumentSymbols,
   toMonacoHover,
   toMonacoMarker,
+  toOutline,
   type LspDiagnostic,
 } from "./lspConvert";
+import { lspFamily, recordLspStatus } from "./lspNotices";
 
 type Doc = {
   /** Whose server it is with (lib/checkout). */
@@ -38,12 +41,8 @@ type Doc = {
 const docs = new Map<string, Doc>();
 
 // Monaco language ids served by a language server here.
-const MONACO_LANGUAGES = ["typescript", "javascript", "go", "java"];
+export const LSP_MONACO_LANGUAGES = ["typescript", "javascript", "go", "java"];
 const SYNC_DEBOUNCE_MS = 300;
-
-/** Servers are per family: a .tsx and a .js file share one TypeScript server. */
-const family = (languageId: string) =>
-  languageId.startsWith("typescript") || languageId.startsWith("javascript") ? "typescript" : languageId;
 
 /** Gives the server the file unless it has it, starting the server when it isn't running. */
 function openDoc(doc: Doc): Promise<boolean> {
@@ -57,7 +56,7 @@ function openDoc(doc: Doc): Promise<boolean> {
       if (doc.opened !== attempt) return false;
       if (took) {
         doc.live = true;
-        if (family(doc.languageId) === "typescript") quietBuiltinTypescript();
+        if (lspFamily(doc.languageId) === "typescript") quietBuiltinTypescript();
       } else {
         doc.opened = null;
       }
@@ -144,8 +143,9 @@ const clearServerMarkers = (doc: Doc) => {
 
 /** A server that went away took its files with it; the one that replaces it is given them again. */
 function onServerStatus(st: ServerStatusEvent) {
+  recordLspStatus(st.projectId ?? "", st.languageId ?? "", st.state ?? "", st.detail);
   for (const doc of docs.values()) {
-    if (doc.checkout !== st.projectId || family(doc.languageId) !== family(st.languageId || "")) continue;
+    if (doc.checkout !== st.projectId || lspFamily(doc.languageId) !== lspFamily(st.languageId || "")) continue;
     if (st.state === "ready") void syncDoc(doc);
     else if (doc.live) {
       doc.live = false;
@@ -172,7 +172,7 @@ function onServerDiagnostics(ev: DiagnosticsEvent) {
 function installProviders() {
   if (installed) return;
   installed = true;
-  for (const lang of MONACO_LANGUAGES) {
+  for (const lang of LSP_MONACO_LANGUAGES) {
     monaco.languages.registerHoverProvider(lang, {
       provideHover: async (model, position) =>
         toMonacoHover((await request(model, "textDocument/hover", { position: toLspPosition(position) })) as never),
@@ -227,32 +227,29 @@ function quietBuiltinTypescript() {
   typescript.javascriptDefaults.setModeConfiguration({ ...typescript.javascriptDefaults.modeConfiguration, ...off });
 }
 
-/** What to say about a file's language server, when there is something to say. */
-export type LspNotice = { text: string; detail?: string; busy?: boolean };
+/** What a server being installed for a file is up to; "" when none is. */
+const installing = (st: ServerStatusEvent | null): string =>
+  st?.state === "installing" ? st.detail || "Installing language server…" : "";
 
-function noticeFor(st: ServerStatusEvent | null): LspNotice | null {
-  switch (st?.state) {
-    case "installing":
-      return { text: "Installing language server…", detail: st.detail, busy: true };
-    case "unavailable":
-      return { text: "No language server", detail: st.detail };
-    case "error":
-      return { text: "Language server failed", detail: st.detail };
-    default:
-      return null;
-  }
+/** What a file holds, as its server tells it. Null when none answers, or not yet. */
+export async function readServerOutline(model: monaco.editor.ITextModel): Promise<OutlineNode[] | null> {
+  if (!serverIsLive(model)) return null;
+  const answer = await askServer(model, "textDocument/documentSymbol", {});
+  return answer.ok && Array.isArray(answer.result) ? toOutline(toMonacoDocumentSymbols(answer.result)) : null;
 }
 
 /**
- * Connect an editor showing a project file to its language server. What the
- * server is up to and the issue count come back through the callbacks.
+ * Connect an editor showing a project file to its language server. A server
+ * being installed, the server coming up and the issue count come back through
+ * the callbacks; why it can't run is in lspNotices.
  * Dispose on unmount: it closes the document.
  */
 export function attachLsp(opts: {
   editor: monaco.editor.IStandaloneCodeEditor;
   checkout: string;
   relPath: string;
-  onNotice: (notice: LspNotice | null) => void;
+  onInstalling: (detail: string) => void;
+  onReady: () => void;
   onDiagnostics: (count: number) => void;
 }): monaco.IDisposable {
   const { editor, checkout } = opts;
@@ -266,8 +263,9 @@ export function attachLsp(opts: {
 
   const offStatus = EventsOn("lsp:status", (raw: unknown) => {
     const st = payloadOf<ServerStatusEvent>(raw);
-    if (!doc || st?.projectId !== checkout || family(st.languageId || "") !== family(doc.languageId)) return;
-    opts.onNotice(noticeFor(st));
+    if (!doc || st?.projectId !== checkout || lspFamily(st.languageId || "") !== lspFamily(doc.languageId)) return;
+    opts.onInstalling(installing(st));
+    if (st.state === "ready") opts.onReady();
   });
 
   void (async () => {
@@ -277,8 +275,12 @@ export function attachLsp(opts: {
     docs.set(uri, doc);
     const status = await LspEnsure(checkout, languageId).catch(() => null);
     if (disposed) return;
-    opts.onNotice(noticeFor(status));
-    if (status?.state === "ready") void syncDoc(doc);
+    opts.onInstalling(installing(status));
+    if (!status) return;
+    recordLspStatus(checkout, languageId, status.state, status.detail);
+    if (status.state !== "ready") return;
+    await syncDoc(doc);
+    if (!disposed) opts.onReady();
   })();
 
   const change = model.onDidChangeContent(() => {

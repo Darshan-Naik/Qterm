@@ -15,8 +15,7 @@ import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { isPanelTab } from "@/lib/panelTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
-import { PinnedTabButton } from "./PinnedTabButton";
-import { TabCloseButton } from "./TabCloseButton";
+import { TabEnd } from "./TabEnd";
 import { TabFrame } from "./TabFrame";
 import { useTabColors } from "./useTabColors";
 import { onStripKeyDown, useTabStrip } from "./useTabStrip";
@@ -117,7 +116,6 @@ export function PaneChrome({
           const front = tabId === sessionId;
           const menuOpen = openMenuTabId === tabId;
           const pinned = pinnedIds.has(tabId);
-          const dirty = !!tabStates[tabId]?.dirty;
           const close = () => void closeTab(paneId, tabId);
           return (
             <PaneContextMenu
@@ -148,11 +146,7 @@ export function PaneChrome({
                   italic={previewSessionId === tabId}
                   onPromotePreview={() => promotePreviewSession(tabId)}
                 />
-                {pinned ? (
-                  <PinnedTabButton dirty={dirty} onUnpin={() => unpin(tabId)} />
-                ) : (
-                  <TabCloseButton dirty={dirty} onClose={close} />
-                )}
+                <TabEnd tabId={tabId} onUnpin={pinned ? () => unpin(tabId) : undefined} onClose={close} />
               </TabFrame>
             </PaneContextMenu>
           );

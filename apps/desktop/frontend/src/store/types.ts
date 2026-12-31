@@ -309,8 +309,6 @@ export type TabState = {
   /** Only being looked at: the next one opened that way takes its place. */
   preview?: boolean;
   pinned?: boolean;
-  /** Holds edits that aren't saved. */
-  dirty?: boolean;
   reveal?: TabReveal;
 };
 

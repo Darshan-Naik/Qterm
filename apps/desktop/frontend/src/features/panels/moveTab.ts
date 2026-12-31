@@ -1,7 +1,8 @@
 import { toast } from "sonner";
 import { DiscardPanelWindow, HandOverText, OpenTabInMain, TakeHandedText } from "../../../wailsjs/go/main/App";
 import { resolveFileTabAbsPath } from "@/features/files/open";
-import { dropUnsaved, stashUnsaved, unsavedText } from "@/features/files/unsaved";
+import { documents } from "@/features/files/documents";
+import { receiveView, viewText } from "@/features/files/editorViewState";
 import { errorMessage } from "@/lib/errorMessage";
 import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { detachTab } from "@/lib/panes";
@@ -11,13 +12,15 @@ import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { uiStore } from "@/store/ui";
 
 // Moving a tab between the panes and a window of its own. Each window is a page
-// with its own memory, so a file's unsaved text goes along through the app.
+// with its own memory, so what a file's editor holds goes along through the app.
 
-/** Leaves a tab's unsaved text for the window it is going to. */
+/** Leaves a file tab's text, saved or not, for the window it is going to. */
 async function handOver(tabId: string) {
   const file = parseFileTab(tabId);
-  const text = file ? unsavedText(resolveFileTabAbsPath(file)) : undefined;
-  if (text !== undefined) await HandOverText(tabId, text);
+  if (!file) return;
+  const absPath = resolveFileTabAbsPath(file);
+  const draft = documents.draftOf(absPath);
+  if (draft) await HandOverText(tabId, { ...draft, view: viewText(absPath) });
 }
 
 /** Picks up what came with a tab, for its editor to find. */
@@ -25,7 +28,10 @@ export async function receiveTab(tabId: string) {
   const file = parseFileTab(tabId);
   if (!file) return;
   const handed = await TakeHandedText(tabId);
-  if (handed.found) stashUnsaved(resolveFileTabAbsPath(file), handed.text);
+  if (!handed.found) return;
+  const absPath = resolveFileTabAbsPath(file);
+  documents.receive(absPath, handed.draft);
+  receiveView(absPath, handed.draft.view ?? "");
 }
 
 /** Moves a tab out of the panes into a window of its own. */
@@ -45,7 +51,7 @@ export async function undockTab(tabId: string) {
     return;
   }
   uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, [key]: true } });
-  if (tab?.kind === "file") dropUnsaved(resolveFileTabAbsPath(tab));
+  if (tab?.kind === "file") documents.drop(resolveFileTabAbsPath(tab));
   await detachTab(tabId);
 }
 
@@ -67,8 +73,8 @@ export async function openTabFromWindow(tabId: string, line: number, column: num
  */
 export async function leaveTabWindow(tabId: string, dock: boolean) {
   const file = parseFileTab(tabId);
-  const held = !!file && unsavedText(resolveFileTabAbsPath(file)) !== undefined;
-  if (held) await handOver(tabId);
+  const held = !!file && documents.isOnlyCopy(resolveFileTabAbsPath(file));
+  if (held || dock) await handOver(tabId);
   if (held || dock) await OpenTabInMain(tabId, 0, 0);
   await DiscardPanelWindow(tabWindowKey(tabId));
 }

@@ -11,6 +11,7 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/git"
 	"qterm/internal/orchestrators"
 	"qterm/internal/project"
 )
@@ -114,6 +115,15 @@ func (h *controlHost) RemoveProject(caller string, args map[string]any) (any, er
 	}
 	if h.caller(caller).ProjectID == p.ID {
 		return nil, control.Fail("You are running in that project. Ask the user to remove it.")
+	}
+	folders := []string{p.Path}
+	for _, wt := range git.ListWorktrees(p.Path) {
+		if wt.Path != "" {
+			folders = append(folders, wt.Path)
+		}
+	}
+	if msg := h.app.unsavedInTheWay(folders...); msg != "" {
+		return nil, control.Fail(msg)
 	}
 	count := 0
 	for _, s := range h.app.store.Get().Sessions {

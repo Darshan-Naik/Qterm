@@ -33,12 +33,17 @@ type AppQuestion struct {
 	Careful bool `json:"careful,omitempty"`
 	// Remember offers a box to tick, by this label.
 	Remember string `json:"remember,omitempty"`
+	// Unsaved asks instead what to do with these: save, discard or cancel. The
+	// page words that one itself.
+	Unsaved []UnsavedFile `json:"unsaved,omitempty"`
 }
 
 // AppAnswer is what the user said to one.
 type AppAnswer struct {
 	OK       bool `json:"ok"`
 	Remember bool `json:"remember,omitempty"`
+	// Unsaved is the answer about unsaved files.
+	Unsaved string `json:"unsaved,omitempty"`
 }
 
 type openQuestion struct {

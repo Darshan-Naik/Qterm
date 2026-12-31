@@ -6,6 +6,7 @@ import {
 import { selectActiveProjectId } from "@/lib/activeProject";
 import { archiveSession } from "@/lib/sessionArchive";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { settleFolders } from "@/lib/askUnsaved";
 import { closeProjectPanes, closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
@@ -135,7 +136,8 @@ export async function removeProjectById(id: string) {
     destructive: true,
   });
   if (!ok) return;
-  // Its files may hold edits that aren't saved.
+  const worktrees = state.sessions.flatMap((s) => (s.projectId === id && s.worktree ? [s.worktree] : []));
+  if (!(await settleFolders([project?.path ?? "", ...worktrees]))) return;
   if (!(await closeProjectPanes(id))) return;
 
   // The window lets go of it when the app says it is gone (forgetProject).

@@ -97,8 +97,9 @@ func (a *App) markQuitConfirmed() {
 }
 
 // shouldQuit is the Wails ShouldQuit hook (macOS applicationShouldTerminate:).
-// When agents are mid-turn or awaiting input and quit confirmation is enabled,
-// it cancels the immediate terminate and asks.
+// When agents are mid-turn or awaiting input and quit confirmation is enabled, or
+// a file holds unsaved text, it cancels the immediate terminate and asks: about
+// the agents first, then about the files.
 func (a *App) shouldQuit() bool {
 	if a == nil {
 		return true
@@ -109,13 +110,11 @@ func (a *App) shouldQuit() bool {
 		a.quitMu.Unlock()
 		return true
 	}
-	if !a.confirmQuitEnabled() {
-		a.quitConfirmed = true
-		a.quitMu.Unlock()
-		return true
+	var working []string
+	if a.confirmQuitEnabled() {
+		working = a.workingSessionNames()
 	}
-	working := a.workingSessionNames()
-	if len(working) == 0 {
+	if len(working) == 0 && !a.hasUnsavedFiles() {
 		a.quitConfirmed = true
 		a.quitMu.Unlock()
 		return true
@@ -131,7 +130,7 @@ func (a *App) shouldQuit() bool {
 	prompter := a.quitPrompter
 	a.quitMu.Unlock()
 
-	onDecision := func(confirmed bool) {
+	finish := func(confirmed bool) {
 		a.quitMu.Lock()
 		a.quitPromptOpen = false
 		if confirmed {
@@ -142,7 +141,18 @@ func (a *App) shouldQuit() bool {
 			go a.app.Quit()
 		}
 	}
+	onDecision := func(confirmed bool) {
+		if !confirmed || !a.hasUnsavedFiles() {
+			finish(confirmed)
+			return
+		}
+		go func() { finish(a.settleUnsaved()) }()
+	}
 
+	if len(working) == 0 {
+		onDecision(true)
+		return false
+	}
 	if prompter != nil {
 		prompter(working, onDecision)
 		return false
@@ -157,7 +167,7 @@ func (a *App) shouldQuit() bool {
 func (a *App) confirmRestart() bool {
 	working := a.workingSessionNames()
 	if len(working) == 0 || !a.confirmQuitEnabled() {
-		return true
+		return a.settleUnsaved()
 	}
 	a.quitMu.Lock()
 	if a.quitPromptOpen {
@@ -176,7 +186,7 @@ func (a *App) confirmRestart() bool {
 	a.quitMu.Lock()
 	a.quitPromptOpen = false
 	a.quitMu.Unlock()
-	return yes
+	return yes && a.settleUnsaved()
 }
 
 func (a *App) showQuitConfirmDialog(q AppQuestion, onDecision func(confirm bool)) {

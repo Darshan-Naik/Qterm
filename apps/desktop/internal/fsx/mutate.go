@@ -10,33 +10,31 @@ import (
 	"strings"
 )
 
+// WriteFile is WriteText for a project file.
 func WriteFile(projectPath, relPath, content string) WriteResult {
+	return writeInProject(projectPath, relPath, content, nil)
+}
+
+// WriteFileChecked writes a project file over the version it was made from.
+func WriteFileChecked(projectPath, relPath, content, expected string) WriteResult {
+	return writeInProject(projectPath, relPath, content, &expected)
+}
+
+// WriteAbsoluteChecked is WriteFileChecked for a file named by its full path.
+func WriteAbsoluteChecked(rawPath, content, expected string) WriteResult {
+	return WriteChecked(ExpandHome(rawPath), content, expected)
+}
+
+func writeInProject(projectPath, relPath, content string, expected *string) WriteResult {
 	abs, ok := AbsInProject(projectPath, relPath)
 	if !ok {
 		return WriteResult{Error: "Path is outside the project root"}
 	}
-	return writeAbs(abs, content, projectPath)
-}
-
-func WriteAbsolute(rawPath, content string) WriteResult {
-	return writeAbs(ExpandHome(rawPath), content, "")
-}
-
-func writeAbs(abs, content, projectPath string) WriteResult {
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return WriteResult{Error: err.Error()}
-	}
-	if err := os.WriteFile(abs, []byte(content), 0o644); err != nil {
-		return WriteResult{Error: err.Error()}
-	}
-	st, err := os.Stat(abs)
-	if err != nil {
-		return WriteResult{OK: true}
-	}
-	if projectPath != "" {
+	res := writeText(abs, content, expected)
+	if res.OK {
 		MarkFileCacheStale(projectPath)
 	}
-	return WriteResult{OK: true, Size: st.Size(), MtimeMs: float64(st.ModTime().UnixMilli())}
+	return res
 }
 
 // Rename renames or moves an entry inside the project. It never replaces an

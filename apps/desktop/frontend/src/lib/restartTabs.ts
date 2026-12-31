@@ -34,10 +34,6 @@ export type RestartTabs = Pick<UIState, (typeof KEPT)[number]>;
 export function tabsToKeep(state: UIState): RestartTabs {
   const out: Record<string, unknown> = {};
   for (const key of KEPT) out[key] = state[key];
-  // An editor's text lives in its page, which is going.
-  out.tabStates = Object.fromEntries(
-    Object.entries(state.tabStates).map(([id, { dirty: _dirty, ...tab }]) => [id, tab])
-  );
   return out as RestartTabs;
 }
 

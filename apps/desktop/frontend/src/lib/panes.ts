@@ -1,10 +1,12 @@
 import { currentScope, DEFAULT_SCOPE, isUnbound, scopeKey, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { settleFiles } from "@/lib/askUnsaved";
 import { confirm } from "@/lib/confirm";
 import { resolveFileTabAbsPath } from "@/features/files/open";
-import { confirmDiscardUnsaved, hasUnsaved } from "@/features/files/unsaved";
+import { documents } from "@/features/files/documents";
 import { disposeSession } from "@/features/terminal/terminalEntries";
 import { parseFileTab, parsePanelTab } from "@/lib/panelTabs";
+import { isUnsaved } from "@/lib/unsavedWork";
 import { removeAllUnpinnedTabsInTree } from "@/store/splits";
 import {
   collectSessionIds,
@@ -31,8 +33,9 @@ function pinnedTabs(): Set<string> {
 type TreeChange = (tree: SplitNode) => SplitNode | null;
 
 /**
- * Takes tabs out of the panes, asking first when one holds unsaved edits.
- * False when the user kept them, and then nothing closes.
+ * Takes tabs out of the panes, once unsaved text in them is dealt with: one
+ * question for all of them, and none close when the user cancels. Every way a
+ * user closes a tab goes through here.
  */
 async function closeTabs(change: TreeChange, preferredPaneId?: string | null): Promise<boolean> {
   const { splitTree } = uiStore.get();
@@ -43,7 +46,8 @@ async function closeTabs(change: TreeChange, preferredPaneId?: string | null): P
     .flatMap((id) => parseFileTab(id) ?? [])
     .map(resolveFileTabAbsPath);
   // Only waited for when there is something to ask, so a plain close is immediate.
-  if (files.some(hasUnsaved) && !(await confirmDiscardUnsaved(files))) return false;
+  if (files.some(isUnsaved) && !(await settleFiles(files))) return false;
+  for (const file of files) documents.closed(file);
   // The panes may have changed while it was asked.
   const tree = uiStore.get().splitTree;
   if (!tree) return true;

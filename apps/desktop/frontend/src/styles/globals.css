@@ -1246,10 +1246,17 @@ html[data-transparent] #root {
   cursor: pointer;
 }
 
-.qterm-link-underline {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
+/* The editor's button tooltips (its find box). It measures one on a single line,
+   then places it where the pane's edge wraps it: taller than measured, it lands
+   on its own button, takes the mouse from it and flickers. So it keeps its
+   width, and what doesn't fit goes left, away from the edge. */
+.workbench-hover-container:has(> .workbench-hover.with-pointer) {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+}
+.workbench-hover-container > .workbench-hover.with-pointer {
+  width: max-content;
+  justify-self: end;
 }
 
 .line-blame-note {

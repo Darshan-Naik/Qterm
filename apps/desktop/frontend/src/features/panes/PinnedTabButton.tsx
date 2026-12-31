@@ -1,10 +1,12 @@
 import { Pin } from "lucide-react";
+import { useShownUnsaved } from "@/hooks/useUnsaved";
 
 /** In a pinned tab's cross's place: says it is pinned, and unpins it. A dot beside it is unsaved text. */
 export function PinnedTabButton({ dirty = false, onUnpin }: { dirty?: boolean; onUnpin: () => void }) {
+  const unsaved = useShownUnsaved(dirty);
   return (
     <>
-      {dirty ? (
+      {unsaved ? (
         <span
           role="img"
           aria-label="Unsaved changes"

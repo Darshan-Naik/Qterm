@@ -1,67 +1,55 @@
 import { useState } from "react";
-import { ExternalLink, FolderOpen, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { OpenInFinder } from "../../../../wailsjs/go/main/App";
-import { revealAbsolute } from "./revealAbs";
+import { FileWarning } from "lucide-react";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
+import { EmptyState } from "@/components/ui/empty-state";
+import { formatBytes } from "@/lib/formatBytes";
+import type { FileGitTarget } from "../fileGitTarget";
 import type { MediaKind } from "../fileKinds";
+import type { FileCheckout } from "../useFileCheckout";
 import { ImageView } from "./ImageView";
-import { formatBytes, useMediaUrl } from "./useMediaUrl";
+import { useMediaUrl } from "./useMediaUrl";
+import { ViewerToolbar } from "./ViewerToolbar";
 
 /** Images, video, audio and PDFs, shown in the viewer. */
 export function MediaViewer({
   kind,
-  projectId,
   path,
   absPath,
-  absolute,
+  gitTarget,
+  checkout,
 }: {
   kind: MediaKind;
-  projectId: string | null;
   path: string;
   absPath: string;
-  absolute: boolean;
+  gitTarget: FileGitTarget | null;
+  checkout: FileCheckout | null;
 }) {
-  const state = useMediaUrl({ projectId, path, absolute });
+  const state = useMediaUrl(absPath, checkout?.root);
   // Some containers and codecs only other players take.
   const [failedUrl, setFailedUrl] = useState("");
+  const [bar, setBar] = useState<HTMLElement | null>(null);
   const name = path.split("/").pop() || path;
 
-  const details = state.kind === "ready" || state.kind === "too-large" ? formatBytes(state.size) : "";
-
   let body;
-  if (state.kind === "loading") {
-    body = (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-      </div>
-    );
-  } else if (state.kind === "error") {
-    body = <div className="flex h-full items-center justify-center px-4 text-xs text-destructive">{state.message}</div>;
+  if (state.kind === "loading") body = <DelayedLoading label="Loading…" />;
+  else if (state.kind === "error") {
+    body = <EmptyState icon={FileWarning} title="Couldn’t open this file" description={state.message} />;
   } else if (state.kind === "too-large") {
-    body = (
-      <div className="flex h-full items-center justify-center px-4 text-xs text-muted-foreground">
-        Too large to preview
-      </div>
-    );
+    body = <EmptyState icon={FileWarning} title="File too large to open" description={`This file is ${formatBytes(state.size)}.`} />;
   } else if (failedUrl === state.url) {
-    body = (
-      <div className="flex h-full items-center justify-center px-4 text-xs text-muted-foreground">
-        This file can't be played here
-      </div>
-    );
+    body = <EmptyState icon={FileWarning} title="This file can’t be played here" />;
   } else if (kind === "image") {
-    body = <ImageView url={state.url} name={name} />;
+    body = <ImageView url={state.url} name={name} bar={bar} />;
   } else if (kind === "video") {
     body = (
-      <div className="flex h-full items-center justify-center p-4">
+      <div className="flex h-full items-center justify-center bg-muted/30 p-4">
         <video src={state.url} controls onError={() => setFailedUrl(state.url)} className="max-h-full max-w-full rounded-sm" />
       </div>
     );
   } else if (kind === "audio") {
     body = (
-      <div className="flex h-full items-center justify-center p-4">
-        <audio src={state.url} controls onError={() => setFailedUrl(state.url)} className="w-full max-w-md" />
+      <div className="flex h-full items-center justify-center p-6">
+        <audio src={state.url} controls onError={() => setFailedUrl(state.url)} className="w-full max-w-xl" />
       </div>
     );
   } else {
@@ -69,37 +57,13 @@ export function MediaViewer({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1">
-        <span className="truncate text-meta text-muted-foreground">{details || name}</span>
-        <div className="ml-auto flex items-center gap-0.5">
-          <WithTooltip label="Reveal in Finder">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 text-muted-foreground"
-              aria-label="Reveal in Finder"
-              onClick={() => revealAbsolute(absPath)}
-            >
-              <FolderOpen className="size-3.5" />
-            </Button>
-          </WithTooltip>
-          <WithTooltip label="Open in default app">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 text-muted-foreground"
-              aria-label="Open in default app"
-              onClick={() => void OpenInFinder(absPath)}
-            >
-              <ExternalLink className="size-3.5" />
-            </Button>
-          </WithTooltip>
-        </div>
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <ViewerToolbar path={checkout?.path ?? path} absPath={absPath} gitTarget={gitTarget}>
+        <div ref={setBar} className="flex shrink-0 items-center empty:hidden" />
+      </ViewerToolbar>
+      <div className="min-h-0 flex-1">
+        {body}
       </div>
-      <div className="min-h-0 flex-1">{body}</div>
     </div>
   );
 }

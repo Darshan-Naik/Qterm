@@ -1,11 +1,12 @@
-// What the usages panel lists and how: pure, so it can be tested without an
-// editor. A usage's line and columns are one-based, as the editor's are.
+// Where names lead and are used: pure, so it can be tested without an editor.
+// Lines and columns are one-based, as the editor's are.
 
-export type UsageKind = "reference" | "declaration" | "lazy" | "import";
+/** How a file is brought in where it is used. */
+export type UsageKind = "lazy" | "import";
 
 export type Usage = {
   absPath: string;
-  /** Path to show: from the project's root when the file is in it. */
+  /** Path to show: from the project's root. */
   label: string;
   line: number;
   column: number;
@@ -31,12 +32,6 @@ export function containsPlace(range: EditorRange, at: EditorPlace): boolean {
   return at.lineNumber !== range.endLineNumber || at.column <= range.endColumn;
 }
 
-/** A path as shown in a project: relative to its root when inside it. */
-export function labelIn(root: string, absPath: string): string {
-  const base = root.replace(/\/+$/, "");
-  return base && absPath.startsWith(`${base}/`) ? absPath.slice(base.length + 1) : absPath;
-}
-
 /** How many lines a long import list is followed up to its start. */
 const IMPORT_LINES = 60;
 
@@ -52,11 +47,6 @@ export function isInImport(lines: readonly string[], line: number): boolean {
   return false;
 }
 
-const LAZY_CALL = /\b(?:lazy\w*|dynamic|loadable|defineAsyncComponent)\s*\(|=>\s*import\s*\(/i;
-
-/** Whether a line loads what it names on demand. */
-export const isLazyLine = (text: string): boolean => LAZY_CALL.test(text);
-
 /**
  * Whether the name at a place is what its file exports by default. Language
  * servers leave the import() calls that load such a file out of its usages.
@@ -71,40 +61,17 @@ export function isDefaultExport(source: string, lineText: string, name: string):
   ).test(source);
 }
 
-const lineKey = (u: Pick<Usage, "absPath" | "line">) => `${u.absPath}:${u.line}`;
-
-/** Adds usages found another way, leaving out lines already listed. */
-export function mergeUsages(found: Usage[], extra: Usage[]): Usage[] {
-  const seen = new Set(found.map(lineKey));
+/** Places found another way, added on lines not listed yet. */
+export function addPlaces<T extends { absPath: string; range: EditorRange }>(found: T[], extra: readonly T[]): T[] {
+  const keyOf = (p: T) => `${p.absPath}:${p.range.startLineNumber}`;
+  const seen = new Set(found.map(keyOf));
   const out = [...found];
-  for (const u of extra) {
-    if (seen.has(lineKey(u))) continue;
-    seen.add(lineKey(u));
-    out.push(u);
+  for (const place of extra) {
+    if (seen.has(keyOf(place))) continue;
+    seen.add(keyOf(place));
+    out.push(place);
   }
   return out;
-}
-
-/**
- * Splits off the declaration, and the line the search was made from: neither
- * is a use someone is looking for, so they go last and don't count.
- */
-export function splitUsages(
-  all: Usage[],
-  from: { absPath: string; line: number },
-): { usages: Usage[]; own: Usage[] } {
-  const usages: Usage[] = [];
-  const own: Usage[] = [];
-  for (const u of all) {
-    if (u.kind === "declaration" || lineKey(u) === lineKey(from)) own.push({ ...u, kind: "declaration" });
-    else usages.push(u);
-  }
-  return { usages, own };
-}
-
-/** The only line a name is used on, when there is just one. */
-export function onlyUsage(usages: Usage[]): Usage | null {
-  return usages.length > 0 && new Set(usages.map(lineKey)).size === 1 ? usages[0] : null;
 }
 
 /** Usages whose path or line has every word typed. */

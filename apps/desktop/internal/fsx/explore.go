@@ -225,30 +225,31 @@ func ReadAbsolute(rawPath string) FileRead {
 }
 
 func readAbs(display, abs string) FileRead {
+	failed := func(err error) FileRead {
+		return FileRead{Path: display, Kind: "error", Error: err.Error(), Missing: isMissing(err)}
+	}
 	st, err := os.Stat(abs)
 	if err != nil {
-		return FileRead{Path: display, Kind: "error", Error: err.Error()}
+		return failed(err)
 	}
 	if st.IsDir() {
 		return FileRead{Path: display, Kind: "error", Error: "Path is a directory"}
 	}
 	if st.Size() > maxFileBytes {
-		return FileRead{Path: display, Kind: "too-large", Size: st.Size()}
+		return FileRead{Path: display, Kind: "too-large", Size: st.Size(), Version: largeVersion(st)}
 	}
 	buf, err := os.ReadFile(abs)
 	if err != nil {
-		return FileRead{Path: display, Kind: "error", Error: err.Error()}
+		return failed(err)
 	}
+	read := FileRead{Path: display, Kind: "binary", Size: st.Size(), Version: VersionOf(buf)}
 	if looksBinary(buf) {
-		return FileRead{Path: display, Kind: "binary", Size: st.Size()}
+		return read
 	}
-	return FileRead{
-		Path:    display,
-		Kind:    "text",
-		Size:    st.Size(),
-		MtimeMs: float64(st.ModTime().UnixMilli()),
-		Content: string(buf),
-	}
+	read.Kind = "text"
+	read.MtimeMs = float64(st.ModTime().UnixMilli())
+	read.Content = string(buf)
+	return read
 }
 
 func looksBinary(buf []byte) bool {

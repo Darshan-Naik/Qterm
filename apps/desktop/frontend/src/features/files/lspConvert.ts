@@ -1,6 +1,7 @@
 // Between Monaco (1-based lines and columns, its own enums) and the
 // language server protocol (0-based, its own enums).
 import * as monaco from "monaco-editor";
+import type { OutlineKind, OutlineNode } from "@/lib/fileOutline";
 
 type LspPosition = { line: number; character: number };
 type LspRange = { start: LspPosition; end: LspPosition };
@@ -220,3 +221,45 @@ export function toMonacoDocumentSymbols(result: unknown): monaco.languages.Docum
   }
   return out;
 }
+
+/** The editor's kinds, as few as the trail above a file tells apart. */
+function outlineKind(kind: monaco.languages.SymbolKind): OutlineKind {
+  const K = monaco.languages.SymbolKind;
+  switch (kind) {
+    case K.Function:
+    case K.Event:
+    case K.Operator:
+      return "function";
+    case K.Method:
+    case K.Constructor:
+      return "method";
+    case K.Class:
+    case K.Struct:
+    case K.Module:
+    case K.Namespace:
+      return "class";
+    case K.Interface:
+      return "interface";
+    case K.TypeParameter:
+      return "type";
+    case K.Enum:
+    case K.EnumMember:
+      return "enum";
+    case K.Property:
+    case K.Field:
+    case K.Key:
+      return "property";
+    default:
+      return "const";
+  }
+}
+
+export const toOutline = (symbols: readonly monaco.languages.DocumentSymbol[]): OutlineNode[] =>
+  symbols.map((symbol) => ({
+    name: symbol.name,
+    kind: outlineKind(symbol.kind),
+    line: symbol.range.startLineNumber,
+    column: symbol.selectionRange.startColumn,
+    endLine: symbol.range.endLineNumber,
+    children: toOutline(symbol.children ?? []),
+  }));

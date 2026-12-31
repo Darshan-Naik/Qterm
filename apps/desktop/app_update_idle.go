@@ -35,9 +35,6 @@ type updateClock struct {
 	mu     sync.Mutex
 	quiet  update.Quiet
 	checks update.Checks
-
-	unsavedMu sync.Mutex
-	unsaved   map[string]bool // window → it holds text not saved or sent
 }
 
 // runUpdateClock looks for updates and for the moment to install one.
@@ -172,10 +169,7 @@ func (a *App) workUnderWay() bool {
 // someoneThere: text not saved or sent, or a window that isn't opened again at
 // the next launch.
 func (a *App) someoneThere() bool {
-	a.updates.unsavedMu.Lock()
-	unsaved := len(a.updates.unsaved) > 0
-	a.updates.unsavedMu.Unlock()
-	if unsaved || (a.notch != nil && a.notch.Writing()) {
+	if a.unsaved.any() || (a.notch != nil && a.notch.Writing()) {
 		return true
 	}
 	if a.app == nil {
@@ -279,21 +273,6 @@ func shellsBusy(shells []int, all []procs.Proc) bool {
 		}
 	}
 	return false
-}
-
-// SetUnsavedWork is a window saying whether it holds text that was typed but
-// not saved or sent. Only its own page knows.
-func (a *App) SetUnsavedWork(window string, held bool) {
-	a.updates.unsavedMu.Lock()
-	defer a.updates.unsavedMu.Unlock()
-	if !held {
-		delete(a.updates.unsaved, window)
-		return
-	}
-	if a.updates.unsaved == nil {
-		a.updates.unsaved = map[string]bool{}
-	}
-	a.updates.unsaved[window] = true
 }
 
 // InstallUpdatesWhenIdle reports the setting.

@@ -32,6 +32,16 @@ export interface FileRead {
     "size"?: number;
     "mtimeMs"?: number;
     "content"?: string;
+
+    /**
+     * Version is what a save made from this read says it was made from.
+     */
+    "version"?: string;
+
+    /**
+     * Missing: there is no such file, rather than one that can't be read.
+     */
+    "missing"?: boolean;
     "error"?: string;
 }
 
@@ -72,6 +82,15 @@ export interface SearchOptions {
 }
 
 /**
+ * TextRead is a small text file and its version: empty, with none, when it
+ * isn't there yet.
+ */
+export interface TextRead {
+    "text": string;
+    "version": string;
+}
+
+/**
  * VersionedFiles carries a monotonically increasing version per project.
  * When the caller's known version still matches, Files is nil (unchanged) so
  * nothing is re-serialized or re-indexed downstream.
@@ -89,5 +108,16 @@ export interface WriteResult {
     "ok": boolean;
     "size"?: number;
     "mtimeMs"?: number;
+
+    /**
+     * Version is what the file holds now (VersionOf).
+     */
+    "version"?: string;
+
+    /**
+     * Reason is set when someone else got there first and nothing was written:
+     * changed | missing.
+     */
+    "reason"?: string;
     "error"?: string;
 }

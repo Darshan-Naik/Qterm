@@ -162,12 +162,13 @@ type TabStates = Readonly<Record<string, TabState>>;
 
 /**
  * The tab the next one opened to look at takes the place of: the one of its
- * kind that is only being looked at. An edited or pinned one stays.
+ * kind that is only being looked at. A pinned one stays, and an edited one is
+ * no longer only looked at.
  */
 export function previewTabOf(kind: PanelTabKind, tabIds: readonly string[], states: TabStates): string | null {
   for (const id of tabIds) {
     const state = states[id];
-    if (state?.preview && !state.dirty && !state.pinned && parsePanelTab(id)?.kind === kind) return id;
+    if (state?.preview && !state.pinned && parsePanelTab(id)?.kind === kind) return id;
   }
   return null;
 }

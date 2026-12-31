@@ -51,5 +51,7 @@ export type {
     ResolveOrchestratorGateDecision,
     SessionDTO,
     SystemHotkey,
+    TextDraft,
+    UnsavedFile,
     WorktreeRemoveChoice
 } from "./models.js";

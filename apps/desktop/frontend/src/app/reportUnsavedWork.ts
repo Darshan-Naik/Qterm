@@ -1,12 +1,23 @@
-import { onUnsavedWork } from "@/lib/unsavedWork";
-import { SetUnsavedWork } from "../../wailsjs/go/main/App";
+import { applyUnsaved, onUnsavedWork } from "@/lib/unsavedWork";
+import type { UnsavedAction, UnsavedFile } from "@/lib/unsavedFiles";
+import { SetUnsavedWork, UnsavedApplied } from "../../wailsjs/go/main/App";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 
-/** Tell the app whether this window holds text not saved or sent. */
+type Order = { id: number; window: string; keys: string[]; action: UnsavedAction };
+
+/** Tell the app what this window holds that isn't saved or sent, and save or drop it when told to. */
 export function reportUnsavedWork(): void {
   // A window keeps its address across a reload, which loses what it held.
   const name = window.location.search || "main";
-  const tell = (held: boolean) => void SetUnsavedWork(name, held).catch(() => undefined);
-  tell(false);
+  const tell = (held: boolean, files: UnsavedFile[]) => void SetUnsavedWork(name, held, files).catch(() => undefined);
+  tell(false, []);
   onUnsavedWork(tell);
-  window.addEventListener("pagehide", () => tell(false));
+  window.addEventListener("pagehide", () => tell(false, []));
+  EventsOn("unsaved:apply", (raw: unknown) => {
+    const order = (Array.isArray(raw) ? raw[0] : raw) as Order;
+    if (order?.window !== name) return;
+    void applyUnsaved(order.keys, order.action)
+      .catch(() => order.keys)
+      .then((left) => UnsavedApplied(order.id, left));
+  });
 }

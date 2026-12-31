@@ -6,8 +6,6 @@ export {
 } from "./models.js";
 
 export type {
-    LineRef,
     Reference,
-    Snippet,
     Target
 } from "./models.js";

@@ -53,6 +53,18 @@ var retryCooldown = 15 * time.Second
 
 var errNotRunning = errors.New("The language server is not running.")
 
+// maxDetailBytes cuts only a runaway error: the whole of it is what the user looks
+// at to find out what is wrong.
+const maxDetailBytes = 4000
+
+func failureDetail(what string, err error) string {
+	detail := what + ": " + err.Error()
+	if len(detail) > maxDetailBytes {
+		detail = strings.ToValidUTF8(detail[:maxDetailBytes], "")
+	}
+	return detail
+}
+
 // notReady says why a server can't answer, for whoever asked.
 func notReady(st ServerStatus) error {
 	if st.Detail != "" {
@@ -208,7 +220,7 @@ func (m *Manager) start(e *entry, projectPath string) bool {
 		},
 	})
 	if err != nil {
-		m.setStatus(e, StateError, err.Error())
+		m.setStatus(e, StateError, failureDetail("Install failed", err))
 		return false
 	}
 	m.setStatus(e, StateStarting, "")
@@ -216,7 +228,7 @@ func (m *Manager) start(e *entry, projectPath string) bool {
 		m.emitDiagnostics(e, uri, diags)
 	}, func(gone *Connection) { m.handleExit(e, gone) })
 	if err != nil {
-		m.setStatus(e, StateError, err.Error())
+		m.setStatus(e, StateError, failureDetail("Server failed to start", err))
 		return false
 	}
 	e.mu.Lock()

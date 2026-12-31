@@ -59,6 +59,11 @@ export interface AgentPlanEntry {
 export interface AppAnswer {
     "ok": boolean;
     "remember"?: boolean;
+
+    /**
+     * Unsaved is the answer about unsaved files.
+     */
+    "unsaved"?: string;
 }
 
 /**
@@ -284,7 +289,7 @@ export enum DoodleMenu {
  */
 export interface HandedText {
     "found": boolean;
-    "text": string;
+    "draft": TextDraft;
 }
 
 /**
@@ -586,6 +591,36 @@ export interface SystemHotkey {
      * one holds it.
      */
     "taken": boolean;
+}
+
+/**
+ * TextDraft is text being edited, on its way to another window: what is typed,
+ * what it was made from, and where its editor was left.
+ */
+export interface TextDraft {
+    "text": string;
+    "saved": string;
+    "version": string;
+
+    /**
+     * View is the editor's scroll, cursor and folds, for the page alone to read.
+     */
+    "view"?: string;
+}
+
+/**
+ * UnsavedFile is text that belongs somewhere on disk and isn't there yet.
+ */
+export interface UnsavedFile {
+    /**
+     * Key is the file's absolute path, or a name of its own for other text.
+     */
+    "key": string;
+
+    /**
+     * Path is where it is, as the user knows it.
+     */
+    "path": string;
 }
 
 /**

@@ -23,7 +23,7 @@ const state = {
   focusedPaneId: "p2",
   focusedSessionId: "c",
   previewSessionId: "c",
-  tabStates: { [file]: { dirty: true, pinned: true } },
+  tabStates: { [file]: { pinned: true } },
   sidebarView: "files",
   gitPanel: null,
   filesPanel: { projectId: "p" },

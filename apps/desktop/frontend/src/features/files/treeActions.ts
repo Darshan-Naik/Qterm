@@ -19,9 +19,11 @@ import {
 import type { DirEntry, MutateResult } from "./types";
 import { detachTab } from "@/lib/panes";
 import { panelTabId, parseFileTab, replaceTabId, type FileTab } from "@/lib/panelTabs";
+import { isUnsaved } from "@/lib/unsavedWork";
 import { collectSessionIds, findLeafBySession, removeSessionFromTree } from "@/store/splits";
 import { resolveFileTabAbsPath } from "./open";
-import { dropUnsaved, moveUnsaved } from "./unsaved";
+import { documents } from "./documents";
+import { moveView } from "./editorViewState";
 import { baseName, invalidName, isAncestorOf, joinPath, parentOf, remapPath } from "./treeModel";
 
 export type TreeClipboard = { checkout: string; mode: "copy" | "cut"; paths: string[] };
@@ -51,7 +53,8 @@ function openFiles(): { id: string; tab: FileTab; abs: string }[] {
 function followOpenFile(checkout: string, from: string, to: string) {
   const root = rootOf(checkout);
   if (!root) return;
-  moveUnsaved(`${root}/${from}`, `${root}/${to}`);
+  documents.move(`${root}/${from}`, `${root}/${to}`);
+  moveView(`${root}/${from}`, `${root}/${to}`);
   const cur = uiStore.get();
   let tree = cur.splitTree;
   if (!tree) return;
@@ -74,11 +77,11 @@ function followOpenFile(checkout: string, from: string, to: string) {
   void SaveLayout(cur.activeScope, tree as never);
 }
 
-/** Close the tabs of files that were deleted. */
+/** Close the tabs of files that were deleted, but for those with text that is now only here. */
 function closeIfDeleted(checkout: string, path: string) {
   const gone = `${rootOf(checkout)}/${path}`;
-  const ids = openFiles().filter(({ abs }) => isAncestorOf(gone, abs));
-  for (const { abs } of ids) dropUnsaved(abs);
+  const ids = openFiles().filter(({ abs }) => isAncestorOf(gone, abs) && !isUnsaved(abs));
+  for (const { abs } of ids) documents.drop(abs);
   void detachTab(...ids.map(({ id }) => id));
 }
 

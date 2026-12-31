@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/fsx"
 	"qterm/internal/memory"
 )
 
@@ -31,30 +32,30 @@ func (a *App) MemoryOverview() []memory.AgentFile {
 	})
 }
 
-// MemoryRead returns one agent’s memory file contents.
-func (a *App) MemoryRead(adapterID string) (string, error) {
+// MemoryRead returns one agent’s memory file and its version.
+func (a *App) MemoryRead(adapterID string) (fsx.TextRead, error) {
 	return memory.Read(memoryFile(adapterID))
 }
 
-// MemoryWrite saves one agent’s memory file.
-func (a *App) MemoryWrite(adapterID, content string) memory.Result {
-	return memory.Write(memoryFile(adapterID), content)
+// MemoryWrite saves one agent’s memory file over the version it was made from.
+func (a *App) MemoryWrite(adapterID, content, expected string) fsx.WriteResult {
+	return memory.Write(memoryFile(adapterID), content, expected)
 }
 
-// BotMemoryRead returns a bot’s MEMORY.md.
-func (a *App) BotMemoryRead(botID string) (string, error) {
+// BotMemoryRead returns a bot’s MEMORY.md and its version.
+func (a *App) BotMemoryRead(botID string) (fsx.TextRead, error) {
 	if a.store == nil {
-		return "", nil
+		return fsx.TextRead{}, nil
 	}
-	return memory.ReadBot(a.store.DataDir(), botID)
+	return memory.ReadBotVersion(a.store.DataDir(), botID)
 }
 
-// BotMemoryWrite saves a bot’s MEMORY.md.
-func (a *App) BotMemoryWrite(botID, content string) memory.Result {
+// BotMemoryWrite saves a bot’s MEMORY.md over the version it was made from.
+func (a *App) BotMemoryWrite(botID, content, expected string) fsx.WriteResult {
 	if a.store == nil {
-		return memory.Result{OK: false, Error: "App is not ready."}
+		return fsx.WriteResult{Error: "App is not ready."}
 	}
-	return memory.WriteBot(a.store.DataDir(), botID, content)
+	return memory.WriteBotChecked(a.store.DataDir(), botID, content, expected)
 }
 
 // BotFiles lists every file in a bot's own folder.

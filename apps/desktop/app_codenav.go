@@ -53,8 +53,3 @@ func (a *App) NavFileReferences(checkout, path string, dynamicOnly bool) []coden
 	defer cancel()
 	return codenav.FileReferences(ctx, root, path, dynamicOnly)
 }
-
-// NavSnippets reads the given lines, one answer each.
-func (a *App) NavSnippets(lines []codenav.LineRef) []codenav.Snippet {
-	return codenav.Snippets(lines)
-}

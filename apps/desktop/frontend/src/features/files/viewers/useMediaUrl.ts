@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { FsReadMedia, FsReadMediaAbsolute } from "../../../../wailsjs/go/main/App";
+import { useLiveFolder } from "@/hooks/useLiveFolder";
+import { FsMediaURL, FsReadMediaAbsolute } from "../../../../wailsjs/go/main/App";
 
 export type MediaState =
   | { kind: "loading" }
-  | { kind: "ready"; url: string; mime: string; size: number }
+  | { kind: "ready"; url: string }
   | { kind: "too-large"; size: number }
   | { kind: "error"; message: string };
+
+const DISK_CHECK_MS = 4000;
 
 export function mediaBlob(base64: string, mime: string): Blob {
   const bin = atob(base64);
@@ -14,36 +17,43 @@ export function mediaBlob(base64: string, mime: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
-/** Read a media file into a blob URL for <img>, <video>, <audio> or a PDF frame. */
-export function useMediaUrl(opts: { projectId: string | null; path: string; absolute: boolean; reloadToken?: number }) {
-  const { projectId, path, absolute, reloadToken } = opts;
+/**
+ * Where a picture, video, sound or PDF can be shown from. The first three are
+ * streamed from disk, so a long one starts at once whatever its size; a PDF is
+ * read whole. One written again shows as it is now. `root` is the folder watched.
+ */
+export function useMediaUrl(absPath: string, root: string | undefined): MediaState {
   const [state, setState] = useState<MediaState>({ kind: "loading" });
+  const [asked, setAsked] = useState(0);
+  // A streamed file's address changes with it; a PDF read whole stays as read.
+  const [streamed, setStreamed] = useState(false);
+  useLiveFolder(root, () => setAsked((n) => n + 1), { enabled: streamed, pollMs: DISK_CHECK_MS });
 
   useEffect(() => {
     let alive = true;
-    let url: string | null = null;
-    setState((prev) => (prev.kind === "ready" ? prev : { kind: "loading" }));
-    const read = absolute || !projectId ? FsReadMediaAbsolute(path) : FsReadMedia(projectId, path);
-    void read
-      .then((res) => {
+    let blobUrl = "";
+    const load = async (): Promise<MediaState> => {
+      const { url } = await FsMediaURL(absPath);
+      if (alive) setStreamed(!!url);
+      if (url) return { kind: "ready", url };
+      const read = await FsReadMediaAbsolute(absPath);
+      if (read.error) return { kind: "error", message: read.error };
+      if (read.tooLarge) return { kind: "too-large", size: read.size };
+      if (!alive) return { kind: "loading" };
+      blobUrl = URL.createObjectURL(mediaBlob(read.data || "", read.mime));
+      return { kind: "ready", url: blobUrl };
+    };
+    void load()
+      .catch((e): MediaState => ({ kind: "error", message: String((e as { message?: string })?.message || e) }))
+      .then((next) => {
         if (!alive) return;
-        if (res.error) setState({ kind: "error", message: res.error });
-        else if (res.tooLarge) setState({ kind: "too-large", size: res.size });
-        else {
-          url = URL.createObjectURL(mediaBlob(res.data || "", res.mime));
-          setState({ kind: "ready", url, mime: res.mime, size: res.size });
-        }
-      })
-      .catch((e) => {
-        if (alive) setState({ kind: "error", message: String((e as { message?: string })?.message || e) });
+        setState((was) => (was.kind === "ready" && next.kind === "ready" && was.url === next.url ? was : next));
       });
     return () => {
       alive = false;
-      if (url) URL.revokeObjectURL(url);
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [projectId, path, absolute, reloadToken]);
+  }, [absPath, asked]);
 
   return state;
 }
-
-export { formatBytes } from "@/lib/formatBytes";

@@ -206,12 +206,12 @@ func TestFileReferences(t *testing.T) {
 	}
 }
 
-func TestSnippets(t *testing.T) {
-	root := project(t, map[string]string{"a.ts": "one\n\t  two  \r\n" + strings.Repeat("é", 300) + "\n"})
-	a := filepath.Join(root, "a.ts")
-	got := Snippets([]LineRef{{a, 2}, {a, 3}, {a, 9}, {filepath.Join(root, "gone.ts"), 1}})
-	if got[0] != (Snippet{Text: "two", Indent: 3}) || len([]rune(got[1].Text)) != snippetMax || got[2].Text != "" || got[3].Text != "" {
+func TestSnippetOf(t *testing.T) {
+	if got := snippetOf("\t  two  \r"); got != (Snippet{Text: "two", Indent: 3}) {
 		t.Fatalf("got %+v", got)
+	}
+	if got := snippetOf(strings.Repeat("é", 300)); len([]rune(got.Text)) != snippetMax {
+		t.Fatalf("not cut: %d", len([]rune(got.Text)))
 	}
 }
 

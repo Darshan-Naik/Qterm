@@ -17,6 +17,7 @@ type Input struct {
 	Name       string `json:"name"`
 	Purpose    string `json:"purpose"`
 	Soul       string `json:"soul"`
+	KeepSoul   bool   `json:"keepSoul,omitempty"`
 	AdapterID  string `json:"adapterId,omitempty"`
 	Icon       string `json:"icon,omitempty"`
 	Color      string `json:"color,omitempty"`

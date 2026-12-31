@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"qterm/internal/fsx"
 	"qterm/internal/mdtext"
 )
 
@@ -17,12 +18,6 @@ type AgentFile struct {
 	AdapterID string `json:"adapterId"`
 	Path      string `json:"path"`
 	Exists    bool   `json:"exists"`
-}
-
-// Result is a save outcome.
-type Result struct {
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
 }
 
 // Overview looks up the memory file of each agent; paths are by agent id, in
@@ -40,33 +35,27 @@ func Overview(ids []string, pathOf func(id string) string) []AgentFile {
 	return out
 }
 
-// Read returns a memory file's contents (empty string if missing).
-func Read(path string) (string, error) {
+// Read returns a memory file's contents (empty if missing).
+func Read(path string) (fsx.TextRead, error) {
 	if path == "" {
-		return "", errNoFile
+		return fsx.TextRead{}, errNoFile
 	}
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return "", nil
-	}
-	return string(data), err
+	return fsx.ReadText(path)
 }
 
-// Write saves a memory file, creating parent dirs as needed.
-func Write(path, content string) Result {
+// Write saves a memory file over the version it was made from, creating parent
+// dirs as needed.
+func Write(path, content, expected string) fsx.WriteResult {
 	if path == "" {
-		return Result{OK: false, Error: errNoFile.Error()}
+		return fsx.WriteResult{Error: errNoFile.Error()}
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return Result{OK: false, Error: err.Error()}
-	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		return Result{OK: false, Error: err.Error()}
-	}
-	return Result{OK: true}
+	return fsx.WriteChecked(path, content, expected)
 }
 
-var errNoFile = errors.New("That agent keeps no memory file.")
+var (
+	errNoFile = errors.New("That agent keeps no memory file.")
+	errNoBot  = errors.New("Need a bot id.")
+)
 
 const botMemoryFile = "MEMORY.md"
 
@@ -84,38 +73,41 @@ func BotMemoryPath(dataDir, botID string) string {
 
 // ReadBot returns a bot’s MEMORY.md (empty if missing).
 func ReadBot(dataDir, botID string) (string, error) {
-	botID = strings.TrimSpace(botID)
-	if botID == "" {
-		return "", fmt.Errorf("Need a bot id.")
-	}
-	data, err := os.ReadFile(filepath.Join(botDir(dataDir, botID), botMemoryFile))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", nil
-		}
-		return "", err
-	}
-	return string(data), nil
+	read, err := ReadBotVersion(dataDir, botID)
+	return read.Text, err
 }
 
-// WriteBot saves a bot’s MEMORY.md.
-func WriteBot(dataDir, botID, content string) Result {
+// ReadBotVersion returns a bot’s MEMORY.md and which version of it that is.
+func ReadBotVersion(dataDir, botID string) (fsx.TextRead, error) {
 	botID = strings.TrimSpace(botID)
 	if botID == "" {
-		return Result{OK: false, Error: "Need a bot id."}
+		return fsx.TextRead{}, errNoBot
 	}
-	dir := botDir(dataDir, botID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return Result{OK: false, Error: err.Error()}
+	return fsx.ReadText(BotMemoryPath(dataDir, botID))
+}
+
+// WriteBot saves a bot’s MEMORY.md whatever is in it now: the bot writing its own.
+func WriteBot(dataDir, botID, content string) fsx.WriteResult {
+	return writeBot(dataDir, botID, content, fsx.WriteText)
+}
+
+// WriteBotChecked saves a bot’s MEMORY.md over the version it was made from.
+func WriteBotChecked(dataDir, botID, content, expected string) fsx.WriteResult {
+	return writeBot(dataDir, botID, content, func(path, text string) fsx.WriteResult {
+		return fsx.WriteChecked(path, text, expected)
+	})
+}
+
+func writeBot(dataDir, botID, content string, write func(path, text string) fsx.WriteResult) fsx.WriteResult {
+	botID = strings.TrimSpace(botID)
+	if botID == "" {
+		return fsx.WriteResult{Error: errNoBot.Error()}
 	}
 	text := strings.TrimSpace(content)
 	if text != "" {
 		text += "\n"
 	}
-	if err := os.WriteFile(filepath.Join(dir, botMemoryFile), []byte(text), 0o644); err != nil {
-		return Result{OK: false, Error: err.Error()}
-	}
-	return Result{OK: true}
+	return write(BotMemoryPath(dataDir, botID), text)
 }
 
 const (

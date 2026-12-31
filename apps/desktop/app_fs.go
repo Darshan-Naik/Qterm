@@ -7,6 +7,7 @@ import (
 
 	"qterm/internal/fsx"
 	"qterm/internal/git"
+	"qterm/internal/localmedia"
 	"qterm/internal/project"
 	"qterm/internal/symbols"
 )
@@ -49,20 +50,29 @@ func (a *App) FsReadMedia(checkout, path string) fsx.MediaRead {
 	return fsx.ReadMedia(root, path)
 }
 
+// FsMediaURL is where the page can load a picture, video or sound from as it
+// plays, whatever its size. No URL when the file isn't one.
+func (a *App) FsMediaURL(path string) localmedia.File {
+	file, _ := a.media.Grant(fsx.ExpandHome(path))
+	return file
+}
+
 func (a *App) FsReadMediaAbsolute(path string) fsx.MediaRead {
 	return fsx.ReadMediaAbsolute(path)
 }
 
-func (a *App) FsWriteFile(checkout, path, content string) fsx.WriteResult {
+// FsWriteFile saves what was edited over the version it was made from ("" for a
+// file that wasn't there). Refused, with a reason, when that isn't what is on disk.
+func (a *App) FsWriteFile(checkout, path, content, expected string) fsx.WriteResult {
 	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.WriteResult{Error: "Project not found"}
 	}
-	return fsx.WriteFile(root, path, content)
+	return fsx.WriteFileChecked(root, path, content, expected)
 }
 
-func (a *App) FsWriteAbsolute(path, content string) fsx.WriteResult {
-	return fsx.WriteAbsolute(path, content)
+func (a *App) FsWriteAbsolute(path, content, expected string) fsx.WriteResult {
+	return fsx.WriteAbsoluteChecked(path, content, expected)
 }
 
 // FsMtimeAbsolute is a cheap change check for an open editor: the file's
@@ -211,6 +221,11 @@ func (a *App) ListProjectSymbols(checkout string) []symbols.Symbol {
 		return []symbols.Symbol{}
 	}
 	return symbols.List(root)
+}
+
+// SymbolsInText lists what an open file declares, unsaved edits included.
+func (a *App) SymbolsInText(path, text string) []symbols.Symbol {
+	return symbols.In(path, text)
 }
 
 func (a *App) ListProjectSymbolsVersioned(checkout string, knownVersion uint64) symbols.VersionedSymbols {

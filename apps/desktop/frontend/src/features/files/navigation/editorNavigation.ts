@@ -1,221 +1,152 @@
-// Going from a name in the editor to where it lives, and to everywhere it is
-// used. A definition that is only a lazy wrapper is followed to the component
-// it loads, one the cursor is already on turns into a search for its usages,
+// Where a name in the editor lives, and everywhere it is used, for the editor's
+// own Go to Definition, Go to References, their peek and the ⌘ click. A
+// definition that is only a lazy wrapper is followed to the component it loads,
 // and TypeScript and JavaScript still work without a language server.
 import * as monaco from "monaco-editor";
-import { toast } from "sonner";
-import { NavFollowLazy, NavSnippets } from "../../../../wailsjs/go/main/App";
+import { NavFollowLazy } from "../../../../wailsjs/go/main/App";
+import { documents } from "../documents";
+import { askServer, isTsJs, LSP_MONACO_LANGUAGES, serverIsLive } from "../lspClient";
 import { fileUriToPath, normalizeLocations, toLspPosition, toMonacoRange } from "../lspConvert";
-import { askServer, isTsJs, serverIsLive } from "../lspClient";
 import { openAbsoluteFile } from "../open";
-import { unsavedText } from "../unsaved";
-import { attachDefinitionLink } from "./definitionLink";
 import { importsOf } from "./fileUsages";
+import { loadPeekModels } from "./peekModels";
 import { resolveOnDisk, type EditorFile } from "./resolveOnDisk";
-import {
-  containsPlace,
-  isDefaultExport,
-  isInImport,
-  isLazyLine,
-  labelIn,
-  mergeUsages,
-  onlyUsage,
-  splitUsages,
-  type Usage,
-  type UsageKind,
-} from "./usages";
-import { showUsages } from "./usagesStore";
+import { addPlaces, containsPlace, isDefaultExport, isInImport } from "./usages";
 
-type Editor = monaco.editor.IStandaloneCodeEditor;
-type Place = { absPath: string; range: monaco.IRange; kind?: UsageKind };
+type Model = monaco.editor.ITextModel;
+type Place = { absPath: string; range: monaco.IRange };
 
-/** More places than this and the list is no use anyway; reading their lines would only be slow. */
+/** More places than this and the list is no use anyway. */
 const MAX_PLACES = 2000;
 
-const wordAt = (model: monaco.editor.ITextModel, at: monaco.IPosition) => model.getWordAtPosition(at)?.word ?? "";
+/** The files on screen, by their model. */
+const files = new Map<string, EditorFile>();
+
+const placeAt = (at: { absPath: string; line: number; column: number }): Place => ({
+  absPath: at.absPath,
+  range: { startLineNumber: at.line, startColumn: at.column, endLineNumber: at.line, endColumn: at.column },
+});
 
 /** The server's places for a method, leaving out what isn't a file (a class inside a jar). */
-function placesOf(result: unknown): Place[] {
-  return normalizeLocations(result)
+const placesOf = (result: unknown): Place[] =>
+  normalizeLocations(result)
     .filter((l) => l.uri.startsWith("file://"))
     .slice(0, MAX_PLACES)
     .map((l) => ({ absPath: fileUriToPath(l.uri), range: toMonacoRange(l.range) }));
-}
 
-function jump(editor: Editor, file: EditorFile, to: { absPath: string; line: number; column: number }) {
-  if (to.absPath !== file.absPath) {
-    openAbsoluteFile(to.absPath, to.line, to.column);
-    return;
+async function definitionsAt(model: Model, file: EditorFile, at: monaco.Position): Promise<Place[]> {
+  const onDisk = async () => {
+    const found = await resolveOnDisk(model, file, at);
+    return found && placeAt(found);
+  };
+  // While the server starts (it may be installing), the disk answers at once.
+  if (!serverIsLive(model)) {
+    const found = await onDisk();
+    if (found) return [found];
   }
-  const at = { lineNumber: to.line, column: to.column };
-  editor.setPosition(at);
-  editor.revealPositionInCenter(at);
-  editor.focus();
-}
-
-/** Reads each place's line, from the editor for the file on screen and from disk for the rest. */
-async function describe(model: monaco.editor.ITextModel, file: EditorFile, places: Place[]): Promise<Usage[]> {
-  const elsewhere = places.filter((p) => p.absPath !== file.absPath);
-  const read =
-    elsewhere.length > 0
-      ? ((await NavSnippets(elsewhere.map((p) => ({ path: p.absPath, line: p.range.startLineNumber }))).catch(
-          () => null,
-        )) ?? [])
-      : [];
-  const snippets = new Map(elsewhere.map((p, i) => [p, read[i]]));
-  return places.map((p) => {
-    const { startLineNumber: line, startColumn, endLineNumber, endColumn } = p.range;
-    let snippet = snippets.get(p);
-    if (p.absPath === file.absPath && !model.isDisposed() && line <= model.getLineCount()) {
-      const raw = model.getLineContent(line);
-      const text = raw.trimStart();
-      snippet = { text: text.trimEnd(), indent: raw.length - text.length };
+  const answer = await askServer(model, "textDocument/definition", { position: toLspPosition(at) });
+  if (model.isDisposed()) return [];
+  const places = answer.ok ? placesOf(answer.result) : [];
+  if (places.length > 1) return places;
+  const place = places[0];
+  if (!place) {
+    const found = await onDisk();
+    return found ? [found] : [];
+  }
+  if (place.absPath === file.absPath) {
+    // While the server is still reading the project it knows only this file, and
+    // stops at the import. The disk knows where that leads.
+    if (isTsJs(model) && isInImport(model.getLinesContent(), place.range.startLineNumber - 1)) {
+      const found = await onDisk();
+      if (found) return [found];
     }
-    const text = snippet?.text ?? "";
-    return {
-      absPath: p.absPath,
-      label: labelIn(file.root, p.absPath),
-      line,
-      column: startColumn,
-      endColumn: endLineNumber === line ? endColumn : undefined,
+    // On the declaration itself the answer has to stay the declaration: that is
+    // what makes the editor show its references instead.
+    if (containsPlace(place.range, at)) return places;
+  }
+  if (file.checkout !== null && isTsJs(model)) {
+    const text = place.absPath === file.absPath ? model.getValue() : (documents.unsavedText(place.absPath) ?? null);
+    const lazy = await NavFollowLazy(
+      file.checkout,
+      { path: place.absPath, line: place.range.startLineNumber, column: place.range.startColumn },
       text,
-      indent: snippet?.indent ?? 0,
-      kind: p.kind ?? (isLazyLine(text) ? "lazy" : "reference"),
-    };
-  });
+    ).catch(() => null);
+    if (lazy) return [placeAt({ absPath: lazy.path, line: lazy.line, column: lazy.column })];
+  }
+  return places;
 }
 
-const serverMissing = (error: string) =>
-  toast.error("Language server not available", { description: error || undefined });
-
-async function findUsages(
-  editor: Editor,
-  file: EditorFile,
-  at: monaco.IPosition,
-  opts: { jumpIfSingle: boolean; declaration?: monaco.IRange },
-) {
-  const model = editor.getModel();
-  if (!model) return;
-  const name = wordAt(model, at);
+async function referencesAt(model: Model, file: EditorFile, at: monaco.Position, includeDeclaration: boolean): Promise<Place[]> {
+  const name = model.getWordAtPosition(at)?.word ?? "";
+  // Servers leave out the import() calls that load a default export's file.
   const loadedByFile =
     file.checkout !== null && isTsJs(model) && isDefaultExport(model.getValue(), model.getLineContent(at.lineNumber), name);
   const [answer, loads] = await Promise.all([
-    askServer(model, "textDocument/references", {
-      position: toLspPosition(at),
-      context: { includeDeclaration: true },
-    }),
+    askServer(model, "textDocument/references", { position: toLspPosition(at), context: { includeDeclaration } }),
     loadedByFile ? importsOf(file.checkout!, file.root, file.path, serverIsLive(model)) : [],
   ]);
-  if (!answer.ok && loads.length === 0) {
-    serverMissing(answer.error);
-    return;
-  }
-  const places = answer.ok ? placesOf(answer.result) : [];
-  for (const p of places) {
-    if (opts.declaration && p.absPath === file.absPath && p.range.startLineNumber === opts.declaration.startLineNumber) {
-      p.kind = "declaration";
-    }
-  }
-  const all = mergeUsages(await describe(model, file, places), loads);
-  const { usages, own } = splitUsages(all, { absPath: file.absPath, line: at.lineNumber });
-  if (usages.length === 0) {
-    toast.info(name ? `No usages of ${name}` : "No usages");
-    return;
-  }
-  const only = opts.jumpIfSingle ? onlyUsage(usages) : null;
-  if (only) jump(editor, file, only);
-  else showUsages("usages", name, [...usages, ...own]);
+  return addPlaces(
+    answer.ok ? placesOf(answer.result) : [],
+    loads.map(({ absPath, line, column, endColumn }) => {
+      const place = placeAt({ absPath, line, column });
+      return { ...place, range: { ...place.range, endColumn: endColumn ?? column } };
+    }),
+  );
 }
 
-async function goToDefinition(editor: Editor, file: EditorFile, at: monaco.IPosition, opts: { quiet: boolean }) {
-  const model = editor.getModel();
-  if (!model) return;
-  // While the server starts (it may be installing), the disk answers at once.
-  if (!serverIsLive(model)) {
-    const onDisk = await resolveOnDisk(model, file, at);
-    if (onDisk) {
-      jump(editor, file, onDisk);
-      return;
-    }
-  }
-  const answer = await askServer(model, "textDocument/definition", { position: toLspPosition(at) });
-  if (editor.getModel() !== model || model.isDisposed()) return;
-  const places = answer.ok ? placesOf(answer.result) : [];
-  if (places.length === 0) {
-    const onDisk = await resolveOnDisk(model, file, at);
-    if (onDisk) jump(editor, file, onDisk);
-    else if (opts.quiet) return;
-    else if (!answer.ok) serverMissing(answer.error);
-    else {
-      const name = wordAt(model, at);
-      toast.info(name ? `No definition of ${name}` : "No definition here");
-    }
-    return;
-  }
-  if (places.length > 1) {
-    showUsages("definitions", wordAt(model, at), await describe(model, file, places));
-    return;
-  }
-
-  const [{ absPath, range }] = places;
-  // While the server is still reading the project it knows only this file, and
-  // stops at the import. The disk knows where that leads.
-  if (absPath === file.absPath && isTsJs(model) && isInImport(model.getLinesContent(), range.startLineNumber - 1)) {
-    const onDisk = await resolveOnDisk(model, file, at);
-    if (onDisk) {
-      jump(editor, file, onDisk);
-      return;
-    }
-  }
-  if (absPath === file.absPath && containsPlace(range, at)) {
-    await findUsages(editor, file, at, { jumpIfSingle: true, declaration: range });
-    return;
-  }
-  let to = { absPath, line: range.startLineNumber, column: range.startColumn };
-  if (file.checkout !== null && isTsJs(model)) {
-    const unsaved = absPath === file.absPath ? model.getValue() : (unsavedText(absPath) ?? null);
-    const lazy = await NavFollowLazy(
-      file.checkout,
-      { path: absPath, line: to.line, column: to.column },
-      unsaved,
-    ).catch(() => null);
-    if (lazy) to = { absPath: lazy.path, line: lazy.line, column: lazy.column };
-  }
-  jump(editor, file, to);
+/** Places as the editor takes them, each with a model to be shown from. */
+async function toLocations(places: Place[]): Promise<monaco.languages.Location[]> {
+  await loadPeekModels(places.map((p) => p.absPath));
+  return places.map(({ absPath, range }) => ({ uri: monaco.Uri.file(absPath), range }));
 }
 
-/** Languages whose names can be followed: the ones a server here takes. */
-const LANGUAGES = new Set(["typescript", "javascript", "go", "java"]);
+let installed = false;
 
-/** Adds Go to Definition and Find Usages to an editor, by key, menu and click. */
-export function attachNavigation(editor: Editor, file: EditorFile): monaco.IDisposable {
+function install() {
+  if (installed) return;
+  installed = true;
+  for (const language of LSP_MONACO_LANGUAGES) {
+    monaco.languages.registerDefinitionProvider(language, {
+      provideDefinition: async (model, position) => {
+        const file = files.get(model.uri.toString());
+        return file ? toLocations(await definitionsAt(model, file, position)) : null;
+      },
+    });
+    monaco.languages.registerReferenceProvider(language, {
+      provideReferences: async (model, position, { includeDeclaration }) => {
+        const file = files.get(model.uri.toString());
+        return file ? toLocations(await referencesAt(model, file, position, includeDeclaration)) : null;
+      },
+    });
+  }
+  // Another file opens as a tab, at the place asked for.
+  monaco.editor.registerEditorOpener({
+    openCodeEditor: (source, resource, at) => {
+      if (resource.scheme !== "file" || resource.toString() === source.getModel()?.uri.toString()) return false;
+      const place = at && "startLineNumber" in at ? { lineNumber: at.startLineNumber, column: at.startColumn } : at;
+      openAbsoluteFile(resource.fsPath, place?.lineNumber, place?.column);
+      return true;
+    },
+  });
+}
+
+/** Lets names in an editor be followed, whether or not its file is in a project. */
+export function attachNavigation(editor: monaco.editor.IStandaloneCodeEditor, file: EditorFile): monaco.IDisposable {
   const model = editor.getModel();
-  if (!model || !LANGUAGES.has(model.getLanguageId())) return { dispose() {} };
-  const run = (work: Promise<void>) => void work.catch((e) => toast.error("Could not follow it", { description: String(e) }));
-  const subs = [
-    editor.addAction({
-      id: "qterm.goToDefinition",
-      label: "Go to Definition",
-      keybindings: [monaco.KeyCode.F12],
-      contextMenuGroupId: "navigation",
-      contextMenuOrder: 1.1,
-      run: () => {
-        const at = editor.getPosition();
-        if (at) run(goToDefinition(editor, file, at, { quiet: false }));
-      },
-    }),
-    editor.addAction({
-      id: "qterm.findUsages",
-      label: "Find Usages",
-      keybindings: [monaco.KeyMod.Shift | monaco.KeyCode.F12, monaco.KeyMod.Alt | monaco.KeyCode.F7],
-      contextMenuGroupId: "navigation",
-      contextMenuOrder: 1.2,
-      run: () => {
-        const at = editor.getPosition();
-        if (at) run(findUsages(editor, file, at, { jumpIfSingle: false }));
-      },
-    }),
-    attachDefinitionLink(editor, file, (at) => run(goToDefinition(editor, file, at, { quiet: true }))),
-  ];
-  return { dispose: () => subs.forEach((s) => s.dispose()) };
+  if (!model || !LSP_MONACO_LANGUAGES.includes(model.getLanguageId())) return { dispose() {} };
+  install();
+  const key = model.uri.toString();
+  files.set(key, file);
+  const usages = editor.addAction({
+    id: "qterm.findUsages",
+    label: "Find usages",
+    keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.F7],
+    run: () => editor.trigger("qterm", "editor.action.goToReferences", null),
+  });
+  return {
+    dispose() {
+      usages.dispose();
+      if (files.get(key) === file) files.delete(key);
+    },
+  };
 }

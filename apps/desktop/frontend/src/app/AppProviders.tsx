@@ -9,6 +9,7 @@ import { McpSignInListener } from "@/features/session-inspector/McpSignInListene
 import { useMcpLogTarget } from "@/features/session-inspector/mcpLogTarget";
 import { PluginAutoUpdateListener } from "@/features/plugin-updates";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
+import { UnsavedHost } from "@/lib/askUnsaved";
 import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
 import { useUsagesPanelOpen } from "@/features/files/navigation";
@@ -122,6 +123,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <ExtensionDialogHost />
         <ExtensionMenuHost />
         <ConfirmHost />
+        <UnsavedHost />
         <PromptHost />
         <ExclusiveMenuDismiss />
         <ThemedToaster />

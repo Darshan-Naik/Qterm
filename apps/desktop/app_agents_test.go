@@ -80,7 +80,7 @@ func TestUsageAndMemoryFollowTheAgentsInUse(t *testing.T) {
 		t.Fatalf("%+v", files)
 	}
 	ad, _ := agentcli.Find("qwen-code")
-	if res := a.MemoryWrite(ad.ID(), "notes"); !res.OK {
+	if res := a.MemoryWrite(ad.ID(), "notes", ""); !res.OK {
 		t.Fatal(res.Error)
 	}
 	if files := a.MemoryOverview(); len(files) != 2 {

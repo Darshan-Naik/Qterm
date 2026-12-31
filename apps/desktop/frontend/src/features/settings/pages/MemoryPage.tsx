@@ -39,6 +39,7 @@ export function MemoryPage() {
   const [editingAgent, setEditingAgent] = useState<AgentMemory | null>(null);
   const [editingBot, setEditingBot] = useState<BotRow | null>(null);
   const [text, setText] = useState<string | null>(null);
+  const [version, setVersion] = useState("");
   const [saving, setSaving] = useState(false);
   useUnsavedWork("memory", !!editingAgent || !!editingBot);
 
@@ -65,10 +66,14 @@ export function MemoryPage() {
   useEffect(() => {
     let cancelled = false;
     setText(null);
+    setVersion("");
     if (editingAgent) {
       void MemoryRead(editingAgent.adapterId)
-        .then((content) => {
-          if (!cancelled) setText(content ?? "");
+        .then((read) => {
+          if (!cancelled) {
+            setText(read?.text ?? "");
+            setVersion(read?.version ?? "");
+          }
         })
         .catch(() => {
           if (!cancelled) {
@@ -82,8 +87,11 @@ export function MemoryPage() {
     }
     if (editingBot) {
       void BotMemoryRead(editingBot.id)
-        .then((content) => {
-          if (!cancelled) setText(content ?? "");
+        .then((read) => {
+          if (!cancelled) {
+            setText(read?.text ?? "");
+            setVersion(read?.version ?? "");
+          }
         })
         .catch(() => {
           if (!cancelled) {
@@ -108,7 +116,7 @@ export function MemoryPage() {
     setSaving(true);
     try {
       if (editingAgent) {
-        const result = (await MemoryWrite(editingAgent.adapterId, text)) as {
+        const result = (await MemoryWrite(editingAgent.adapterId, text, version)) as {
           ok: boolean;
           error?: string;
         };
@@ -119,7 +127,7 @@ export function MemoryPage() {
         toast.success("Memory saved");
         setEditingAgent(null);
       } else if (editingBot) {
-        const result = (await BotMemoryWrite(editingBot.id, text)) as {
+        const result = (await BotMemoryWrite(editingBot.id, text, version)) as {
           ok: boolean;
           error?: string;
         };

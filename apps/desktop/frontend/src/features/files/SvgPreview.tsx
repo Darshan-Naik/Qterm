@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { ImageOff } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ImageView } from "./viewers/ImageView";
 
 const BLOCKED_TAGS = new Set([
@@ -82,7 +84,7 @@ export function sanitizeSvg(
 }
 
 /** The drawing the source describes, unsaved edits included. */
-export function SvgPreview({ source, name }: { source: string; name: string }) {
+export function SvgPreview({ source, name, bar }: { source: string; name: string; bar: HTMLElement | null }) {
   const sanitized = useMemo(() => sanitizeSvg(source), [source]);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
 
@@ -96,12 +98,6 @@ export function SvgPreview({ source, name }: { source: string; name: string }) {
     return () => URL.revokeObjectURL(url);
   }, [sanitized]);
 
-  if (!sanitized.ok) {
-    return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-destructive">
-        {sanitized.error}
-      </div>
-    );
-  }
-  return blobUrl ? <ImageView url={blobUrl} name={name} /> : null;
+  if (!sanitized.ok) return <EmptyState icon={ImageOff} title="This drawing can’t be shown" description={sanitized.error} />;
+  return blobUrl ? <ImageView url={blobUrl} name={name} bar={bar} /> : null;
 }

@@ -216,6 +216,14 @@ export function AppUpdateState(): $CancellablePromise<update$0.State> {
     return $Call.ByID(31536534);
 }
 
+/**
+ * ApplyUnsaved saves or drops files in every window that has them, and returns
+ * the keys that still hold unsaved text.
+ */
+export function ApplyUnsaved(keys: string[] | null, action: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1833398831, keys, action);
+}
+
 export function ApproveAppExtension(id: string): $CancellablePromise<void> {
     return $Call.ByID(3537832846, id);
 }
@@ -263,17 +271,17 @@ export function BotJobForSession(sessionID: string): $CancellablePromise<config$
 }
 
 /**
- * BotMemoryRead returns a bot’s MEMORY.md.
+ * BotMemoryRead returns a bot’s MEMORY.md and its version.
  */
-export function BotMemoryRead(botID: string): $CancellablePromise<string> {
+export function BotMemoryRead(botID: string): $CancellablePromise<fsx$0.TextRead> {
     return $Call.ByID(1314804353, botID);
 }
 
 /**
- * BotMemoryWrite saves a bot’s MEMORY.md.
+ * BotMemoryWrite saves a bot’s MEMORY.md over the version it was made from.
  */
-export function BotMemoryWrite(botID: string, content: string): $CancellablePromise<memory$0.Result> {
-    return $Call.ByID(828062696, botID, content);
+export function BotMemoryWrite(botID: string, content: string, expected: string): $CancellablePromise<fsx$0.WriteResult> {
+    return $Call.ByID(828062696, botID, content, expected);
 }
 
 /**
@@ -1540,6 +1548,14 @@ export function FsListFilesVersioned(checkout: string, knownVersion: number): $C
 }
 
 /**
+ * FsMediaURL is where the page can load a picture, video or sound from as it
+ * plays, whatever its size. No URL when the file isn't one.
+ */
+export function FsMediaURL(path: string): $CancellablePromise<localmedia$0.File> {
+    return $Call.ByID(4109627495, path);
+}
+
+/**
  * FsMtimeAbsolute is a cheap change check for an open editor: the file's
  * modification time in ms, or 0 when it is gone.
  */
@@ -1594,12 +1610,16 @@ export function FsWatch(path: string): $CancellablePromise<boolean> {
     return $Call.ByID(854165349, path);
 }
 
-export function FsWriteAbsolute(path: string, content: string): $CancellablePromise<fsx$0.WriteResult> {
-    return $Call.ByID(2308149680, path, content);
+export function FsWriteAbsolute(path: string, content: string, expected: string): $CancellablePromise<fsx$0.WriteResult> {
+    return $Call.ByID(2308149680, path, content, expected);
 }
 
-export function FsWriteFile(checkout: string, path: string, content: string): $CancellablePromise<fsx$0.WriteResult> {
-    return $Call.ByID(1312764967, checkout, path, content);
+/**
+ * FsWriteFile saves what was edited over the version it was made from ("" for a
+ * file that wasn't there). Refused, with a reason, when that isn't what is on disk.
+ */
+export function FsWriteFile(checkout: string, path: string, content: string, expected: string): $CancellablePromise<fsx$0.WriteResult> {
+    return $Call.ByID(1312764967, checkout, path, content, expected);
 }
 
 /**
@@ -1935,8 +1955,8 @@ export function GitUnstagePaths(path: string, files: string[] | null): $Cancella
 /**
  * HandOverText keeps a tab's unsaved text for the window it is moving to.
  */
-export function HandOverText(tabID: string, text: string): $CancellablePromise<void> {
-    return $Call.ByID(3502000937, tabID, text);
+export function HandOverText(tabID: string, draft: $models.TextDraft): $CancellablePromise<void> {
+    return $Call.ByID(3502000937, tabID, draft);
 }
 
 /**
@@ -2366,17 +2386,17 @@ export function MemoryOverview(): $CancellablePromise<memory$0.AgentFile[] | nul
 }
 
 /**
- * MemoryRead returns one agent’s memory file contents.
+ * MemoryRead returns one agent’s memory file and its version.
  */
-export function MemoryRead(adapterID: string): $CancellablePromise<string> {
+export function MemoryRead(adapterID: string): $CancellablePromise<fsx$0.TextRead> {
     return $Call.ByID(3805864142, adapterID);
 }
 
 /**
- * MemoryWrite saves one agent’s memory file.
+ * MemoryWrite saves one agent’s memory file over the version it was made from.
  */
-export function MemoryWrite(adapterID: string, content: string): $CancellablePromise<memory$0.Result> {
-    return $Call.ByID(3024820625, adapterID, content);
+export function MemoryWrite(adapterID: string, content: string, expected: string): $CancellablePromise<fsx$0.WriteResult> {
+    return $Call.ByID(3024820625, adapterID, content, expected);
 }
 
 export function MergePullRequest(path: string, $number: number, opts: pullrequest$0.MergeOptions): $CancellablePromise<pullrequest$0.ActionResult> {
@@ -2416,13 +2436,6 @@ export function NavFollowLazy(checkout: string, at: codenav$0.Target, text: stri
  */
 export function NavResolveImport(checkout: string, path: string, text: string, line: number, column: number): $CancellablePromise<codenav$0.Target | null> {
     return $Call.ByID(29419543, checkout, path, text, line, column);
-}
-
-/**
- * NavSnippets reads the given lines, one answer each.
- */
-export function NavSnippets(lines: codenav$0.LineRef[] | null): $CancellablePromise<codenav$0.Snippet[] | null> {
-    return $Call.ByID(1058792864, lines);
 }
 
 /**
@@ -3027,6 +3040,14 @@ export function SaveBotBubbles(on: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * SaveBotSoul saves a soul edited from was. Refused, like a file changed on disk,
+ * when an agent wrote another meanwhile.
+ */
+export function SaveBotSoul(botID: string, soul: string, was: string): $CancellablePromise<fsx$0.WriteResult> {
+    return $Call.ByID(508930838, botID, soul, was);
+}
+
+/**
  * SaveComposerGlow turns the chat box's working glow on or off.
  */
 export function SaveComposerGlow(on: boolean): $CancellablePromise<void> {
@@ -3497,11 +3518,11 @@ export function SetSessionView(sessionID: string, view: string): $CancellablePro
 }
 
 /**
- * SetUnsavedWork is a window saying whether it holds text that was typed but
- * not saved or sent. Only its own page knows.
+ * SetUnsavedWork is a window saying whether it holds text that was typed but not
+ * saved or sent, and which files some of it belongs in.
  */
-export function SetUnsavedWork(window: string, held: boolean): $CancellablePromise<void> {
-    return $Call.ByID(3847739074, window, held);
+export function SetUnsavedWork(window: string, held: boolean, files: $models.UnsavedFile[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3847739074, window, held, files);
 }
 
 /**
@@ -3664,6 +3685,13 @@ export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.Work
 }
 
 /**
+ * SymbolsInText lists what an open file declares, unsaved edits included.
+ */
+export function SymbolsInText(path: string, text: string): $CancellablePromise<symbols$0.Symbol[] | null> {
+    return $Call.ByID(3032007122, path, text);
+}
+
+/**
  * SyncAgentUsage reads one agent again, or every one, and returns the new
  * reading. Progress is also pushed as agent-usage:changed.
  */
@@ -3756,6 +3784,20 @@ export function UninstallAgentTool(cliID: string, kind: string, toolID: string):
 
 export function UninstallAppExtension(id: string): $CancellablePromise<void> {
     return $Call.ByID(1522928013, id);
+}
+
+/**
+ * UnsavedApplied is a window's answer to "unsaved:apply": what is still unsaved.
+ */
+export function UnsavedApplied(id: number, left: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1837581590, id, left);
+}
+
+/**
+ * UnsavedIn lists the unsaved files in these folders, whichever window has them.
+ */
+export function UnsavedIn(folders: string[] | null): $CancellablePromise<$models.UnsavedFile[] | null> {
+    return $Call.ByID(2577965730, folders);
 }
 
 export function UpdateAgentTool(cliID: string, kind: string, toolID: string): $CancellablePromise<void> {

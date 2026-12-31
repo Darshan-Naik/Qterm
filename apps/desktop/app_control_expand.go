@@ -341,6 +341,9 @@ func (h *controlHost) RemoveWorktree(caller string, args map[string]any) (any, e
 	if meta, ok := h.app.sessionMeta(caller); ok && sessionContainsPath(realPath(wtPath), realPath(meta.Cwd)) {
 		return nil, control.Fail("You are running inside that worktree. Ask from a session outside it.")
 	}
+	if msg := h.app.unsavedInTheWay(wtPath); msg != "" {
+		return nil, control.Fail(msg)
+	}
 	// Never forced: uncommitted or untracked work keeps the worktree, and
 	// nothing in it is stopped.
 	if res := h.app.RemoveWorktree(path, wtPath, WorktreeRemoveChoice{}); !res.OK {

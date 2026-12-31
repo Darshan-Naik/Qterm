@@ -1,9 +1,8 @@
 import { confirm } from "@/lib/confirm";
-import { resolveFileTabAbsPath } from "@/features/files/open";
-import { confirmDiscardUnsaved } from "@/features/files/unsaved";
+import { settleFolders } from "@/lib/askUnsaved";
 import { splitCheckoutId } from "@/lib/checkout";
 import { detachTab } from "@/lib/panes";
-import { parseFileTab, parsePanelTab } from "@/lib/panelTabs";
+import { parsePanelTab } from "@/lib/panelTabs";
 import { invalidateGit } from "@/queries";
 import { collectSessionIds, uiStore } from "@/store/ui";
 import { RemoveWorktree } from "../../wailsjs/go/main/App";
@@ -22,9 +21,7 @@ function tabsIn(worktree: string): string[] {
  * wrong.
  */
 export async function removeWorktree(repoPath: string, worktreePath: string, label: string): Promise<string | null> {
-  // Files of its open in tabs may hold edits that aren't saved.
-  const tabs = tabsIn(worktreePath);
-  if (!(await confirmDiscardUnsaved(tabs.flatMap((id) => parseFileTab(id) ?? []).map(resolveFileTabAbsPath)))) return null;
+  if (!(await settleFolders([worktreePath]))) return null;
   const choice = { force: false, skipCleanup: false };
   for (;;) {
     let res: Awaited<ReturnType<typeof RemoveWorktree>>;

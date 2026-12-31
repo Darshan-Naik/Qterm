@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Copy, ExternalLink, History, UserRound } from "lucide-react";
+import { Copy, ExternalLink, History, RotateCcw, Save, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import {
   ContextMenu,
@@ -11,7 +11,9 @@ import {
 import { toggleLineBlame, useLineBlameEnabled } from "@/features/files/fileBlamePref";
 import { FileHistoryDialog } from "@/features/files/FileHistoryButton";
 import { resolveFileGitTarget, resolveFileTabAbsPath } from "@/features/files/open";
+import { useIsUnsaved } from "@/hooks/useUnsaved";
 import type { PanelTab } from "@/lib/panelTabs";
+import { applyUnsaved } from "@/lib/unsavedWork";
 import { useUI } from "@/store/ui";
 import { FsReveal } from "../../../wailsjs/go/main/App";
 import { TabCloseItems, type TabStrip } from "./TabCloseItems";
@@ -37,6 +39,8 @@ export function PanelTabMenu({
   const blameOn = useLineBlameEnabled();
   const [historyOpen, setHistoryOpen] = useState(false);
   const file = tab.kind === "file" || tab.kind === "diff" ? tab : null;
+  const absPath = tab.kind === "file" ? resolveFileTabAbsPath(tab) : "";
+  const dirty = useIsUnsaved(absPath);
   const gitTarget = tab.kind === "file" ? resolveFileGitTarget(tab, projects) : null;
 
   const reveal = () => {
@@ -87,6 +91,19 @@ export function PanelTabMenu({
           ) : null}
           <TabPlaceItems paneId={paneId} tabId={tabId} strip={strip} />
           <ContextMenuSeparator />
+          {dirty ? (
+            <>
+              <ContextMenuItem onSelect={() => void applyUnsaved([absPath], "save")} shortcut="⌘S">
+                <Save className="size-3.5" />
+                Save
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => void applyUnsaved([absPath], "discard")}>
+                <RotateCcw className="size-3.5" />
+                Revert file
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          ) : null}
           <TabCloseItems paneId={paneId} tabId={tabId} strip={strip} />
         </ContextMenuContent>
       </ContextMenu>

@@ -19,7 +19,12 @@ type WriteResult struct {
 	OK      bool    `json:"ok"`
 	Size    int64   `json:"size,omitempty"`
 	MtimeMs float64 `json:"mtimeMs,omitempty"`
-	Error   string  `json:"error,omitempty"`
+	// Version is what the file holds now (VersionOf).
+	Version string `json:"version,omitempty"`
+	// Reason is set when someone else got there first and nothing was written:
+	// changed | missing.
+	Reason string `json:"reason,omitempty"`
+	Error  string `json:"error,omitempty"`
 }
 
 type MutateResult struct {
@@ -42,7 +47,11 @@ type FileRead struct {
 	Size    int64   `json:"size,omitempty"`
 	MtimeMs float64 `json:"mtimeMs,omitempty"`
 	Content string  `json:"content,omitempty"`
-	Error   string  `json:"error,omitempty"`
+	// Version is what a save made from this read says it was made from.
+	Version string `json:"version,omitempty"`
+	// Missing: there is no such file, rather than one that can't be read.
+	Missing bool   `json:"missing,omitempty"`
+	Error   string `json:"error,omitempty"`
 }
 
 type SearchOptions struct {

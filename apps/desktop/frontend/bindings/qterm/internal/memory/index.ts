@@ -8,6 +8,5 @@ export {
 export type {
     AgentFile,
     BotFile,
-    BotFolder,
-    Result
+    BotFolder
 } from "./models.js";

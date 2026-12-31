@@ -133,6 +133,7 @@ type App struct {
 	pluginRefresh          []string
 	upd                    *update.Service
 	updates                updateClock
+	unsaved                unsavedWork
 	opening                windowOpening
 	relaunchMu             sync.Mutex
 	relaunchTabs           chan json.RawMessage // waiting for the window's open tabs

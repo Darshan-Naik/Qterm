@@ -11,11 +11,9 @@ import { closeUsages, useUsagesPanel } from "./usagesStore";
 /** Rows drawn at once; typing narrows the rest down. */
 const MAX_ROWS = 300;
 
-const NOUNS = { usages: "usages", definitions: "definitions" } as const;
-
-/** Every place a name or a file is used, or the definitions to pick from. */
+/** Every place a file is imported. */
 export function UsagesPanel() {
-  const { open, mode, title, items, loading } = useUsagesPanel();
+  const { open, title, items, loading } = useUsagesPanel();
   const [query, setQuery] = useState("");
   useEffect(() => {
     if (open) setQuery("");
@@ -23,8 +21,7 @@ export function UsagesPanel() {
 
   const found = useMemo(() => filterUsages(items, query), [items, query]);
   const files = useMemo(() => countFiles(found), [found]);
-  const noun = NOUNS[mode];
-  const heading = title ? `${noun[0].toUpperCase()}${noun.slice(1)} of ${title}` : `Find ${noun}`;
+  const heading = title ? `Usages of ${title}` : "Usages";
 
   const pick = (usage: Usage) => {
     closeUsages();
@@ -37,6 +34,7 @@ export function UsagesPanel() {
         position="top"
         size="lg"
         showClose={false}
+        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
         <DialogTitle className="sr-only">{heading}</DialogTitle>
@@ -57,7 +55,7 @@ export function UsagesPanel() {
           <Command.List className="min-h-0 max-h-[50vh] flex-1 overflow-auto p-2">
             {found.length === 0 ? (
               <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                {loading ? `Finding ${noun}…` : `No matching ${noun}`}
+                {loading ? "Finding usages…" : "No matching usages"}
               </div>
             ) : (
               found.slice(0, MAX_ROWS).map((usage) => {
