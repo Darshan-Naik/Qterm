@@ -1,8 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
-import { BOT_TEMPLATES } from "@/features/bots";
+import { BotNameField, BotTemplatePicker } from "@/features/bots";
 import { FormRow } from "@/components/form/FormRow";
 import type { BotSetupState } from "./setupDefaults";
 
@@ -20,26 +19,10 @@ export function BotSetup({ value, onChange, onTemplate }: BotSetupProps) {
   return (
     <div className="flex flex-col gap-3">
       <FormRow label="Start">
-        <NativeSelect
-          wrapperClassName="max-w-xs"
-          value={value.templateId}
-          onChange={(e) => onTemplate(e.target.value)}
-          aria-label="Start from"
-        >
-          {BOT_TEMPLATES.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
-          ))}
-        </NativeSelect>
+        <BotTemplatePicker className="max-w-xs" value={value.templateId} onPick={onTemplate} />
       </FormRow>
       <FormRow label="Name">
-        <Input
-          value={value.name}
-          onChange={(e) => onChange({ name: e.target.value })}
-          placeholder="Reviewer"
-          aria-label="Name"
-        />
+        <BotNameField name={value.name} icon={value.icon} onChange={(name) => onChange({ name })} />
       </FormRow>
       <FormRow label="Purpose">
         <Input

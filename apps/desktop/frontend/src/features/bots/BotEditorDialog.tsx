@@ -7,6 +7,7 @@ import {
   SaveBotSoul,
   UpdateBot,
 } from "../../../wailsjs/go/main/App";
+import { toast } from "sonner";
 import { DocumentNotice } from "@/components/DocumentNotice";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { FormRow } from "@/components/form/FormRow";
@@ -22,7 +23,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
@@ -31,6 +31,8 @@ import { focusSession } from "@/lib/sessions";
 import { clearUnsavedText, setUnsavedText } from "@/lib/unsavedWork";
 import { BOT_TEMPLATES } from "./botTemplates";
 import { botActions } from "./botActions";
+import { BotNameField } from "./BotNameField";
+import { BotTemplatePicker } from "./BotTemplatePicker";
 import { resolveBotFace } from "./resolveBotFace";
 
 // Loads with the face renderer, when the dialog first opens.
@@ -190,6 +192,7 @@ export function BotEditorDialog({
         onSaved();
       } else {
         const bot = await CreateBot(input);
+        toast.success(`${bot?.name || input.name} is ready`);
         if (bot?.sessionId) focusSession(bot.sessionId);
         onSaved();
       }
@@ -272,18 +275,7 @@ export function BotEditorDialog({
           <DialogBody className="space-y-3.5">
             {!editing ? (
               <FormRow label="Start">
-                <NativeSelect
-                  wrapperClassName="max-w-sm"
-                  value={templateId}
-                  onChange={(e) => applyTemplate(e.target.value)}
-                  aria-label="Start from"
-                >
-                  {BOT_TEMPLATES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <BotTemplatePicker className="max-w-sm" value={templateId} onPick={applyTemplate} />
               </FormRow>
             ) : null}
 
@@ -301,13 +293,7 @@ export function BotEditorDialog({
             </FormRow>
 
             <FormRow label="Name">
-              <Input
-                value={name}
-                autoFocus
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Reviewer"
-                aria-label="Name"
-              />
+              <BotNameField name={name} icon={icon} autoFocus onChange={setName} />
             </FormRow>
 
             <FormRow label="Purpose">
@@ -401,7 +387,7 @@ export function BotEditorDialog({
               Cancel
             </Button>
             <Button size="sm" type="submit" disabled={!canSubmit}>
-              {editing ? "Save" : "Create"}
+              {busy ? (editing ? "Saving…" : "Creating…") : editing ? "Save" : "Create"}
             </Button>
           </DialogFooter>
         </form>

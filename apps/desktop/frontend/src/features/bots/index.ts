@@ -21,3 +21,5 @@ export { BotEditorDialog } from "./BotEditorDialog";
 export { BotFace, type BotFaceBot, type BotFaceProps } from "./BotFace";
 export { type BotPose } from "./botPose";
 export { BOT_TEMPLATES } from "./botTemplates";
+export { BotNameField } from "./BotNameField";
+export { BotTemplatePicker } from "./BotTemplatePicker";
