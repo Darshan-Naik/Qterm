@@ -21,6 +21,11 @@ export interface Run {
     "finishedAt"?: number;
     "message"?: string;
     "output"?: string;
+
+    /**
+     * AfterAppUpdate: it finishes an app update, and the window says so.
+     */
+    "afterAppUpdate"?: boolean;
 }
 
 /**

@@ -48,7 +48,7 @@ describe("update words", () => {
   });
 
   it("says when providers come along", () => {
-    assert.match(readyHint("2.6.0", 0), /^Qterm 2\.6\.0 is ready/);
+    assert.match(readyHint("2.6.0", 0), /^Qterm 2\.6\.0 ready/);
     assert.match(readyHint("2.6.0", 1), /1 provider update/);
     assert.match(readyHint("2.6.0", 2), /2 provider updates/);
   });

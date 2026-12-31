@@ -22,9 +22,9 @@ export function UpdatesPage() {
     setCheckError("");
     try {
       const answer = await CheckForAppUpdate();
-      if (answer.status === "error") setCheckError(answer.message || "Could not check for updates.");
+      if (answer.status === "error") setCheckError(answer.message || "Couldn't check for updates.");
     } catch (e) {
-      setCheckError(errorMessage(e, "Could not check for updates."));
+      setCheckError(errorMessage(e, "Couldn't check for updates."));
     }
   };
 

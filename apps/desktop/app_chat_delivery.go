@@ -287,13 +287,23 @@ func (a *App) launchCLIInPTY(sessionID string) {
 	if (err != nil || strings.TrimSpace(cmd) == "") && meta.AgentSessionID != "" {
 		cmd, _ = a.agentResumeCommand(adapterID, meta.AgentSessionID)
 	}
-	cmd = strings.TrimSpace(cmd)
-	if cmd == "" {
+	if strings.TrimSpace(cmd) == "" {
 		return
 	}
 	if meta.AgentSessionID != "" {
 		a.bindAgentSession(meta.AgentSessionID, sessionID)
 	}
-	cmd = a.guardMissingCLI(adapterID, cmd)
-	_ = a.WriteSessionInternal(sessionID, cmd+"\r")
+	a.typeAgentCommand(sessionID, adapterID, cmd, 0)
+}
+
+// typeAgentCommand starts an agent in a session's terminal, once the shell has
+// had settle to come up and nothing is replacing what the agent runs from. The
+// app is typing it, not the user: it goes for managed sessions too.
+func (a *App) typeAgentCommand(sessionID, adapterID, command string, settle time.Duration) {
+	go func() {
+		a.waitForAgent(adapterID)
+		time.Sleep(settle)
+		command = a.guardMissingCLI(adapterID, strings.TrimSpace(command))
+		_ = a.WriteSessionInternal(sessionID, command+"\r")
+	}()
 }

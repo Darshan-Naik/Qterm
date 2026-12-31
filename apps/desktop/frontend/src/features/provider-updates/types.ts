@@ -34,6 +34,8 @@ export type ProviderUpdate = {
     finishedAt?: number;
     message?: string;
     output?: string;
+    /** It finishes an app update, and is told in a toast. */
+    afterAppUpdate?: boolean;
   };
 };
 

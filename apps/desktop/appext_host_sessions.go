@@ -199,7 +199,7 @@ func (c *appextCallbacks) ResetSession(sessionID string) error {
 		if cmd, err := a.agentLaunchCommand(adapter, agentcli.LaunchOptions{
 			SessionID: sessionID, Cwd: meta.Cwd, ExtraArgs: meta.ExtraArgs,
 		}); err == nil && strings.TrimSpace(cmd) != "" {
-			_ = a.WriteSessionInternal(sessionID, cmd+"\r")
+			a.typeAgentCommand(sessionID, adapter, cmd, 0)
 		}
 	}
 	if a.app != nil {

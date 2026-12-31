@@ -12,6 +12,14 @@ const EMPTY: ProviderUpdateState = {
   providers: [],
 };
 
+const CHANGED = "providers:update-changed";
+
+/** Hears every provider's state each time one changes. */
+export function onProviderUpdates(fn: (list: ProviderUpdate[]) => void): () => void {
+  const off = (EventsOn as any)(CHANGED, (list: ProviderUpdate[] | null) => fn(list ?? []));
+  return () => off?.();
+}
+
 let subscribed = false;
 
 // Main owns every provider's state and sends it as checks and updates run,
@@ -20,7 +28,7 @@ function ensureSubscribed() {
   if (subscribed) return;
   subscribed = true;
   (EventsOn as any)(
-    "providers:update-changed",
+    CHANGED,
     (list: ProviderUpdate[] | null) => {
       setQueryData<ProviderUpdateState>(PROVIDER_UPDATES_KEY, (prev) => ({
         settings: prev?.settings ?? EMPTY.settings,

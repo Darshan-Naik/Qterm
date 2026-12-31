@@ -156,10 +156,10 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 	if !ok {
 		return nil, nil, fmt.Errorf("This agent has no chat mode.")
 	}
+	a.waitForAgent(adapterID)
 	if err := a.checkChatCLI(sessionID, adapterID); err != nil {
 		return nil, nil, err
 	}
-	a.plugins.wait(adapterID, pluginGateWait)
 	cwd := a.chatCwd(meta)
 	opts := core.ChatStartOptions{
 		SessionID:      sessionID,

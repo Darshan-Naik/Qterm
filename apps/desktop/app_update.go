@@ -154,7 +154,8 @@ func (a *App) InstallAppUpdate() AppUpdateResult {
 	if !ok {
 		return AppUpdateResult{Message: "The update is already being installed."}
 	}
-	a.updateProvidersBeforeRestart()
+	a.providerUpdates().WaitForUpdates(providerUpdateFinishWait)
+	a.leaveProviderUpdatesForLaunch()
 	if err := a.restartInto(version, path, update.Open, relaunch.Front); err != nil {
 		return AppUpdateResult{Message: err.Error()}
 	}

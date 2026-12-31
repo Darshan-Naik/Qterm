@@ -46,8 +46,8 @@ export function updateBadge(update: UpdateView | null, now: { installing: boolea
 /** What the button's tooltip and the ready toast promise a restart does. */
 export function readyHint(version: string, providers: number): string {
   return providers > 0
-    ? `Qterm ${version} and ${providers} provider ${providers === 1 ? "update" : "updates"} are ready. Restarting updates everything.`
-    : `Qterm ${version} is ready. It installs and reopens itself in a few seconds.`;
+    ? `Qterm ${version} and ${providers} provider ${providers === 1 ? "update" : "updates"} ready`
+    : `Qterm ${version} ready · restarts to install`;
 }
 
 export function pluginRefreshToast(names: string[]): { title: string; description: string } | null {

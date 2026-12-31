@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { SectionLabel } from "@/features/settings/ui/SectionLabel";
 import { SettingCard } from "@/features/settings/ui/SettingCard";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
+import { openSettings } from "@/store/ui";
 import { ProviderUpdateRow } from "./ProviderUpdateRow";
 import { isRunning, sortProviders, updatable } from "./providerUpdateModel";
 import {
@@ -88,8 +89,13 @@ export function ProviderUpdatesSection() {
       </div>
       <SettingCard>
         {providers.length === 0 ? (
-          <div className="px-4 py-4 text-xs text-muted-foreground">
-            Looking for agents…
+          <div className="flex items-center justify-between gap-3 px-4 py-4 text-xs text-muted-foreground">
+            {q.data ? "No agent CLIs installed yet." : "Looking for agents…"}
+            {q.data ? (
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openSettings("agent")}>
+                Browse providers
+              </Button>
+            ) : null}
           </div>
         ) : (
           providers.map((p) => (

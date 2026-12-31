@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { checkProviders, updatable, type ProviderUpdate } from "@/features/provider-updates";
+import { checkProviders, onProviderUpdates, updatable, type ProviderUpdate } from "@/features/provider-updates";
 import { errorMessage } from "@/lib/errorMessage";
 import { openSettings } from "@/store/ui";
 import {
@@ -11,17 +11,19 @@ import {
   InstallAppUpdate,
 } from "../../../wailsjs/go/main/App";
 import { getAppUpdate, subscribeAppUpdate, type AppUpdate } from "./appUpdateStore";
+import { providerFollower } from "./providerFollow";
 import { downloadPercent, pluginRefreshToast } from "./updateCopy";
 
 /**
  * Everything the updater says in words. Updates fetch themselves silently and
  * the title bar's Update button appears once one is ready, so all that is
- * worth a toast is the answer to a check the user asked for, and the "it
- * worked" after a restart.
+ * worth a toast is the answer to a check the user asked for, the "it worked"
+ * after a restart, and the agents that restart left to update.
  */
 
 /** One toast, rewritten as the check moves along, rather than a stack of them. */
 const TOAST_ID = "app-update";
+const PROVIDERS_TOAST_ID = "provider-updates";
 
 // An answer takes the progress toast's place under the same id, and sonner
 // keeps whatever that one set unless told otherwise.
@@ -50,10 +52,10 @@ export async function installAppUpdate(): Promise<string | null> {
 
 let installingFromToast = false;
 
-async function restartFromToast(withProviders: boolean) {
+async function restartFromToast() {
   if (installingFromToast) return;
   installingFromToast = true;
-  showProgress(withProviders ? "Updating and restarting…" : "Restarting…");
+  showProgress("Restarting…");
   const problem = await installAppUpdate();
   installingFromToast = false;
   if (problem === null) return;
@@ -77,7 +79,7 @@ function showReady(update: AppUpdate, withProviders: boolean) {
             onClick: (event) => {
               // The toast stays, and turns into the restart's own.
               event.preventDefault();
-              void restartFromToast(withProviders);
+              void restartFromToast();
             },
           }
         : undefined,
@@ -85,10 +87,10 @@ function showReady(update: AppUpdate, withProviders: boolean) {
 }
 
 /** For something still going on. Not sonner's `loading` kind: that one can't be closed. */
-function showProgress(title: string, options: { percent?: number; onClosed?: () => void } = {}) {
+function showProgress(title: string, options: { id?: string; percent?: number; onClosed?: () => void } = {}) {
   const { percent } = options;
   toast(title, {
-    id: TOAST_ID,
+    id: options.id ?? TOAST_ID,
     duration: Infinity,
     icon: <Loader2 className="size-4 animate-spin" />,
     action: undefined,
@@ -214,6 +216,20 @@ export async function announceAppUpdated(): Promise<void> {
   } catch {
     // Nothing to say.
   }
+}
+
+/** Shows the agent updates an app update left for after its restart. */
+export function followProviderUpdates(): () => void {
+  const follower = providerFollower();
+  return onProviderUpdates((list) => {
+    const step = follower.next(list);
+    if (!step) return;
+    const answer = { ...ANSWER, id: PROVIDERS_TOAST_ID };
+    if (step.kind === "progress") showProgress(step.title, { id: PROVIDERS_TOAST_ID, onClosed: follower.close });
+    else if (step.kind === "gone") toast.dismiss(PROVIDERS_TOAST_ID);
+    else if (step.ok) toast.success(step.title, answer);
+    else toast.error(step.title, { ...answer, description: step.description });
+  });
 }
 
 export function showPluginRefresh(raw: unknown): void {

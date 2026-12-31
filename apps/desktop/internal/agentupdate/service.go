@@ -39,6 +39,10 @@ const (
 	soakTime        = 24 * time.Hour
 	maxAutoAttempts = 2
 	versionTimeout  = 15 * time.Second
+	// busyRetry is how often an update held off by a working agent looks again.
+	busyRetry = time.Minute
+	// startWait is the longest a starting session waits for its agent's update.
+	startWait = 2 * time.Minute
 )
 
 var (
@@ -53,6 +57,17 @@ type Run struct {
 	FinishedAt int64  `json:"finishedAt,omitempty"`
 	Message    string `json:"message,omitempty"`
 	Output     string `json:"output,omitempty"`
+	// AfterAppUpdate: it finishes an app update, and the window says so.
+	AfterAppUpdate bool `json:"afterAppUpdate,omitempty"`
+}
+
+// runOptions say why an update runs.
+type runOptions struct {
+	// unattended: the user didn't ask for this one, so it stays on the
+	// installed package.
+	unattended bool
+	// afterAppUpdate: it finishes an app update.
+	afterAppUpdate bool
 }
 
 // Snapshot is one agent CLI's version and update state.
@@ -193,14 +208,24 @@ func (s *Service) Start(afterAppUpdate bool) {
 	})
 	go s.loop(autoFirstDelay, autoInterval, s.autoSweep)
 	if afterAppUpdate {
-		go func() {
-			if !s.sleep(firstCheckDelay) || !s.host.ChecksOn() {
-				return
-			}
-			s.Check("", false)
-			s.updateAll(true)
-		}()
+		go s.finishAppUpdate(firstCheckDelay, busyRetry)
 	}
+}
+
+// finishAppUpdate updates the agents an app update left for this launch: it
+// never waits for them itself. Once no agent is mid-turn, as its files would
+// be replaced under it.
+func (s *Service) finishAppUpdate(first, retry time.Duration) {
+	for wait := first; ; wait = retry {
+		if !s.sleep(wait) || !s.host.ChecksOn() {
+			return
+		}
+		if !s.host.Working() {
+			break
+		}
+	}
+	s.Check("", false)
+	s.updateAll(runOptions{unattended: true, afterAppUpdate: true})
 }
 
 // Stop ends the schedule.
@@ -479,11 +504,9 @@ func (s *Service) readVersion(ctx context.Context, bin string, m core.Maintenanc
 
 // Update runs one provider's update and returns its snapshot when done. A
 // second call while one runs waits for it.
-func (s *Service) Update(id string) Snapshot { return s.update(id, false) }
+func (s *Service) Update(id string) Snapshot { return s.update(id, runOptions{}) }
 
-// update is Update. An unattended one, which the user didn't ask for, stays on
-// the installed package.
-func (s *Service) update(id string, unattended bool) Snapshot {
+func (s *Service) update(id string, opts runOptions) Snapshot {
 	s.seed()
 	s.mu.Lock()
 	if c, ok := s.updates[id]; ok {
@@ -500,15 +523,15 @@ func (s *Service) update(id string, unattended bool) Snapshot {
 		s.mu.Unlock()
 		close(c.done)
 	}()
-	s.performUpdate(id, unattended)
+	s.performUpdate(id, opts)
 	return s.snapshot(id)
 }
 
-func (s *Service) setRun(id string, run Run) {
-	s.patch(id, func(p *Snapshot) { p.Run = run })
-}
-
-func (s *Service) performUpdate(id string, unattended bool) {
+func (s *Service) performUpdate(id string, opts runOptions) {
+	setRun := func(run Run) {
+		run.AfterAppUpdate = opts.afterAppUpdate
+		s.patch(id, func(p *Snapshot) { p.Run = run })
+	}
 	a, ok := s.adapter(id)
 	if !ok {
 		return
@@ -521,29 +544,29 @@ func (s *Service) performUpdate(id string, unattended bool) {
 		first = r.resolve(ctx, id, m)
 	}
 	if !ok || first.Spec == nil {
-		s.setRun(id, Run{Status: RunFailed, FinishedAt: time.Now().UnixMilli(), Message: "This install is updated by hand."})
+		setRun(Run{Status: RunFailed, FinishedAt: time.Now().UnixMilli(), Message: "This install is updated by hand."})
 		return
 	}
 	if s.locks.busy(first.Spec.Lock) {
-		s.setRun(id, Run{Status: RunQueued, Message: "Waiting for another update to finish…"})
+		setRun(Run{Status: RunQueued, Message: "Waiting for another update to finish…"})
 	} else {
-		s.setRun(id, Run{Status: RunRunning, StartedAt: time.Now().UnixMilli(), Message: "Preparing update…"})
+		setRun(Run{Status: RunRunning, StartedAt: time.Now().UnixMilli(), Message: "Preparing update…"})
 	}
 
 	s.locks.do(first.Spec.Lock, func() {
 		started := time.Now().UnixMilli()
-		running := func(msg string) { s.setRun(id, Run{Status: RunRunning, StartedAt: started, Message: msg}) }
+		running := func(msg string) { setRun(Run{Status: RunRunning, StartedAt: started, Message: msg}) }
 		running("Checking installation…")
 
 		// The binary may have moved while this waited its turn.
 		res := r.resolve(ctx, id, m)
 		if !res.Installed || res.Spec == nil {
-			s.setRun(id, Run{Status: RunFailed, StartedAt: started, FinishedAt: time.Now().UnixMilli(),
+			setRun(Run{Status: RunFailed, StartedAt: started, FinishedAt: time.Now().UnixMilli(),
 				Message: "The install changed before the update started. Check again and retry."})
 			return
 		}
 		before := s.readVersion(ctx, res.BinaryPath, m)
-		if unattended {
+		if opts.unattended {
 			res.Switch = nil
 		}
 		chosen := s.choose(ctx, res, before, true, false)
@@ -557,7 +580,7 @@ func (s *Service) performUpdate(id string, unattended bool) {
 				// It may have changed what is installed all the same.
 				s.checkAdapter(a, true, true, &sync.Map{})
 			}
-			s.setRun(id, Run{Status: RunFailed, StartedAt: started, FinishedAt: finished, Message: out.Error, Output: out.Output})
+			setRun(Run{Status: RunFailed, StartedAt: started, FinishedAt: finished, Message: out.Error, Output: out.Output})
 			return
 		}
 		if chosen.LatestKey != "" {
@@ -580,7 +603,7 @@ func (s *Service) performUpdate(id string, unattended bool) {
 		default:
 			run.Message = "Updated. Open sessions use it when they next start."
 		}
-		s.setRun(id, run)
+		setRun(run)
 	})
 }
 
@@ -604,15 +627,15 @@ func (s *Service) HasUpdatable() bool {
 }
 
 // UpdateAll updates every enabled provider that is behind, side by side.
-func (s *Service) UpdateAll() []Snapshot { return s.updateAll(false) }
+func (s *Service) UpdateAll() []Snapshot { return s.updateAll(runOptions{}) }
 
-func (s *Service) updateAll(unattended bool) []Snapshot {
+func (s *Service) updateAll(opts runOptions) []Snapshot {
 	var wg sync.WaitGroup
-	for _, snap := range s.updatable(unattended) {
+	for _, snap := range s.updatable(opts.unattended) {
 		wg.Add(1)
 		go func(id string) {
 			defer wg.Done()
-			s.update(id, unattended)
+			s.update(id, opts)
 		}(snap.AdapterID)
 	}
 	wg.Wait()
@@ -643,6 +666,27 @@ func (s *Service) WaitForUpdates(timeout time.Duration) bool {
 		case <-time.After(left):
 			return false
 		}
+	}
+}
+
+// WaitUntilUsable waits while an update has this agent's CLI out of action,
+// for whatever is about to start it: package managers take the old one away
+// before the new one is in place. A CLI that updates itself puts the new
+// version beside the old and switches over. Not for ever, since an update has
+// no time limit of its own.
+func (s *Service) WaitUntilUsable(id string) {
+	s.mu.Lock()
+	snap, c := s.snaps[id], s.updates[id]
+	s.mu.Unlock()
+	if c == nil || snap.Run.Status != RunRunning || snap.InstallMethod == MethodNative {
+		return
+	}
+	late := time.NewTimer(startWait)
+	defer late.Stop()
+	select {
+	case <-c.done:
+	case <-late.C:
+	case <-s.stop:
 	}
 }
 
@@ -688,7 +732,7 @@ func (s *Service) autoSweep() {
 		if !s.dueForAuto(snap.AdapterID, version, now) {
 			continue
 		}
-		s.update(snap.AdapterID, true)
+		s.update(snap.AdapterID, runOptions{unattended: true})
 	}
 }
 

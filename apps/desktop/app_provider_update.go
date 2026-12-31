@@ -16,10 +16,9 @@ import (
 
 const (
 	eventProviderUpdates = "providers:update-changed"
-	// How long a restart into an app update gives the providers' own updates,
-	// and then one that's mid-write.
-	providerUpdateQuitWait   = 2 * time.Minute
-	providerUpdateFinishWait = 30 * time.Second
+	// How long a restart into an app update waits for an agent update already
+	// under way, which quitting could leave half installed.
+	providerUpdateFinishWait = 2 * time.Minute
 )
 
 // ProviderUpdate is one agent CLI's version and update state.
@@ -92,27 +91,9 @@ func (a *App) stopProviderUpdates() {
 	}
 }
 
-// updateProvidersBeforeRestart runs the provider updates that are waiting, so
-// one restart brings everything current. Whatever isn't done in time is left
-// for the next launch: agents never hold the app's own update up.
-func (a *App) updateProvidersBeforeRestart() {
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if a.providerUpdates().HasUpdatable() {
-			a.providerUpdates().UpdateAll()
-		}
-	}()
-	select {
-	case <-done:
-	case <-time.After(providerUpdateQuitWait):
-	}
-	a.providerUpdates().WaitForUpdates(providerUpdateFinishWait)
-	a.leaveProviderUpdatesForLaunch()
-}
-
 // leaveProviderUpdatesForLaunch has the next launch run the provider updates
-// still waiting.
+// still waiting: their downloads run to hundreds of megabytes, and neither a
+// restart nor a quit should wait on them.
 func (a *App) leaveProviderUpdatesForLaunch() {
 	if a.store == nil || !a.providerUpdates().HasUpdatable() {
 		return
@@ -120,6 +101,15 @@ func (a *App) leaveProviderUpdatesForLaunch() {
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		config.EditAgentUpdates(cfg, func(u *config.AgentUpdates) { u.ProvidersOnLaunch = true })
 	})
+}
+
+// waitForAgent holds back a session about to start its agent while the app is
+// replacing what the agent runs from: its plugin, or its CLI.
+func (a *App) waitForAgent(adapterID string) {
+	a.plugins.wait(adapterID, pluginGateWait)
+	if providerUpdater.svc != nil {
+		providerUpdater.svc.WaitUntilUsable(adapterID)
+	}
 }
 
 func (a *App) providerUpdateSettings() ProviderUpdateSettings {
