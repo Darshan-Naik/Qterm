@@ -62,11 +62,11 @@ export function ScheduleRow({
             }`}
             className={cn(
               "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-3 py-1 text-left text-xs transition-colors",
-              "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "outline-none focus-ring-inset",
               active
                 ? "bg-primary/10 font-medium text-foreground"
                 : state === "waiting"
-                  ? "text-[color:var(--color-status-waiting)]"
+                  ? "text-status-waiting"
                   : "text-foreground/75 hover:text-foreground",
               (state === "paused" || state === "done") && !active && "opacity-65",
               className
@@ -81,7 +81,7 @@ export function ScheduleRow({
               <span className="truncate">{schedule.name}</span>
               {children}
             </span>
-            <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground transition-opacity delay-150 duration-200 group-focus-within/auto:opacity-0 group-hover/auto:opacity-0">
+            <span className="shrink-0 text-micro tabular-nums text-muted-foreground transition-opacity delay-150 duration-200 group-focus-within/auto:opacity-0 group-hover/auto:opacity-0">
               {scheduleHint(schedule, now)}
             </span>
           </button>

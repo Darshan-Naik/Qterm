@@ -150,7 +150,7 @@ export function PaneChrome({
                     ? paneActive || menuOpen
                       ? "bg-panel text-foreground"
                       : "bg-panel text-foreground/75 hover:text-foreground"
-                    : "bg-transparent text-muted-foreground opacity-[0.62] hover:bg-accent/35 hover:text-foreground hover:opacity-95"
+                    : "bg-transparent text-muted-foreground opacity-[0.62] hover:bg-hover hover:text-foreground hover:opacity-95"
                 )}
                 onMouseDown={(e) => {
                   if (e.button === 1) {
@@ -201,7 +201,7 @@ export function PaneChrome({
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       aria-label="Unpin tab"
-                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                     >
                       <Pin className="size-3" />
                     </button>
@@ -216,7 +216,7 @@ export function PaneChrome({
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       aria-label="Close tab"
-                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                     >
                       <X className="size-3" />
                     </button>

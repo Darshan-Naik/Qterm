@@ -15,7 +15,7 @@ import { SettingCard } from "../ui/SettingCard";
 type Instructions = { shared?: string; byAgent?: Record<string, string> };
 
 const TEXTAREA =
-  "block min-h-28 w-full resize-y border-0 bg-transparent px-4 py-3.5 text-[13px] leading-relaxed placeholder:text-muted-foreground/70 focus-visible:outline-none";
+  "block min-h-28 w-full resize-y border-0 bg-transparent px-4 py-3.5 text-sm leading-relaxed placeholder:text-muted-foreground/70 focus-visible:outline-none";
 
 function InstructionBox({
   label,
@@ -89,7 +89,7 @@ export function InstructionsPage() {
   return (
     <div>
       <PageTitle>Instructions</PageTitle>
-      <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
+      <p className="mb-6 text-sm leading-snug text-muted-foreground">
         Standing notes added to every new agent session. Changes save automatically when you leave a field.
       </p>
 
@@ -114,7 +114,7 @@ export function InstructionsPage() {
               defaultId={defaultAdapterId}
               onChange={setPicked}
               renderExtra={(a) =>
-                spec.byAgent?.[a.id] ? <span className="text-[11px] text-muted-foreground">Written</span> : null
+                spec.byAgent?.[a.id] ? <span className="text-meta text-muted-foreground">Written</span> : null
               }
             />
           </div>
@@ -133,7 +133,7 @@ export function InstructionsPage() {
             />
           </SettingCard>
           {agent && !agent.terminalInstructions ? (
-            <p className="mt-2 px-1 text-[12px] text-muted-foreground">
+            <p className="mt-2 px-1 text-xs text-muted-foreground">
               {agent.chat
                 ? `${agent.name} takes instructions in chats, not in terminal sessions.`
                 : `${agent.name} can’t take instructions from here.`}

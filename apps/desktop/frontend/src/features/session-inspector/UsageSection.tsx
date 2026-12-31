@@ -20,13 +20,13 @@ export function UsageSection({ adapterId, onOpenUsage }: Props) {
       {window ? (
         <UsageWindowRow window={window} />
       ) : (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {tokens > 0 ? `${formatCompact(tokens)} tokens used in all sessions.` : "No plan limits to show."}
         </p>
       )}
       <button
         type="button"
-        className="text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
+        className="text-xs text-sidebar-foreground underline-offset-2 hover:underline"
         onClick={onOpenUsage}
       >
         Open usage

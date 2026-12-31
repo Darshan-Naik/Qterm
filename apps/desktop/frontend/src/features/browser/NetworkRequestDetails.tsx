@@ -13,7 +13,7 @@ import {
   type NetworkEntry,
 } from "./networkLog";
 
-const SECTION = "text-[10px] font-medium uppercase tracking-wide text-muted-foreground";
+const SECTION = "text-meta font-medium uppercase tracking-wide text-muted-foreground";
 
 function Fact({ label, value, failed }: { label: string; value: string; failed?: boolean }) {
   if (!value) return null;
@@ -36,12 +36,12 @@ function TextSection({ title, text }: { title: string; text?: string }) {
         <button
           type="button"
           onClick={() => copyText(text, title)}
-          className="cursor-pointer text-[10px] text-muted-foreground hover:text-foreground"
+          className="cursor-pointer text-micro text-muted-foreground hover:text-foreground"
         >
           Copy
         </button>
       </div>
-      <pre className="max-h-36 select-text overflow-auto whitespace-pre-wrap break-all rounded border border-border/50 bg-background p-1.5 font-mono text-[10.5px]">
+      <pre className="max-h-36 select-text overflow-auto whitespace-pre-wrap break-all rounded border border-border/50 bg-background p-1.5 font-mono text-meta">
         {prettyText(text)}
       </pre>
     </div>
@@ -54,7 +54,7 @@ function HeaderSection({ title, headers }: { title: string; headers?: Record<str
   return (
     <div className="space-y-1">
       <div className={SECTION}>{title}</div>
-      <dl className="grid grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-2 gap-y-0.5 font-mono text-[10.5px]">
+      <dl className="grid grid-cols-[minmax(6.5rem,auto)_1fr] gap-x-2 gap-y-0.5 font-mono text-meta">
         {names.map((name) => (
           <div key={name} className="contents">
             <dt className="truncate text-muted-foreground">{name}</dt>
@@ -83,9 +83,9 @@ export function NetworkRequestDetails({ tabId, entry }: { tabId: string; entry: 
   }, [tabId, entry.id, entry.pending]);
 
   return (
-    <div className="space-y-2 border-t border-border/40 bg-muted/20 px-3 py-2 text-[11px]">
+    <div className="space-y-2 border-t border-border/40 bg-muted/20 px-3 py-2 text-meta">
       <div className="flex items-start gap-2">
-        <span className="min-w-0 flex-1 select-text break-all font-mono text-[10.5px] text-foreground">
+        <span className="min-w-0 flex-1 select-text break-all font-mono text-meta text-foreground">
           {entry.url}
         </span>
         <button
@@ -93,12 +93,12 @@ export function NetworkRequestDetails({ tabId, entry }: { tabId: string; entry: 
           onClick={() => copyText(entry.url, "URL")}
           aria-label="Copy URL"
           title="Copy URL"
-          className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground"
         >
           <Copy className="size-3" />
         </button>
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground">
         <Fact label="Method" value={entry.method} />
         <Fact
           label="Status"
@@ -115,7 +115,7 @@ export function NetworkRequestDetails({ tabId, entry }: { tabId: string; entry: 
           <TextSection title="Payload" text={detail.postData} />
           <TextSection title="Response" text={detail.body} />
           {detail.bodyNote && !entry.pending ? (
-            <p className="text-[10.5px] text-muted-foreground">{detail.bodyNote}</p>
+            <p className="text-meta text-muted-foreground">{detail.bodyNote}</p>
           ) : null}
           <HeaderSection title="Response headers" headers={detail.responseHeaders} />
           <HeaderSection title="Request headers" headers={detail.requestHeaders} />

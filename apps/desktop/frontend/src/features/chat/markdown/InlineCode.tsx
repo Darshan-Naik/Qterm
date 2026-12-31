@@ -4,7 +4,7 @@ import { parseInlineCodeFilePath } from "../markdownHelpers";
 import { relativeTo } from "../toolInput";
 import { useMentionedFile } from "../useMentionedFile";
 
-const CODE_CLASS = "rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[12px] text-foreground";
+const CODE_CLASS = "rounded bg-muted/80 px-1.5 py-0.5 font-mono text-xs text-foreground";
 
 /** `code` in a sentence; a file it names, once found, opens at the line it gave. */
 export function InlineCode({ text }: { text: string }) {
@@ -20,7 +20,7 @@ export function InlineCode({ text }: { text: string }) {
       onClick={() => onOpenFile(`${abs}${line}`)}
       className={cn(
         CODE_CLASS,
-        "inline cursor-pointer underline decoration-border underline-offset-2 transition-colors hover:bg-accent hover:text-primary hover:decoration-primary"
+        "inline cursor-pointer underline decoration-border underline-offset-2 transition-colors hover:bg-hover hover:text-primary hover:decoration-primary"
       )}
     >
       {text}

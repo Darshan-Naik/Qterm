@@ -9,11 +9,11 @@ type NeverSiteRowProps = { origin: string };
 export function NeverSiteRow({ origin }: NeverSiteRowProps) {
   return (
     <div className="flex items-center gap-3 px-4 py-2">
-      <div className="min-w-0 flex-1 truncate text-[12.5px]">{siteLabel(origin)}</div>
+      <div className="min-w-0 flex-1 truncate text-sm">{siteLabel(origin)}</div>
       <Button
         size="sm"
         variant="ghost"
-        className="h-7 px-2 text-[11.5px]"
+        className="h-7 px-2 text-xs"
         onClick={() => void allowPasswordSite(origin).catch(() => toast.error("Couldn't change it"))}
       >
         Allow

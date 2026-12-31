@@ -82,7 +82,7 @@ function GitIconButton({
       >
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : children}
         {!busy && count > 0 ? (
-          <span className="absolute right-0.5 top-0.5 text-[9px] tabular-nums leading-none">
+          <span className="absolute right-0.5 top-0.5 text-tiny tabular-nums leading-none">
             {count}
           </span>
         ) : null}

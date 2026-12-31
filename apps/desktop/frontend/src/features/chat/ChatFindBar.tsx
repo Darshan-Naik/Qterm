@@ -42,7 +42,7 @@ export function ChatFindBar({
         onChange={(e) => onQuery(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-6 w-44 rounded-sm bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
+        className="h-6 w-44 rounded-sm bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground/70"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
@@ -59,7 +59,7 @@ export function ChatFindBar({
       />
       <span
         className={cn(
-          "min-w-[4.5rem] px-1 text-right text-[11px] tabular-nums text-muted-foreground",
+          "min-w-[4.5rem] px-1 text-right text-meta tabular-nums text-muted-foreground",
           query && count === 0 && "text-destructive"
         )}
       >
@@ -67,7 +67,7 @@ export function ChatFindBar({
       </span>
       <button
         type="button"
-        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground"
         onClick={() => onStep(-1)}
         aria-label="Previous match"
       >
@@ -75,7 +75,7 @@ export function ChatFindBar({
       </button>
       <button
         type="button"
-        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground"
         onClick={() => onStep(1)}
         aria-label="Next match"
       >
@@ -83,7 +83,7 @@ export function ChatFindBar({
       </button>
       <button
         type="button"
-        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground"
         onClick={onClose}
         aria-label="Close find"
       >

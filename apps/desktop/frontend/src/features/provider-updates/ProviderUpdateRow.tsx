@@ -43,33 +43,33 @@ export function ProviderUpdateRow({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[13px] font-medium">{p.displayName}</span>
+              <span className="text-sm font-medium">{p.displayName}</span>
               {p.currentVersion ? (
-                <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+                <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-meta text-muted-foreground">
                   {formatVersion(p.currentVersion)}
                 </code>
               ) : null}
               {behind && p.latestVersion ? (
                 <>
-                  <span className="text-[11px] text-muted-foreground">to</span>
-                  <code className="rounded bg-primary/12 px-1.5 py-0.5 font-mono text-[10.5px] text-primary">
+                  <span className="text-meta text-muted-foreground">to</span>
+                  <code className="rounded bg-primary/12 px-1.5 py-0.5 font-mono text-meta text-primary">
                     {formatVersion(p.latestVersion)}
                   </code>
                 </>
               ) : null}
               <ProviderStatusChip provider={p} />
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-muted-foreground">
               {p.installed ? (
                 <span
                   title={p.realPath}
-                  className="rounded border border-border/60 px-1.5 py-px text-[10px]"
+                  className="rounded border border-border/60 px-1.5 py-px text-micro"
                 >
                   {methodLabel(p.installMethod)}
                 </span>
               ) : null}
               {p.status === "required-update" && p.minVersion ? (
-                <span className="text-amber-600 dark:text-amber-400">
+                <span className="text-status-waiting">
                   Needs {formatVersion(p.minVersion)} or newer
                 </span>
               ) : null}
@@ -87,7 +87,7 @@ export function ProviderUpdateRow({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 gap-1.5 text-[11.5px]"
+              className="h-7 gap-1.5 text-xs"
               title={p.installCommand}
               onClick={() => void runAgentInstaller(p.adapterId)}
             >
@@ -99,7 +99,7 @@ export function ProviderUpdateRow({
             <Button
               size="sm"
               variant={p.status === "required-update" ? "default" : "outline"}
-              className="h-7 gap-1.5 text-[11.5px]"
+              className="h-7 gap-1.5 text-xs"
               disabled={running}
               title={p.updateCommand}
               onClick={() => void runProviderUpdate(p.adapterId)}
@@ -120,7 +120,7 @@ export function ProviderUpdateRow({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 gap-1.5 text-[11.5px]"
+              className="h-7 gap-1.5 text-xs"
               title={p.updateCommand}
               onClick={() => copy(p.updateCommand!)}
             >

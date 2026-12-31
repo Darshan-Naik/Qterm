@@ -37,8 +37,8 @@ export function SnippetsPage() {
     <div>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[18px] font-medium tracking-tight">Snippets</h1>
-          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+          <h1 className="text-lg font-medium tracking-tight">Snippets</h1>
+          <p className="mt-1 text-sm leading-snug text-muted-foreground">
             Text sent to the focused terminal. Palette: {paletteLabel}.
           </p>
         </div>
@@ -57,7 +57,7 @@ export function SnippetsPage() {
 
       {snippets.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border/70 px-5 py-10 text-center">
-          <p className="text-[13px] text-muted-foreground">No snippets yet.</p>
+          <p className="text-sm text-muted-foreground">No snippets yet.</p>
           <Button type="button" variant="secondary" className="mt-4" onClick={startNew}>
             Add snippet
           </Button>

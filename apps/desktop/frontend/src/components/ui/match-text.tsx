@@ -23,7 +23,7 @@ export function MatchText({
     }
     if (start > cursor) parts.push(text.slice(cursor, start));
     parts.push(
-      <mark key={start} className="rounded-sm bg-amber-400/30 text-foreground">
+      <mark key={start} className="rounded-sm bg-status-waiting/30 text-foreground">
         {text.slice(start, end)}
       </mark>,
     );

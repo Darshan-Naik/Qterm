@@ -59,7 +59,7 @@ export function BotFilesSection({
   return (
     <div className="flex flex-col">
       {folder.files.length === 0 ? (
-        <p className="py-1 text-[11.5px] text-muted-foreground">No files yet.</p>
+        <p className="py-1 text-xs text-muted-foreground">No files yet.</p>
       ) : (
         <ul className="-mx-1.5 flex max-h-64 flex-col overflow-y-auto">
           {folder.files.map((file) => {
@@ -74,18 +74,18 @@ export function BotFilesSection({
                   type="button"
                   title={file.relPath}
                   onClick={() => open(file.path)}
-                  className="flex min-w-0 flex-1 flex-col text-left text-[12px]"
+                  className="flex min-w-0 flex-1 flex-col text-left text-xs"
                 >
                   <span className="flex min-w-0 items-baseline gap-1.5">
                     <span className="truncate">{file.name}</span>
                     {file.kind !== "file" ? (
-                      <span className="shrink-0 rounded bg-secondary px-1 text-[9.5px] text-muted-foreground">
+                      <span className="shrink-0 rounded bg-secondary px-1 text-tiny text-muted-foreground">
                         {file.kind}
                       </span>
                     ) : null}
                   </span>
                   {file.firstLine ? (
-                    <span className="truncate text-[11px] text-muted-foreground">{file.firstLine}</span>
+                    <span className="truncate text-meta text-muted-foreground">{file.firstLine}</span>
                   ) : null}
                 </button>
                 {file.kind !== "memory" ? (
@@ -124,9 +124,9 @@ export function BotFilesSection({
               e.stopPropagation();
               stopNaming();
             }}
-            className="rounded-md border border-input bg-background px-2 py-1 text-[11.5px] outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="rounded-md border border-input bg-background px-2 py-1 text-xs outline-none focus-ring"
           />
-          {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+          {error ? <p className="text-meta text-destructive">{error}</p> : null}
           <div className="-mx-1.5 flex items-center gap-1">
             <button type="submit" className={textButton} disabled={!name.trim()}>
               Create

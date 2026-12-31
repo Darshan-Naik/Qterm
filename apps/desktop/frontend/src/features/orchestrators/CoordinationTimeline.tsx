@@ -97,10 +97,10 @@ export function CoordinationTimeline({
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3">
         <div className="flex items-center gap-2">
           {grip}
-          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+          <span className="font-mono text-meta uppercase tracking-[0.1em] text-muted-foreground">
             Timeline
           </span>
-          <span className="font-mono text-[10px] tabular-nums text-muted-foreground/75">
+          <span className="font-mono text-micro tabular-nums text-muted-foreground/75">
             {visibleMessages.length}
           </span>
         </div>
@@ -110,7 +110,7 @@ export function CoordinationTimeline({
             type="button"
             onClick={() => setFilterSelected((v) => !v)}
             className={cn(
-              "rounded-full border px-2 py-0.5 text-[10px] transition-colors",
+              "rounded-full border px-2 py-0.5 text-micro transition-colors",
               filterSelected
                 ? "border-primary/50 bg-primary/15 text-primary"
                 : "border-border/70 text-muted-foreground hover:text-foreground"
@@ -122,7 +122,7 @@ export function CoordinationTimeline({
       </div>
 
       {visibleMessages.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
+        <div className="flex flex-1 items-center justify-center px-4 text-center text-xs text-muted-foreground">
           {filterSelected
             ? "No messages for this member yet."
             : "Nothing on the log yet."}
@@ -181,19 +181,19 @@ export function CoordinationTimeline({
                         type="button"
                         disabled={!canSelectFrom}
                         onClick={() => canSelectFrom && onSelectSession(msg.fromSessionId)}
-                        className="text-[11.5px] font-semibold text-foreground hover:underline disabled:cursor-default disabled:no-underline"
+                        className="text-xs font-semibold text-foreground hover:underline disabled:cursor-default disabled:no-underline"
                       >
                         {fromLabel}
                       </button>
 
                       {toLabel ? (
                         <>
-                          <span className="text-[11px] text-muted-foreground">→</span>
+                          <span className="text-meta text-muted-foreground">→</span>
                           <button
                             type="button"
                             disabled={!canSelectTo}
                             onClick={() => canSelectTo && onSelectSession(msg.toSessionId)}
-                            className="text-[11.5px] font-semibold text-foreground hover:underline disabled:cursor-default disabled:no-underline"
+                            className="text-xs font-semibold text-foreground hover:underline disabled:cursor-default disabled:no-underline"
                           >
                             {toLabel}
                           </button>
@@ -201,20 +201,20 @@ export function CoordinationTimeline({
                       ) : null}
 
                       <span
-                        className="font-mono text-[9px] uppercase tracking-[0.08em]"
+                        className="font-mono text-micro uppercase tracking-[0.08em]"
                         style={{ color: kindColor }}
                       >
                         {messageKindLabel(msg.kind)}
                       </span>
 
-                      <span className="ml-auto shrink-0 font-mono text-[9.5px] text-muted-foreground/80">
+                      <span className="ml-auto shrink-0 font-mono text-micro text-muted-foreground/80">
                         {formatTime(msg.ts)}
                       </span>
                     </div>
 
                     {relayLabel ? (
-                      <div className="mt-0.5 flex items-center gap-1 text-[10.5px] text-muted-foreground">
-                        <CornerDownRight className="size-3 shrink-0 text-amber-500/80" />
+                      <div className="mt-0.5 flex items-center gap-1 text-meta text-muted-foreground">
+                        <CornerDownRight className="size-3 shrink-0 text-status-waiting" />
                         <span>Relay to</span>
                         <button
                           type="button"
@@ -233,14 +233,14 @@ export function CoordinationTimeline({
 
                     <ChatMarkdown
                       source={msg.body}
-                      className="mt-0.5 space-y-1 text-[12px] leading-snug text-foreground/90"
+                      className="mt-0.5 space-y-1 text-xs leading-snug text-foreground/90"
                     />
                     {msg.artifacts?.length ? (
                       <ul className="mt-1 flex flex-wrap gap-1">
                         {msg.artifacts.map((a) => (
                           <li
                             key={a}
-                            className="max-w-full truncate rounded bg-secondary/70 px-1.5 py-px font-mono text-[10px] text-muted-foreground"
+                            className="max-w-full truncate rounded bg-secondary/70 px-1.5 py-px font-mono text-micro text-muted-foreground"
                             title={a}
                           >
                             {a}

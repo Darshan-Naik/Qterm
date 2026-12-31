@@ -71,7 +71,7 @@ export function SessionPullRequestMark({ session }: { session: SessionInfo }) {
             e.preventDefault();
             show(pr.number);
           }}
-          className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-sidebar-accent focus-ring"
         >
           <PRStateIcon state={pr.state} className="size-3" />
         </span>

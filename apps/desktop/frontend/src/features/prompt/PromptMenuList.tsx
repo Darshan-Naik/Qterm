@@ -77,7 +77,7 @@ export function PromptMenuList({
                 onPick(index);
               }}
               className={cn(
-                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px]",
+                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm",
                 index === active ? "bg-accent text-accent-foreground" : "text-foreground"
               )}
             >
@@ -89,15 +89,15 @@ export function PromptMenuList({
                     style={item.color ? { color: item.color } : undefined}
                   />
                 ) : null)}
-              <span className={cn("max-w-[60%] shrink-0 truncate text-[12px]", !NAMED.has(item.kind) && "font-mono")}>
+              <span className={cn("max-w-[60%] shrink-0 truncate text-xs", !NAMED.has(item.kind) && "font-mono")}>
                 {item.label}
               </span>
               {item.hint ? (
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.hint}</span>
+                <span className="shrink-0 font-mono text-meta text-muted-foreground">{item.hint}</span>
               ) : null}
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.detail}</span>
               {look && TAGGED.has(item.kind) ? (
-                <span className="shrink-0 text-[10.5px] text-muted-foreground">{look.name}</span>
+                <span className="shrink-0 text-meta text-muted-foreground">{look.name}</span>
               ) : null}
             </button>
           </li>

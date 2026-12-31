@@ -37,7 +37,7 @@ export const ChatStepGroup = memo(function ChatStepGroup({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="flex items-center gap-1.5 py-1 text-left text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+        className="flex items-center gap-1.5 py-1 text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <span className="min-w-0 truncate">{summary}</span>
         <ChevronRight

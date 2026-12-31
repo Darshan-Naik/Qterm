@@ -9,7 +9,7 @@ import { openMcpLog } from "./mcpLogTarget";
 import { signInToMcpServer } from "./mcpSignIn";
 
 const ROW_ACTION =
-  "text-[11px] text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50";
+  "text-meta text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50";
 
 type Props = {
   /** The live chat, when the session is one. */
@@ -108,18 +108,18 @@ export function ConnectorsSection({
   };
 
   if (loading && !projectStatus && (!sessionServers || sessionServers.length === 0)) {
-    return <p className="text-[12px] text-muted-foreground">Checking connectors…</p>;
+    return <p className="text-xs text-muted-foreground">Checking connectors…</p>;
   }
 
   if (!projectStatus?.supported && (!sessionServers || sessionServers.length === 0)) {
     return (
       <div className="space-y-2">
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           This agent does not report live connector status yet. Configure MCP servers in Settings.
         </p>
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
+          className="inline-flex items-center gap-1 text-xs text-sidebar-foreground underline-offset-2 hover:underline"
           onClick={onRefresh}
         >
           <RefreshCw className="size-3" /> Check again
@@ -134,7 +134,7 @@ export function ConnectorsSection({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           {loading
             ? "Checking…"
             : needs
@@ -143,7 +143,7 @@ export function ConnectorsSection({
         </p>
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-sidebar-foreground"
+          className="inline-flex items-center gap-1 text-meta text-muted-foreground hover:text-sidebar-foreground"
           onClick={() => {
             onRefresh();
             onSessionRefresh();
@@ -152,9 +152,9 @@ export function ConnectorsSection({
           <RefreshCw className="size-3" /> Refresh
         </button>
       </div>
-      {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+      {error ? <p className="text-meta text-destructive">{error}</p> : null}
       {projectStatus?.error ? (
-        <p className="text-[11px] text-muted-foreground">{projectStatus.error}</p>
+        <p className="text-meta text-muted-foreground">{projectStatus.error}</p>
       ) : null}
       <ul className="space-y-1.5">
         {merged.map((s) => {
@@ -188,13 +188,13 @@ export function ConnectorsSection({
                         className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open === liveName && "rotate-90")}
                       />
                     ) : null}
-                    <span className="truncate text-[12px] text-sidebar-foreground">{label}</span>
+                    <span className="truncate text-xs text-sidebar-foreground">{label}</span>
                   </button>
-                  <div className="truncate text-[10.5px] text-muted-foreground">
+                  <div className="truncate text-meta text-muted-foreground">
                     {s.kind}
                     {s.target ? ` · ${s.target}` : ""}
                   </div>
-                  <div className="text-[10.5px] text-muted-foreground">
+                  <div className="text-meta text-muted-foreground">
                     {live?.disabled ? "Off for this session" : statusLabel(status)}
                   </div>
                 </div>

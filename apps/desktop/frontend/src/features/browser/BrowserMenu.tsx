@@ -258,8 +258,8 @@ export function BrowserMenu({
           <div
             className={
               live
-                ? "flex items-center gap-1 px-2 py-1 text-[12px]"
-                : "pointer-events-none flex items-center gap-1 px-2 py-1 text-[12px] opacity-45"
+                ? "flex items-center gap-1 px-2 py-1 text-xs"
+                : "pointer-events-none flex items-center gap-1 px-2 py-1 text-xs opacity-45"
             }
           >
             <span className="flex-1 text-muted-foreground">Zoom</span>
@@ -297,7 +297,7 @@ export function BrowserMenu({
               <Smartphone className="size-3.5 opacity-70" />
               <span className="flex-1">Screen size</span>
               {tab?.device ? (
-                <span className="text-[10.5px] tabular-nums text-muted-foreground">
+                <span className="text-meta tabular-nums text-muted-foreground">
                   {tab.device.width}×{tab.device.height}
                 </span>
               ) : null}
@@ -312,7 +312,7 @@ export function BrowserMenu({
                 <DropdownMenuItem key={d.id} onSelect={() => setDevice(d.id)}>
                   <Check className={tab?.device?.id === d.id ? "size-3.5" : "size-3.5 opacity-0"} />
                   <span className="flex-1">{d.label}</span>
-                  <span className="text-[10.5px] tabular-nums text-muted-foreground">
+                  <span className="text-meta tabular-nums text-muted-foreground">
                     {d.width}×{d.height}
                   </span>
                 </DropdownMenuItem>
@@ -383,14 +383,14 @@ export function BrowserMenu({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <div className="flex items-center justify-between pr-1">
-            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+            <DropdownMenuLabel className="text-meta font-medium text-muted-foreground">
               Extensions
             </DropdownMenuLabel>
             <button
               type="button"
               aria-label="Manage extensions"
               title="Manage extensions"
-              className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               onClick={() => {
                 setMenuOpen(false);
                 setExtensionsOpen(true);
@@ -407,7 +407,7 @@ export function BrowserMenu({
                   <WithTooltip key={ext.key} label={ext.name}>
                     <button
                       type="button"
-                      className="flex size-7 items-center justify-center rounded-md transition-colors hover:bg-accent"
+                      className="flex size-7 items-center justify-center rounded-md transition-colors hover:bg-hover"
                       onClick={() => {
                         setMenuOpen(false);
                         if (targetKind) {

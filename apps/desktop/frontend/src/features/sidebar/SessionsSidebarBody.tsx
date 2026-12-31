@@ -30,9 +30,9 @@ export function SessionsSidebarBody() {
           <ContextMenuTrigger asChild>
             <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-6">
               {query && searchingConversations ? (
-                <div className="px-2.5 py-1 text-[11px] text-muted-foreground/60">Searching conversations…</div>
+                <div className="px-2.5 py-1 text-meta text-muted-foreground/70">Searching conversations…</div>
               ) : query && anyHit === false ? (
-                <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No matching sessions</div>
+                <div className="px-2.5 py-1 text-meta text-muted-foreground/70">No matching sessions</div>
               ) : null}
               {layout === "project" ? (
                 <>

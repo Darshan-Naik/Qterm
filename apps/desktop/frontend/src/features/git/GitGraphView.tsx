@@ -127,7 +127,7 @@ export function GitGraphView({
             <ArrowLeft className="size-3.5" />
           </Button>
         </WithTooltip>
-        <span className="flex-1 text-[13px] font-medium">History</span>
+        <span className="flex-1 text-sm font-medium">History</span>
         <WithTooltip label="Refresh">
           <Button
             type="button"
@@ -142,10 +142,10 @@ export function GitGraphView({
         </WithTooltip>
       </div>
       {q.error && commits.length === 0 ? (
-        <div className="px-3 py-2 text-[11px] text-destructive">{String(q.error)}</div>
+        <div className="px-3 py-2 text-meta text-destructive">{String(q.error)}</div>
       ) : null}
       {commits.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center gap-2 px-4 text-center text-[12px] text-muted-foreground">
+        <div className="flex flex-1 items-center justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
           {q.isFetching || !q.data ? <Loader2 className="size-4 animate-spin" /> : "No commits yet"}
         </div>
       ) : (
@@ -206,7 +206,7 @@ export function GitGraphView({
               <button
                 type="button"
                 disabled={loadingMore}
-                className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:cursor-default"
+                className="flex cursor-pointer items-center gap-1.5 text-meta text-muted-foreground hover:text-foreground disabled:cursor-default"
                 onClick={loadMore}
               >
                 {loadingMore ? <Loader2 className="size-3 animate-spin" /> : null}

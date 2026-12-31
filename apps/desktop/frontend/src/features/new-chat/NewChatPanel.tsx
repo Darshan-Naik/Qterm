@@ -47,7 +47,7 @@ const NO_WORKTREES: GitWorktree[] = [];
 const AUTO = MODE_LOOKS.auto;
 
 const ICON_BUTTON_CLASS =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
+  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
 
 /**
  * The New tab: a prompt box that starts a session, orchestrator, schedule or bot
@@ -270,10 +270,10 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             <div className="flex flex-col gap-4">
               <div className="flex min-w-0 items-center gap-2.5">
                 <look.Icon className="size-4 shrink-0 text-muted-foreground" />
-                <h1 className="shrink-0 text-[15px] font-medium text-foreground">
+                <h1 className="shrink-0 text-base font-medium text-foreground">
                   New {look.label.toLowerCase()}
                 </h1>
-                <span className="truncate text-[12px] text-muted-foreground">{look.blurb}</span>
+                <span className="truncate text-xs text-muted-foreground">{look.blurb}</span>
               </div>
               {kind === "orchestrator" ? (
                 <OrchestratorSetup
@@ -306,7 +306,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
         {/* Over the doodle, which gets the pointer between the buttons. */}
         <div className="pointer-events-none relative z-10 flex min-h-8 items-center gap-1 px-1 [&>*]:pointer-events-auto">
           {kind === "bot" ? (
-            <span className="px-2 text-[12.5px] text-muted-foreground">Works across projects</span>
+            <span className="px-2 text-sm text-muted-foreground">Works across projects</span>
           ) : (
             <>
               <NewChatProjectPicker
@@ -331,7 +331,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
         <div
           className={cn(
             "relative flex cursor-text flex-col gap-2 rounded-2xl border border-border/70 bg-composer px-4 pb-2.5 pt-3.5 transition-colors focus-within:border-border",
-            dictating && "border-[color:var(--color-status-waiting)]"
+            dictating && "border-status-waiting"
           )}
           onClick={() => inputRef.current?.focus()}
         >
@@ -358,7 +358,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
               ariaLabel={look.label}
               placeholder={look.placeholder}
               // About ten lines, as in the chat's own box; past that it scrolls.
-              className="max-h-56 text-[13.5px] leading-relaxed text-foreground"
+              className="max-h-56 text-read leading-relaxed text-foreground"
             />
           </div>
 
@@ -380,7 +380,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             {kind === "bot" || kind === "orchestrator" ? (
               <span
                 title={kind === "bot" ? "A bot always runs in Auto" : "An orchestrator always runs in Auto"}
-                className={cn("inline-flex h-7 items-center gap-1.5 px-1.5 text-[12.5px] font-medium", AUTO.tone)}
+                className={cn("inline-flex h-7 items-center gap-1.5 px-1.5 text-sm font-medium", AUTO.tone)}
               >
                 <AUTO.Icon className="size-3.5" />
                 {AUTO.label}
@@ -406,7 +406,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                   type="button"
                   onClick={() => void install()}
                   disabled={installing}
-                  className="ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-[12px] font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-60"
+                  className="ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-60"
                 >
                   {installing ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
                   {installing ? "Installing…" : "Install"}
@@ -427,7 +427,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           </div>
         </div>
         {missing ? (
-          <p className="px-2 text-[12px] text-muted-foreground">{missing.name} isn't installed on this Mac.</p>
+          <p className="px-2 text-xs text-muted-foreground">{missing.name} isn't installed on this Mac.</p>
         ) : null}
       </div>
     </div>

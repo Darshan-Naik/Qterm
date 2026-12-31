@@ -15,7 +15,7 @@ export function ChatImageDialog({ src, name, open, onOpenChange }: ChatImageDial
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-auto max-w-[92vw] border-border/70 bg-background/95 p-3">
-        <DialogTitle className="truncate pr-8 text-[13px] font-medium">{name}</DialogTitle>
+        <DialogTitle className="truncate pr-8 text-sm font-medium">{name}</DialogTitle>
         <DialogDescription className="sr-only">Larger view of the image</DialogDescription>
         <div className={cn("mt-1 max-h-[82vh] overflow-auto", !actual && "flex items-center justify-center")}>
           <img

@@ -42,13 +42,13 @@ export function ModelOption({
         "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-45",
         highlighted && "bg-accent",
         // The highlight follows the pointer where there is one.
-        !onHover && "hover:bg-accent"
+        !onHover && "hover:bg-hover"
       )}
     >
       {agentId ? <AgentIcon agent={agentId} className="mt-0.5 size-3.5 shrink-0" /> : null}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-xs font-medium">{label}</span>
-        {described && description ? <span className="truncate text-[11px] text-muted-foreground">{description}</span> : null}
+        {described && description ? <span className="truncate text-meta text-muted-foreground">{description}</span> : null}
       </span>
       {selected ? <Check className="mt-0.5 size-3.5 shrink-0 text-primary" /> : null}
     </button>

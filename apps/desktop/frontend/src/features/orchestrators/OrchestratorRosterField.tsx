@@ -16,7 +16,7 @@ export function OrchestratorRosterField({ roles, roleIds, value, onChange }: Orc
     <div className="space-y-2">
       <OrchestratorRolesField roles={roles} value={roleIds} onChange={(next) => onChange({ ...value, roleIds: next })} />
       {value.roleIds ? (
-        <label className="flex w-fit cursor-pointer items-center gap-2 text-[12px] text-muted-foreground">
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-muted-foreground">
           <input
             type="checkbox"
             checked={value.remember}

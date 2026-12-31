@@ -11,7 +11,7 @@ import { SidebarSearch } from "./SidebarSearch";
 import { FOCUS_SIDEBAR_SEARCH_EVENT } from "./sidebarSearchFocus";
 
 const ICON_BUTTON =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:bg-muted/40 focus-visible:outline-none";
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-muted/40 focus-visible:outline-none";
 
 /** New, search folded to an icon until wanted, and the app menu. */
 export function SidebarHeader() {
@@ -48,7 +48,7 @@ export function SidebarHeader() {
         type="button"
         onClick={openNewChat}
         className={cn(
-          "group/new flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-[13px] text-sidebar-foreground/90 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none",
+          "group/new flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-sm text-sidebar-foreground/90 transition-colors hover:bg-hover focus-visible:bg-muted/40 focus-visible:outline-none",
           newChatActive && "bg-muted/50 text-sidebar-foreground"
         )}
       >

@@ -21,7 +21,7 @@ export function OrchestratorRolesField({ roles, value, onChange }: OrchestratorR
     onChange(next.length === roles.length ? [] : next);
   };
   if (roles.length === 0) {
-    return <span className="text-[12.5px] text-muted-foreground">No roles enabled</span>;
+    return <span className="text-sm text-muted-foreground">No roles enabled</span>;
   }
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Roles the lead may hire">
@@ -34,10 +34,10 @@ export function OrchestratorRolesField({ roles, value, onChange }: OrchestratorR
             aria-pressed={on}
             onClick={() => toggle(role.id)}
             className={cn(
-              "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors",
+              "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs transition-colors",
               on
                 ? "border-foreground/25 bg-accent text-foreground"
-                : "border-input/80 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                : "border-input/80 text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
           >
             {on ? <Check className="size-3" /> : null}

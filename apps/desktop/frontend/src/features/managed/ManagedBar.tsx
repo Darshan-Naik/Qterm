@@ -66,7 +66,7 @@ export function ManagedBar({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12.5px] text-muted-foreground",
+        "flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm text-muted-foreground",
         className
       )}
     >

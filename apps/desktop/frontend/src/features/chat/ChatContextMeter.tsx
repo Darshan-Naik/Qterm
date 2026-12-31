@@ -92,8 +92,8 @@ export const ChatContextMeter = memo(function ChatContextMeter({
         <PopoverTrigger
           aria-label={`${pct}% of the conversation's space used`}
           className={cn(
-            "flex size-7 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            pct >= FULL_PCT ? "text-[color:var(--color-status-waiting)]" : "text-muted-foreground"
+            "flex size-7 items-center justify-center rounded-md transition-colors hover:bg-hover focus-ring",
+            pct >= FULL_PCT ? "text-status-waiting" : "text-muted-foreground"
           )}
         >
           {/* Fills clockwise from the top. */}
@@ -120,18 +120,18 @@ export const ChatContextMeter = memo(function ChatContextMeter({
 
       <PopoverContent align="end" side="top" className="w-72 overflow-y-auto overscroll-contain p-3">
         <div className="flex items-baseline justify-between gap-3 pb-2">
-          <span className="text-[13px] font-medium">Conversation space</span>
-          <span className="text-[11.5px] tabular-nums text-muted-foreground">
+          <span className="text-sm font-medium">Conversation space</span>
+          <span className="text-xs tabular-nums text-muted-foreground">
             {fullTokens(shownUsed)} / {fullTokens(shownMax)}
           </span>
         </div>
         {breakdown === undefined ? (
-          <div className="flex items-center gap-2 py-1 text-[12px] text-muted-foreground">
+          <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
             <ChatOrb size={16} />
             Counting…
           </div>
         ) : !breakdown || breakdown.rows.length === 0 ? (
-          <div className="py-1 text-[12px] text-muted-foreground">This agent reports totals only.</div>
+          <div className="py-1 text-xs text-muted-foreground">This agent reports totals only.</div>
         ) : (
           <ContextBreakdownList breakdown={breakdown} />
         )}
@@ -147,7 +147,7 @@ export const ChatContextMeter = memo(function ChatContextMeter({
             className="mt-3 border-t border-border pt-3"
           />
         ) : (
-          <div className="pt-2.5 text-[11px] text-muted-foreground">
+          <div className="pt-2.5 text-meta text-muted-foreground">
             The agent summarises earlier parts when this fills up.
           </div>
         )}

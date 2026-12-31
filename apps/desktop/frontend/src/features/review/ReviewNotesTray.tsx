@@ -69,7 +69,7 @@ export function ReviewNotesTray({
   return (
     <div
       className={cn(
-        "shrink-0 border-t border-border/70 bg-sidebar/70 text-[12px]",
+        "shrink-0 border-t border-border/70 bg-sidebar/70 text-xs",
         className,
       )}
     >
@@ -82,11 +82,11 @@ export function ReviewNotesTray({
                 className="group flex items-start gap-2 rounded-md border border-border/50 bg-background/70 px-2.5 py-1.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-mono text-[10.5px] text-muted-foreground">
+                  <p className="truncate font-mono text-meta text-muted-foreground">
                     {noteLocation(note)}
                     {note.side === "original" ? " (before changes)" : ""}
                   </p>
-                  <p className="whitespace-pre-wrap break-words text-[12px] text-foreground">
+                  <p className="whitespace-pre-wrap break-words text-xs text-foreground">
                     {note.text}
                   </p>
                 </div>
@@ -95,7 +95,7 @@ export function ReviewNotesTray({
                   aria-label="Delete note"
                   title="Delete note"
                   onClick={() => removeReviewNote(scopeKey, note.id)}
-                  className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-70 transition-colors hover:bg-accent hover:text-destructive hover:opacity-100"
+                  className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-70 transition-colors hover:bg-hover hover:text-destructive hover:opacity-100"
                 >
                   <X className="size-3" />
                 </button>
@@ -110,7 +110,7 @@ export function ReviewNotesTray({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-[11.5px] font-medium text-foreground transition-colors hover:bg-accent/60"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-hover"
         >
           <MessageSquareText className="size-3.5 text-primary" />
           <span>
@@ -141,7 +141,7 @@ export function ReviewNotesTray({
           size="sm"
           variant="ghost"
           disabled={sending}
-          className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+          className="h-6 gap-1 px-2 text-meta text-muted-foreground hover:text-destructive"
           onClick={() => {
             clearReviewNotes(scopeKey);
             setExpanded(false);
@@ -158,7 +158,7 @@ export function ReviewNotesTray({
             variant="ghost"
             disabled={sending}
             title="Add to the message box"
-            className="h-6 gap-1 px-2 text-[11px]"
+            className="h-6 gap-1 px-2 text-meta"
             onClick={() => addToChat(chat.id)}
           >
             <MessageSquarePlus className="size-3" />
@@ -170,7 +170,7 @@ export function ReviewNotesTray({
           type="button"
           size="sm"
           disabled={sending}
-          className="h-6 gap-1.5 px-2.5 text-[11px]"
+          className="h-6 gap-1.5 px-2.5 text-meta"
           onClick={() => void handleSend()}
         >
           {sending ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}

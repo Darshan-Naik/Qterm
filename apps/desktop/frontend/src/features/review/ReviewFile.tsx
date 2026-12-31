@@ -21,7 +21,7 @@ const STATUS_TAG: Partial<Record<DiffFile["status"], string>> = {
 const DIFF_CHUNK_SIZE = 50;
 
 const HEADER_BUTTON =
-  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground";
+  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground";
 
 /** Rows a new note covers, or the note being rewritten. */
 type Draft = { start: number; end: number; noteId?: string };
@@ -202,7 +202,7 @@ export const ReviewFile = memo(function ReviewFile({
             )}
           />
           <span
-            className="min-w-0 truncate text-[12px]"
+            className="min-w-0 truncate text-xs"
             title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
           >
             <span className={cn("font-medium", viewed && "text-muted-foreground")}>{name}</span>
@@ -213,18 +213,18 @@ export const ReviewFile = memo(function ReviewFile({
             ) : null}
           </span>
           {STATUS_TAG[file.status] ? (
-            <span className="shrink-0 text-[10px] text-muted-foreground">
+            <span className="shrink-0 text-micro text-muted-foreground">
               {STATUS_TAG[file.status]}
             </span>
           ) : null}
         </button>
         {file.additions > 0 ? (
-          <span className="shrink-0 text-[11px] tabular-nums text-emerald-500">
+          <span className="shrink-0 text-meta tabular-nums text-git-added">
             +{file.additions}
           </span>
         ) : null}
         {file.deletions > 0 ? (
-          <span className="shrink-0 text-[11px] tabular-nums text-rose-500">
+          <span className="shrink-0 text-meta tabular-nums text-git-deleted">
             −{file.deletions}
           </span>
         ) : null}
@@ -254,9 +254,9 @@ export const ReviewFile = memo(function ReviewFile({
       </div>
       {expanded ? (
         file.binary ? (
-          <p className="px-3 py-3 text-[11px] text-muted-foreground">Binary file not shown</p>
+          <p className="px-3 py-3 text-meta text-muted-foreground">Binary file not shown</p>
         ) : file.lines.length === 0 ? (
-          <p className="px-3 py-3 text-[11px] text-muted-foreground">No content changes</p>
+          <p className="px-3 py-3 text-meta text-muted-foreground">No content changes</p>
         ) : (
           <div ref={bodyRef} className="selectable relative overflow-x-auto pb-1" onMouseUp={readSelection}>
             {selection ? (
@@ -270,7 +270,7 @@ export const ReviewFile = memo(function ReviewFile({
                   clearSelection();
                 }}
                 style={{ top: selection.top, left: selection.left }}
-                className="absolute z-20 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-popover px-2 py-1 text-[11px] text-popover-foreground shadow-md transition-colors hover:bg-accent"
+                className="absolute z-20 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-popover px-2 py-1 text-meta text-popover-foreground shadow-md transition-colors hover:bg-accent"
               >
                 <MessageSquarePlus className="size-3" />
                 Add note
@@ -278,7 +278,7 @@ export const ReviewFile = memo(function ReviewFile({
             ) : null}
             {unplaced.length > 0 ? (
               <div className="border-b border-border/40 py-1">
-                <p className="px-3 pt-1 text-[10.5px] text-muted-foreground">On lines that have since changed</p>
+                <p className="px-3 pt-1 text-meta text-muted-foreground">On lines that have since changed</p>
                 {unplaced.map((note) => (
                   <ReviewNoteCard key={note.id} note={note} onRemove={() => onRemoveNote(note.id)} />
                 ))}

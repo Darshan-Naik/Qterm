@@ -23,7 +23,7 @@ export function PackageManagerBadge({
           onCycle();
         }}
         className={cn(
-          "rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium transition-colors hover:bg-accent hover:text-foreground",
+          "rounded border border-border/60 px-1.5 py-0.5 text-micro font-medium transition-colors hover:bg-hover hover:text-foreground",
           overridden ? "text-foreground" : "text-muted-foreground"
         )}
       >

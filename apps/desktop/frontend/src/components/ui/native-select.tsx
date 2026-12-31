@@ -8,9 +8,9 @@ const nativeSelectVariants = cva(
   {
     variants: {
       controlSize: {
-        sm: "h-8 pl-2.5 pr-8 text-[12.5px]",
-        default: "h-9 pl-3 pr-9 text-[13px]",
-        lg: "h-10 pl-3.5 pr-9 text-[13.5px]",
+        sm: "h-8 pl-2.5 pr-8 text-sm",
+        default: "h-9 pl-3 pr-9 text-sm",
+        lg: "h-10 pl-3.5 pr-9 text-sm",
       },
     },
     defaultVariants: { controlSize: "default" },

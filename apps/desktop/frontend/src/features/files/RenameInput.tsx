@@ -56,8 +56,8 @@ export function RenameInput({
       onBlur={() => finish(true)}
       onClick={(e) => e.stopPropagation()}
       className={cn(
-        "h-5 min-w-0 flex-1 rounded-sm border border-primary/60 bg-background px-1 text-[12px] outline-none",
-        "placeholder:text-muted-foreground/60",
+        "h-5 min-w-0 flex-1 rounded-sm border border-primary/60 bg-background px-1 text-xs outline-none",
+        "placeholder:text-muted-foreground/70",
       )}
     />
   );

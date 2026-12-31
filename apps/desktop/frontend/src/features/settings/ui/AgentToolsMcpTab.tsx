@@ -54,7 +54,7 @@ export function AgentToolsMcpTab({
         </div>
       ) : null}
       {rows.length === 0 ? (
-        <p className="px-5 py-10 text-[12.5px] text-muted-foreground">No MCP servers yet.</p>
+        <p className="px-5 py-10 text-sm text-muted-foreground">No MCP servers yet.</p>
       ) : (
         <div className="divide-y divide-border/40">
           {rows.map((tool) => {

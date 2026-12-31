@@ -136,7 +136,7 @@ export function ToolPanelTabs() {
     >
       <div ref={namesRef} aria-hidden className="pointer-events-none invisible absolute left-0 flex gap-0.5 px-1">
         {tabs.map((item) => (
-          <span key={item.id} className="flex items-center gap-1.5 whitespace-nowrap px-2 text-[12px] font-medium">
+          <span key={item.id} className="flex items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium">
             <span className="size-3.5" />
             {item.label}
           </span>
@@ -150,7 +150,7 @@ export function ToolPanelTabs() {
             aria-pressed={item.active}
             aria-label={item.label}
             className={cn(
-              "relative flex h-full min-w-0 items-center justify-center gap-1.5 px-2 text-[12px] font-medium transition-colors",
+              "relative flex h-full min-w-0 items-center justify-center gap-1.5 px-2 text-xs font-medium transition-colors",
               item.active
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",

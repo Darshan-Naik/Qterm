@@ -109,7 +109,7 @@ export function AgentPage() {
       ) : null}
 
       {here.length + missing.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border/60 px-4 py-6 text-center text-[12.5px] text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-border/60 px-4 py-6 text-center text-sm text-muted-foreground">
           {clis ? "No agents match." : "Looking for agents…"}
         </p>
       ) : null}

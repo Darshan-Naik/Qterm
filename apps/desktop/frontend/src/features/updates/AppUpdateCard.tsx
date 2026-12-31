@@ -19,7 +19,7 @@ type AppUpdateCardProps = {
   onInstall: () => void;
 };
 
-const ACTION = "h-7 gap-1.5 text-[11.5px] [&_svg]:size-3.5";
+const ACTION = "h-7 gap-1.5 text-xs [&_svg]:size-3.5";
 
 /** Settings › Updates: the app's version, its update, and the one thing to do about it. */
 export function AppUpdateCard({ update, checkError, installing, onCheck, onDownload, onInstall }: AppUpdateCardProps) {
@@ -44,23 +44,23 @@ export function AppUpdateCard({ update, checkError, installing, onCheck, onDownl
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-medium">Qterm</span>
+            <span className="text-sm font-medium">Qterm</span>
             {update?.currentVersion ? (
-              <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+              <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-meta text-muted-foreground">
                 v{update.currentVersion}
               </code>
             ) : null}
             {pending && update?.latestVersion ? (
               <>
-                <span className="text-[11px] text-muted-foreground">→</span>
-                <code className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-primary">
+                <span className="text-meta text-muted-foreground">→</span>
+                <code className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-meta font-medium text-primary">
                   v{update.latestVersion}
                 </code>
               </>
             ) : null}
             <UpdateBadgeChip badge={updateBadge(update, { installing, failed: problem !== "" })} />
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             <span className={problem ? "text-destructive" : undefined}>{hint}</span>
             {update?.releaseUrl ? (
               <button
@@ -104,7 +104,7 @@ export function AppUpdateCard({ update, checkError, installing, onCheck, onDownl
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
           </div>
-          <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 font-mono text-meta tabular-nums text-muted-foreground">
             {percent}%{update?.total ? ` · ${formatBytes(update.bytes)} / ${formatBytes(update.total)}` : ""}
           </span>
         </div>

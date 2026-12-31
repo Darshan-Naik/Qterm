@@ -73,15 +73,15 @@ const groupClass = cn(
   "[&_[cmdk-group-heading]]:px-2.5",
   "[&_[cmdk-group-heading]]:pb-1",
   "[&_[cmdk-group-heading]]:pt-2",
-  "[&_[cmdk-group-heading]]:text-[11px]",
+  "[&_[cmdk-group-heading]]:text-meta",
   "[&_[cmdk-group-heading]]:font-medium",
   "[&_[cmdk-group-heading]]:uppercase",
   "[&_[cmdk-group-heading]]:tracking-[0.08em]",
-  "[&_[cmdk-group-heading]]:text-muted-foreground/55",
+  "[&_[cmdk-group-heading]]:text-muted-foreground/70",
 );
 const itemClass =
-  "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] aria-selected:bg-accent";
-const emptyClass = "px-2 py-6 text-center text-[13px] text-muted-foreground";
+  "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm aria-selected:bg-accent";
+const emptyClass = "px-2 py-6 text-center text-sm text-muted-foreground";
 
 /**
  * Cmd-P: files by fuzzy name (add `:line` to open at a line, or type `/`, `~/`,
@@ -364,7 +364,7 @@ export function QuickOpen() {
                 <span className="block truncate">
                   <MatchText text={symbol.name || ""} indexes={indexes[0]} />
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                <span className="mt-0.5 block truncate text-meta text-muted-foreground">
                   {symbol.kind} · {symbol.path}:{symbol.line}
                 </span>
               </span>
@@ -386,7 +386,7 @@ export function QuickOpen() {
               value={`tr:${row.kind}:${row.path}`}
               onSelect={() => toggleCollapsed(row.path)}
               style={{ paddingLeft: 10 + row.depth * 14 }}
-              className={cn(itemClass, "gap-1.5 py-1 text-[12px]")}
+              className={cn(itemClass, "gap-1.5 py-1 text-xs")}
             >
               {row.collapsed ? (
                 <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
@@ -402,7 +402,7 @@ export function QuickOpen() {
               >
                 {row.label}
               </span>
-              <span className="shrink-0 rounded-sm bg-muted/60 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 rounded-sm bg-muted/60 px-1.5 py-0.5 text-micro tabular-nums text-muted-foreground">
                 {row.count}
               </span>
             </Command.Item>
@@ -467,7 +467,7 @@ export function QuickOpen() {
                   indexes={hit.indexes}
                 />
                 {isPlan ? (
-                  <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-micro font-medium text-primary">
                     Plan
                   </span>
                 ) : null}
@@ -494,13 +494,13 @@ export function QuickOpen() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate">
                   <MatchText text={item.label} indexes={item.indexes} />
-                  <span className="ml-2 text-[11.5px] text-muted-foreground">
+                  <span className="ml-2 text-xs text-muted-foreground">
                     {item.projectColor ? <ProjectDot color={item.projectColor} className="mr-1.5 align-middle" /> : null}
                     {item.projectLabel}
                   </span>
                 </span>
                 {item.snippet ? (
-                  <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{item.snippet}</span>
+                  <span className="mt-0.5 block truncate text-meta text-muted-foreground">{item.snippet}</span>
                 ) : null}
               </span>
             </Command.Item>
@@ -541,9 +541,9 @@ export function QuickOpen() {
               value={q}
               onValueChange={setQ}
               placeholder={placeholder}
-              className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+              className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
-            {status ? <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">{status}</span> : null}
+            {status ? <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">{status}</span> : null}
             <WithTooltip label={textMode ? "Search file names" : "Search text in files"}>
               <button
                 type="button"
@@ -552,7 +552,7 @@ export function QuickOpen() {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={toggleTextMode}
                 className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground",
+                  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground",
                   textMode && "bg-primary/15 text-foreground",
                 )}
               >

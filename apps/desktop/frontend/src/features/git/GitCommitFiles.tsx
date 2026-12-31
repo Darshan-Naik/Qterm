@@ -19,7 +19,7 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
 
   if (!detail || !detail.ok || files.length === 0) {
     return (
-      <li className="flex items-center text-[11px] text-muted-foreground" style={{ height: FILE_ROW }}>
+      <li className="flex items-center text-meta text-muted-foreground" style={{ height: FILE_ROW }}>
         <GitGraphLanes row={row} height={FILE_ROW} continuation />
         <span className="flex items-center gap-1.5 pl-2">
           {!detail ? (
@@ -40,7 +40,7 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
   return (
     <>
       {detail.body ? (
-        <li className="flex text-[11px] text-muted-foreground">
+        <li className="flex text-meta text-muted-foreground">
           <GitGraphLanes row={row} height={FILE_ROW} continuation />
           <p className="min-w-0 flex-1 whitespace-pre-wrap break-words py-1 pl-2 pr-2">{detail.body}</p>
         </li>
@@ -52,14 +52,14 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
         return (
           <li
             key={file.path}
-            className="group/commit-file flex items-center rounded-md hover:bg-accent/50"
+            className="group/commit-file flex items-center rounded-md hover:bg-hover"
             style={{ height: FILE_ROW }}
           >
             <GitGraphLanes row={row} height={FILE_ROW} continuation />
             <button
               type="button"
               title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
-              className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 pl-2 text-left text-[12px] focus-visible:outline-none"
+              className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 pl-2 text-left text-xs focus-visible:outline-none"
               onClick={() =>
                 openDiffViewer({
                   projectId,
@@ -73,7 +73,7 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
             >
               <FileIcon path={file.path} />
               <span className="truncate">{name}</span>
-              {dir ? <span className="min-w-0 truncate text-[10.5px] text-muted-foreground">{dir}</span> : null}
+              {dir ? <span className="min-w-0 truncate text-meta text-muted-foreground">{dir}</span> : null}
             </button>
             {file.status !== "D" ? (
               <WithTooltip label="Open file">
@@ -84,13 +84,13 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
                     e.stopPropagation();
                     openFileViewer({ projectId, repoPath: path, path: file.path });
                   }}
-                  className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/commit-file:opacity-100 group-focus-within/commit-file:opacity-100"
+                  className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground group-hover/commit-file:opacity-100 group-focus-within/commit-file:opacity-100"
                 >
                   <FileSymlink className="size-3" />
                 </button>
               </WithTooltip>
             ) : null}
-            <span className={cn("w-6 shrink-0 text-center font-mono text-[10.5px] font-medium", statusTone(file.status))}>
+            <span className={cn("w-6 shrink-0 text-center font-mono text-meta font-medium", statusTone(file.status))}>
               {file.status}
             </span>
           </li>

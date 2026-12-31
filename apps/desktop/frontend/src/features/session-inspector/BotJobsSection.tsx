@@ -25,7 +25,7 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
   return (
     <div className="flex flex-col">
       {jobs.length === 0 ? (
-        <p className="py-1 text-[11.5px] text-muted-foreground">No jobs right now.</p>
+        <p className="py-1 text-xs text-muted-foreground">No jobs right now.</p>
       ) : (
         <ul className="-mx-1.5 flex max-h-64 flex-col overflow-y-auto">
           {jobs.map((job) => {
@@ -40,10 +40,10 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
                   type="button"
                   disabled={!job.sessionId}
                   onClick={() => job.sessionId && openWorker(job.sessionId)}
-                  className="flex min-w-0 flex-1 flex-col text-left text-[12px]"
+                  className="flex min-w-0 flex-1 flex-col text-left text-xs"
                 >
                   <span className="truncate">{job.title || "Job"}</span>
-                  <span className="flex min-w-0 items-baseline gap-1.5 text-[11px]">
+                  <span className="flex min-w-0 items-baseline gap-1.5 text-meta">
                     <span
                       className={cn("shrink-0", !look.color && "text-muted-foreground")}
                       style={look.color ? { color: look.color } : undefined}

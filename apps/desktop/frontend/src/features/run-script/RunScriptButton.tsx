@@ -121,7 +121,7 @@ export function RunScriptButton() {
             className={cn(
               "size-7 shrink-0 rounded-md titlebar-no-drag",
               open ? "bg-accent text-accent-foreground" : "text-foreground/80",
-              running.size > 0 && "text-[var(--color-status-running)]"
+              running.size > 0 && "text-status-running"
             )}
             {...tipTriggerProps}
           >
@@ -135,7 +135,7 @@ export function RunScriptButton() {
         className="w-64"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <DropdownMenuLabel className="flex items-center justify-between text-[12px] font-medium text-foreground">
+        <DropdownMenuLabel className="flex items-center justify-between text-xs font-medium text-foreground">
           <span>Run script</span>
           <span className="flex min-w-0 items-center gap-1.5">
             {data?.runtime ? <RuntimeLabel runtime={data.runtime} /> : null}
@@ -146,7 +146,7 @@ export function RunScriptButton() {
                 onCycle={() => void runner.cyclePackageManager()}
               />
             ) : data?.badge ? (
-              <span className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              <span className="rounded border border-border/60 px-1.5 py-0.5 text-micro font-medium text-muted-foreground">
                 {data.badge}
               </span>
             ) : null}
@@ -162,7 +162,7 @@ export function RunScriptButton() {
                 onChange={(e) => setFilter(e.target.value)}
                 onKeyDown={keepKeysInField}
                 placeholder="Search scripts…"
-                className="h-7 w-full rounded-sm border border-input bg-background pl-7 pr-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring/40"
+                className="h-7 w-full rounded-sm border border-input bg-background pl-7 pr-2 text-xs outline-none focus-ring"
                 autoFocus
               />
             </div>
@@ -192,7 +192,7 @@ export function RunScriptButton() {
         {userScriptsOn && shownUserScripts.length > 0 ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="pt-1.5 text-[10.5px]">Your scripts</DropdownMenuLabel>
+            <DropdownMenuLabel className="pt-1.5 text-meta">Your scripts</DropdownMenuLabel>
             {shownUserScripts.map((script) => (
               <ScriptRow
                 key={`${script.name}\0${script.command}`}

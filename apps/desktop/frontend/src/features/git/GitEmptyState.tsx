@@ -30,8 +30,8 @@ export function GitEmptyState({
     return (
       <div className="flex min-h-[9.5rem] flex-1 flex-col items-center justify-center gap-1 px-4 py-6 text-center">
         <CircleAlert className="mb-1 size-4 text-muted-foreground/80" />
-        <p className="text-[13px] text-foreground">{isRepo ? "Git status failed" : "Not a git repository"}</p>
-        {isRepo && error ? <p className="line-clamp-3 text-[12px] text-muted-foreground">{error}</p> : null}
+        <p className="text-sm text-foreground">{isRepo ? "Git status failed" : "Not a git repository"}</p>
+        {isRepo && error ? <p className="line-clamp-3 text-xs text-muted-foreground">{error}</p> : null}
       </div>
     );
   }
@@ -53,10 +53,10 @@ export function GitEmptyState({
       ) : (
         <>
           <Check className="mb-1 size-4 text-muted-foreground/80" />
-          <p className="text-[13px] text-foreground">No local changes</p>
-          <p className="text-[12px] text-muted-foreground">{sync}</p>
+          <p className="text-sm text-foreground">No local changes</p>
+          <p className="text-xs text-muted-foreground">{sync}</p>
           {onSync && (canPublish || ahead > 0 || behind > 0) ? (
-            <Button type="button" size="sm" className="mt-2 h-7 text-[12px]" disabled={syncing} onClick={onSync}>
+            <Button type="button" size="sm" className="mt-2 h-7 text-xs" disabled={syncing} onClick={onSync}>
               {syncing ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : canPublish ? (
@@ -70,7 +70,7 @@ export function GitEmptyState({
           {onReview && ahead > 0 ? (
             <button
               type="button"
-              className="mt-1 cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
+              className="mt-1 cursor-pointer text-meta text-muted-foreground hover:text-foreground"
               onClick={onReview}
             >
               Review branch

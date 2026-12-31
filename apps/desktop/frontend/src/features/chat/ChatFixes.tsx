@@ -81,7 +81,7 @@ export const ChatFixes = memo(function ChatFixes({
                 .catch(() => undefined)
                 .finally(() => setBusy(null));
             }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/70 px-2 py-1 text-[11.5px] text-foreground transition-colors enabled:hover:bg-accent enabled:hover:text-accent-foreground disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/70 px-2 py-1 text-xs text-foreground transition-colors enabled:hover:bg-hover enabled:hover:text-accent-foreground disabled:opacity-60"
           >
             <ShownIcon className={cn("size-3.5", busy === key && "animate-spin")} />
             {label}

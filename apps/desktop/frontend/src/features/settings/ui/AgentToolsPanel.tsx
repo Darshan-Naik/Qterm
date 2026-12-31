@@ -401,8 +401,8 @@ export function AgentToolsPanel({
   const emptyState = (title: string, body: string, action?: { label: string; onClick: () => void }) => (
     <div className="flex flex-col items-start gap-3 px-5 py-10">
       <div>
-        <div className="text-[13px] font-medium">{title}</div>
-        <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{body}</p>
+        <div className="text-sm font-medium">{title}</div>
+        <p className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">{body}</p>
       </div>
       {action ? (
         <Button size="md" variant="secondary" onClick={action.onClick}>
@@ -433,9 +433,9 @@ export function AgentToolsPanel({
               </DialogHeader>
 
               {loading && !caps ? (
-                <div className="text-[12px] text-muted-foreground">Loading…</div>
+                <div className="text-xs text-muted-foreground">Loading…</div>
               ) : !caps?.list ? (
-                <div className="text-[12px] text-muted-foreground">{cliName} has no tools to manage here.</div>
+                <div className="text-xs text-muted-foreground">{cliName} has no tools to manage here.</div>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -465,7 +465,7 @@ export function AgentToolsPanel({
                     ) : null}
                     <button
                       type="button"
-                      className="ml-auto cursor-pointer text-[11.5px] text-muted-foreground hover:text-foreground"
+                      className="ml-auto cursor-pointer text-xs text-muted-foreground hover:text-foreground"
                       disabled={loading || busy}
                       onClick={() => void refresh()}
                     >
@@ -494,7 +494,7 @@ export function AgentToolsPanel({
                 {tab === "plugins" ? (
                   view.plugins.length === 0 ? (
                     loading ? (
-                      <div className="px-5 py-10 text-[12px] text-muted-foreground">Loading…</div>
+                      <div className="px-5 py-10 text-xs text-muted-foreground">Loading…</div>
                     ) : (
                       emptyState(
                         "No plugins yet",
@@ -653,7 +653,7 @@ function TabChip({
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors",
+        "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
         active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
@@ -663,5 +663,5 @@ function TabChip({
 }
 
 function Count({ children }: { children: React.ReactNode }) {
-  return <span className="text-[11px] opacity-60">{children}</span>;
+  return <span className="text-meta opacity-60">{children}</span>;
 }

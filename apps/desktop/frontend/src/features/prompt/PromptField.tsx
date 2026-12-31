@@ -26,7 +26,7 @@ type PromptFieldProps = {
 
 /** The look of a form's text area (components/ui/textarea). */
 const FIELD_CLASS =
-  "max-h-72 w-full rounded-lg border border-input/90 bg-background/60 py-2.5 pl-3 pr-10 text-[13px] leading-relaxed text-foreground shadow-xs transition-[border-color,box-shadow,background-color] duration-150 hover:border-foreground/20 focus-within:border-ring/80 focus-within:ring-2 focus-within:ring-ring/25";
+  "max-h-72 w-full rounded-lg border border-input/90 bg-background/60 py-2.5 pl-3 pr-10 text-sm leading-relaxed text-foreground shadow-xs transition-[border-color,box-shadow,background-color] duration-150 hover:border-foreground/20 focus-within:border-ring/80 focus-within:ring-2 focus-within:ring-ring/25";
 
 /** A prompt written in a form: the menu, the chips, and dictation. */
 export function PromptField({
@@ -89,7 +89,7 @@ export function PromptField({
           placeholderClassName="border-transparent bg-transparent shadow-none"
         />
         {dictating && dictation.phase !== "idle" ? (
-          <div className="absolute inset-0 overflow-y-auto rounded-lg border border-[color:var(--color-status-waiting)] bg-popover px-2 py-1.5 pr-10">
+          <div className="absolute inset-0 overflow-y-auto rounded-lg border border-status-waiting bg-popover px-2 py-1.5 pr-10">
             <DictationView phase={dictation.phase} text={dictation.text} before={value} />
           </div>
         ) : null}

@@ -380,13 +380,13 @@ export function DiffView({
   if (!shown) {
     if (q.error) {
       return (
-        <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-destructive">
+        <div className="flex h-full items-center justify-center px-4 text-center text-xs text-destructive">
           {String(q.error)}
         </div>
       );
     }
     return (
-      <div className="flex h-full items-center justify-center gap-2 text-[12px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
         Loading diff…
       </div>
@@ -395,7 +395,7 @@ export function DiffView({
 
   if (!comparable) {
     return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
         {shown.binary ? "Binary file" : "No changes in the text"}
       </div>
     );

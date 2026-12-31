@@ -8,7 +8,7 @@ import type { OrchestratorItem } from "./useOrchestrators";
 function Row({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
   return (
-    <div className="flex gap-3 text-[12px]">
+    <div className="flex gap-3 text-xs">
       <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
       <span className="min-w-0 flex-1 break-words text-foreground/90">{value}</span>
     </div>
@@ -35,14 +35,14 @@ export function OrchestratorBriefPopover({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1.5 px-2 text-[11.5px] text-muted-foreground hover:text-foreground"
+          className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
         >
           <FileText className="size-3.5" />
           Brief
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[26rem] space-y-3 p-3">
-        <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-[12.5px] leading-relaxed">
+        <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">
           {orchestrator.brief || "No brief."}
         </p>
         <div className="space-y-1.5 border-t border-border/60 pt-2.5">

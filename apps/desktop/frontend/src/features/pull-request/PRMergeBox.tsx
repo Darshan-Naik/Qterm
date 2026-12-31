@@ -135,13 +135,13 @@ export function PRMergeBox({
   };
 
   return (
-    <div className="rounded-md border border-border/60 bg-muted/20 text-[12px]">
+    <div className="rounded-md border border-border/60 bg-muted/20 text-xs">
       <button
         type="button"
         disabled={pr.checkList.length === 0}
         aria-expanded={showChecks}
         onClick={() => setShowChecks((v) => !v)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left enabled:hover:bg-accent/40"
+        className="flex w-full items-center gap-2 px-3 py-2 text-left enabled:hover:bg-hover"
       >
         <WorstIcon className={cn("size-3.5 shrink-0", CHECK_ICON[worst].tone)} />
         <span className="min-w-0 flex-1 truncate">{checksSummary(pr.checkList)}</span>
@@ -170,7 +170,7 @@ export function PRMergeBox({
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">{c.name}</span>
                 )}
                 {c.jobId && c.status === "failing" ? (
-                  <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={() => onShowLog(c)}>
+                  <Button size="sm" variant="ghost" className="h-6 px-1.5 text-meta" onClick={() => onShowLog(c)}>
                     <ScrollText className="size-3" />
                     Log
                   </Button>
@@ -295,7 +295,7 @@ export function PRMergeBox({
                       aria-checked={method === m}
                       onClick={() => pickMethod(m)}
                       className={cn(
-                        "px-2 py-1 text-[11px] capitalize transition-colors",
+                        "px-2 py-1 text-meta capitalize transition-colors",
                         method === m ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -306,7 +306,7 @@ export function PRMergeBox({
               </div>
             ) : null}
             {!pr.deleteBranchDefault && !pr.crossRepository ? (
-              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
+              <label className="flex cursor-pointer items-center gap-1.5 text-meta text-muted-foreground">
                 <input type="checkbox" checked={deleteBranch} onChange={(e) => setDeleteBranch(e.target.checked)} />
                 Delete branch
               </label>

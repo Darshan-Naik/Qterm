@@ -32,7 +32,7 @@ export function PluginUpdateStatus({ infos, checking, failed, updatingAll, onRec
       role="status"
       aria-live="polite"
       className={cn(
-        "flex items-center gap-2 px-4 py-2 text-[11.5px]",
+        "flex items-center gap-2 px-4 py-2 text-xs",
         hasUpdates ? "text-primary" : "text-muted-foreground"
       )}
     >

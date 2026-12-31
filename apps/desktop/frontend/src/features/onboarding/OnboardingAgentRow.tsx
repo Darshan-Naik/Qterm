@@ -54,30 +54,30 @@ export function OnboardingAgentRow({
             : null;
 
   return (
-    <div className={cn("flex items-center gap-2 pr-3 transition-colors", picked ? "bg-primary/[0.07]" : here && "hover:bg-accent/40")}>
+    <div className={cn("flex items-center gap-2 pr-3 transition-colors", picked ? "bg-primary/[0.07]" : here && "hover:bg-hover")}>
       <button
         type="button"
         role="radio"
         aria-checked={picked}
         disabled={!here}
         onClick={onPick}
-        className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 text-left focus-ring-inset"
       >
         <AgentIcon agent={cli.id} className="size-5 rounded-[4px]" />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-[13px] font-medium">{cli.name}</span>
+            <span className="truncate text-sm font-medium">{cli.name}</span>
             {state === "ready" ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-status-success">
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-meta font-medium text-status-success">
                 <span className="size-1.5 rounded-full bg-status-success" />
                 {detail}
               </span>
             ) : (
-              <span className="shrink-0 text-[11px] text-muted-foreground">{detail}</span>
+              <span className="shrink-0 text-meta text-muted-foreground">{detail}</span>
             )}
           </span>
           {state === "missing" && command ? (
-            <code className="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground" title={command}>
+            <code className="mt-0.5 block truncate font-mono text-meta text-muted-foreground" title={command}>
               {command}
             </code>
           ) : null}
@@ -88,7 +88,7 @@ export function OnboardingAgentRow({
         <Button
           size="sm"
           variant="secondary"
-          className="h-8 shrink-0 gap-1.5 rounded-lg text-[12.5px]"
+          className="h-8 shrink-0 gap-1.5 rounded-lg text-sm"
           disabled={busy}
           title={action.title}
           onClick={action.run}

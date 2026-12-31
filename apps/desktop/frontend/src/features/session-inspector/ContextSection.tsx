@@ -47,7 +47,7 @@ export function ContextSection({ sessionId, used, max, model }: Props) {
 
   if (!hasMeter && !model) {
     return (
-      <p className="text-[12px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Context details appear for chat sessions when the agent reports them.
       </p>
     );
@@ -57,13 +57,13 @@ export function ContextSection({ sessionId, used, max, model }: Props) {
   return (
     <div className="space-y-2">
       {model ? (
-        <div className="grid grid-cols-[72px_1fr] gap-2 text-[12px]">
+        <div className="grid grid-cols-[72px_1fr] gap-2 text-xs">
           <span className="text-muted-foreground">Model</span>
           <span className="truncate text-sidebar-foreground">{model}</span>
         </div>
       ) : null}
       {hasMeter ? (
-        <div className="flex justify-between text-[11px] text-muted-foreground">
+        <div className="flex justify-between text-meta text-muted-foreground">
           <span>Context</span>
           <span className="tabular-nums">
             {fullTokens(used)} / {fullTokens(max)} ({pct}%)

@@ -89,9 +89,9 @@ export const ChatMinimap = memo(function ChatMinimap({
               </button>
             </TooltipTrigger>
             <TooltipContent side="left" align="center" className="max-w-sm space-y-1 px-3 py-2">
-              <p className="line-clamp-2 text-[12px] font-medium leading-snug">{entry.prompt}</p>
+              <p className="line-clamp-2 text-xs font-medium leading-snug">{entry.prompt}</p>
               {entry.reply ? (
-                <p className="line-clamp-2 border-t border-border/50 pt-1 text-[11px] leading-snug text-muted-foreground">
+                <p className="line-clamp-2 border-t border-border/50 pt-1 text-meta leading-snug text-muted-foreground">
                   {entry.reply}
                 </p>
               ) : null}

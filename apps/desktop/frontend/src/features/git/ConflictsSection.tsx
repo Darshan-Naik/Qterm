@@ -67,8 +67,8 @@ export function ConflictsSection({
   return (
     <div className="mx-2.5 mb-2 mt-2 space-y-2">
       {label ? (
-        <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px]">
-          <div className="flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+        <div className="rounded-md border border-status-waiting/25 bg-status-waiting/10 px-2.5 py-2 text-meta">
+          <div className="flex items-center gap-1.5 font-medium text-status-waiting">
             <GitMerge className="size-3.5 shrink-0" />
             {label} in progress
           </div>
@@ -80,7 +80,7 @@ export function ConflictsSection({
           <div className="mt-2 flex gap-1.5">
             <Button
               size="sm"
-              className="h-6 flex-1 px-2 text-[11px]"
+              className="h-6 flex-1 px-2 text-meta"
               disabled={!!busy || conflicted.length > 0}
               onClick={onContinue}
             >
@@ -89,7 +89,7 @@ export function ConflictsSection({
             <Button
               size="sm"
               variant="outline"
-              className="h-6 px-2 text-[11px]"
+              className="h-6 px-2 text-meta"
               disabled={!!busy}
               onClick={() => void confirmAbort()}
             >
@@ -102,7 +102,7 @@ export function ConflictsSection({
       {conflicted.length > 0 ? (
         <div className="rounded-md border border-border/60">
           <div className="space-y-1 border-b border-border/60 px-2 py-1.5">
-            <div className="text-[11px] font-medium text-muted-foreground">
+            <div className="text-meta font-medium text-muted-foreground">
               Conflicts ({conflicted.length})
             </div>
             <div className="flex flex-wrap items-center gap-1">
@@ -110,7 +110,7 @@ export function ConflictsSection({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-6 gap-1 px-1.5 text-[10px]"
+                className="h-6 gap-1 px-1.5 text-micro"
                 disabled={!!busy}
                 onClick={() => void confirmBulkAccept("ours")}
               >
@@ -121,7 +121,7 @@ export function ConflictsSection({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-6 gap-1 px-1.5 text-[10px]"
+                className="h-6 gap-1 px-1.5 text-micro"
                 disabled={!!busy}
                 onClick={() => void confirmBulkAccept("theirs")}
               >
@@ -132,7 +132,7 @@ export function ConflictsSection({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-6 gap-1 px-1.5 text-[10px]"
+                className="h-6 gap-1 px-1.5 text-micro"
                 disabled={!!busy}
                 onClick={() => onMarkResolved(conflicted)}
               >
@@ -147,7 +147,7 @@ export function ConflictsSection({
                 <button
                   type="button"
                   title={f.path}
-                  className="min-w-0 flex-1 truncate text-left text-[12px] hover:underline"
+                  className="min-w-0 flex-1 truncate text-left text-xs hover:underline"
                   onClick={() => onOpenFile(f)}
                 >
                   {f.path.split("/").pop() || f.path}
@@ -156,7 +156,7 @@ export function ConflictsSection({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-6 shrink-0 px-1.5 text-[10px]"
+                  className="h-6 shrink-0 px-1.5 text-micro"
                   disabled={!!busy}
                   onClick={() => void confirmAccept(f, "ours")}
                 >
@@ -166,7 +166,7 @@ export function ConflictsSection({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-6 shrink-0 px-1.5 text-[10px]"
+                  className="h-6 shrink-0 px-1.5 text-micro"
                   disabled={!!busy}
                   onClick={() => void confirmAccept(f, "theirs")}
                 >

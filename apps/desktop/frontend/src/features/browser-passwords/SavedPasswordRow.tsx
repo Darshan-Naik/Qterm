@@ -22,8 +22,8 @@ export function SavedPasswordRow({ account }: SavedPasswordRowProps) {
   return (
     <div className="flex items-center gap-3 px-4 py-2">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[12.5px]">{siteLabel(account.origin)}</div>
-        <div className="truncate text-[11.5px] text-muted-foreground">
+        <div className="truncate text-sm">{siteLabel(account.origin)}</div>
+        <div className="truncate text-xs text-muted-foreground">
           {account.username || "No username"}
         </div>
       </div>

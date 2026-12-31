@@ -23,20 +23,20 @@ export function PasswordOfferBar({ tabId }: PasswordOfferBarProps) {
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border/40 px-3 text-[12px]">
+    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border/40 px-3 text-xs">
       <KeyRound className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">
         {offerQuestion(offer.origin, offer.update)}
         {offer.username ? <span className="text-muted-foreground"> {offer.username}</span> : null}
       </span>
-      <Button size="sm" className="h-6 px-2.5 text-[11.5px]" onClick={() => answer("save")}>
+      <Button size="sm" className="h-6 px-2.5 text-xs" onClick={() => answer("save")}>
         {offer.update ? "Update" : "Save"}
       </Button>
       {offer.update ? null : (
         <Button
           size="sm"
           variant="ghost"
-          className="h-6 px-2 text-[11.5px] text-muted-foreground"
+          className="h-6 px-2 text-xs text-muted-foreground"
           onClick={() => answer("never")}
         >
           Never

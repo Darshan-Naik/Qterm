@@ -31,7 +31,7 @@ export function GitCommitBox({
           rows={2}
           disabled={!!busy || generating}
           aria-label="Commit message"
-          className="w-full resize-none rounded-md bg-secondary/70 px-2.5 py-1.5 pr-9 text-[12px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-70"
+          className="w-full resize-none rounded-md bg-secondary/70 px-2.5 py-1.5 pr-9 text-xs outline-none placeholder:text-muted-foreground focus-ring disabled:opacity-70"
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault();
@@ -60,20 +60,20 @@ export function GitCommitBox({
         <Button
           type="button"
           size="sm"
-          className="h-7 min-w-0 flex-1 text-[12px]"
+          className="h-7 min-w-0 flex-1 text-xs"
           disabled={blocked}
           onClick={() => onCommit(message)}
         >
           {busy === "commit" ? <Loader2 className="size-3.5 animate-spin" /> : null}
           Commit
-          <span className="text-[10px] font-normal tracking-wide text-primary-foreground/70">⌘↵</span>
+          <span className="text-micro font-normal tracking-wide text-primary-foreground/70">⌘↵</span>
         </Button>
         <WithTooltip label="Commit and push (⇧⌘↵)">
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 shrink-0 px-2.5 text-[12px]"
+            className="h-7 shrink-0 px-2.5 text-xs"
             disabled={blocked}
             onClick={() => onCommitPush(message)}
           >

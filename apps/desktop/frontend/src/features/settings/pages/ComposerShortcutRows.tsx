@@ -30,9 +30,9 @@ export function ComposerShortcutRows() {
       {COMPOSER_SHORTCUTS.map((s) => (
         <div key={s.label} className="flex items-center gap-3 px-4 py-2.5">
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium leading-snug">{s.label}</div>
+            <div className="text-sm font-medium leading-snug">{s.label}</div>
             {s.description ? (
-              <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{s.description}</div>
+              <div className="mt-0.5 text-xs leading-snug text-muted-foreground">{s.description}</div>
             ) : null}
           </div>
           <span className="shrink-0 px-1.5">

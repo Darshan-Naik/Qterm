@@ -161,13 +161,13 @@ export function statusLetter(code: string): string {
 export function statusTone(letter: string): string {
   switch (letter) {
     case "M":
-      return "text-amber-500";
+      return "text-status-waiting";
     case "A":
-      return "text-emerald-500";
+      return "text-git-added";
     case "D":
       return "text-destructive";
     case "R":
-      return "text-sky-500";
+      return "text-status-running";
     default:
       return "text-muted-foreground";
   }

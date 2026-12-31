@@ -58,8 +58,8 @@ export function ChatQuestionCard({
   const current = step < reviewStep ? questions[step] : null;
   const stepClass = (active: boolean) =>
     cn(
-      "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors",
-      active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+      "flex items-center gap-1 rounded-md px-2 py-1 text-meta transition-colors",
+      active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground"
     );
 
   return (
@@ -76,7 +76,7 @@ export function ChatQuestionCard({
         } else return;
         e.preventDefault();
       }}
-      className="mb-2 flex flex-col gap-3 rounded-xl border border-primary/40 bg-card px-3.5 py-3 text-[12.5px] shadow-sm outline-none"
+      className="mb-2 flex flex-col gap-3 rounded-xl border border-primary/40 bg-card px-3.5 py-3 text-sm shadow-sm outline-none"
     >
       <div className="flex items-center gap-2">
         <HelpCircle className="size-4 shrink-0 text-primary" />
@@ -117,11 +117,11 @@ export function ChatQuestionCard({
       {current ? (
         <div key={current.question} className="flex flex-col gap-1.5">
           {!stepped && current.header ? (
-            <p className="text-[10.5px] uppercase tracking-wider text-muted-foreground">{current.header}</p>
+            <p className="text-meta uppercase tracking-wider text-muted-foreground">{current.header}</p>
           ) : null}
           <p className="whitespace-pre-wrap break-words font-medium text-foreground/90">{current.question}</p>
           {current.multiSelect ? (
-            <p className="text-[11px] text-muted-foreground">Choose any that apply.</p>
+            <p className="text-meta text-muted-foreground">Choose any that apply.</p>
           ) : null}
           <div className="flex flex-col gap-1">
             {current.options.map((option, i) => {
@@ -135,14 +135,14 @@ export function ChatQuestionCard({
                   aria-pressed={picked}
                   className={cn(
                     "flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors",
-                    picked ? "border-primary bg-primary/10" : "border-border/60 hover:bg-accent/50"
+                    picked ? "border-primary bg-primary/10" : "border-border/60 hover:bg-hover"
                   )}
                 >
                   <span className="pt-px tabular-nums text-muted-foreground">{i + 1}</span>
                   <span className="flex min-w-0 flex-col">
                     <span className="text-foreground">{option.label}</span>
                     {option.description ? (
-                      <span className="text-[11px] text-muted-foreground">{option.description}</span>
+                      <span className="text-meta text-muted-foreground">{option.description}</span>
                     ) : null}
                   </span>
                 </button>
@@ -177,9 +177,9 @@ export function ChatQuestionCard({
               key={q.question}
               type="button"
               onClick={() => setStep(i)}
-              className="flex flex-col rounded-md border border-border/60 px-2.5 py-1.5 text-left transition-colors hover:bg-accent/50"
+              className="flex flex-col rounded-md border border-border/60 px-2.5 py-1.5 text-left transition-colors hover:bg-hover"
             >
-              <span className="text-[11px] text-muted-foreground">{q.header || `Question ${i + 1}`}</span>
+              <span className="text-meta text-muted-foreground">{q.header || `Question ${i + 1}`}</span>
               {isAnswered(q.question) ? (
                 <span className="break-words">{answerTo(q.question)}</span>
               ) : (
@@ -192,7 +192,7 @@ export function ChatQuestionCard({
 
       <div className="flex items-center gap-2">
         {stepped ? (
-          <span className="text-[11px] tabular-nums text-muted-foreground">
+          <span className="text-meta tabular-nums text-muted-foreground">
             {current ? `${step + 1} of ${questions.length}` : `${questions.length} questions`}
           </span>
         ) : null}
@@ -201,7 +201,7 @@ export function ChatQuestionCard({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[11.5px]"
+          className="h-7 px-2.5 text-xs"
           disabled={disabled}
           onClick={() => onRespond({ decision: "deny", message: "The user chose not to answer." })}
         >
@@ -212,7 +212,7 @@ export function ChatQuestionCard({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 px-2.5 text-[11.5px]"
+            className="h-7 px-2.5 text-xs"
             onClick={() => setStep(step - 1)}
           >
             Back
@@ -222,7 +222,7 @@ export function ChatQuestionCard({
           <Button
             type="button"
             size="sm"
-            className="h-7 px-3 text-[11.5px]"
+            className="h-7 px-3 text-xs"
             disabled={disabled || !isAnswered(current.question)}
             onClick={() => setStep(step + 1)}
           >
@@ -232,7 +232,7 @@ export function ChatQuestionCard({
           <Button
             type="button"
             size="sm"
-            className="h-7 px-3 text-[11.5px]"
+            className="h-7 px-3 text-xs"
             disabled={disabled || !allAnswered}
             onClick={submit}
           >

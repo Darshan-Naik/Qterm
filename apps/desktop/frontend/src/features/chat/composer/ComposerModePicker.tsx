@@ -47,7 +47,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
         aria-label="How much the agent may do without asking"
         title={unset ? undefined : nextTurnOnly ? `${current.hint} (applies to next turn)` : current.hint}
         className={cn(
-          "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+          "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium transition-colors hover:bg-hover focus-ring disabled:pointer-events-none disabled:opacity-50",
           unset ? "text-muted-foreground" : current.tone
         )}
       >
@@ -60,7 +60,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
         {unsetLabel !== undefined ? (
           <DropdownMenuItem onClick={() => onChange("")} className="gap-2 py-1.5">
             <ShieldQuestion className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 text-[12px] font-medium text-foreground">{unsetLabel}</span>
+            <span className="min-w-0 flex-1 text-xs font-medium text-foreground">{unsetLabel}</span>
             {unset ? <Check className="size-3.5 shrink-0" /> : null}
           </DropdownMenuItem>
         ) : null}
@@ -73,8 +73,8 @@ export const ComposerModePicker = memo(function ComposerModePicker({
           >
             <option.Icon className={cn("mt-0.5 size-3.5 shrink-0", option.tone)} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[12px] font-medium text-foreground">{option.label}</span>
-              <span className="text-[11px] leading-snug text-muted-foreground">{option.hint}</span>
+              <span className="text-xs font-medium text-foreground">{option.label}</span>
+              <span className="text-meta leading-snug text-muted-foreground">{option.hint}</span>
             </span>
             {!unset && option.id === current.id ? <Check className="mt-0.5 size-3.5 shrink-0" /> : null}
           </DropdownMenuItem>

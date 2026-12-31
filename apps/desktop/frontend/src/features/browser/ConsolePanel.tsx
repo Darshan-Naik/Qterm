@@ -68,11 +68,11 @@ function levelBadgeClass(level: string): string {
     case "error":
       return "bg-destructive/15 text-destructive";
     case "warn":
-      return "bg-amber-500/15 text-amber-500";
+      return "bg-status-waiting/15 text-status-waiting";
     case "info":
-      return "bg-sky-500/15 text-sky-500";
+      return "bg-status-running/15 text-status-running";
     case "debug":
-      return "bg-violet-500/15 text-violet-400";
+      return "bg-primary/15 text-primary";
     default:
       return "bg-muted text-muted-foreground";
   }
@@ -80,7 +80,7 @@ function levelBadgeClass(level: string): string {
 
 function levelRowClass(level: string): string {
   if (level === "error") return "text-destructive";
-  if (level === "warn") return "text-amber-500";
+  if (level === "warn") return "text-status-waiting";
   return "text-foreground";
 }
 
@@ -153,7 +153,7 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter console…"
             aria-label="Filter console logs"
-            className="h-6 w-full rounded border border-input/80 bg-background pl-6 pr-2 text-[11px] outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-6 w-full rounded border border-input/80 bg-background pl-6 pr-2 text-meta outline-none placeholder:text-muted-foreground focus-ring"
           />
         </div>
         <button
@@ -161,7 +161,7 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
           aria-pressed={levelFilter === "error"}
           onClick={() => setLevelFilter((cur) => (cur === "error" ? "all" : "error"))}
           className={cn(
-            "h-6 shrink-0 cursor-pointer rounded px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+            "h-6 shrink-0 cursor-pointer rounded px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
             levelFilter === "error" && "bg-destructive/15 text-destructive"
           )}
         >
@@ -172,8 +172,8 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
           aria-pressed={levelFilter === "warn"}
           onClick={() => setLevelFilter((cur) => (cur === "warn" ? "all" : "warn"))}
           className={cn(
-            "h-6 shrink-0 cursor-pointer rounded px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-            levelFilter === "warn" && "bg-amber-500/15 text-amber-500"
+            "h-6 shrink-0 cursor-pointer rounded px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
+            levelFilter === "warn" && "bg-status-waiting/15 text-status-waiting"
           )}
         >
           Warns{counts.warns > 0 ? ` (${counts.warns})` : ""}
@@ -183,7 +183,7 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
           aria-label="Clear logs"
           title="Clear logs"
           onClick={() => void handleClear()}
-          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
           <Trash2 className="size-3" />
         </button>
@@ -198,7 +198,7 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
         }}
       >
         {visible.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {entries.length === 0
               ? "No console messages yet."
               : "No console messages match the filter."}
@@ -208,13 +208,13 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
             {visible.map((entry) => {
               const expanded = expandedId === entry.id;
               return (
-                <div key={entry.id} className="text-[11px]">
+                <div key={entry.id} className="text-meta">
                   <button
                     type="button"
                     aria-expanded={expanded}
                     onClick={() => setExpandedId(expanded ? null : entry.id)}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-1.5 px-2 py-1 text-left transition-colors hover:bg-accent/50",
+                      "flex w-full cursor-pointer items-center gap-1.5 px-2 py-1 text-left transition-colors hover:bg-hover",
                       expanded && "bg-accent/40"
                     )}
                   >
@@ -225,7 +225,7 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
                     )}
                     <span
                       className={cn(
-                        "w-11 shrink-0 rounded px-1 py-px text-center font-mono text-[10px] font-medium uppercase",
+                        "w-11 shrink-0 rounded px-1 py-px text-center font-mono text-micro font-medium uppercase",
                         levelBadgeClass(entry.level)
                       )}
                     >
@@ -242,23 +242,23 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
                     </span>
                     {entry.source ? (
                       <span
-                        className="hidden max-w-28 shrink-0 truncate font-mono text-[10px] text-muted-foreground sm:inline"
+                        className="hidden max-w-28 shrink-0 truncate font-mono text-micro text-muted-foreground sm:inline"
                         title={entry.source}
                       >
                         {shortSource(entry.source)}
                       </span>
                     ) : null}
                     {entry.at ? (
-                      <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground">
+                      <span className="shrink-0 tabular-nums text-micro text-muted-foreground">
                         {formatTime(entry.at)}
                       </span>
                     ) : null}
                   </button>
 
                   {expanded ? (
-                    <div className="space-y-1.5 border-t border-border/40 bg-muted/20 px-3 py-2 text-[11px]">
+                    <div className="space-y-1.5 border-t border-border/40 bg-muted/20 px-3 py-2 text-meta">
                       <div className="flex items-start gap-2">
-                        <pre className="min-w-0 flex-1 select-text whitespace-pre-wrap break-words font-mono text-[10.5px] leading-relaxed text-foreground">
+                        <pre className="min-w-0 flex-1 select-text whitespace-pre-wrap break-words font-mono text-meta leading-relaxed text-foreground">
                           {entry.text || "(empty)"}
                         </pre>
                         <button
@@ -266,12 +266,12 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
                           onClick={() => copyText(entry.text, "Log message")}
                           aria-label="Copy message"
                           title="Copy message"
-                          className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                          className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground"
                         >
                           <Copy className="size-3" />
                         </button>
                       </div>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground">
                         {entry.source ? (
                           <span className="select-text break-all font-mono">
                             Source: {entry.source}

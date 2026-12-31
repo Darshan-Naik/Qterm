@@ -11,8 +11,8 @@ export function OrchestratorMissingSkillsStrip({
 }) {
   if (missing.length === 0) return null;
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60 bg-amber-500/[0.06] px-4 py-1.5 text-[11.5px]">
-      <span className="inline-flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60 bg-status-waiting/6 px-4 py-1.5 text-xs">
+      <span className="inline-flex items-center gap-1.5 font-medium text-status-waiting">
         <Sparkles className="size-3.5" />
         Skills not used yet
       </span>

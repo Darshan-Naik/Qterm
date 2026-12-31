@@ -713,25 +713,25 @@ export function FileViewer({
         }}
       >
         <ContextMenuTrigger asChild>
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/40 px-3 py-1.5 text-meta text-muted-foreground">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate font-mono">{displayPath}</span>
               {dirty ? (
                 <span
-                  className="inline-block size-1.5 shrink-0 rounded-full bg-amber-400"
+                  className="inline-block size-1.5 shrink-0 rounded-full bg-status-waiting"
                   title="Unsaved changes"
                 />
               ) : null}
               {lspNotice ? (
                 <span
-                  className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground/80"
+                  className="inline-flex shrink-0 items-center gap-1 text-micro text-muted-foreground/80"
                   title={lspNotice.detail}
                 >
                   {lspNotice.busy ? <Loader2 className="size-2.5 animate-spin" /> : null}
                   {lspNotice.text}
                 </span>
               ) : diagCount > 0 ? (
-                <span className="shrink-0 text-[10px] text-muted-foreground/80">
+                <span className="shrink-0 text-micro text-muted-foreground/80">
                   {diagCount} issue{diagCount === 1 ? "" : "s"}
                 </span>
               ) : null}
@@ -743,7 +743,7 @@ export function FileViewer({
                 <button
                   type="button"
                   onClick={handleOpenInBrowser}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                   title="Open in built-in browser"
                 >
                   <Globe className="size-3" />
@@ -754,7 +754,7 @@ export function FileViewer({
                 <button
                   type="button"
                   onClick={() => setPreview((v) => !v)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                   title={preview ? "Show source" : "Show preview"}
                 >
                   {preview ? (
@@ -778,7 +778,7 @@ export function FileViewer({
                   "inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors",
                   autoSave
                     ? "bg-primary/15 text-primary hover:bg-primary/25"
-                    : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                    : "text-muted-foreground hover:bg-hover hover:text-foreground",
                 )}
                 title={autoSave ? "Auto-save enabled" : "Enable auto-save"}
               >
@@ -799,7 +799,7 @@ export function FileViewer({
                     type="button"
                     onClick={revert}
                     disabled={saving}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground disabled:opacity-50"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-50"
                   >
                     <RotateCcw className="size-3" />
                     Revert
@@ -820,7 +820,7 @@ export function FileViewer({
                   title="Saved"
                   aria-label="Saved"
                 >
-                  <Check className="size-3.5 text-emerald-500" />
+                  <Check className="size-3.5 text-status-success" />
                   <span>Saved</span>
                 </span>
               )}

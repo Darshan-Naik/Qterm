@@ -24,7 +24,7 @@ type RowProps = { color: string; faint?: boolean; label: string; tokens: number;
 
 function Row({ color, faint, label, tokens, pct }: RowProps) {
   return (
-    <div className="flex items-center gap-2 text-[12px]">
+    <div className="flex items-center gap-2 text-xs">
       <span className={cn("size-2 shrink-0 rounded-[2px]", faint && "opacity-40")} style={{ background: color }} />
       <span className={cn("min-w-0 flex-1 truncate", faint && "text-muted-foreground")}>{label}</span>
       <span className="shrink-0 tabular-nums text-muted-foreground">{shortTokens(tokens)}</span>
@@ -105,7 +105,7 @@ export function ContextBreakdownList({ breakdown }: { breakdown: ChatContextBrea
                   return next;
                 })
               }
-              className="-mx-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-[12px] transition-colors hover:bg-accent/50"
+              className="-mx-1 flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs transition-colors hover:bg-hover"
             >
               <ChevronRight
                 className={cn("size-3 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-90")}
@@ -116,7 +116,7 @@ export function ContextBreakdownList({ breakdown }: { breakdown: ChatContextBrea
             {expanded ? (
               <div className="flex flex-col gap-1 pl-[18px]">
                 {items.map((item) => (
-                  <div key={item.name} title={item.name} className="flex items-center gap-2 text-[11.5px]">
+                  <div key={item.name} title={item.name} className="flex items-center gap-2 text-xs">
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.name}</span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">{shortTokens(item.tokens)}</span>
                   </div>

@@ -110,11 +110,11 @@ export function BotOverlayNote() {
           }}
           className="flex min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 rounded-l-lg py-1.5 pl-3 pr-1 text-left outline-none"
         >
-          <span className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium leading-4">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium leading-4">
             <span className="size-1.5 shrink-0 rounded-full" style={{ background: tone }} />
             <span className="truncate">{note.title || "Needs you"}</span>
           </span>
-          <span className="line-clamp-2 text-[11.5px] leading-4 text-muted-foreground">{note.text}</span>
+          <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">{note.text}</span>
         </button>
         <button
           type="button"
@@ -123,7 +123,7 @@ export function BotOverlayNote() {
             EventsEmit("bot-note:dismissed", { botId: botID, key: note.key });
             void HideBotNote(botID);
           }}
-          className="m-1 flex size-5 shrink-0 cursor-pointer items-center justify-center self-start rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="m-1 flex size-5 shrink-0 cursor-pointer items-center justify-center self-start rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
           <X className="size-3" />
         </button>

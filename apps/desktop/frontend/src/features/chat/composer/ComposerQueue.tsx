@@ -16,7 +16,7 @@ type ComposerQueueProps = {
 };
 
 const ICON_BUTTON =
-  "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground";
+  "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
 
 /**
  * Sent while the agent was busy: these wait for its turn to end, in order.
@@ -37,9 +37,9 @@ export const ComposerQueue = memo(function ComposerQueue({
       {queued.map((message, index) => (
         <li
           key={message.id}
-          className="flex items-start gap-2 rounded-xl border border-dashed border-border/70 px-3 py-1.5 text-[13px]"
+          className="flex items-start gap-2 rounded-xl border border-dashed border-border/70 px-3 py-1.5 text-sm"
         >
-          <span className="shrink-0 pt-px text-[11px] text-muted-foreground">Queued</span>
+          <span className="shrink-0 pt-px text-meta text-muted-foreground">Queued</span>
           {/* Selectable and shown in full past one line, so it can be read back. */}
           <span className="max-h-24 min-w-0 flex-1 cursor-text select-text overflow-y-auto whitespace-pre-wrap break-words">
             {parseTaskReport(message.text) ? (
@@ -49,7 +49,7 @@ export const ComposerQueue = memo(function ComposerQueue({
             )}
           </span>
           {message.imageCount ? (
-            <span className="shrink-0 pt-px text-[11px] text-muted-foreground">
+            <span className="shrink-0 pt-px text-meta text-muted-foreground">
               {message.imageCount} {message.imageCount === 1 ? "attachment" : "attachments"}
             </span>
           ) : null}
@@ -57,7 +57,7 @@ export const ComposerQueue = memo(function ComposerQueue({
             <button
               type="button"
               onClick={() => onSendNow(message.id)}
-              className="shrink-0 rounded px-1.5 py-0.5 text-[12px] font-medium transition-colors hover:bg-accent"
+              className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-hover"
             >
               Send now
             </button>

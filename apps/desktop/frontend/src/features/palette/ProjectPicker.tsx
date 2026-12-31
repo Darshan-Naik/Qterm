@@ -45,7 +45,7 @@ const SESSION_KEYS: readonly FuzzyKey<SessionEntry>[] = [
 ];
 
 const itemClass =
-  "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] aria-selected:bg-accent";
+  "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm aria-selected:bg-accent";
 
 /**
  * ⌘O: switch between projects and their worktrees by name or path; prefix `#` (or open via session
@@ -197,15 +197,15 @@ export function ProjectPicker() {
                   ? "Search sessions across all projects…"
                   : "Switch project or worktree, or # for sessions"
               }
-              className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+              className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">{status}</span>
+            <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">{status}</span>
           </div>
           <div className="mx-3 h-px shrink-0 bg-secondary" />
           <Command.List className="min-h-0 max-h-[50vh] flex-1 overflow-auto p-2">
             {isSessionMode ? (
               sessionHits.length === 0 ? (
-                <div className="px-2 py-6 text-center text-[13px] text-muted-foreground">
+                <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                   {sessions.length === 0 ? "No sessions yet" : "No matching sessions"}
                 </div>
               ) : (
@@ -229,9 +229,9 @@ export function ProjectPicker() {
                         <MatchText text={item.session.name} indexes={indexes[0]} />
                       </span>
                       {current ? (
-                        <span className="shrink-0 text-[10px] text-muted-foreground">current</span>
+                        <span className="shrink-0 text-micro text-muted-foreground">current</span>
                       ) : null}
-                      <span className="ml-auto shrink-0 truncate pl-3 text-[11px] text-muted-foreground">
+                      <span className="ml-auto shrink-0 truncate pl-3 text-meta text-muted-foreground">
                         {item.project ? (
                           <MatchText text={item.project.name} indexes={indexes[1]} />
                         ) : (
@@ -243,7 +243,7 @@ export function ProjectPicker() {
                 })
               )
             ) : placeHits.length === 0 ? (
-              <div className="px-2 py-6 text-center text-[13px] text-muted-foreground">
+              <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                 {projects.length === 0 ? "No projects yet" : "No matching projects"}
               </div>
             ) : (
@@ -272,14 +272,14 @@ export function ProjectPicker() {
                       <MatchText text={worktree?.name ?? project.name} indexes={indexes[0]} />
                     </span>
                     {worktree ? (
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                      <span className="shrink-0 text-meta text-muted-foreground">
                         <MatchText text={project.name} indexes={indexes[2]} />
                       </span>
                     ) : null}
                     {current ? (
-                      <span className="shrink-0 text-[10px] text-muted-foreground">current</span>
+                      <span className="shrink-0 text-micro text-muted-foreground">current</span>
                     ) : null}
-                    <span className="ml-auto truncate pl-3 text-[11px] text-muted-foreground">
+                    <span className="ml-auto truncate pl-3 text-meta text-muted-foreground">
                       <MatchText text={worktree?.path ?? project.path} indexes={indexes[1]} />
                     </span>
                   </Command.Item>

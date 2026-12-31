@@ -37,7 +37,7 @@ const SHAPE_TOOLS: { kind: SketchShapeKind; label: string; icon: typeof Square }
 ];
 
 const BAR_BUTTON =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40";
+  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
 
 function renderBarButton(opts: {
   label: string;
@@ -139,20 +139,20 @@ export function PageSketchBar({
 
   if (confirmDiscard) {
     return (
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/80 px-2.5 text-[11.5px]">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/80 px-2.5 text-xs">
         <span className="truncate text-muted-foreground">Discard your unsaved markings?</span>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={onCancelDiscard}
-            className="h-6 rounded-md px-2 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            className="h-6 rounded-md px-2 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             Keep
           </button>
           <button
             type="button"
             onClick={onConfirmDiscard}
-            className="h-6 rounded-md bg-destructive px-2 text-[11px] font-medium text-white transition-colors hover:bg-destructive/90"
+            className="h-6 rounded-md bg-destructive px-2 text-meta font-medium text-destructive-foreground transition-colors hover:bg-destructive/90"
           >
             Discard
           </button>
@@ -201,7 +201,7 @@ export function PageSketchBar({
               }}
             >
               {kind === "step" ? (
-                <span className="flex size-3.5 items-center justify-center rounded-full border border-current text-[8px] font-bold">
+                <span className="flex size-3.5 items-center justify-center rounded-full border border-current text-tiny font-bold">
                   1
                 </span>
               ) : (
@@ -274,7 +274,7 @@ export function PageSketchBar({
           ) : null}
         </>
       ) : (
-        <span className="ml-1 truncate text-[11px] text-muted-foreground">
+        <span className="ml-1 truncate text-meta text-muted-foreground">
           Click an element or pick a draw tool
         </span>
       )}
@@ -307,7 +307,7 @@ export function PageSketchBar({
             onClick={onAdd}
             disabled={adding || !hasShapes}
             title="Add marked screenshot for the agent"
-            className="ml-0.5 inline-flex h-6 items-center gap-1 rounded-md bg-primary px-2 text-[11px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="ml-0.5 inline-flex h-6 items-center gap-1 rounded-md bg-primary px-2 text-meta font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {adding ? <Loader2 className="size-3 animate-spin" /> : null}
             Add

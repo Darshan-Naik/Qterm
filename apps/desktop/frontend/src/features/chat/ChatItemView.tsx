@@ -238,16 +238,16 @@ function renderItem(
   if (isAnsweredQuestion(item)) return <ChatAnsweredQuestions answers={item.answers!} />;
   if (onOpenStarted && startsSession(item)) return <StartedSessionCard item={item} onOpen={onOpenStarted} />;
   if (item.kind === "tool") return <ChatToolCard item={item} />;
-  return <div className="text-[12px] break-words text-muted-foreground">{item.text}</div>;
+  return <div className="text-xs break-words text-muted-foreground">{item.text}</div>;
 }
 
 const WORKER_STATUS_STYLE: Record<
   BotJobMessage["what"],
   { text: string; toneClass?: string }
 > = {
-  done: { text: "done", toneClass: "text-emerald-500" },
+  done: { text: "done", toneClass: "text-status-success" },
   failed: { text: "failed", toneClass: "text-destructive" },
-  "needs input": { text: "needs input", toneClass: "text-amber-500" },
+  "needs input": { text: "needs input", toneClass: "text-status-waiting" },
   "cancelled by the user": { text: "cancelled" },
   "taken over by the user": { text: "taken over" },
 };

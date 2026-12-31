@@ -31,17 +31,17 @@ const MODE_META: Record<string, ModeMeta> = {
   "accept-edits": {
     label: "Auto-edit",
     Icon: ShieldAlert,
-    tone: "text-[color:var(--color-status-waiting)]",
+    tone: "text-status-waiting",
   },
   auto: {
     label: "Auto",
     Icon: Sparkles,
-    tone: "text-[color:var(--color-status-success)]",
+    tone: "text-status-success",
   },
   "full-access": {
     label: "Full access",
     Icon: ShieldOff,
-    tone: "text-[color:var(--color-status-error)]",
+    tone: "text-status-error",
   },
   plan: { label: "Plan only", Icon: NotebookPen, tone: "text-primary" },
 };
@@ -111,12 +111,12 @@ export function ChatEmptyState({
         )}
 
         <div className="flex w-full min-w-0 flex-col items-center gap-1.5">
-          <h2 className="text-[15px] font-medium text-foreground">
+          <h2 className="text-base font-medium text-foreground">
             {bot ? `What should ${bot.name} take on?` : "What should the agent work on?"}
           </h2>
 
           {bot?.purpose ? (
-            <p className="max-w-md text-[12.5px] leading-relaxed text-muted-foreground">
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
               {bot.purpose}
             </p>
           ) : null}
@@ -124,7 +124,7 @@ export function ChatEmptyState({
           {!bot ? (
             <div className="flex w-full min-w-0 flex-col items-center gap-1">
               {project || branch ? (
-                <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] text-foreground/85">
+                <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-foreground/85">
                   {project ? (
                     <span className="inline-flex items-center gap-1.5">
                       {projectColor ? (
@@ -139,7 +139,7 @@ export function ChatEmptyState({
                     </span>
                   ) : null}
                   {branch ? (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-1.5 py-0.5 font-mono text-meta text-muted-foreground">
                       <GitBranch className="size-3 shrink-0" />
                       {branch}
                     </span>
@@ -149,7 +149,7 @@ export function ChatEmptyState({
 
               {displayPath ? (
                 <div
-                  className="inline-flex max-w-full items-center gap-1.5 font-mono text-[12px] text-muted-foreground"
+                  className="inline-flex max-w-full items-center gap-1.5 font-mono text-xs text-muted-foreground"
                   title={cwd}
                 >
                   <Folder className="size-3.5 shrink-0 opacity-70" />
@@ -160,7 +160,7 @@ export function ChatEmptyState({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs text-muted-foreground">
           {displayAgent ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/25 px-2.5 py-0.5 text-foreground/80">
               <AgentIcon agent={adapterId} className="size-3 shrink-0" />
@@ -183,7 +183,7 @@ export function ChatEmptyState({
         </div>
 
         {!bot ? (
-          <div className="text-[11.5px] text-muted-foreground/70">
+          <div className="text-xs text-muted-foreground/70">
             <span className="font-mono">@</span> files · <span className="font-mono">/</span>{" "}
             commands · drop files or images
           </div>

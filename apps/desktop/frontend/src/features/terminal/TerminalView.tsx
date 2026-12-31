@@ -287,7 +287,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => scrollTerminalToBottom(sessionId)}
                 className={cn(
-                  "absolute right-3 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-popover/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-md backdrop-blur transition-colors hover:bg-accent",
+                  "absolute right-3 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-popover/95 px-2.5 py-1 text-meta font-medium text-foreground shadow-md backdrop-blur transition-colors hover:bg-accent",
                   exited ? "bottom-12" : "bottom-3"
                 )}
               >
@@ -307,7 +307,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
                     type="button"
                     disabled={restarting}
                     onClick={() => void handleRestart()}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-2 py-0.5 text-meta font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     <RotateCw className={cn("size-3", restarting && "animate-spin")} />
                     Restart

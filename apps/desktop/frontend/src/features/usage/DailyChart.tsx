@@ -21,7 +21,7 @@ export function DailyChart({ daily }: { daily: UsageDayStat[] }) {
       <div className="relative">
         {active ? (
           <div
-            className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] shadow-md"
+            className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-meta shadow-md"
             style={{
               left: `${Math.min(92, Math.max(8, ((hover! + 0.5) / n) * 100))}%`,
             }}
@@ -52,7 +52,7 @@ export function DailyChart({ daily }: { daily: UsageDayStat[] }) {
           })}
         </div>
       </div>
-      <div className="flex justify-between text-[10px] tabular-nums text-muted-foreground">
+      <div className="flex justify-between text-micro tabular-nums text-muted-foreground">
         {ticks.map((i) => (
           <span key={i}>{shortDate(daily[i].date)}</span>
         ))}

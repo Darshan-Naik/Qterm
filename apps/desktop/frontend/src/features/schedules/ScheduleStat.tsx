@@ -15,11 +15,11 @@ export function ScheduleStat({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-[10.5px] text-muted-foreground">{label}</span>
-      <span className={cn("truncate text-[16px] font-semibold leading-none tabular-nums", tone)}>
+      <span className="text-meta text-muted-foreground">{label}</span>
+      <span className={cn("truncate text-base font-semibold leading-none tabular-nums", tone)}>
         {value}
       </span>
-      <span className="truncate text-[10.5px] text-muted-foreground/70">{hint ?? "\u00a0"}</span>
+      <span className="truncate text-meta text-muted-foreground/70">{hint ?? "\u00a0"}</span>
     </div>
   );
 }

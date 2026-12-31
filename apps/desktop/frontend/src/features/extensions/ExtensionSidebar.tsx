@@ -95,7 +95,7 @@ export function ExtensionSidebar() {
                       aria-pressed={on}
                       aria-label={tab.view.title}
                       className={cn(
-                        "relative flex h-full min-w-0 items-center justify-center gap-1.5 px-2 text-[12px] font-medium transition-colors",
+                        "relative flex h-full min-w-0 items-center justify-center gap-1.5 px-2 text-xs font-medium transition-colors",
                         on ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                       onClick={() => setActive(tab.key)}

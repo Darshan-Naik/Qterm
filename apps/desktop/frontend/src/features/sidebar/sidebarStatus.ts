@@ -81,10 +81,10 @@ export function sessionRowTitle(name: string, detail: string): string {
 /** Text colour class for a row that needs attention. */
 export function statusTextClass(status: RollupStatus | null): string {
   if (status === "waiting") {
-    return "text-[color:var(--color-status-waiting)] hover:text-[color:var(--color-status-waiting)]";
+    return "text-status-waiting hover:text-status-waiting";
   }
   if (status === "done") {
-    return "text-[color:var(--color-status-success)] hover:text-[color:var(--color-status-success)]";
+    return "text-status-success hover:text-status-success";
   }
   return "";
 }

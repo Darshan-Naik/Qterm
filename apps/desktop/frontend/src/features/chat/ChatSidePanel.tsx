@@ -127,8 +127,8 @@ export function ChatSidePanel({
 
       <div className="flex items-start gap-2 border-b border-border/60 px-4 py-2.5">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-foreground">Side chat</p>
-          <p className="truncate text-[11.5px] text-muted-foreground">
+          <p className="truncate text-sm font-medium text-foreground">Side chat</p>
+          <p className="truncate text-xs text-muted-foreground">
             Doesn’t affect the main conversation
           </p>
         </div>
@@ -148,7 +148,7 @@ export function ChatSidePanel({
       <ChatTimelineContext.Provider value={actions}>
         <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3">
           {state.items.length === 0 && !state.error && !state.working ? (
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               Ask about the conversation so far. The agent answers from a copy of it, without
               interrupting its work, and asks before changing anything.
             </p>
@@ -186,14 +186,14 @@ export function ChatSidePanel({
           ))}
 
           {state.working ? (
-            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <ChatOrb size={16} />
               <span>Thinking…</span>
             </div>
           ) : null}
 
           {state.error ? (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-[12px] break-words text-destructive">
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-xs break-words text-destructive">
               {state.error}
             </div>
           ) : null}

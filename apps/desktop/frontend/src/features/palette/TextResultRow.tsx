@@ -12,7 +12,7 @@ export function highlightQueryMatch(snippet: string, query: string, caseSensitiv
   for (let at = hay.indexOf(needle); at !== -1; at = hay.indexOf(needle, at + needle.length)) {
     if (at > cursor) parts.push(snippet.slice(cursor, at));
     parts.push(
-      <mark key={at} className="rounded-sm bg-amber-400/30 text-foreground">
+      <mark key={at} className="rounded-sm bg-status-waiting/30 text-foreground">
         {snippet.slice(at, at + needle.length)}
       </mark>,
     );
@@ -37,18 +37,18 @@ export function TextResultRow({
   return (
     <>
       {hidePath ? (
-        <span className="w-8 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-muted-foreground/70">
+        <span className="w-8 shrink-0 text-right font-mono text-meta tabular-nums text-muted-foreground/70">
           {match.line}
         </span>
       ) : (
         <FileIcon path={match.path} className="size-4" />
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-mono text-[12px]">
+        <span className="block truncate font-mono text-xs">
           {highlightQueryMatch(match.snippet.trim(), query, caseSensitive)}
         </span>
         {!hidePath ? (
-          <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+          <span className="mt-0.5 block truncate text-meta text-muted-foreground">
             {match.path}:{match.line}
           </span>
         ) : null}

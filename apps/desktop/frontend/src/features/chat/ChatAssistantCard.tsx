@@ -17,11 +17,11 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
   if (thinking) {
     const show = thoughtOpen;
     return (
-      <div className="py-0.5 text-[12.5px] text-muted-foreground">
+      <div className="py-0.5 text-sm text-muted-foreground">
         <button
           type="button"
           aria-expanded={show}
-          className="flex items-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           onClick={() => setThoughtOpen((v) => !v)}
         >
           {streaming ? (
@@ -39,7 +39,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
           ) : null}
         </button>
         <Reveal open={show && !!item.text} className="pt-1">
-          <p className="whitespace-pre-wrap break-words border-l border-border/60 pl-3 text-[12.5px] italic leading-relaxed text-muted-foreground/85">
+          <p className="whitespace-pre-wrap break-words border-l border-border/60 pl-3 text-sm italic leading-relaxed text-muted-foreground/85">
             {item.text}
           </p>
         </Reveal>
@@ -57,7 +57,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
 
   return (
     <div
-      className="group/reply relative max-w-full space-y-2 bg-chat-assistant text-[13.5px] leading-relaxed text-foreground"
+      className="group/reply relative max-w-full space-y-2 bg-chat-assistant text-read leading-relaxed text-foreground"
       data-chat-reply=""
       data-chat-message="assistant"
     >
@@ -67,9 +67,9 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
           title="Copy reply"
           aria-label="Copy reply"
           onClick={copyReply}
-          className="absolute -left-6 top-0 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/reply:opacity-100 focus-visible:opacity-100"
+          className="absolute -left-6 top-0 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground group-hover/reply:opacity-100 focus-visible:opacity-100"
         >
-          {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+          {copied ? <Check className="size-3.5 text-status-success" /> : <Copy className="size-3.5" />}
         </button>
       ) : null}
       {!streaming && item.text ? (

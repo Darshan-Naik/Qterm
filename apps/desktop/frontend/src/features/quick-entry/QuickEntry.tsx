@@ -335,7 +335,7 @@ export function QuickEntry() {
   };
 
   const chip =
-    "inline-flex min-w-0 items-center gap-1 truncate rounded-md px-2 py-1 text-[12.5px] hover:bg-secondary/60";
+    "inline-flex min-w-0 items-center gap-1 truncate rounded-md px-2 py-1 text-sm hover:bg-secondary/60";
   return (
     <div
       className="flex min-h-full items-start justify-center bg-transparent p-0 text-foreground"
@@ -434,7 +434,7 @@ export function QuickEntry() {
                   void submit();
                 }
               }}
-              className={cn("max-h-40 text-[13.5px] leading-relaxed", (busy || noProjects) && "opacity-60")}
+              className={cn("max-h-40 text-read leading-relaxed", (busy || noProjects) && "opacity-60")}
             />
           </div>
           {picker ? null : menu.popup}
@@ -460,11 +460,11 @@ export function QuickEntry() {
             </div>
           ) : null}
           {notInstalled && agent ? (
-            <p className="mt-1 text-[12px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {agent.name} isn't installed. Install it from Settings.
             </p>
           ) : null}
-          {error ? <p className="mt-1 text-[12px] text-destructive">{error}</p> : null}
+          {error ? <p className="mt-1 text-xs text-destructive">{error}</p> : null}
           <div className="mt-2 flex items-center gap-1">
             <Button
               type="button"
@@ -474,7 +474,7 @@ export function QuickEntry() {
               onClick={() => void captureScreenshot()}
               aria-label="Capture screenshot"
               className={cn(
-                "h-7 gap-1.5 px-2 text-[12px] text-muted-foreground hover:text-foreground",
+                "h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground",
                 screenshot && "text-foreground"
               )}
             >
@@ -507,7 +507,7 @@ export function QuickEntry() {
               {inChat ? (
                 <button
                   type="button"
-                  className={cn(chip, "h-7 text-[12px] font-medium", modeLook.tone)}
+                  className={cn(chip, "h-7 text-xs font-medium", modeLook.tone)}
                   onClick={() => openPicker("mode")}
                   aria-expanded={picker === "mode"}
                   title={modeLook.hint}

@@ -23,7 +23,7 @@ export function EnvironmentSection({ session, projectName, branch }: Props) {
   return (
     <dl className="space-y-1.5">
       {rows.map((row) => (
-        <div key={row.label} className="grid grid-cols-[72px_1fr] gap-2 text-[12px]">
+        <div key={row.label} className="grid grid-cols-[72px_1fr] gap-2 text-xs">
           <dt className="text-muted-foreground">{row.label}</dt>
           <dd className="truncate text-sidebar-foreground" title={row.value}>
             {row.value}

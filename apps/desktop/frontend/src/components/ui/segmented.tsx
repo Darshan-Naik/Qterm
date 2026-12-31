@@ -35,7 +35,7 @@ export function Segmented<T extends string>({
           disabled={disabled}
           onClick={() => option.value !== value && onChange(option.value)}
           className={cn(
-            "cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default",
+            "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-ring disabled:cursor-default",
             option.value === value
               ? "bg-background text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground"

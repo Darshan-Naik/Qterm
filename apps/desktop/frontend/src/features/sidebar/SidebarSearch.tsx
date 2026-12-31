@@ -15,7 +15,7 @@ export function SidebarSearch({ inputRef, onFold }: SidebarSearchProps) {
 
   return (
     <div className="group/search relative">
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/45 transition-colors group-focus-within/search:text-muted-foreground" />
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70 transition-colors group-focus-within/search:text-muted-foreground" />
       <input
         ref={inputRef}
         value={raw}
@@ -33,7 +33,7 @@ export function SidebarSearch({ inputRef, onFold }: SidebarSearchProps) {
         data-sidebar-search=""
         placeholder="Search sessions"
         aria-label="Search sessions and projects"
-        className="h-9 w-full rounded-md bg-transparent pl-8 pr-8 text-[13px] text-sidebar-foreground outline-none transition-colors placeholder:text-muted-foreground/45 hover:bg-muted/30 focus:bg-muted/40 focus:placeholder:text-muted-foreground"
+        className="h-9 w-full rounded-md bg-transparent pl-8 pr-8 text-sm text-sidebar-foreground outline-none transition-colors placeholder:text-muted-foreground/70 hover:bg-hover focus:bg-muted/40 focus:placeholder:text-muted-foreground"
       />
       {raw ? (
         <button

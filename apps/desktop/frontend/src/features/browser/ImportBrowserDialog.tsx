@@ -142,7 +142,7 @@ export function ImportBrowserDialog({
           </DialogHeader>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-5 py-4 text-[13px]">
+        <div className="max-h-[60vh] overflow-y-auto px-5 py-4 text-sm">
           {data === null ? (
             <div className="flex items-center gap-2 py-2 text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />
@@ -163,12 +163,12 @@ export function ImportBrowserDialog({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-medium">{profile.name}</span>
-                        <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[10.5px] text-muted-foreground">
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-px text-meta text-muted-foreground">
                           {profile.browserName}
                         </span>
                       </div>
                       {profile.email ? (
-                        <div className="truncate text-[11.5px] text-muted-foreground">
+                        <div className="truncate text-xs text-muted-foreground">
                           {profile.email}
                         </div>
                       ) : null}
@@ -178,7 +178,7 @@ export function ImportBrowserDialog({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2.5 text-[11.5px]"
+                        className="h-7 px-2.5 text-xs"
                         disabled={anyBusy}
                         onClick={() => void handleImportCookies(profile)}
                       >
@@ -193,7 +193,7 @@ export function ImportBrowserDialog({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2.5 text-[11.5px]"
+                        className="h-7 px-2.5 text-xs"
                         disabled={anyBusy}
                         onClick={() => void handleImportHistory(profile)}
                       >
@@ -208,7 +208,7 @@ export function ImportBrowserDialog({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2.5 text-[11.5px]"
+                        className="h-7 px-2.5 text-xs"
                         disabled={anyBusy}
                         onClick={() => void handleImportPasswords(profile)}
                       >
@@ -221,14 +221,14 @@ export function ImportBrowserDialog({
                   </li>
                 );
               })}
-              <li className="pt-1 text-[11.5px] text-muted-foreground">
+              <li className="pt-1 text-xs text-muted-foreground">
                 macOS may ask to read your browser’s Keychain key for sign-ins and passwords. Choose Allow.
                 Google logins aren’t carried over. Sign in to Google directly here.
               </li>
             </ul>
           ) : data.blocked ? (
             <div className="flex flex-col items-start gap-3">
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 macOS is blocking access to your external browser’s data. Enable Full Disk Access
                 for Qterm, then quit and reopen the app.
               </p>
@@ -240,7 +240,7 @@ export function ImportBrowserDialog({
               </Button>
             </div>
           ) : (
-            <p className="text-[12.5px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               No Chrome, Arc, Brave, or Edge profiles were found on this Mac.
             </p>
           )}

@@ -51,7 +51,7 @@ export function NotchReplyBox({ inputRef, text, menu, onChange, onPress, onBlur,
               onSend();
             }
           }}
-          className="max-h-24 px-1.5 py-1 text-[12px] leading-4 text-white"
+          className="max-h-24 px-1.5 py-1 text-xs leading-4 text-white"
           placeholderClassName="text-white/40"
         />
         <button

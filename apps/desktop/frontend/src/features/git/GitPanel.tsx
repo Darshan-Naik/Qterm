@@ -349,7 +349,7 @@ export function GitPanel({
               <DropdownMenuTrigger
                 aria-label="Switch branch"
                 title={snap?.branch || "HEAD"}
-                className="-ml-1 inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
+                className="-ml-1 inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-foreground transition-colors hover:bg-hover focus-ring data-[state=open]:bg-accent"
               >
                 {loading ? (
                   <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
@@ -369,7 +369,7 @@ export function GitPanel({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <p className="flex min-w-0 items-center gap-1.5 pl-5 text-[11px] text-muted-foreground">
+          <p className="flex min-w-0 items-center gap-1.5 pl-5 text-meta text-muted-foreground">
             <ProjectDot color={projectColor} />
             <span className="truncate">{linked ? `${projectName} · worktree` : projectName}</span>
           </p>
@@ -436,13 +436,13 @@ export function GitPanel({
 
       {error && !error.ok ? (
         <div className="mx-3 mb-2 rounded-md bg-destructive/10 px-2.5 py-1.5">
-          <p className="max-h-14 overflow-auto whitespace-pre-wrap text-[11px] text-destructive">
+          <p className="max-h-14 overflow-auto whitespace-pre-wrap text-meta text-destructive">
             {error.stderr || "git command failed"}
           </p>
           {error.cmd ? (
             <button
               type="button"
-              className="mt-1 cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
+              className="mt-1 cursor-pointer text-meta text-muted-foreground hover:text-foreground"
               onClick={() => runGitInTerminal(error.cmd)}
             >
               Run in terminal

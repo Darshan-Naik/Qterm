@@ -27,9 +27,9 @@ export function requestStatusClass(entry: NetworkEntry): string {
   if (entry.error || entry.status === 0 || entry.status >= 500) {
     return "bg-destructive/15 text-destructive";
   }
-  if (entry.status >= 400) return "bg-rose-500/15 text-rose-500";
-  if (entry.status >= 300) return "bg-amber-500/15 text-amber-500";
-  if (entry.status >= 200) return "bg-emerald-500/15 text-emerald-500";
+  if (entry.status >= 400) return "bg-status-error/15 text-status-error";
+  if (entry.status >= 300) return "bg-status-waiting/15 text-status-waiting";
+  if (entry.status >= 200) return "bg-status-success/15 text-status-success";
   return "bg-muted text-muted-foreground";
 }
 

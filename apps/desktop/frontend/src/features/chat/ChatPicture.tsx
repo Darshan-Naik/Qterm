@@ -19,7 +19,7 @@ export function ChatPicture({ src, alt, className, onError }: ChatPictureProps) 
         type="button"
         aria-label={`Open ${name} larger`}
         onClick={() => setOpen(true)}
-        className="inline-block min-w-0 max-w-full cursor-zoom-in rounded-lg align-top transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-block min-w-0 max-w-full cursor-zoom-in rounded-lg align-top transition-opacity hover:opacity-85 focus-ring"
       >
         <img
           src={src}

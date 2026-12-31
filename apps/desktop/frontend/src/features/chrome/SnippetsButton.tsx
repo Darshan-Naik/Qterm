@@ -59,10 +59,10 @@ export function SnippetsButton() {
         className="w-72"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <DropdownMenuLabel className="text-[12px] font-medium text-foreground">Snippets</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs font-medium text-foreground">Snippets</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {snippets.length === 0 ? (
-          <div className="px-2 py-1.5 text-[12px] text-muted-foreground">None for this project</div>
+          <div className="px-2 py-1.5 text-xs text-muted-foreground">None for this project</div>
         ) : null}
         {snippets.map((snippet) => {
           const Icon = snippet.send ? SquareTerminal : TextQuote;
@@ -76,7 +76,7 @@ export function SnippetsButton() {
               <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="truncate">{snippet.name}</span>
-                <span className="truncate font-mono text-[10px] text-muted-foreground/80">{preview}</span>
+                <span className="truncate font-mono text-micro text-muted-foreground/80">{preview}</span>
               </span>
             </DropdownMenuItem>
           );

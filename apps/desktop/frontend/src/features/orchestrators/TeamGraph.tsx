@@ -785,7 +785,7 @@ export function TeamGraph({
     >
       {empty ? (
         <div className="flex h-full items-center justify-center">
-          <span className="text-[12.5px] text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             No team members yet.
           </span>
         </div>
@@ -961,7 +961,7 @@ export function TeamGraph({
               return (
                 <span
                   key={`count-${link.key}`}
-                  className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full border border-border bg-card px-1.5 py-[2px] font-mono text-[8.5px] leading-none text-muted-foreground shadow-xs"
+                  className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full border border-border bg-card px-1.5 py-[2px] font-mono text-tiny leading-none text-muted-foreground shadow-xs"
                   style={{ left: mid.x, top: mid.y }}
                 >
                   <MessageSquare className="size-2.5" />
@@ -1052,11 +1052,11 @@ export function TeamGraph({
           className="absolute bottom-12 left-1/2 z-30 flex w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 flex-col gap-2 rounded-xl border border-primary/45 bg-popover/95 p-3 shadow-xl backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-medium text-foreground">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
               <span className="truncate font-semibold">{labelOf(relayDraft.fromId)}</span>
               <ArrowRight className="size-3 shrink-0 text-primary" />
               <span className="truncate font-semibold">{labelOf(relayDraft.toId)}</span>
-              <span className="shrink-0 font-mono text-[9.5px] uppercase tracking-[0.06em] text-muted-foreground">
+              <span className="shrink-0 font-mono text-micro uppercase tracking-[0.06em] text-muted-foreground">
                 Relay
               </span>
             </div>
@@ -1064,7 +1064,7 @@ export function TeamGraph({
               type="button"
               aria-label="Cancel relay"
               onClick={() => setRelayDraft(null)}
-              className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="rounded p-0.5 text-muted-foreground hover:bg-hover hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>
@@ -1097,7 +1097,7 @@ export function TeamGraph({
         <>
           <div
             onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-3 rounded-md border border-border/80 bg-panel/90 px-2.5 py-1 text-[10px] text-muted-foreground shadow-xs backdrop-blur-sm"
+            className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-3 rounded-md border border-border/80 bg-panel/90 px-2.5 py-1 text-micro text-muted-foreground shadow-xs backdrop-blur-sm"
           >
             <span className="flex items-center gap-1">
               <span
@@ -1152,7 +1152,7 @@ export function TeamGraph({
               <CanvasToolButton label="Zoom out" onClick={() => zoomBy(1 / 1.2)}>
                 <Minus className="size-3.5" />
               </CanvasToolButton>
-              <span className="w-9 text-center font-mono text-[10px] tabular-nums text-muted-foreground">
+              <span className="w-9 text-center font-mono text-micro tabular-nums text-muted-foreground">
                 {Math.round(view.k * 100)}%
               </span>
               <CanvasToolButton label="Zoom in" onClick={() => zoomBy(1.2)}>
@@ -1239,7 +1239,7 @@ function CanvasToolButton({
           onClick={onClick}
           disabled={disabled}
           className={cn(
-            "inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35",
+            "inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-35",
             active && "text-primary"
           )}
         >

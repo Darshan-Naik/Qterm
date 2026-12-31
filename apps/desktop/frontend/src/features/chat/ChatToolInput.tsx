@@ -37,9 +37,9 @@ export const ChatToolInput = memo(function ChatToolInput({
       return (
         <div className="flex flex-col">
           {view.description ? (
-            <p className="px-3 py-1 text-[11.5px] text-muted-foreground">{view.description}</p>
+            <p className="px-3 py-1 text-xs text-muted-foreground">{view.description}</p>
           ) : null}
-          <pre className="overflow-x-auto whitespace-pre-wrap break-words px-3 py-1 font-mono text-[11.5px] text-foreground/90">
+          <pre className="overflow-x-auto whitespace-pre-wrap break-words px-3 py-1 font-mono text-xs text-foreground/90">
             <span className="select-none text-muted-foreground/70">$ </span>
             {view.command}
           </pre>
@@ -49,11 +49,11 @@ export const ChatToolInput = memo(function ChatToolInput({
     case "read":
       if (pathShown) {
         return view.range ? (
-          <p className="px-3 py-1 text-[11.5px] text-muted-foreground">{view.range}</p>
+          <p className="px-3 py-1 text-xs text-muted-foreground">{view.range}</p>
         ) : null;
       }
       return (
-        <p className="break-all px-3 py-1 font-mono text-[11px] text-muted-foreground">
+        <p className="break-all px-3 py-1 font-mono text-meta text-muted-foreground">
           {view.path}
           {view.range ? <span className="font-sans"> · {view.range}</span> : null}
         </p>
@@ -62,7 +62,7 @@ export const ChatToolInput = memo(function ChatToolInput({
       return <ChatToolFields fields={view.fields} />;
     case "raw":
       return (
-        <pre className="overflow-x-auto whitespace-pre-wrap break-words px-3 py-1 font-mono text-[11px] text-muted-foreground">
+        <pre className="overflow-x-auto whitespace-pre-wrap break-words px-3 py-1 font-mono text-meta text-muted-foreground">
           {view.text}
         </pre>
       );

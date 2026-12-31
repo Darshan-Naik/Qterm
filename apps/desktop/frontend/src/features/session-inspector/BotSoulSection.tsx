@@ -46,7 +46,7 @@ export function BotSoulSection({ bot }: { bot: BotRowData }) {
           autoFocus
           aria-label="Soul"
           placeholder="Who it is and how it works."
-          className="min-h-[96px] resize-y rounded-md border border-input bg-background px-2 py-1.5 text-[11.5px] leading-relaxed text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="min-h-[96px] resize-y rounded-md border border-input bg-background px-2 py-1.5 text-xs leading-relaxed text-foreground outline-none focus-ring"
         />
         <div className="flex items-center gap-1">
           <button type="button" disabled={saving} className={textButton} onClick={() => void save()}>
@@ -55,7 +55,7 @@ export function BotSoulSection({ bot }: { bot: BotRowData }) {
           <button type="button" disabled={saving} className={textButton} onClick={() => setDraft(null)}>
             Cancel
           </button>
-          <span className="ml-auto text-[11px] text-muted-foreground">Restarts the bot</span>
+          <span className="ml-auto text-meta text-muted-foreground">Restarts the bot</span>
         </div>
       </div>
     );
@@ -64,11 +64,11 @@ export function BotSoulSection({ bot }: { bot: BotRowData }) {
   return (
     <div className="flex flex-col gap-1">
       {text ? (
-        <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-[11.5px] leading-relaxed text-foreground/85">
+        <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground/85">
           {text}
         </p>
       ) : (
-        <p className="py-1 text-[11.5px] text-muted-foreground">Nothing written yet.</p>
+        <p className="py-1 text-xs text-muted-foreground">Nothing written yet.</p>
       )}
       <button
         type="button"

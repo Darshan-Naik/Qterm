@@ -57,7 +57,7 @@ export function BrowserPasswordsSection() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search"
-                  className="h-7 text-[12px]"
+                  className="h-7 text-xs"
                   aria-label="Search saved passwords"
                 />
               </div>
@@ -67,7 +67,7 @@ export function BrowserPasswordsSection() {
                 <SavedPasswordRow key={a.id} account={a} />
               ))}
               {accounts.length === 0 ? (
-                <div className="px-4 py-3 text-[12px] text-muted-foreground">No matches</div>
+                <div className="px-4 py-3 text-xs text-muted-foreground">No matches</div>
               ) : null}
             </div>
           </SettingCard>

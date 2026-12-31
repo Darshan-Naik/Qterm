@@ -20,7 +20,7 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
   return (
     <div className="flex flex-col">
       {schedules.length === 0 ? (
-        <p className="py-1 text-[11.5px] text-muted-foreground">Nothing scheduled.</p>
+        <p className="py-1 text-xs text-muted-foreground">Nothing scheduled.</p>
       ) : (
         <ul className="flex flex-col">
           {schedules.map((a) => {
@@ -34,11 +34,11 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
                 <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                 <button
                   type="button"
-                  className={cn("flex min-w-0 flex-1 flex-col text-left text-[12px]", !a.enabled && "opacity-65")}
+                  className={cn("flex min-w-0 flex-1 flex-col text-left text-xs", !a.enabled && "opacity-65")}
                   onClick={() => openScheduleDetail(a.id, a.projectId)}
                 >
                   <span className="truncate">{a.name}</span>
-                  <span className="truncate text-[11px] text-muted-foreground">
+                  <span className="truncate text-meta text-muted-foreground">
                     {timingLabel(a.timing)}
                     {` · ${a.enabled ? formatNextRun(a.nextRunAt) : over ? "done" : "paused"}`}
                   </span>
@@ -61,7 +61,7 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
       )}
       <button
         type="button"
-        className="-mx-1.5 mt-1 inline-flex items-center gap-1 self-start rounded px-1.5 py-0.5 text-[11px] text-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
+        className="-mx-1.5 mt-1 inline-flex items-center gap-1 self-start rounded px-1.5 py-0.5 text-meta text-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
         onClick={() => openSessionSchedule({ sessionId, fresh: true })}
       >
         <Plus className="size-3" /> Add schedule

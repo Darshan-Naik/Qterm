@@ -21,19 +21,19 @@ export const MODE_LOOKS: Record<ModeId, ModeLook> = {
     label: "Auto-edit",
     hint: "Edits files without asking; still asks before commands and background work",
     Icon: ShieldAlert,
-    tone: "text-[color:var(--color-status-waiting)]",
+    tone: "text-status-waiting",
   },
   auto: {
     label: "Auto",
     hint: "Goes ahead with routine actions; asks about risky ones",
     Icon: Sparkles,
-    tone: "text-[color:var(--color-status-success)]",
+    tone: "text-status-success",
   },
   "full-access": {
     label: "Full access",
     hint: "Never asks: edits, commands, and background work all run unprompted",
     Icon: ShieldOff,
-    tone: "text-[color:var(--color-status-error)]",
+    tone: "text-status-error",
   },
   plan: {
     label: "Plan only",

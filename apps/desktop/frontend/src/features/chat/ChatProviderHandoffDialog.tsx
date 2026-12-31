@@ -100,35 +100,35 @@ export function ChatProviderHandoffDialog({
     >
       <DialogContent className="max-w-[30rem] p-4" showClose>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-[14px]">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-0.5 text-[12px] font-medium">
+          <DialogTitle className="flex items-center gap-2 text-sm">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-0.5 text-xs font-medium">
               {target.fromAdapterId ? <AgentIcon agent={target.fromAdapterId} className="size-3.5" /> : null}
               <span>{fromName}</span>
             </span>
             <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-primary/12 px-2 py-0.5 text-[12px] font-medium text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-primary/12 px-2 py-0.5 text-xs font-medium text-foreground">
               <AgentIcon agent={target.toAdapterId} className="size-3.5" />
               <span>{toName}</span>
             </span>
             {target.modelLabel ? (
-              <span className="ml-auto truncate text-[11px] font-normal text-muted-foreground">
+              <span className="ml-auto truncate text-meta font-normal text-muted-foreground">
                 {target.modelLabel}
               </span>
             ) : null}
           </DialogTitle>
-          <DialogDescription className="text-[12px]">
+          <DialogDescription className="text-xs">
             Goes to {toName} with your next message.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="flex items-center justify-between text-meta font-medium uppercase tracking-wide text-muted-foreground">
             <span>Hand-off</span>
             <span className="normal-case font-normal text-muted-foreground/80">Editable</span>
           </div>
 
           {loading ? (
-            <div className="flex h-44 items-center justify-center gap-2 rounded-md border border-border/60 bg-muted/20 text-[12px] text-muted-foreground">
+            <div className="flex h-44 items-center justify-center gap-2 rounded-md border border-border/60 bg-muted/20 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />
               Preparing the hand-off…
             </div>
@@ -138,11 +138,11 @@ export function ChatProviderHandoffDialog({
               onChange={(e) => setBrief(e.target.value)}
               disabled={submitting}
               placeholder="Summarize what the next agent should know…"
-              className="h-44 w-full resize-none rounded-md border border-border/70 bg-muted/20 p-2.5 font-sans text-[12px] leading-relaxed text-foreground outline-none focus:border-primary/50"
+              className="h-44 w-full resize-none rounded-md border border-border/70 bg-muted/20 p-2.5 font-sans text-xs leading-relaxed text-foreground outline-none focus:border-primary/50"
             />
           )}
 
-          {error ? <p className="text-[11.5px] text-destructive">{error}</p> : null}
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="ghost" size="sm" disabled={submitting} onClick={onClose}>

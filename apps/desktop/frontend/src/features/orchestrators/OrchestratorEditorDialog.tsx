@@ -26,7 +26,7 @@ import { openOrchestratorView } from "./openOrchestratorView";
 
 export type OrchestratorRoleOpt = { id: string; name: string; label: string; enabled: boolean };
 
-const fieldLabel = "text-[12px] font-medium text-muted-foreground";
+const fieldLabel = "text-xs font-medium text-muted-foreground";
 
 /**
  * New orchestrator from a brief: the lead starts on it and hires from the picked roster.
@@ -219,7 +219,7 @@ export function OrchestratorEditorDialog({
           <div className="space-y-2">
             <span className={fieldLabel}>Roster</span>
             {hireRoles.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">Turn on a role in Settings first.</p>
+              <p className="text-xs text-muted-foreground">Turn on a role in Settings first.</p>
             ) : (
               <OrchestratorRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
             )}

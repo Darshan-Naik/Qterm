@@ -22,7 +22,7 @@ export function PanelWindowHeader({
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >
-      <div className="flex min-w-0 flex-1 select-none items-center gap-1.5 text-[12px] font-medium text-foreground/90">
+      <div className="flex min-w-0 flex-1 select-none items-center gap-1.5 text-xs font-medium text-foreground/90">
         {color ? <ProjectDot color={color} /> : null}
         <span className="truncate">{title}</span>
       </div>

@@ -4,7 +4,7 @@ import type { SearchViewMode } from "@/lib/textSearchTree";
 import { ToolbarToggle } from "./ToolbarToggle";
 
 const globInput =
-  "h-6 min-w-0 flex-1 rounded-md bg-secondary/60 px-2 font-mono text-[11.5px] outline-none placeholder:font-sans placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring/40";
+  "h-6 min-w-0 flex-1 rounded-md bg-secondary/60 px-2 font-mono text-xs outline-none placeholder:font-sans placeholder:text-muted-foreground/70 focus-ring";
 
 export function TextSearchToolbar({
   caseSensitive,

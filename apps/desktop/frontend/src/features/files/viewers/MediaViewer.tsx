@@ -37,16 +37,16 @@ export function MediaViewer({
       </div>
     );
   } else if (state.kind === "error") {
-    body = <div className="flex h-full items-center justify-center px-4 text-[12px] text-destructive">{state.message}</div>;
+    body = <div className="flex h-full items-center justify-center px-4 text-xs text-destructive">{state.message}</div>;
   } else if (state.kind === "too-large") {
     body = (
-      <div className="flex h-full items-center justify-center px-4 text-[12px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center px-4 text-xs text-muted-foreground">
         Too large to preview
       </div>
     );
   } else if (failedUrl === state.url) {
     body = (
-      <div className="flex h-full items-center justify-center px-4 text-[12px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center px-4 text-xs text-muted-foreground">
         This file can't be played here
       </div>
     );
@@ -71,7 +71,7 @@ export function MediaViewer({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1">
-        <span className="truncate text-[11px] text-muted-foreground">{details || name}</span>
+        <span className="truncate text-meta text-muted-foreground">{details || name}</span>
         <div className="ml-auto flex items-center gap-0.5">
           <WithTooltip label="Reveal in Finder">
             <Button

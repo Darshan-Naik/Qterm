@@ -13,10 +13,10 @@ export function NewChatGreeting() {
   const headline = useDoodle()?.headline;
   return (
     <div className="flex flex-col items-center gap-1.5 text-center">
-      <h1 className="text-[22px] font-medium tracking-tight text-foreground">
+      <h1 className="text-xl font-medium tracking-tight text-foreground">
         {headline || (name ? `Hi ${name}.` : "Hi there.")}
       </h1>
-      <p className="text-[15px] text-muted-foreground">{question}</p>
+      <p className="text-base text-muted-foreground">{question}</p>
     </div>
   );
 }

@@ -22,9 +22,9 @@ export function InspectorSection({ id, title, open, onToggle, children, summary 
         aria-expanded={open}
       >
         {open ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
-        <span className="flex-1 text-[12.5px] font-medium text-sidebar-foreground">{title}</span>
+        <span className="flex-1 text-sm font-medium text-sidebar-foreground">{title}</span>
         {summary ? (
-          <span className={cn("max-w-[45%] truncate text-[11px] text-muted-foreground")}>{summary}</span>
+          <span className={cn("max-w-[45%] truncate text-meta text-muted-foreground")}>{summary}</span>
         ) : null}
       </button>
       {open ? <div className="space-y-1.5 px-3 pb-3 pt-0.5">{children}</div> : null}

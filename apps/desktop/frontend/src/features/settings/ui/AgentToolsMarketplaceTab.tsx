@@ -147,7 +147,7 @@ export function AgentToolsMarketplaceTab({
       ) : null}
 
       {shown.length === 0 ? (
-        <p className="py-6 text-[12.5px] text-muted-foreground">
+        <p className="py-6 text-sm text-muted-foreground">
           {loading ? "Loading…" : searching ? "No plugins match." : "No marketplaces yet. Add one to browse plugins."}
         </p>
       ) : (
@@ -172,8 +172,8 @@ export function AgentToolsMarketplaceTab({
                         openSection && "rotate-90",
                       )}
                     />
-                    <span className="truncate text-[12.5px] font-medium">{section.name}</span>
-                    <span className="text-[11px] opacity-60">{section.items.length}</span>
+                    <span className="truncate text-sm font-medium">{section.name}</span>
+                    <span className="text-meta opacity-60">{section.items.length}</span>
                   </button>
                   {section.meta && (caps.update || caps.uninstall || section.meta.path) ? (
                     <DropdownMenu modal={false}>
@@ -220,7 +220,7 @@ export function AgentToolsMarketplaceTab({
 
                 {openSection ? (
                   section.items.length === 0 ? (
-                    <div className="px-4 py-5 text-[12px] text-muted-foreground">
+                    <div className="px-4 py-5 text-xs text-muted-foreground">
                       {caps.browse
                         ? "No catalog items match."
                         : "Catalog browse isn’t available. Use Install by id."}
@@ -238,7 +238,7 @@ export function AgentToolsMarketplaceTab({
                         />
                       ))}
                       {section.items.length > 60 ? (
-                        <div className="px-4 py-3 text-[11.5px] text-muted-foreground">
+                        <div className="px-4 py-3 text-xs text-muted-foreground">
                           Showing 60 of {section.items.length}. Refine search to narrow results.
                         </div>
                       ) : null}

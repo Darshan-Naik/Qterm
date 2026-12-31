@@ -17,18 +17,18 @@ export function MissingProviderRow({ cli }: { cli: AgentCLI }) {
       <AgentIcon agent={cli.id} className="size-4" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="truncate text-[12.5px] font-medium">{cli.name}</span>
-          <span className="shrink-0 text-[11px] text-muted-foreground/80">{providerAbilities(cli)[0]}</span>
+          <span className="truncate text-sm font-medium">{cli.name}</span>
+          <span className="shrink-0 text-meta text-muted-foreground/80">{providerAbilities(cli)[0]}</span>
         </div>
         {cli.description ? (
-          <p className="truncate text-[11.5px] text-muted-foreground">{cli.description}</p>
+          <p className="truncate text-xs text-muted-foreground">{cli.description}</p>
         ) : null}
       </div>
       {homepage ? (
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 shrink-0 gap-1.5 px-2 text-[11.5px] text-muted-foreground"
+          className="h-7 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground"
           title={homepage}
           onClick={() => BrowserOpenURL(homepage)}
         >
@@ -40,7 +40,7 @@ export function MissingProviderRow({ cli }: { cli: AgentCLI }) {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 shrink-0 gap-1.5 text-[11.5px]"
+          className="h-7 shrink-0 gap-1.5 text-xs"
           title={installCommand}
           disabled={starting}
           onClick={() => {

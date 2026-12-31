@@ -31,7 +31,7 @@ export function BarDragChip() {
   if (!item) return null;
   return createPortal(
     <div ref={ref} className="pointer-events-none fixed left-0 top-0 z-[90]">
-      <PortalZoom className="flex h-7 w-max items-center gap-1.5 rounded-md border border-border bg-popover px-2 text-[11.5px] text-popover-foreground shadow-lg">
+      <PortalZoom className="flex h-7 w-max items-center gap-1.5 rounded-md border border-border bg-popover px-2 text-xs text-popover-foreground shadow-lg">
         {item.icon}
         {item.title}
       </PortalZoom>

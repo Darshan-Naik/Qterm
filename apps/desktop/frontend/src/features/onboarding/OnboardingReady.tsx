@@ -11,8 +11,8 @@ const TIPS = [
 export function OnboardingReady() {
   return (
     <div className="w-full">
-      <h1 className="text-[22px] font-semibold tracking-tight">Ready to go</h1>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+      <h1 className="text-xl font-semibold tracking-tight">Ready to go</h1>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
         Start a session or add a project from the start screen. Connect more agents anytime in
         Settings.
       </p>
@@ -20,10 +20,10 @@ export function OnboardingReady() {
         <SettingCard>
           {TIPS.map((tip) => (
             <div key={tip.label} className="flex items-center gap-3 px-3 py-2.5">
-              <span className="min-w-[2.75rem] rounded-md bg-secondary px-1.5 py-0.5 text-center font-mono text-[11px] text-muted-foreground">
+              <span className="min-w-[2.75rem] rounded-md bg-secondary px-1.5 py-0.5 text-center font-mono text-meta text-muted-foreground">
                 {tip.keys}
               </span>
-              <span className="text-[13px]">{tip.label}</span>
+              <span className="text-sm">{tip.label}</span>
             </div>
           ))}
         </SettingCard>

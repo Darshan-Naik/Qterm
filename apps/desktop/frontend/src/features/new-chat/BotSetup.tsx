@@ -82,7 +82,7 @@ export function BotSetup({ value, onChange, onTemplate }: BotSetupProps) {
             onCheckedChange={(showBubble) => onChange({ showBubble })}
             aria-label="Show floating bubble"
           />
-          <span className="text-[12.5px] text-muted-foreground">Floating face on the desktop</span>
+          <span className="text-sm text-muted-foreground">Floating face on the desktop</span>
         </label>
       </SetupRow>
     </div>

@@ -41,7 +41,7 @@ export function ReviewBasePicker({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex h-6 max-w-[12rem] cursor-pointer items-center gap-1 rounded-md px-1.5 text-[11px] text-foreground hover:bg-accent"
+            className="flex h-6 max-w-[12rem] cursor-pointer items-center gap-1 rounded-md px-1.5 text-meta text-foreground hover:bg-hover"
           >
             <span className="truncate">{shortBranch(base) || "base"}</span>
             <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
@@ -64,11 +64,11 @@ export function ReviewBasePicker({
           }}
           placeholder="Find a branch"
           aria-label="Find a branch"
-          className="mx-1 mb-1 h-7 w-[calc(100%-0.5rem)] rounded-md bg-secondary/70 px-2 text-[12px] outline-none placeholder:text-muted-foreground"
+          className="mx-1 mb-1 h-7 w-[calc(100%-0.5rem)] rounded-md bg-secondary/70 px-2 text-xs outline-none placeholder:text-muted-foreground"
         />
         <div className="max-h-72 overflow-y-auto">
           {shown.length === 0 ? (
-            <p className="px-2 py-2 text-[12px] text-muted-foreground">{set ? "No matching branches" : "Loading…"}</p>
+            <p className="px-2 py-2 text-xs text-muted-foreground">{set ? "No matching branches" : "Loading…"}</p>
           ) : (
             shown.map((b) => (
               <DropdownMenuItem key={b} onSelect={() => onPick(b)}>

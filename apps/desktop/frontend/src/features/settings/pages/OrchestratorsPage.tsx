@@ -143,7 +143,7 @@ function blankCustomRole(): Role {
 }
 
 const FIELD =
-  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-[12.5px] outline-none focus-visible:ring-1 focus-visible:ring-ring";
+  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-ring";
 
 /** Global team roles library: enable, create custom roles, edit prompts, reset built-ins. */
 export function OrchestratorsPage() {
@@ -287,7 +287,7 @@ export function OrchestratorsPage() {
   return (
     <div className="space-y-6">
       <PageTitle>Orchestrators</PageTitle>
-      <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
+      <p className="mb-6 text-sm leading-snug text-muted-foreground">
         Roles the lead can hire. Disable ones you do not use; add custom roles or edit prompts.
       </p>
 
@@ -298,7 +298,7 @@ export function OrchestratorsPage() {
             type="button"
             size="sm"
             variant="outline"
-            className="h-7 gap-1.5 text-[11.5px]"
+            className="h-7 gap-1.5 text-xs"
             disabled={busy}
             onClick={openCreate}
           >
@@ -319,43 +319,43 @@ export function OrchestratorsPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13px] font-medium">{role.label}</span>
-                      <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      <span className="text-sm font-medium">{role.label}</span>
+                      <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-micro text-muted-foreground">
                         {role.name}
                       </code>
-                      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      <span className="text-meta uppercase tracking-wide text-muted-foreground">
                         {role.writes ? "Writes" : "Read-only"}
                       </span>
                       {!role.builtIn ? (
-                        <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                        <span className="rounded bg-primary/10 px-1.5 py-0.5 text-micro font-medium text-primary">
                           Custom
                         </span>
                       ) : null}
                       {role.agents?.length ? (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-micro text-muted-foreground">
                           {role.agents.map((a) => providerLabel(a.adapterId)).join(", then ")}
                         </span>
                       ) : null}
                       {skillCount > 0 ? (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-micro text-muted-foreground">
                           {skillCount} skill{skillCount === 1 ? "" : "s"}
                         </span>
                       ) : null}
                       {resourceCount > 0 ? (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-micro text-muted-foreground">
                           {resourceCount} resource{resourceCount === 1 ? "" : "s"}
                         </span>
                       ) : null}
                     </div>
                     {role.description ? (
-                      <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
+                      <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                         {role.description}
                       </p>
                     ) : null}
                     <div className="mt-1.5 flex items-center gap-3">
                       <button
                         type="button"
-                        className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
+                        className="cursor-pointer text-meta text-muted-foreground hover:text-foreground"
                         onClick={() => openEdit(role)}
                       >
                         Edit
@@ -363,7 +363,7 @@ export function OrchestratorsPage() {
                       {!role.builtIn ? (
                         <button
                           type="button"
-                          className="cursor-pointer text-[11px] text-destructive/80 hover:text-destructive"
+                          className="cursor-pointer text-meta text-destructive/80 hover:text-destructive"
                           disabled={busy}
                           onClick={() => void remove(role)}
                         >
@@ -404,7 +404,7 @@ export function OrchestratorsPage() {
             <div className="mt-3 space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Label</span>
+                  <span className="text-meta text-muted-foreground">Label</span>
                   <input
                     className={FIELD}
                     placeholder="Security Auditor"
@@ -426,7 +426,7 @@ export function OrchestratorsPage() {
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Hire ID</span>
+                  <span className="text-meta text-muted-foreground">Hire ID</span>
                   <input
                     className={`${FIELD} font-mono disabled:opacity-60`}
                     placeholder="security-auditor"
@@ -441,7 +441,7 @@ export function OrchestratorsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <span className="block text-[11px] text-muted-foreground">Icon</span>
+                <span className="block text-meta text-muted-foreground">Icon</span>
                 <div className="grid grid-cols-10 gap-1 rounded-md border border-input bg-background p-1.5">
                   {ROLE_ICON_KEYS.map((key) => {
                     const Icon = ROLE_ICONS[key];
@@ -458,7 +458,7 @@ export function OrchestratorsPage() {
                           "flex size-7 cursor-pointer items-center justify-center rounded-md border transition-colors",
                           active
                             ? "border-primary/60 bg-primary/15 text-foreground"
-                            : "border-transparent text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                            : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
                         )}
                       >
                         <Icon className="size-3.5" />
@@ -476,7 +476,7 @@ export function OrchestratorsPage() {
               />
 
               <label className="block space-y-1">
-                <span className="text-[11px] text-muted-foreground">When to hire</span>
+                <span className="text-meta text-muted-foreground">When to hire</span>
                 <textarea
                   className={`${FIELD} min-h-[60px] resize-y`}
                   value={draft.description}
@@ -486,9 +486,9 @@ export function OrchestratorsPage() {
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] text-muted-foreground">System prompt</span>
+                <span className="text-meta text-muted-foreground">System prompt</span>
                 <textarea
-                  className={`${FIELD} min-h-[140px] resize-y font-mono text-[12px] leading-relaxed`}
+                  className={`${FIELD} min-h-[140px] resize-y font-mono text-xs leading-relaxed`}
                   value={draft.systemPrompt}
                   onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
                   rows={8}
@@ -497,18 +497,18 @@ export function OrchestratorsPage() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Skills it must invoke</span>
+                  <span className="text-meta text-muted-foreground">Skills it must invoke</span>
                   <input
-                    className={`${FIELD} font-mono text-[12px]`}
+                    className={`${FIELD} font-mono text-xs`}
                     placeholder="typescript, testing"
                     value={skillsText}
                     onChange={(e) => setSkillsText(e.target.value)}
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Resources to read first</span>
+                  <span className="text-meta text-muted-foreground">Resources to read first</span>
                   <input
-                    className={`${FIELD} font-mono text-[12px]`}
+                    className={`${FIELD} font-mono text-xs`}
                     placeholder="docs/architecture.md, README.md"
                     value={resourcesText}
                     onChange={(e) => setResourcesText(e.target.value)}
@@ -517,7 +517,7 @@ export function OrchestratorsPage() {
               </div>
 
               <div className="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
-                <span className="text-[12px] text-foreground">May edit files</span>
+                <span className="text-xs text-foreground">May edit files</span>
                 <Switch
                   checked={draft.writes}
                   aria-label="May edit files"

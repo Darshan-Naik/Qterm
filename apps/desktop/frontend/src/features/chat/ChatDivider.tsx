@@ -14,7 +14,7 @@ type ChatDividerProps = {
 export function ChatDivider({ children, pending = false }: ChatDividerProps) {
   const line = cn("flex-1 border-t border-border/60", pending && "border-dashed");
   return (
-    <div className="my-2 flex items-center gap-3 text-[11.5px] text-muted-foreground">
+    <div className="my-2 flex items-center gap-3 text-xs text-muted-foreground">
       <div className={line} />
       <span
         className={cn(

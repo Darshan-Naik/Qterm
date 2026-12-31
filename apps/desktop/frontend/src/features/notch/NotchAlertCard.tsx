@@ -33,7 +33,7 @@ export function NotchAlertCard({ displayId, housing, alert, held }: NotchAlertCa
         }
         right={
           <>
-            <span className="truncate text-[10.5px] tabular-nums text-white/45">{formatClock12(alert.createdAt)}</span>
+            <span className="truncate text-meta tabular-nums text-white/45">{formatClock12(alert.createdAt)}</span>
             <NotchIconButton
               small
               label="Dismiss"
@@ -55,8 +55,8 @@ export function NotchAlertCard({ displayId, housing, alert, held }: NotchAlertCa
           }}
           className="-mx-1.5 flex w-[calc(100%+0.75rem)] flex-col gap-0.5 rounded-lg px-1.5 py-1 text-left transition-colors data-[lit]:bg-white/10"
         >
-          <span className="w-full truncate text-[12.5px] font-medium leading-[17px]">{alert.title}</span>
-          {alert.body ? <span className="line-clamp-2 text-[11.5px] leading-4 text-white/65">{alert.body}</span> : null}
+          <span className="w-full truncate text-sm font-medium leading-[17px]">{alert.title}</span>
+          {alert.body ? <span className="line-clamp-2 text-xs leading-4 text-white/65">{alert.body}</span> : null}
         </button>
         {alert.reply ? <NotchReply displayId={displayId} alert={alert} /> : null}
         <NotchActions alert={alert} />

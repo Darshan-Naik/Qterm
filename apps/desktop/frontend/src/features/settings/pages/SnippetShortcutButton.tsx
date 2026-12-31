@@ -69,14 +69,14 @@ export function SnippetShortcutButton({
           )}
         >
           {recording ? (
-            <span className="animate-pulse px-1.5 text-[12px] text-muted-foreground">Press keys…</span>
+            <span className="animate-pulse px-1.5 text-xs text-muted-foreground">Press keys…</span>
           ) : chord ? (
             <>
               <ShortcutKeys chords={chords} />
               <Pencil className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
             </>
           ) : (
-            <span className="px-1.5 text-[12px] text-muted-foreground">Set shortcut</span>
+            <span className="px-1.5 text-xs text-muted-foreground">Set shortcut</span>
           )}
         </button>
         {chord && !recording && (
@@ -90,7 +90,7 @@ export function SnippetShortcutButton({
           </button>
         )}
       </div>
-      {recording && conflict && <div className="max-w-[260px] text-[11px] text-destructive">{conflict}</div>}
+      {recording && conflict && <div className="max-w-[260px] text-meta text-destructive">{conflict}</div>}
     </div>
   );
 }

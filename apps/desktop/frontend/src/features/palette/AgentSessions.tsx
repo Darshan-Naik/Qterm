@@ -364,7 +364,7 @@ export function AgentSessions() {
                 value={q}
                 onValueChange={setQ}
                 placeholder="Search conversations, e.g. a PR link, error message, or filename"
-                className="h-11 min-w-0 flex-1 bg-transparent px-4 text-[13px] outline-none placeholder:text-muted-foreground"
+                className="h-11 min-w-0 flex-1 bg-transparent px-4 text-sm outline-none placeholder:text-muted-foreground"
               />
               <button
                 type="button"
@@ -372,7 +372,7 @@ export function AgentSessions() {
                 title="Refresh"
                 disabled={refreshing}
                 onClick={refreshNow}
-                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-60"
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-60"
               >
                 <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
               </button>
@@ -392,7 +392,7 @@ export function AgentSessions() {
             ) : null}
             <div className="mx-3 h-px shrink-0 bg-secondary" />
             <Command.List className="min-h-0 flex-1 overflow-auto p-2">
-              <Command.Empty className="px-2 py-6 text-center text-[13px] text-muted-foreground">
+              <Command.Empty className="px-2 py-6 text-center text-sm text-muted-foreground">
                 {loading
                   ? q.trim().length >= 3
                     ? "Searching conversations…"
@@ -410,11 +410,11 @@ export function AgentSessions() {
                     "[&_[cmdk-group-heading]]:px-2.5",
                     "[&_[cmdk-group-heading]]:pb-1",
                     "[&_[cmdk-group-heading]]:pt-2",
-                    "[&_[cmdk-group-heading]]:text-[11px]",
+                    "[&_[cmdk-group-heading]]:text-meta",
                     "[&_[cmdk-group-heading]]:font-medium",
                     "[&_[cmdk-group-heading]]:uppercase",
                     "[&_[cmdk-group-heading]]:tracking-[0.08em]",
-                    "[&_[cmdk-group-heading]]:text-muted-foreground/55"
+                    "[&_[cmdk-group-heading]]:text-muted-foreground/70"
                   )}
                 >
                   {group.sessions.map((item) => {
@@ -428,7 +428,7 @@ export function AgentSessions() {
                         value={`${item.title} ${item.cwd} ${item.preview} ${item.id}`}
                         onSelect={() => selectHit(item)}
                         className={cn(
-                          "group/hist my-0.5 flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2.5 text-[13px] text-foreground aria-selected:bg-accent",
+                          "group/hist my-0.5 flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2.5 text-sm text-foreground aria-selected:bg-accent",
                           openId && "bg-primary/10 aria-selected:bg-primary/15"
                         )}
                       >
@@ -437,13 +437,13 @@ export function AgentSessions() {
                           <span className="flex items-center gap-2">
                             <span className="min-w-0 flex-1 truncate">{item.title}</span>
                             {openId ? (
-                              <span className="shrink-0 rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
+                              <span className="shrink-0 rounded-md bg-primary px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wide text-primary-foreground">
                                 Open
                               </span>
                             ) : null}
                           </span>
                           {project || left || age ? (
-                            <span className="mt-0.5 flex items-baseline gap-3 text-[11px] text-muted-foreground">
+                            <span className="mt-0.5 flex items-baseline gap-3 text-meta text-muted-foreground">
                               <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
                                 {project ? (
                                   <span className="flex max-w-[45%] shrink-0 items-center gap-1" title={project.name}>
@@ -504,10 +504,10 @@ function FilterChip({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-md px-2 py-0.5 text-[11px] transition-colors",
+        "rounded-md px-2 py-0.5 text-meta transition-colors",
         active
           ? "bg-accent text-accent-foreground"
-          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+          : "text-muted-foreground hover:bg-hover hover:text-foreground"
       )}
     >
       {label}

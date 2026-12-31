@@ -107,7 +107,7 @@ export const FileTreeNode = memo(function FileTreeNode({
           draggable
           title={entry.ignored ? `${entry.path} (ignored)` : entry.path}
           className={cn(
-            "flex w-full cursor-pointer select-none items-center gap-1 py-0.5 pr-2 text-left text-[12px] leading-tight",
+            "flex w-full cursor-pointer select-none items-center gap-1 py-0.5 pr-2 text-left text-xs leading-tight",
             "hover:bg-sidebar-accent/50",
             opened && "bg-sidebar-accent/60",
             active && "bg-sidebar-accent/80 text-sidebar-foreground",
@@ -138,7 +138,7 @@ export const FileTreeNode = memo(function FileTreeNode({
           <span className="min-w-0 flex-1 truncate">{entry.name}</span>
           {modified ? (
             <span
-              className="size-1.5 shrink-0 rounded-full bg-amber-400/85"
+              className="size-1.5 shrink-0 rounded-full bg-status-waiting/85"
               title={isDir ? "Contains modified files" : "Modified in git"}
               aria-label={isDir ? "Contains modified files" : "Modified in git"}
             />

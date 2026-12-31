@@ -6,11 +6,11 @@ import { formatRunDuration, formatRunTimestamp, runStatusLabel } from "./format"
 import type { ScheduleRun } from "./types";
 
 const RUN_TONE: Record<string, string> = {
-  running: "text-sky-500",
-  completed: "text-emerald-500",
-  waiting: "text-amber-500",
+  running: "text-status-running",
+  completed: "text-status-success",
+  waiting: "text-status-waiting",
   failed: "text-destructive",
-  cancelled: "text-amber-500",
+  cancelled: "text-status-waiting",
 };
 
 function RunIcon({ status }: { status: string }) {
@@ -42,18 +42,18 @@ export function ScheduleRunRow({
       disabled={!run.sessionId}
       onClick={() => run.sessionId && onSelect(run.sessionId)}
       className={cn(
-        "-mx-2 flex items-start gap-3 rounded-md px-2 py-2 text-left transition-colors enabled:hover:bg-muted/40",
+        "-mx-2 flex items-start gap-3 rounded-md px-2 py-2 text-left transition-colors enabled:hover:bg-hover",
         selected && "bg-muted/50"
       )}
     >
       <RunIcon status={run.status} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2 text-[12px]">
+        <span className="flex items-center gap-2 text-xs">
           <span className={cn("font-medium", RUN_TONE[run.status] || "text-muted-foreground")}>
             {runStatusLabel(run.status)}
           </span>
           {run.trigger === "manual" ? (
-            <span className="rounded-[3px] bg-secondary px-1 py-px text-[9.5px] text-muted-foreground">
+            <span className="rounded-[3px] bg-secondary px-1 py-px text-tiny text-muted-foreground">
               manual
             </span>
           ) : null}
@@ -61,7 +61,7 @@ export function ScheduleRunRow({
         {run.error || summary ? (
           <span
             className={cn(
-              "line-clamp-2 text-[11.5px] leading-snug",
+              "line-clamp-2 text-xs leading-snug",
               run.error ? "text-destructive/90" : "text-muted-foreground"
             )}
           >
@@ -69,7 +69,7 @@ export function ScheduleRunRow({
           </span>
         ) : null}
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10.5px] tabular-nums text-muted-foreground">
+      <span className="flex shrink-0 flex-col items-end gap-0.5 text-meta tabular-nums text-muted-foreground">
         <span>{formatRunTimestamp(run.scheduledFor || run.startedAt, now)}</span>
         <span className="text-muted-foreground/70">{took ? `took ${took}` : "\u00a0"}</span>
       </span>

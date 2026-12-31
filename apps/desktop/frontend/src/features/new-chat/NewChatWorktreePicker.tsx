@@ -23,7 +23,7 @@ export function NewChatWorktreePicker({ branch, worktrees, value, onPick }: NewC
   const name = <span className="truncate">{branch || "Project folder"}</span>;
   if (worktrees.length === 0) {
     return branch ? (
-      <span className="inline-flex h-7 max-w-[12rem] items-center gap-1.5 px-2 text-[12.5px] text-muted-foreground">
+      <span className="inline-flex h-7 max-w-[12rem] items-center gap-1.5 px-2 text-sm text-muted-foreground">
         <GitBranch className="size-3.5 shrink-0" />
         {name}
       </span>

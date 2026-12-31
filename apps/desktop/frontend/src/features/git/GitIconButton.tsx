@@ -30,7 +30,7 @@ export function GitIconButton({
         data-tool-search={toolSearch}
         className={cn(
           "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-          "hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "hover:bg-hover hover:text-foreground focus-ring",
           danger && "hover:text-destructive",
           active && "text-foreground",
           "disabled:pointer-events-none disabled:opacity-40"

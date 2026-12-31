@@ -31,13 +31,13 @@ export function SnippetCard({
       <ContextMenuTrigger asChild>
         <div className="flex items-center gap-3 px-4 py-2.5">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-medium">{title}</div>
+            <div className="truncate text-sm font-medium">{title}</div>
             {preview ? (
-              <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground">{preview}</p>
+              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{preview}</p>
             ) : null}
           </div>
           {project ? (
-            <span className="flex max-w-[9rem] shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="flex max-w-[9rem] shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
               <span
                 className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50"
                 style={project.color ? { backgroundColor: projectAccent(project.color) } : undefined}
@@ -46,7 +46,7 @@ export function SnippetCard({
             </span>
           ) : null}
           {keyword ? (
-            <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-foreground/90">
+            <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-meta text-foreground/90">
               {keyword}
             </span>
           ) : null}

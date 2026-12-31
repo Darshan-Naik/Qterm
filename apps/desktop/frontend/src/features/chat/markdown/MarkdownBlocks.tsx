@@ -75,7 +75,7 @@ function Heading({ token }: { token: Tokens.Heading }) {
     <Tag
       className={cn(
         "pt-1.5 font-semibold tracking-tight text-foreground",
-        token.depth === 1 ? "text-[16px]" : token.depth === 2 ? "text-[14.5px]" : "text-[13.5px]"
+        token.depth === 1 ? "text-base" : token.depth === 2 ? "text-base" : "text-read"
       )}
     >
       <MarkdownInline tokens={token.tokens} />

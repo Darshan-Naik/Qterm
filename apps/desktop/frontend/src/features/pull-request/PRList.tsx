@@ -50,7 +50,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
           }}
           placeholder="Search by title or #number"
           aria-label="Search pull requests"
-          className="h-8 min-w-0 flex-1 rounded-md bg-secondary/70 px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="h-8 min-w-0 flex-1 rounded-md bg-secondary/70 px-2.5 text-sm outline-none focus-ring"
         />
         <div role="radiogroup" aria-label="State" className="flex overflow-hidden rounded-md p-0.5 ring-1 ring-input">
           {(["open", "closed"] as const).map((s) => (
@@ -61,7 +61,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
               aria-checked={state === s}
               onClick={() => setState(s)}
               className={cn(
-                "relative cursor-pointer rounded-sm px-2 py-0.5 text-[11px] capitalize transition-colors",
+                "relative cursor-pointer rounded-sm px-2 py-0.5 text-meta capitalize transition-colors",
                 state === s ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -111,12 +111,12 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
                   <button
                     type="button"
                     onClick={() => onOpen(pr.number)}
-                    className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover focus-visible:bg-accent focus-visible:outline-none"
                   >
                     <PRStateIcon state={pr.state} className="mt-0.5 size-3.5" />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[12.5px]">{pr.title}</span>
-                      <span className="truncate text-[11px] text-muted-foreground">
+                      <span className="truncate text-sm">{pr.title}</span>
+                      <span className="truncate text-meta text-muted-foreground">
                         #{pr.number} · {pr.author}
                         {Number.isFinite(ts) ? ` · ${formatTime(ts)}` : ""}
                       </span>
@@ -135,7 +135,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
             })}
           </div>
           {data.more ? (
-            <p className="px-2 pt-2 text-[11px] text-muted-foreground">Showing the newest. Search for older ones.</p>
+            <p className="px-2 pt-2 text-meta text-muted-foreground">Showing the newest. Search for older ones.</p>
           ) : null}
         </div>
       )}

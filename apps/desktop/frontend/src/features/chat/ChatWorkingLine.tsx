@@ -63,7 +63,7 @@ export const ChatWorkingLine = memo(function ChatWorkingLine({
   const tool = liveItem?.kind === "tool" && liveItem.status === "running" ? liveItem.name : undefined;
 
   return (
-    <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+    <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
       <ChatOrb size={18} kind={compacting ? "compacting" : "working"} tool={compacting ? undefined : tool} />
       {step ? (
         <>
@@ -72,7 +72,7 @@ export const ChatWorkingLine = memo(function ChatWorkingLine({
             <span className="shrink-0 tabular-nums">{formatElapsed(stepMs)}</span>
           ) : null}
           {turnMs >= 1000 && turnMs - stepMs >= 1000 ? (
-            <span className="shrink-0 tabular-nums text-muted-foreground/60">
+            <span className="shrink-0 tabular-nums text-muted-foreground/70">
               · {formatElapsed(turnMs)}
             </span>
           ) : null}

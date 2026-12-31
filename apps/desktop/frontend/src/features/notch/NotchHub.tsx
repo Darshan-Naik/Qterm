@@ -28,7 +28,7 @@ export function NotchHub({ snap }: { snap: NotchSnapshot }) {
         left={
           <>
             <NotchOrb tone={head?.tone ?? "idle"} color={head?.color ?? "rgb(255 255 255 / 0.35)"} size={14} />
-            <span className="truncate text-[11px] font-medium text-white/75">{summary(snap)}</span>
+            <span className="truncate text-meta font-medium text-white/75">{summary(snap)}</span>
           </>
         }
         right={
@@ -47,7 +47,7 @@ export function NotchHub({ snap }: { snap: NotchSnapshot }) {
             <div className="flex max-h-52 flex-col gap-1 overflow-y-auto">
               {groups.map((group) => (
                 <div key={group.key}>
-                  <div className="px-2 py-0.5 text-[10.5px] font-medium" style={{ color: TONE_COLOR[group.tone] }}>
+                  <div className="px-2 py-0.5 text-meta font-medium" style={{ color: TONE_COLOR[group.tone] }}>
                     {group.label}
                   </div>
                   {snap.activity[group.key].slice(0, MAX_ROWS).map((row) => (

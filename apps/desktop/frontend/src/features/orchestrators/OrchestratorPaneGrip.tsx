@@ -15,7 +15,7 @@ export function OrchestratorPaneGrip({ pane, className }: { pane: OrchestratorPa
         e.dataTransfer.effectAllowed = "move";
       }}
       className={cn(
-        "-ml-1.5 inline-flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/50 hover:text-foreground active:cursor-grabbing",
+        "-ml-1.5 inline-flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/70 hover:text-foreground active:cursor-grabbing",
         className
       )}
     >

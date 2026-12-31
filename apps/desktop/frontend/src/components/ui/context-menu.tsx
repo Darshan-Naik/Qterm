@@ -43,7 +43,7 @@ export function ContextMenuSubTrigger({
   return (
     <ContextMenuPrimitive.SubTrigger
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[state=open]:bg-accent/70 data-[state=open]:text-accent-foreground",
+        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[state=open]:bg-accent/70 data-[state=open]:text-accent-foreground",
         className
       )}
       {...props}
@@ -95,14 +95,14 @@ export function ContextMenuItem({
   return (
     <ContextMenuPrimitive.Item
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         className
       )}
       {...props}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
       {shortcut ? (
-        <span className="ml-auto shrink-0 pl-3 text-[10.5px] tabular-nums tracking-widest text-muted-foreground">
+        <span className="ml-auto shrink-0 pl-3 text-meta tabular-nums tracking-widest text-muted-foreground">
           {shortcut}
         </span>
       ) : null}

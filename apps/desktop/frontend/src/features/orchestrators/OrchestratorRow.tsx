@@ -52,11 +52,11 @@ const reportErr = (fallback: string) => (e: unknown) => {
 
 function memberStatusTone(state: string | undefined, anim: string): string {
   if (state === "dismissed") return "bg-muted-foreground/35";
-  if (state === "blocked") return "bg-amber-500/80";
-  if (state === "done" || anim === "task_complete") return "bg-emerald-500/80";
-  if (state === "waiting" || anim === "action_required") return "bg-amber-500/80";
+  if (state === "blocked") return "bg-status-waiting/80";
+  if (state === "done" || anim === "task_complete") return "bg-status-success/80";
+  if (state === "waiting" || anim === "action_required") return "bg-status-waiting/80";
   if (isWorkingState(anim)) {
-    return "bg-sky-500/80";
+    return "bg-status-running/80";
   }
   return "bg-muted-foreground/45";
 }
@@ -74,7 +74,7 @@ function memberStatusLabel(state: string | undefined, anim: string): string {
 
 function orchestratorPulseKey(orchestrator: OrchestratorItem, animations: PaneAnim): string {
   if (orchestrator.status === "paused") return "Paused|bg-muted-foreground/50";
-  if (orchestrator.status === "awaiting-approval" || orchestrator.openGate) return "Gate|bg-amber-500/80";
+  if (orchestrator.status === "awaiting-approval" || orchestrator.openGate) return "Gate|bg-status-waiting/80";
   if (orchestrator.status === "done" || orchestrator.status === "archived" || orchestrator.status === "cancelled") {
     const label =
       orchestrator.status === "archived" ? "Archived" : orchestrator.status === "cancelled" ? "Cancelled" : "Done";
@@ -93,9 +93,9 @@ function orchestratorPulseKey(orchestrator: OrchestratorItem, animations: PaneAn
     else if (label === "Working") working = true;
     else if (label === "Done") done += 1;
   }
-  if (needs) return "Needs you|bg-amber-500/80";
-  if (working) return "Working|bg-sky-500/80";
-  if (live > 0 && done === live) return "Done|bg-emerald-500/80";
+  if (needs) return "Needs you|bg-status-waiting/80";
+  if (working) return "Working|bg-status-running/80";
+  if (live > 0 && done === live) return "Done|bg-status-success/80";
   return "Ready|bg-muted-foreground/45";
 }
 
@@ -131,7 +131,7 @@ function OrchestratorMemberItem({
     <div
       data-session-row={member.sessionId}
       className={cn(
-        "group/member relative flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-[12.5px] transition-colors",
+        "group/member relative flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors",
         focused
           ? "bg-sidebar-accent text-sidebar-foreground font-medium"
           : "text-muted-foreground hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
@@ -149,7 +149,7 @@ function OrchestratorMemberItem({
         onClick={() => void focusSession(member.sessionId)}
       >
         <span className="truncate">{label}</span>
-        <span className="shrink-0 text-[10.5px] font-normal opacity-65">
+        <span className="shrink-0 text-meta font-normal opacity-65">
           {seat}
           {member.adapterId ? ` · ${adapterLabel(clis, member.adapterId)}` : ""}
         </span>
@@ -157,7 +157,7 @@ function OrchestratorMemberItem({
       {!isLead && member.state !== "dismissed" ? (
         <button
           type="button"
-          className="shrink-0 text-[10px] opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/member:opacity-100 group-hover/member:opacity-100 hover:text-foreground"
+          className="shrink-0 text-micro opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/member:opacity-100 group-hover/member:opacity-100 hover:text-foreground"
           onClick={(e) => {
             e.stopPropagation();
             void SetOrchestratorMemberState(orchestratorId, member.sessionId, "dismissed")
@@ -277,7 +277,7 @@ export function OrchestratorRow({
             <button
               type="button"
               data-nav-row=""
-              className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]", NAV_ROW_FOCUS)}
+              className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-sm", NAV_ROW_FOCUS)}
               onClick={() => {
                 if (orchestrator.leadSessionId) void focusSession(orchestrator.leadSessionId);
                 else setExpanded((v) => !v);
@@ -288,7 +288,7 @@ export function OrchestratorRow({
                 style={accent ? { color: accent } : undefined}
               />
               <span className="min-w-0 flex-1 truncate font-medium">{orchestrator.title}</span>
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
                 {ordered.length}
               </span>
               <span

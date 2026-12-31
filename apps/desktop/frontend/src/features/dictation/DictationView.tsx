@@ -144,8 +144,8 @@ export function DictationView({ phase, text, before, className }: DictationViewP
       <DictationRing listening={listening} />
 
       <div className="min-w-0 flex-1 py-0.5">
-        <div className="text-[11px] text-muted-foreground">{status}</div>
-        <div className="mt-0.5 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+        <div className="text-meta text-muted-foreground">{status}</div>
+        <div className="mt-0.5 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">
           {lead ? <span className="text-muted-foreground">{lead} </span> : null}
           {text ? (
             text
@@ -159,7 +159,7 @@ export function DictationView({ phase, text, before, className }: DictationViewP
 
       {listening ? (
         <div className="flex shrink-0 items-center gap-2 self-start pt-1.5">
-          <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1 text-meta text-muted-foreground">
             <Kbd>Esc</Kbd> to discard
           </span>
           <Button

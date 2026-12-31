@@ -19,9 +19,9 @@ export function LiveUsagePanel({ reports, updatedAt, syncingIds, onHide, onOpenD
   return (
     <div className="flex max-h-[inherit] flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-border/50 py-1.5 pl-3 pr-1.5">
-        <span className="text-[12.5px] font-medium">Live usage</span>
+        <span className="text-sm font-medium">Live usage</span>
         {updatedAt ? (
-          <span className="text-[11px] text-muted-foreground">Updated {formatTime(updatedAt)}</span>
+          <span className="text-meta text-muted-foreground">Updated {formatTime(updatedAt)}</span>
         ) : null}
         <Button
           size="icon"
@@ -47,7 +47,7 @@ export function LiveUsagePanel({ reports, updatedAt, syncingIds, onHide, onOpenD
       </header>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
         {reports.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {syncing ? "Checking usage…" : "No usage recorded yet."}
           </p>
         ) : (
@@ -64,7 +64,7 @@ export function LiveUsagePanel({ reports, updatedAt, syncingIds, onHide, onOpenD
       <button
         type="button"
         onClick={onOpenDetails}
-        className="flex shrink-0 cursor-pointer items-center justify-between border-t border-border/50 px-3 py-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+        className="flex shrink-0 cursor-pointer items-center justify-between border-t border-border/50 px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         Open full usage
         <ArrowRight className="size-3.5" />

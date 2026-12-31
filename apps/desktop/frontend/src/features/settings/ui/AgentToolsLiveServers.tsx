@@ -38,13 +38,13 @@ export function AgentToolsLiveServers({
   return (
     <div className="border-t border-border/50 px-5 py-4">
       <div className="mb-2.5 flex items-center gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Live status</span>
+        <span className="text-meta font-medium uppercase tracking-wide text-muted-foreground">Live status</span>
         {checkedAt && !loading ? (
-          <span className="text-[11px] text-muted-foreground/75">{formatTime(checkedAt)}</span>
+          <span className="text-meta text-muted-foreground/75">{formatTime(checkedAt)}</span>
         ) : null}
         <button
           type="button"
-          className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[11.5px] text-muted-foreground hover:text-foreground disabled:opacity-50"
+          className="ml-auto inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
           disabled={loading}
           onClick={onCheck}
         >
@@ -54,13 +54,13 @@ export function AgentToolsLiveServers({
       </div>
 
       {error ? (
-        <p className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-[11.5px] text-destructive">
+        <p className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
           {error}
         </p>
       ) : null}
 
       {servers.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {loading ? "Checking servers…" : "No servers running."}
         </p>
       ) : (
@@ -75,24 +75,24 @@ export function AgentToolsLiveServers({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", look.dot)} />
-                    <span className="truncate text-[12.5px] font-medium">{server.live?.label || server.name}</span>
+                    <span className="truncate text-sm font-medium">{server.live?.label || server.name}</span>
                     {server.plugin ? (
-                      <span className="rounded bg-secondary/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                      <span className="rounded bg-secondary/60 px-1.5 py-0.5 text-micro text-muted-foreground">
                         {server.plugin}
                       </span>
                     ) : null}
                   </div>
                   {detail ? (
-                    <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{detail}</p>
+                    <p className="mt-0.5 truncate font-mono text-meta text-muted-foreground">{detail}</p>
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className={cn("text-[11px]", look.text)}>{look.label}</span>
+                  <span className={cn("text-meta", look.text)}>{look.label}</span>
                   {onReconnect && status !== "connected" ? (
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-6 px-2 text-[11px]"
+                      className="h-6 px-2 text-meta"
                       disabled={reconnecting === name}
                       onClick={() => onReconnect(name)}
                     >

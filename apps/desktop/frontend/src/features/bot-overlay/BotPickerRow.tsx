@@ -44,12 +44,12 @@ export function BotPickerRow({
         size={26}
       />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px] font-medium leading-tight">{bot.name}</span>
+        <span className="truncate text-sm font-medium leading-tight">{bot.name}</span>
         {status ? (
           <span
             className={cn(
-              "truncate text-[11px] leading-tight",
-              bot.needsYouJobs > 0 ? "text-[color:var(--color-status-waiting)]" : "text-muted-foreground"
+              "truncate text-meta leading-tight",
+              bot.needsYouJobs > 0 ? "text-status-waiting" : "text-muted-foreground"
             )}
           >
             {status}
@@ -57,7 +57,7 @@ export function BotPickerRow({
         ) : null}
       </span>
       {index < 9 ? (
-        <kbd className="shrink-0 rounded border border-border/70 px-1 font-mono text-[10px] text-muted-foreground">
+        <kbd className="shrink-0 rounded border border-border/70 px-1 font-mono text-micro text-muted-foreground">
           {index + 1}
         </kbd>
       ) : null}

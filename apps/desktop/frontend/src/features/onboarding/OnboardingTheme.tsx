@@ -7,8 +7,8 @@ export function OnboardingTheme() {
 
   return (
     <div className="w-full">
-      <h1 className="text-[22px] font-semibold tracking-tight">Choose a theme</h1>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+      <h1 className="text-xl font-semibold tracking-tight">Choose a theme</h1>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
         Pick a look. You can change this anytime in Settings.
       </p>
       <div className="mt-6 grid grid-cols-2 gap-3">

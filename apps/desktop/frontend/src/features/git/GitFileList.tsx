@@ -128,7 +128,7 @@ export function GitFileList({
               }}
               placeholder="Filter changes"
               aria-label="Filter changes"
-              className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
             />
             <GitIconButton
               label="Clear filter"
@@ -158,7 +158,7 @@ export function GitFileList({
       <ViewTransitionScope.Provider value={scrollRef}>
         <div ref={scrollRef} className="min-h-0 min-w-0 flex-auto overflow-y-auto">
           {shown.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">No matching changes</p>
+            <p className="px-3 py-6 text-center text-xs text-muted-foreground">No matching changes</p>
           ) : (
             <>
               <GitFileGroup

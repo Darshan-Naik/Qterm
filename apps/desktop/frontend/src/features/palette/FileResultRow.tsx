@@ -32,12 +32,12 @@ export function FileResultRow({
           <MatchText text={base || path} indexes={indexes} offset={slash + 1} />
         )}
         {!hideDir && dir ? (
-          <span className="ml-2 text-[11.5px] text-muted-foreground">
+          <span className="ml-2 text-xs text-muted-foreground">
             {useSplit ? <MatchText text={dir} indexes={dirIndexes} /> : <MatchText text={dir} indexes={indexes} />}
           </span>
         ) : null}
       </span>
-      {tag ? <span className="shrink-0 text-[10px] text-muted-foreground">{tag}</span> : null}
+      {tag ? <span className="shrink-0 text-micro text-muted-foreground">{tag}</span> : null}
     </>
   );
 }

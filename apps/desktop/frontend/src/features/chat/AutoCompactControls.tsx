@@ -14,7 +14,7 @@ import { AUTO_COMPACT_AGENT, AUTO_COMPACT_WINDOWS, compactLabel, compactNote } f
 import type { ChatAutoCompact } from "./types";
 
 const BUTTON_CLASS =
-  "inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-accent/60 px-2 text-[12px] transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-45";
+  "inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-accent/60 px-2 text-xs transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-45";
 
 type AutoCompactControlsProps = {
   sessionId: string;
@@ -67,7 +67,7 @@ export function AutoCompactControls({
   };
 
   return (
-    <div className={cn("flex flex-col gap-2 text-[12px]", className)}>
+    <div className={cn("flex flex-col gap-2 text-xs", className)}>
       <div className="flex items-center justify-between gap-3">
         <span>Auto-compact at</span>
         <DropdownMenu>
@@ -82,9 +82,9 @@ export function AutoCompactControls({
           <DropdownMenuContent align="end" className="w-52">
             {[AUTO_COMPACT_AGENT, ...AUTO_COMPACT_WINDOWS].map((size) => (
               <DropdownMenuItem key={size} onSelect={() => void pick(size)}>
-                <span className="flex-1 text-[12px]">{compactLabel(size, autoCompact)}</span>
+                <span className="flex-1 text-xs">{compactLabel(size, autoCompact)}</span>
                 {size === AUTO_COMPACT_AGENT ? (
-                  <span className="text-[10.5px] text-muted-foreground">Recommended</span>
+                  <span className="text-meta text-muted-foreground">Recommended</span>
                 ) : null}
                 {size === current ? <Check className="size-3.5 shrink-0" /> : null}
               </DropdownMenuItem>

@@ -144,10 +144,10 @@ export function BotOverlayMenu() {
                 onMouseLeave={() => setActiveIndex(-1)}
                 onClick={() => choose(item.id)}
                 className={cn(
-                  "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-[12.5px] font-normal transition-colors duration-100 active:scale-[0.99]",
+                  "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-normal transition-colors duration-100 active:scale-[0.99]",
                   highlighted
                     ? "bg-accent text-accent-foreground"
-                    : "text-popover-foreground/90 hover:bg-accent hover:text-accent-foreground"
+                    : "text-popover-foreground/90 hover:bg-hover hover:text-foreground"
                 )}
               >
                 <Icon className="size-3.5 shrink-0 opacity-75" />

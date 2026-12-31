@@ -30,7 +30,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{title}</h3>
+        <h3 className="text-meta font-medium uppercase tracking-wider text-muted-foreground">{title}</h3>
         <span className="flex-1" />
         {action}
       </div>
@@ -99,16 +99,16 @@ export function PRConversation({
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1.5">
-        <h2 className="text-[15px] font-semibold leading-snug">
+        <h2 className="text-base font-semibold leading-snug">
           {pr.title} <span className="font-normal text-muted-foreground">#{pr.number}</span>
         </h2>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span className={cn("inline-flex items-center gap-1 font-medium", STATE_TONE[pr.state])}>
             <PRStateIcon state={pr.state} className="size-3.5" />
             {STATE_LABEL[pr.state]}
           </span>
           <span>{pr.author}</span>
-          <span className="inline-flex min-w-0 items-center gap-1 font-mono text-[11px]">
+          <span className="inline-flex min-w-0 items-center gap-1 font-mono text-meta">
             <span className="truncate">{pr.headRefName}</span>
             <WithTooltip label="Copy branch">
               <button
@@ -133,7 +133,7 @@ export function PRConversation({
             <span className="text-status-error">−{pr.deletions}</span>
           </span>
           {pr.labels.map((l) => (
-            <span key={l} className="rounded-full border border-border/60 px-1.5 py-px text-[10.5px]">
+            <span key={l} className="rounded-full border border-border/60 px-1.5 py-px text-meta">
               {l}
             </span>
           ))}
@@ -145,7 +145,7 @@ export function PRConversation({
           <PRMarkdown source={pr.body} />
         </div>
       ) : (
-        <p className="text-[11.5px] text-muted-foreground">No description.</p>
+        <p className="text-xs text-muted-foreground">No description.</p>
       )}
 
       <PRMergeBox path={path} pr={pr} busy={busy} act={act} onShowLog={onShowLog} onFixChecks={() => onBrief("checks")} />
@@ -165,7 +165,7 @@ export function PRConversation({
               ) : null}
               {unresolved > 0 && live ? (
                 <WithTooltip label="Send unresolved comments to the focused agent">
-                  <Button size="sm" variant="outline" className="h-6 text-[11px]" disabled={busy} onClick={() => onBrief("review")}>
+                  <Button size="sm" variant="outline" className="h-6 text-meta" disabled={busy} onClick={() => onBrief("review")}>
                     <Bot className="size-3.5" />
                     Address review comments
                   </Button>

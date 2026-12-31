@@ -117,15 +117,15 @@ export function ChatTaskPane({
     <aside className="flex h-full w-[min(28rem,45%)] shrink-0 flex-col border-l border-border/60 bg-panel">
       <div className="flex items-start gap-2 border-b border-border/60 px-4 py-2.5">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-foreground" title={task.description}>
+          <p className="truncate text-sm font-medium text-foreground" title={task.description}>
             {task.description || "Background task"}
           </p>
-          <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {running ? <ChatOrb kind={kind === "agent" ? "agent" : "command"} size={14} /> : null}
             {kind === "agent" ? "Background agent" : "Background command"} · {running ? "running" : "finished"}
           </p>
           {stats.length > 0 ? (
-            <p className="mt-0.5 truncate text-[11.5px] tabular-nums text-muted-foreground">{stats.join(" · ")}</p>
+            <p className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground">{stats.join(" · ")}</p>
           ) : null}
         </div>
         {running && !readOnly ? (
@@ -133,7 +133,7 @@ export function ChatTaskPane({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 shrink-0 gap-1 px-2 text-[12px] text-muted-foreground"
+            className="h-6 shrink-0 gap-1 px-2 text-xs text-muted-foreground"
             disabled={stopping}
             onClick={stop}
           >
@@ -154,7 +154,7 @@ export function ChatTaskPane({
       </div>
       <div ref={scrollRef} className="min-h-0 flex-1 select-text overflow-auto px-4 py-3">
         {!log ? (
-          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <ChatOrb size={16} />
             Loading…
           </div>
@@ -173,14 +173,14 @@ export function ChatTaskPane({
         ) : log.kind === "command" ? (
           <>
             {log.truncated ? (
-              <p className="pb-1 text-[11px] text-muted-foreground">Showing the end of the output.</p>
+              <p className="pb-1 text-meta text-muted-foreground">Showing the end of the output.</p>
             ) : null}
-            <pre className="whitespace-pre-wrap break-words font-mono text-[11.5px] leading-[1.5] text-foreground/90">
+            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-[1.5] text-foreground/90">
               {log.output || "No output yet."}
             </pre>
           </>
         ) : (
-          <p className="text-[12px] text-muted-foreground">Nothing recorded yet.</p>
+          <p className="text-xs text-muted-foreground">Nothing recorded yet.</p>
         )}
       </div>
     </aside>

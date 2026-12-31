@@ -69,7 +69,7 @@ export function BotRow({
               title={bot.purpose ? `${bot.name}: ${bot.purpose}` : bot.name}
               className={cn(
                 "flex min-h-8 w-full items-center gap-2 rounded-md px-3 py-1 text-left text-xs transition-colors",
-                "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "outline-none focus-ring-inset",
                 children && "pr-8",
                 isActive ? "bg-primary/10 font-medium text-foreground" : "text-foreground/85 hover:text-foreground"
               )}
@@ -78,13 +78,13 @@ export function BotRow({
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate leading-tight",
-                  needsYou && "text-[color:var(--color-status-waiting)]"
+                  needsYou && "text-status-waiting"
                 )}
               >
                 {bot.name}
               </span>
               {needsYou ? (
-                <span className="shrink-0 text-[10.5px] font-normal text-[color:var(--color-status-waiting)]">
+                <span className="shrink-0 text-meta font-normal text-status-waiting">
                   needs you
                 </span>
               ) : null}
@@ -108,7 +108,7 @@ export function BotRow({
             aria-expanded={open}
             aria-label={`${open ? "Hide" : "Show"} ${children}`}
             title={children}
-            className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
           >
             <ChevronRight className={cn("size-3.5 transition-transform duration-200", open && "rotate-90")} />
           </button>

@@ -17,18 +17,18 @@ export const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string;
 
   return (
     <div className="my-2 overflow-hidden rounded-md border border-border/60 bg-muted/60">
-      <div className="flex items-center justify-between border-b border-border/50 px-3 py-1 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between border-b border-border/50 px-3 py-1 text-meta text-muted-foreground">
         <span className="font-mono">{lang || "code"}</span>
         <button
           type="button"
           onClick={copy}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
-          {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+          {copied ? <Check className="size-3 text-status-success" /> : <Copy className="size-3" />}
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre className="max-h-[28rem] overflow-auto px-3 py-2.5 font-mono text-[12px] leading-relaxed text-foreground/90">
+      <pre className="max-h-[28rem] overflow-auto px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground/90">
         {tokens ? (
           <code>
             {tokens.map((line, lineIdx) => (

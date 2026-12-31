@@ -194,7 +194,7 @@ export function PRFiles({
 
   if (!files) {
     return error ? (
-      <p className="selectable px-4 py-6 text-center text-[11.5px] text-destructive">{errorText(error)}</p>
+      <p className="selectable px-4 py-6 text-center text-xs text-destructive">{errorText(error)}</p>
     ) : (
       <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
@@ -250,7 +250,7 @@ export function PRFiles({
     if (row.kind === "moved") {
       return (
         <div className="border-b border-border/40 bg-muted/30 py-1">
-          <div className="px-3 pt-1 text-[10.5px] text-muted-foreground">On lines that have since changed</div>
+          <div className="px-3 pt-1 text-meta text-muted-foreground">On lines that have since changed</div>
           {placed.get(file.path)?.unplaced.map(threadBlock)}
         </div>
       );

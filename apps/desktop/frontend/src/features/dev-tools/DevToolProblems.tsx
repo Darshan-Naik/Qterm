@@ -64,13 +64,13 @@ export function DevToolProblems({ path, projectId, enabled = true, tools, classN
       {shown.map((problem) => {
         const Icon = running === problem.tool ? Loader2 : problem.fix.url ? ExternalLink : SquareTerminal;
         return (
-          <div key={problem.tool} className="flex items-center gap-2 text-[11.5px]">
+          <div key={problem.tool} className="flex items-center gap-2 text-xs">
             <span className="min-w-0 flex-1 text-muted-foreground">{problem.message}</span>
             <button
               type="button"
               disabled={running !== null}
               onClick={() => void fix(problem)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border/70 px-2 py-1 text-foreground transition-colors enabled:hover:bg-accent enabled:hover:text-accent-foreground disabled:opacity-60"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border/70 px-2 py-1 text-foreground transition-colors enabled:hover:bg-hover enabled:hover:text-accent-foreground disabled:opacity-60"
             >
               <Icon className={cn("size-3.5", running === problem.tool && "animate-spin")} />
               {problem.fix.label}

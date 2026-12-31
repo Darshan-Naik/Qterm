@@ -8,8 +8,8 @@ export function RuntimeLabel({ runtime }: { runtime: Runtime }) {
     <WithTooltip label={runtime.missing ? `${runtime.label} is not installed` : runtime.detail}>
       <span
         className={cn(
-          "truncate text-[10px] font-medium",
-          runtime.missing ? "text-[var(--color-status-waiting)]" : "text-muted-foreground"
+          "truncate text-micro font-medium",
+          runtime.missing ? "text-status-waiting" : "text-muted-foreground"
         )}
       >
         {runtime.missing ? `${runtime.label} missing` : runtime.label}

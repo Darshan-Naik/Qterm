@@ -10,7 +10,7 @@ import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
 import type { TeamCanvasMember } from "./TeamNode";
 
 const selectClass =
-  "h-7 w-full rounded-md border border-input/90 bg-background/80 px-2 text-[11.5px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25";
+  "h-7 w-full rounded-md border border-input/90 bg-background/80 px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25";
 
 function displayName(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): string {
   if (member.name?.trim()) return member.name.trim();
@@ -147,7 +147,7 @@ export function OrchestratorMessageComposer({
           ariaLabel="Message"
           placeholder={relay ? "What to pass on" : "Message the member"}
           className={cn(
-            "max-h-[120px] rounded-lg border border-input/90 bg-background/70 px-2.5 py-1.5 text-[12px] leading-snug text-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25",
+            "max-h-[120px] rounded-lg border border-input/90 bg-background/70 px-2.5 py-1.5 text-xs leading-snug text-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25",
             off && "opacity-50"
           )}
           placeholderClassName="border-transparent bg-transparent"

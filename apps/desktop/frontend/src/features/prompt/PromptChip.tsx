@@ -5,7 +5,7 @@ import { ChipFace, chipClass, type ChipFaceProps } from "./ChipFace";
 import { CHIP_LOOK } from "./chipLook";
 
 const LABEL_CLASS =
-  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
+  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-ring";
 
 type PromptChipProps = ChipFaceProps & {
   title?: string;
@@ -55,17 +55,17 @@ export function PromptChip({
             <div className="flex items-center gap-1.5">
               <Icon className={cn("size-3.5 shrink-0", tone)} />
               <span className="truncate text-xs font-semibold text-foreground">{look.label}</span>
-              <span className="ml-auto shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              <span className="ml-auto shrink-0 rounded bg-muted px-1.5 py-0.5 text-micro font-medium text-muted-foreground">
                 {name}
               </span>
             </div>
             {details}
             {description ? (
-              <p className="mt-1.5 max-h-48 overflow-y-auto text-[11.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 max-h-48 overflow-y-auto text-xs leading-relaxed text-muted-foreground">
                 {description}
               </p>
             ) : null}
-            {meta ? <p className="mt-1.5 break-all font-mono text-[10.5px] text-muted-foreground/80">{meta}</p> : null}
+            {meta ? <p className="mt-1.5 break-all font-mono text-meta text-muted-foreground/80">{meta}</p> : null}
           </PopoverContent>
         </Popover>
       ) : (

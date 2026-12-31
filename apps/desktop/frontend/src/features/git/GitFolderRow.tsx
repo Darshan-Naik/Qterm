@@ -28,21 +28,21 @@ export function GitFolderRow({
 }) {
   return (
     <div
-      className="group/row relative flex min-w-0 items-center gap-1.5 py-1.5 pr-3 hover:bg-accent/60"
+      className="group/row relative flex min-w-0 items-center gap-1.5 py-1.5 pr-3 hover:bg-hover"
       style={{ paddingLeft: 12 + depth * 12 }}
     >
       <button
         type="button"
         aria-expanded={open}
         title={path}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-[12px] leading-tight focus-visible:outline-none"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-xs leading-tight focus-visible:outline-none"
         onClick={onToggleOpen}
       >
         <ChevronRight className={cn("-ml-1 size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
         <FolderIcon path={path} open={open} />
         <span className="truncate text-foreground">{name}</span>
       </button>
-      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{count}</span>
+      <span className="shrink-0 text-meta tabular-nums text-muted-foreground">{count}</span>
       <GitRowActions
         action={action}
         spinning={busy === `folder:${path}`}

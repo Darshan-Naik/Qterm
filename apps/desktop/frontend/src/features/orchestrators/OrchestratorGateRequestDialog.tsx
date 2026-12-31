@@ -61,7 +61,7 @@ export function OrchestratorGateRequestDialog({
           }}
         >
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-muted-foreground">What needs approval?</span>
+            <span className="text-xs font-medium text-muted-foreground">What needs approval?</span>
             <Input
               autoFocus
               value={summary}

@@ -112,11 +112,11 @@ export function ShortcutsPage() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="text-[18px] font-medium tracking-tight">Keyboard shortcuts</h1>
+        <h1 className="text-lg font-medium tracking-tight">Keyboard shortcuts</h1>
         {hasCustom && (
           <button
             type="button"
-            className="shrink-0 text-[12px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            className="shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             onClick={() => void resetAllKeybindings()}
           >
             Reset all
@@ -137,14 +137,14 @@ export function ShortcutsPage() {
             }
           }}
           placeholder="Search by action or keys…"
-          className="h-8 pl-8 pr-8 text-[13px]"
+          className="h-8 pl-8 pr-8 text-sm"
         />
         {query ? (
           <button
             type="button"
             aria-label="Clear search"
             onClick={() => setQuery("")}
-            className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground"
           >
             <X className="size-3.5" />
           </button>
@@ -152,7 +152,7 @@ export function ShortcutsPage() {
       </div>
 
       {!anyVisible ? (
-        <p className="rounded-md border border-dashed border-border/60 px-3 py-6 text-center text-[12px] text-muted-foreground">
+        <p className="rounded-md border border-dashed border-border/60 px-3 py-6 text-center text-xs text-muted-foreground">
           No shortcuts match “{query}”.
         </p>
       ) : (
@@ -222,16 +222,16 @@ function DisplayShortcutRow({ row }: { row: InfoRow }) {
   return (
     <div className="flex items-center gap-3 px-4 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium leading-snug">{row.label}</div>
+        <div className="text-sm font-medium leading-snug">{row.label}</div>
         {row.description ? (
-          <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{row.description}</div>
+          <div className="mt-0.5 text-xs leading-snug text-muted-foreground">{row.description}</div>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
         <KeyPillGroup keys={row.keys} />
         {row.altKeys ? (
           <>
-            <span className="px-0.5 text-[10px] font-medium text-muted-foreground/80">or</span>
+            <span className="px-0.5 text-micro font-medium text-muted-foreground/80">or</span>
             <KeyPillGroup keys={row.altKeys} />
           </>
         ) : null}
@@ -246,7 +246,7 @@ function KeyPillGroup({ keys }: { keys: string[] }) {
       {keys.map((key, i) => (
         <kbd
           key={i}
-          className="inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-md border border-border/80 bg-secondary px-1.5 font-sans text-[12px] font-medium leading-none text-foreground/90 shadow-[0_1px_0_0_var(--border)]"
+          className="inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-md border border-border/80 bg-secondary px-1.5 font-sans text-xs font-medium leading-none text-foreground/90 shadow-[0_1px_0_0_var(--border)]"
         >
           {key}
         </kbd>

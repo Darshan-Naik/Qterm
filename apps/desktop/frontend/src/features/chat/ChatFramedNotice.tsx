@@ -39,7 +39,7 @@ export function ChatFramedNotice({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           {icon}
           <span className="min-w-0 truncate">{label}</span>
@@ -53,7 +53,7 @@ export function ChatFramedNotice({
           <button
             type="button"
             onClick={action.run}
-            className="shrink-0 rounded px-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="shrink-0 rounded px-1 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             {action.label}
           </button>
@@ -63,12 +63,12 @@ export function ChatFramedNotice({
       <Reveal open={open} className="pt-1.5">
         <div
           className={cn(
-            "break-words rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-foreground/85",
+            "break-words rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs leading-relaxed text-foreground/85",
             !markdown && "whitespace-pre-wrap"
           )}
         >
           {markdown ? (
-            <ChatMarkdown source={body} className="text-[12px] text-inherit" />
+            <ChatMarkdown source={body} className="text-xs text-inherit" />
           ) : (
             <PromptText text={body} onOpenFile={onOpenFile} />
           )}

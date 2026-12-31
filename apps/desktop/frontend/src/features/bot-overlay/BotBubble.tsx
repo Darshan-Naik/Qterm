@@ -240,7 +240,7 @@ export function BotBubble() {
       >
         <BotFace bot={snapshotFaceBot(snap)} pose={pose} followPointer={hovered} size={44} />
         {pose === "needs-you" ? (
-          <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[color:var(--color-status-waiting)] px-1 text-[10px] font-semibold leading-none text-background">
+          <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-waiting px-1 text-micro font-semibold leading-none text-background">
             {needsYouJobs > 0 ? (needsYouJobs > 9 ? "9+" : needsYouJobs) : "!"}
           </span>
         ) : unread ? (

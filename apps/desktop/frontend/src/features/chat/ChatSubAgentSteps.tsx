@@ -34,7 +34,7 @@ export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
+        className="flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
         <Bot className="size-3 shrink-0 opacity-75" />
@@ -43,7 +43,7 @@ export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
           {failed ? <span className="text-status-error"> · {failed} failed</span> : null}
         </span>
         {running && !open && latest ? (
-          <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground/80">· {latest}</span>
+          <span className="min-w-0 truncate font-mono text-meta text-muted-foreground/80">· {latest}</span>
         ) : null}
       </button>
       <Reveal open={open}>

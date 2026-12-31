@@ -15,7 +15,7 @@ export function ScriptGroupLabel({
 }) {
   const many = group.names.length > 1;
   return (
-    <DropdownMenuLabel className="flex items-center gap-1.5 pt-1.5 text-[10.5px]">
+    <DropdownMenuLabel className="flex items-center gap-1.5 pt-1.5 text-meta">
       {group.label}
       <span className="tabular-nums text-muted-foreground/70">{group.names.length}</span>
       {many && group.id === "running" ? (
@@ -33,7 +33,7 @@ function BulkButton({ icon, label, onClick }: { icon: ReactNode; label: string; 
     <button
       type="button"
       onClick={onClick}
-      className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
     >
       {icon}
       {label}

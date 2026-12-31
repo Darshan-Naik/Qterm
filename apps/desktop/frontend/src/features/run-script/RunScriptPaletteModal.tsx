@@ -213,17 +213,17 @@ export function RunScriptPaletteModal({
                   ? "Loading scripts…"
                   : "Search scripts"
             }
-            className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+            className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             autoFocus
           />
           {data?.runtime ? <RuntimeLabel runtime={data.runtime} /> : null}
           {data?.badge ? (
-            <span className="shrink-0 rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+            <span className="shrink-0 rounded border border-border/60 px-1.5 py-0.5 text-micro font-medium text-muted-foreground">
               {data.badge}
             </span>
           ) : null}
           {filtered.length > 0 ? (
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
+            <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">
               {filtered.length}
             </span>
           ) : null}
@@ -233,19 +233,19 @@ export function RunScriptPaletteModal({
 
         <div ref={listRef} className="min-h-0 max-h-[50vh] flex-1 overflow-y-auto p-1.5">
           {!projectId ? (
-            <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               Open a project to run scripts
             </div>
           ) : loading ? (
-            <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               Loading scripts…
             </div>
           ) : items.length === 0 ? (
-            <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               No scripts in this project
             </div>
           ) : filtered.length === 0 ? (
-            <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               No matching scripts
             </div>
           ) : (
@@ -257,7 +257,7 @@ export function RunScriptPaletteModal({
                   data-script-index={index}
                   onMouseEnter={() => setActiveIndex(index)}
                   className={cn(
-                    "group flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors",
+                    "group flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors",
                     active ? "bg-accent text-accent-foreground" : "text-foreground/90",
                   )}
                 >
@@ -286,13 +286,13 @@ export function RunScriptPaletteModal({
                     <span className="flex min-w-0 flex-1 flex-col leading-tight">
                       <span className="truncate font-medium tracking-tight">{item.label}</span>
                       {item.detail ? (
-                        <span className="truncate font-mono text-[10.5px] text-muted-foreground">
+                        <span className="truncate font-mono text-meta text-muted-foreground">
                           {item.detail}
                         </span>
                       ) : null}
                     </span>
                     {item.badge ? (
-                      <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground/75">
+                      <span className="shrink-0 text-meta uppercase tracking-wider text-muted-foreground/75">
                         {item.badge}
                       </span>
                     ) : null}
@@ -334,7 +334,7 @@ export function RunScriptPaletteModal({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between border-t border-border/50 px-3 py-1.5 text-[10.5px] text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between border-t border-border/50 px-3 py-1.5 text-meta text-muted-foreground">
           <span>↑↓ navigate · ↵ run · esc close</span>
           {projectId && dir ? <span className="truncate pl-4 font-mono opacity-75">{dir.split("/").pop()}</span> : null}
         </div>

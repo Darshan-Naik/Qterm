@@ -107,7 +107,7 @@ export function WorktreeGroup({
           <div
             className={cn(
               "group/wt relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors",
-              active ? "bg-muted/40" : "hover:bg-muted/40"
+              active ? "bg-muted/40" : "hover:bg-hover"
             )}
           >
             <button
@@ -156,7 +156,7 @@ export function WorktreeGroup({
               >
                 <span
                   className={cn(
-                    "min-w-0 flex-1 truncate text-[13.5px] leading-tight group-hover/wt:text-foreground",
+                    "min-w-0 flex-1 truncate text-sm leading-tight group-hover/wt:text-foreground",
                     active ? "font-medium text-foreground" : "text-foreground/80"
                   )}
                 >

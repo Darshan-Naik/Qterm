@@ -76,7 +76,7 @@ export function SnippetEditorDialog({
         {draft ? (
           <div className="mt-5 space-y-4">
             <label className="block space-y-1.5">
-              <span className="block text-[12px] font-medium text-muted-foreground">Name</span>
+              <span className="block text-xs font-medium text-muted-foreground">Name</span>
               <Input
                 aria-label="Snippet name"
                 value={draft.name}
@@ -88,13 +88,13 @@ export function SnippetEditorDialog({
             </label>
 
             <div className="space-y-1.5">
-              <span className="block text-[12px] font-medium text-muted-foreground">Text</span>
+              <span className="block text-xs font-medium text-muted-foreground">Text</span>
               <PromptField
                 ariaLabel="Snippet text"
                 value={draft.body}
                 placeholder="git status"
                 rows={4}
-                className="font-mono text-[12.5px]"
+                className="font-mono text-sm"
                 projectId={draft.projectId}
                 // Run in a terminal of its own it is a command line, not a prompt.
                 prompt={!draft.newTerminal}
@@ -105,7 +105,7 @@ export function SnippetEditorDialog({
 
             <div className="grid grid-cols-2 gap-3.5">
               <label className="min-w-0 space-y-1.5">
-                <span className="block text-[12px] font-medium text-muted-foreground">Keyword</span>
+                <span className="block text-xs font-medium text-muted-foreground">Keyword</span>
                 <Input
                   aria-label="Snippet keyword"
                   value={draft.keyword ?? ""}
@@ -115,7 +115,7 @@ export function SnippetEditorDialog({
                 />
               </label>
               <div className="min-w-0 space-y-1.5">
-                <span className="block text-[12px] font-medium text-muted-foreground">Shortcut</span>
+                <span className="block text-xs font-medium text-muted-foreground">Shortcut</span>
                 <SnippetShortcutButton
                   snippetId={draft.id}
                   chord={draft.chord}
@@ -126,11 +126,11 @@ export function SnippetEditorDialog({
 
             <div className="grid grid-cols-2 items-end gap-3.5">
               <div className="min-w-0 space-y-1.5">
-                <span className="block text-[12px] font-medium text-muted-foreground">Project</span>
+                <span className="block text-xs font-medium text-muted-foreground">Project</span>
                 <SnippetProjectPicker value={draft.projectId} onChange={(projectId) => patch({ projectId })} />
               </div>
               <label className="flex h-9 min-w-0 cursor-pointer items-center justify-between gap-3">
-                <span className="text-[12.5px] font-medium text-muted-foreground">Run in a new terminal</span>
+                <span className="text-sm font-medium text-muted-foreground">Run in a new terminal</span>
                 <Switch
                   aria-label="Run in a new terminal"
                   checked={draft.newTerminal === true}

@@ -17,7 +17,7 @@ export function ProviderChannelPicker({
   if (!provider?.installed || !provider.releaseChannel) return null;
   return (
     <div className="flex items-center gap-2.5">
-      <span className="text-[11.5px] text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <PillSelect
         controlSize="sm"
         value={provider.releaseChannel}

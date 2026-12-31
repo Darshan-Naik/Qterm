@@ -23,7 +23,7 @@ export function TooltipContent({
       >
         <PortalZoom
           className={cn(
-            "overflow-hidden rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-popover-foreground shadow-md",
+            "overflow-hidden rounded-md border border-border bg-popover px-2 py-1 text-meta text-popover-foreground shadow-md",
             className
           )}
         >

@@ -34,7 +34,7 @@ function NumberSettingInput({
   return (
     <input
       inputMode="decimal"
-      className="h-8 w-24 rounded-md border border-border/60 bg-background px-2 text-[12.5px]"
+      className="h-8 w-24 rounded-md border border-border/60 bg-background px-2 text-sm"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -140,7 +140,7 @@ export function ExtensionSettings({
   return (
     <div className="mt-3 space-y-0 divide-y divide-border/40 rounded-lg border border-border/40">
       {!ready ? (
-        <div className="px-4 py-3 text-[12px] text-muted-foreground">Loading settings…</div>
+        <div className="px-4 py-3 text-xs text-muted-foreground">Loading settings…</div>
       ) : (
         settings.map((setting) => {
           const value = values[setting.key] ?? setting.default;
@@ -203,7 +203,7 @@ export function ExtensionSettings({
               control={
                 <input
                   type="text"
-                  className="h-8 w-44 rounded-md border border-border/60 bg-background px-2 text-[12.5px]"
+                  className="h-8 w-44 rounded-md border border-border/60 bg-background px-2 text-sm"
                   value={value === undefined || value === null ? "" : String(value)}
                   onChange={(e) => setTextDebounced(setting.key, e.target.value)}
                 />

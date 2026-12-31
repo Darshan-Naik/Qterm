@@ -15,7 +15,7 @@ export function PermissionBar({ tabId }: { tabId: string }) {
   const Icon = request.permissions.includes("camera") ? Video : Mic;
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border/40 px-3 text-[12px]">
+    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border/40 px-3 text-xs">
       <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-medium">{displayUrl(request.origin)}</span> {permissionQuestion(request)}
@@ -23,15 +23,15 @@ export function PermissionBar({ tabId }: { tabId: string }) {
       <Button
         size="sm"
         variant="ghost"
-        className="h-6 px-2 text-[11.5px] text-muted-foreground"
+        className="h-6 px-2 text-xs text-muted-foreground"
         onClick={() => answer(false, true)}
       >
         Block
       </Button>
-      <Button size="sm" variant="outline" className="h-6 px-2 text-[11.5px]" onClick={() => answer(true, false)}>
+      <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => answer(true, false)}>
         Allow once
       </Button>
-      <Button size="sm" className="h-6 px-2.5 text-[11.5px]" onClick={() => answer(true, true)}>
+      <Button size="sm" className="h-6 px-2.5 text-xs" onClick={() => answer(true, true)}>
         Always allow
       </Button>
       <Button

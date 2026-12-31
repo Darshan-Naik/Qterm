@@ -185,7 +185,7 @@ export function ScheduleEditorDialog({
         >
           <div className="mt-5 space-y-4">
             <label className="block space-y-1.5">
-              <span className="text-[12px] font-medium text-muted-foreground">Name</span>
+              <span className="text-xs font-medium text-muted-foreground">Name</span>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -194,7 +194,7 @@ export function ScheduleEditorDialog({
               />
             </label>
             <div className="space-y-1.5">
-              <span className="text-[12px] font-medium text-muted-foreground">Prompt</span>
+              <span className="text-xs font-medium text-muted-foreground">Prompt</span>
               <PromptField
                 ariaLabel="Prompt"
                 value={prompt}
@@ -209,14 +209,14 @@ export function ScheduleEditorDialog({
             </div>
 
             <div className="space-y-2.5">
-              <span className="block text-[12px] font-medium text-muted-foreground">Runs</span>
+              <span className="block text-xs font-medium text-muted-foreground">Runs</span>
               <TimingFields draft={timing} onChange={setTiming} preview={preview} />
             </div>
 
             <div className={cn("grid gap-3", GRID[(boundBot ? 1 : 2) + (once ? 0 : 1)])}>
               {boundBot ? null : (
                 <label className="block space-y-1.5">
-                  <span className="text-[12px] font-medium text-muted-foreground">Session</span>
+                  <span className="text-xs font-medium text-muted-foreground">Session</span>
                   <NativeSelect
                     value={sessionMode}
                     onChange={(e) => setSessionMode(e.target.value)}
@@ -229,7 +229,7 @@ export function ScheduleEditorDialog({
                 </label>
               )}
               <label className="block space-y-1.5">
-                <span className="text-[12px] font-medium text-muted-foreground">Notify</span>
+                <span className="text-xs font-medium text-muted-foreground">Notify</span>
                 <NativeSelect
                   value={notify}
                   onChange={(e) => setNotify(e.target.value)}
@@ -242,7 +242,7 @@ export function ScheduleEditorDialog({
               {/* A one-off is over after its run. */}
               {once ? null : (
                 <label className="block space-y-1.5">
-                  <span className="text-[12px] font-medium text-muted-foreground">Expires</span>
+                  <span className="text-xs font-medium text-muted-foreground">Expires</span>
                   <NativeSelect
                     value={expiry}
                     onChange={(e) => setExpiry(e.target.value as ExpiryChoice)}
@@ -261,7 +261,7 @@ export function ScheduleEditorDialog({
               )}
             </div>
             {boundSession && !boundBot && sessionMode === "same" ? (
-              <p className="text-[11.5px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Scheduled prompts will be delivered to{" "}
                 <span className="font-medium text-foreground">{boundSession.name}</span>.
               </p>
@@ -269,7 +269,7 @@ export function ScheduleEditorDialog({
 
             {adapters.length > 0 ? (
               <div className="space-y-1.5">
-                <span className="text-[12px] font-medium text-muted-foreground">Agent</span>
+                <span className="text-xs font-medium text-muted-foreground">Agent</span>
                 <div className="flex items-center gap-1.5">
                   <AgentModelPicker
                     control={modelPicker.control}
@@ -302,7 +302,7 @@ export function ScheduleEditorDialog({
               </div>
             ) : null}
 
-            {error ? <p className="text-[12.5px] text-destructive">{error}</p> : null}
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
           </div>
 
           <DialogFooter className="mt-5">

@@ -100,14 +100,14 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
             }}
             placeholder="Search changed files"
             aria-label="Search changed files"
-            className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
           {query ? (
             <button
               type="button"
               aria-label="Clear file search"
               onClick={() => setQuery("")}
-              className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground"
             >
               <X className="size-3" />
             </button>
@@ -119,19 +119,19 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
             aria-label={mode === "tree" ? "Show as list" : "Show as tree"}
             aria-pressed={mode === "tree"}
             onClick={toggleMode}
-            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             {mode === "tree" ? <List className="size-3.5" /> : <ListTree className="size-3.5" />}
           </button>
         </WithTooltip>
       </div>
-      <p className="px-3 py-1 text-[11px] text-muted-foreground">
+      <p className="px-3 py-1 text-meta text-muted-foreground">
         {query ? `${shown.length} of ` : ""}
         {files.length} file{files.length === 1 ? "" : "s"}
         {files.length > 0 ? ` · ${viewedCount} viewed` : ""}
       </p>
       {shown.length === 0 && query ? (
-        <p className="px-3 py-2 text-[12px] text-muted-foreground">No matching files</p>
+        <p className="px-3 py-2 text-xs text-muted-foreground">No matching files</p>
       ) : mode === "list" ? (
         <DiffFileTree
           files={shown}
@@ -147,7 +147,7 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
           ref={treeScrollRef}
           role="tree"
           aria-label="Changed files"
-          className="min-h-0 flex-1 overflow-y-auto py-1 text-[12px]"
+          className="min-h-0 flex-1 overflow-y-auto py-1 text-xs"
         >
           <div className="relative w-full" style={{ height: treeVirtualizer.getTotalSize() }}>
             {treeVirtualizer.getVirtualItems().map((vItem) => {
@@ -172,7 +172,7 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
                       title={node.path}
                       onClick={() => toggleFolder(node.path)}
                       style={{ paddingLeft: 8 + depth * 12 }}
-                      className="flex h-full w-full cursor-pointer items-center gap-1 pr-2.5 text-left text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                      className="flex h-full w-full cursor-pointer items-center gap-1 pr-2.5 text-left text-muted-foreground hover:bg-hover hover:text-foreground"
                     >
                       <ChevronRight
                         className={cn(
@@ -182,7 +182,7 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
                       />
                       <FolderIcon path={node.path} open={open} />
                       <span className="min-w-0 flex-1 truncate">{node.name}</span>
-                      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/70">
+                      <span className="shrink-0 text-micro tabular-nums text-muted-foreground/70">
                         {node.files.length}
                       </span>
                     </button>
@@ -208,7 +208,7 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
                     onClick={() => onJump(file.path)}
                     style={{ paddingLeft: 20 + depth * 12 }}
                     className={cn(
-                      "flex h-full w-full cursor-pointer items-center gap-1.5 pr-2.5 text-left hover:bg-accent/60",
+                      "flex h-full w-full cursor-pointer items-center gap-1.5 pr-2.5 text-left hover:bg-hover",
                       activePath === file.path && "bg-accent text-accent-foreground",
                     )}
                   >
@@ -231,12 +231,12 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
                       />
                     ) : null}
                     {file.additions > 0 ? (
-                      <span className="shrink-0 text-[10.5px] tabular-nums text-emerald-500">
+                      <span className="shrink-0 text-meta tabular-nums text-git-added">
                         +{file.additions}
                       </span>
                     ) : null}
                     {file.deletions > 0 ? (
-                      <span className="shrink-0 text-[10.5px] tabular-nums text-rose-500">
+                      <span className="shrink-0 text-meta tabular-nums text-git-deleted">
                         −{file.deletions}
                       </span>
                     ) : null}

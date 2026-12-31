@@ -105,9 +105,9 @@ export function McpDirectoryDialog({
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loading && entries.length === 0 ? (
-              <div className="px-5 py-10 text-[12px] text-muted-foreground">Searching…</div>
+              <div className="px-5 py-10 text-xs text-muted-foreground">Searching…</div>
             ) : entries.length === 0 ? (
-              <div className="px-5 py-10 text-[12.5px] text-muted-foreground">
+              <div className="px-5 py-10 text-sm text-muted-foreground">
                 {searched
                   ? query.trim()
                     ? "No servers match that search."
@@ -122,15 +122,15 @@ export function McpDirectoryDialog({
                     className="flex items-start gap-3 px-5 py-3.5"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-medium">
+                      <div className="truncate text-sm font-medium">
                         {entry.title || entry.name}
                       </div>
                       {entry.description ? (
-                        <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
                           {entry.description}
                         </p>
                       ) : null}
-                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground/80">
+                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-meta text-muted-foreground/80">
                         {entry.name ? <span className="font-mono">{entry.name}</span> : null}
                         {entry.config?.type ? <span>{entry.config.type}</span> : null}
                         {(entry.required?.length || 0) > 0 ? (
@@ -141,7 +141,7 @@ export function McpDirectoryDialog({
                     <Button
                       size="sm"
                       variant="secondary"
-                      className={cn("h-8 shrink-0 rounded-lg text-[12.5px]")}
+                      className={cn("h-8 shrink-0 rounded-lg text-sm")}
                       disabled={!entry.config}
                       onClick={() => {
                         if (!entry.config) {

@@ -36,11 +36,11 @@ export function SnippetPalette() {
             value={q}
             onValueChange={setQ}
             placeholder="Insert a snippet…"
-            className="h-11 w-full shrink-0 bg-transparent px-4 text-[13px] outline-none placeholder:text-muted-foreground"
+            className="h-11 w-full shrink-0 bg-transparent px-4 text-sm outline-none placeholder:text-muted-foreground"
           />
           <div className="mx-3 h-px shrink-0 bg-secondary" />
           <Command.List className="min-h-0 flex-1 overflow-auto p-2">
-            <Command.Empty className="px-2 py-4 text-[13px] text-muted-foreground">
+            <Command.Empty className="px-2 py-4 text-sm text-muted-foreground">
               {snippets.length === 0 ? "No snippets yet. Add one in Settings." : "No matching snippets."}
             </Command.Empty>
             {snippets.map((snippet) => {
@@ -54,15 +54,15 @@ export function SnippetPalette() {
                     uiStore.set({ snippetsOpen: false });
                     void insertSnippet(snippet);
                   }}
-                  className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] aria-selected:bg-accent"
+                  className="cursor-pointer rounded-md px-2.5 py-2 text-sm aria-selected:bg-accent"
                 >
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate font-medium">{snippet.name}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                    <span className="shrink-0 text-meta text-muted-foreground">
                       {snippet.keyword ? snippet.keyword : snippet.chord ? formatChords([snippet.chord]) : ""}
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground">{preview}</div>
+                  <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{preview}</div>
                 </Command.Item>
               );
             })}
@@ -72,7 +72,7 @@ export function SnippetPalette() {
                 uiStore.set({ snippetsOpen: false });
                 openSettings("snippets");
               }}
-              className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] text-muted-foreground aria-selected:bg-accent aria-selected:text-foreground"
+              className="cursor-pointer rounded-md px-2.5 py-2 text-sm text-muted-foreground aria-selected:bg-accent aria-selected:text-foreground"
             >
               Manage snippets…
             </Command.Item>

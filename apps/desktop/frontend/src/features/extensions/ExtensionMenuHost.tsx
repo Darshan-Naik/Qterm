@@ -60,7 +60,7 @@ function ExtensionMenu({ menu }: { menu: OpenExtensionMenu }) {
                 <ExtensionIcon extensionId={menu.extensionId} icon={item.icon} className="size-3.5" />
               ) : null}
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.detail ? <span className="text-[11px] text-muted-foreground">{item.detail}</span> : null}
+              {item.detail ? <span className="text-meta text-muted-foreground">{item.detail}</span> : null}
               {item.checked ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
             </DropdownMenuItem>
           ),

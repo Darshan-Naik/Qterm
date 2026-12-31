@@ -200,7 +200,7 @@ export function BotOverlayChat() {
 
   if (snap === undefined) {
     return (
-      <div className="flex h-full items-center justify-center gap-2 bg-transparent p-3 text-[12.5px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center gap-2 bg-transparent p-3 text-sm text-muted-foreground">
         <Loader2 className="size-3.5 animate-spin" />
         Loading…
       </div>
@@ -209,7 +209,7 @@ export function BotOverlayChat() {
 
   if (!botID || !sessionId) {
     return (
-      <div className="flex h-full items-center justify-center bg-transparent p-3 text-[12.5px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center bg-transparent p-3 text-sm text-muted-foreground">
         Bot unavailable
       </div>
     );
@@ -230,28 +230,28 @@ export function BotOverlayChat() {
         />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-[13px] font-medium leading-tight">{snap?.name || "Bot"}</span>
+            <span className="truncate text-sm font-medium leading-tight">{snap?.name || "Bot"}</span>
             {(snap?.needsYouJobs ?? 0) > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color:var(--color-status-waiting)]/15 px-1.5 py-px text-[10px] font-medium text-[color:var(--color-status-waiting)]">
-                <span className="size-1.5 rounded-full bg-[color:var(--color-status-waiting)]" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-waiting/15 px-1.5 py-px text-micro font-medium text-status-waiting">
+                <span className="size-1.5 rounded-full bg-status-waiting" />
                 {snap!.needsYouJobs} {snap!.needsYouJobs === 1 ? "needs you" : "need you"}
               </span>
             ) : (snap?.liveJobs ?? 0) > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color:var(--color-status-running)]/15 px-1.5 py-px text-[10px] font-medium text-[color:var(--color-status-running)]">
-                <span className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-status-running)]" />
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-running/15 px-1.5 py-px text-micro font-medium text-status-running">
+                <span className="size-1.5 animate-pulse rounded-full bg-status-running" />
                 {snap!.liveJobs} running
               </span>
             ) : null}
           </div>
           {snap?.purpose ? (
-            <div className="truncate text-[11px] text-muted-foreground">{snap.purpose}</div>
+            <div className="truncate text-meta text-muted-foreground">{snap.purpose}</div>
           ) : null}
         </div>
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 shrink-0 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          className="h-7 shrink-0 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
           title="Open in Qterm"
           onClick={() => void PickBotBubbleMenu(botID, "open-bot")}
         >
@@ -279,14 +279,14 @@ export function BotOverlayChat() {
         onClickCapture={openLinkOutside}
       >
         {messages.length === 0 ? (
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {snap?.purpose || "Message this bot without opening the main window."}
           </p>
         ) : null}
         {messages.length > visibleItems.length ? (
           <button
             type="button"
-            className="mx-auto block text-[11px] text-muted-foreground hover:text-foreground"
+            className="mx-auto block text-meta text-muted-foreground hover:text-foreground"
             onClick={() => void PickBotBubbleMenu(botID, "open-bot")}
           >
             Earlier messages are in Qterm
@@ -333,10 +333,10 @@ export function BotOverlayChat() {
             onDismiss={dismissNextStep}
           />
         ) : null}
-        {state.error ? <p className="text-[12px] text-destructive">{state.error}</p> : null}
+        {state.error ? <p className="text-xs text-destructive">{state.error}</p> : null}
         {/* With its steps out of sight, this is what says it is at work. */}
         {state.working && approvals.length === 0 ? (
-          <p className="text-[11.5px] text-muted-foreground motion-safe:animate-pulse">Working…</p>
+          <p className="text-xs text-muted-foreground motion-safe:animate-pulse">Working…</p>
         ) : null}
         <div ref={bottomRef} />
       </div>
@@ -400,7 +400,7 @@ export function BotOverlayChat() {
               }}
               ariaLabel={`Message ${snap?.name || "bot"}`}
               placeholder={`Message ${snap?.name || "bot"}…`}
-              className="max-h-28 px-1 py-1 text-[13px] leading-snug text-foreground"
+              className="max-h-28 px-1 py-1 text-sm leading-snug text-foreground"
             />
           </div>
           <DictateButton inputRef={elementRef} className="ml-auto" />

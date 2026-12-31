@@ -38,7 +38,7 @@ export function PRLineComment({
   };
   return (
     <div className="flex max-w-3xl flex-col gap-1.5 px-3 py-2 font-sans">
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-meta text-muted-foreground">
         Line {anchor.line}
         {anchor.side === "left" ? " (before)" : ""}
       </div>

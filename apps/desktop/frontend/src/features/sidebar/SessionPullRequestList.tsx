@@ -10,7 +10,7 @@ export function SessionPullRequestList({
 }) {
   return (
     <div className="max-h-72 overflow-y-auto p-1">
-      <div className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+      <div className="px-2 py-1 text-meta font-medium uppercase tracking-wider text-muted-foreground">
         {pulls.length === 1 ? "Pull request" : "Pull requests"} from this session
       </div>
       <ul>
@@ -20,15 +20,15 @@ export function SessionPullRequestList({
               type="button"
               title={pr.title || undefined}
               onClick={() => onOpen(pr.number)}
-              className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-[12px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs hover:bg-hover focus-visible:bg-accent focus-visible:outline-none"
             >
               <PRStateIcon state={pr.state} className="size-3.5" />
               <span className="shrink-0 tabular-nums text-muted-foreground">#{pr.number}</span>
               <span className="min-w-0 flex-1 truncate">{pr.title || "Pull request"}</span>
               {pr.checks === "failing" ? (
-                <span className="shrink-0 text-[10.5px] text-destructive">checks failing</span>
+                <span className="shrink-0 text-meta text-destructive">checks failing</span>
               ) : pr.checks === "pending" ? (
-                <span className="shrink-0 text-[10.5px] text-muted-foreground">checks running</span>
+                <span className="shrink-0 text-meta text-muted-foreground">checks running</span>
               ) : null}
             </button>
           </li>

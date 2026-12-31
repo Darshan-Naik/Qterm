@@ -34,7 +34,7 @@ export function ScriptRow({
     <DropdownMenuItem className="group py-1" onSelect={onRun}>
       <span className="flex size-3.5 shrink-0 items-center justify-center">
         {running ? (
-          <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-status-running)]" />
+          <span aria-hidden className="size-1.5 rounded-full bg-status-running" />
         ) : (
           icon
         )}
@@ -42,7 +42,7 @@ export function ScriptRow({
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="truncate">{label}</span>
         {detail ? (
-          <span className="truncate font-mono text-[10px] text-muted-foreground/80">{detail}</span>
+          <span className="truncate font-mono text-micro text-muted-foreground/80">{detail}</span>
         ) : null}
       </span>
       {running && onStop ? (

@@ -28,7 +28,7 @@ export function ChatMedia({ embed, alt, inline }: ChatMediaProps) {
   if (src === undefined) return null;
   if (!src || failed) {
     return (
-      <span className="text-[12px] text-muted-foreground">Couldn't show {alt || embedTarget(embed)}</span>
+      <span className="text-xs text-muted-foreground">Couldn't show {alt || embedTarget(embed)}</span>
     );
   }
   const onError = () => setFailed(true);

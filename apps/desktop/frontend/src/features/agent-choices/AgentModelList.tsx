@@ -158,7 +158,7 @@ export function AgentModelList({
   return (
     <div className="flex h-[21.5rem] flex-col" onKeyDown={onKeyDown}>
       {note ? (
-        <div className="border-b border-border/60 px-3 py-1.5 text-[10.5px] text-muted-foreground">{note}</div>
+        <div className="border-b border-border/60 px-3 py-1.5 text-meta text-muted-foreground">{note}</div>
       ) : null}
       <div className="flex min-h-0 flex-1">
         {/* With one agent there is nothing to choose between: just its models. */}
@@ -191,7 +191,7 @@ export function AgentModelList({
             {soleAgent && canManage ? <ManageAgentsButton side="top" className="size-6" onManage={onDone} /> : null}
           </div>
           {!searching && !mine && value && switchBlocked ? (
-            <div className="px-3 pt-2 text-[11px] text-muted-foreground">{switchBlocked}</div>
+            <div className="px-3 pt-2 text-meta text-muted-foreground">{switchBlocked}</div>
           ) : null}
           <div ref={listRef} role="listbox" aria-label="Models" className="min-h-0 flex-1 overflow-y-auto p-1">
             {onClear && !searching ? (
@@ -205,7 +205,7 @@ export function AgentModelList({
               />
             ) : null}
             {rows.length === 0 ? (
-              <div className="px-2 py-4 text-center text-[11.5px] text-muted-foreground">No matching models</div>
+              <div className="px-2 py-4 text-center text-xs text-muted-foreground">No matching models</div>
             ) : (
               rows.map((row, index) => (
                 <ModelOption

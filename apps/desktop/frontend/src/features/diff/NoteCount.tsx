@@ -4,7 +4,7 @@ export function NoteCount({ count, noun = "note" }: { count: number; noun?: stri
   return (
     <span
       aria-label={`${count} ${noun}${count === 1 ? "" : "s"}`}
-      className="shrink-0 rounded bg-primary/15 px-1 text-[10px] tabular-nums text-primary"
+      className="shrink-0 rounded bg-primary/15 px-1 text-micro tabular-nums text-primary"
     >
       {count}
     </span>

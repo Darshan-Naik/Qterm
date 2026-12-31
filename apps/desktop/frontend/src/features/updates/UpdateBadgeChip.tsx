@@ -12,7 +12,7 @@ const TONE: Record<UpdateBadge["tone"], string> = {
 
 export function UpdateBadgeChip({ badge }: { badge: UpdateBadge }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] tabular-nums", TONE[badge.tone])}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro tabular-nums", TONE[badge.tone])}>
       {badge.busy ? <Loader2 className="size-2.5 animate-spin" /> : badge.tone === "ok" ? <Check className="size-2.5" /> : null}
       {badge.label}
     </span>

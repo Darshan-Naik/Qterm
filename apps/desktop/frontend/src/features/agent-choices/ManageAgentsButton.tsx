@@ -23,7 +23,7 @@ export function ManageAgentsButton({
           openSettings("agent");
         }}
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+          "flex shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
           className
         )}
       >

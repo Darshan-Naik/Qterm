@@ -405,7 +405,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
       </BrowserInspectorContext.Provider>
       <BrowserProgressBar loading={!!active?.loading} progress={active?.progress ?? 0} />
       {active?.error && !active.loading ? (
-        <div className="shrink-0 truncate px-3 py-1 text-[11px] text-destructive" title={active.error}>
+        <div className="shrink-0 truncate px-3 py-1 text-meta text-destructive" title={active.error}>
           {active.error}
         </div>
       ) : null}
@@ -504,7 +504,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
               aria-selected={inspectorTab === "network"}
               onClick={() => setInspectorTab("network")}
               className={cn(
-                "inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[11px] transition-colors",
+                "inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-meta transition-colors",
                 inspectorTab === "network"
                   ? "bg-accent font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -519,7 +519,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
               aria-selected={inspectorTab === "console"}
               onClick={() => setInspectorTab("console")}
               className={cn(
-                "inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[11px] transition-colors",
+                "inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-meta transition-colors",
                 inspectorTab === "console"
                   ? "bg-accent font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -534,7 +534,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
               aria-label="Close inspector"
               title="Close inspector"
               onClick={() => setInspectorTab(null)}
-              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>

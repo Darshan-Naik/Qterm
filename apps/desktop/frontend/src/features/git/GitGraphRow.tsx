@@ -9,9 +9,9 @@ import type { GraphRow } from "./graphLayout";
 export const GRAPH_ROW_HEIGHT = 40;
 
 const REF_TONE: Record<string, string> = {
-  local: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+  local: "bg-status-running/15 text-status-running",
   remote: "bg-muted text-muted-foreground",
-  tag: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  tag: "bg-status-waiting/15 text-status-waiting",
   head: "bg-primary/15 text-foreground",
 };
 
@@ -40,7 +40,7 @@ export const GitGraphRow = memo(function GitGraphRow({
           type="button"
           aria-expanded={open}
           className={cn(
-            "flex w-full min-w-0 cursor-pointer items-center rounded-md pr-1.5 text-left hover:bg-accent/50 focus-visible:outline-none",
+            "flex w-full min-w-0 cursor-pointer items-center rounded-md pr-1.5 text-left hover:bg-hover focus-visible:outline-none",
             selected && "group-focus-within/list:bg-accent/70"
           )}
           style={{ height: GRAPH_ROW_HEIGHT }}
@@ -48,8 +48,8 @@ export const GitGraphRow = memo(function GitGraphRow({
         >
           <GitGraphLanes row={row} height={GRAPH_ROW_HEIGHT} head={isHead} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5 pl-1.5">
-            <span className={cn("truncate text-[12px]", isHead && "font-medium")}>{c.subject || "(no subject)"}</span>
-            <span className="flex min-w-0 items-center gap-1.5 text-[10.5px] text-muted-foreground">
+            <span className={cn("truncate text-xs", isHead && "font-medium")}>{c.subject || "(no subject)"}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
               <span className="shrink-0 font-mono">{c.shortHash}</span>
               <span className="min-w-0 truncate">{c.author}</span>
               <span className="shrink-0">{formatTime(c.ts)}</span>

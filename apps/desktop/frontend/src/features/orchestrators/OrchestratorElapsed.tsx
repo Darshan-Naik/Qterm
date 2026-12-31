@@ -21,7 +21,7 @@ export function OrchestratorElapsed({ startedAt, endedAt }: { startedAt?: number
   }, [startedAt, endedAt]);
   if (!startedAt) return null;
   return (
-    <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-foreground" title="Elapsed">
+    <span className="shrink-0 font-mono text-meta tabular-nums text-muted-foreground" title="Elapsed">
       {formatElapsed((endedAt || now) - startedAt)}
     </span>
   );

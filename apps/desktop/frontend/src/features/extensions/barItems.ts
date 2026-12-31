@@ -23,11 +23,11 @@ export type ExtensionBarEntry = {
 };
 
 export const BAR_BUTTON_CLASS =
-  "titlebar-no-drag relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "titlebar-no-drag relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring";
 
 // With a label the button is a chip: icon, then the extension's text.
 export const BAR_CHIP_CLASS =
-  "titlebar-no-drag relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2 text-[10.5px] font-medium tabular-nums text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "titlebar-no-drag relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border/60 bg-background/60 px-2 text-meta font-medium tabular-nums text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-ring";
 
 export const TONE_COLOR: Record<ExtensionTone, string> = {
   warning: "var(--color-status-waiting)",

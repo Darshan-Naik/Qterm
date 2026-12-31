@@ -34,7 +34,7 @@ export function ChatDiffFileView({
   const shownPath = path ? relativeTo(cwd, path) : "";
 
   return (
-    <div className="text-[11px]">
+    <div className="text-meta">
       <div className="flex items-center gap-1.5 px-2 py-1">
         <button
           type="button"
@@ -57,7 +57,7 @@ export function ChatDiffFileView({
               type="button"
               aria-label="Open in diff viewer"
               onClick={() => onOpenDiff(path)}
-              className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               <FileDiff className="size-3" />
             </button>
@@ -65,7 +65,7 @@ export function ChatDiffFileView({
         ) : null}
       </div>
       {open ? (
-        <pre className="max-h-96 overflow-auto pb-1 font-mono text-[11px] leading-[1.5]">
+        <pre className="max-h-96 overflow-auto pb-1 font-mono text-meta leading-[1.5]">
           {shown.map((line, i) => (
             <ChatDiffRow key={i} line={line} numbered={numbered} width={width} />
           ))}
@@ -73,7 +73,7 @@ export function ChatDiffFileView({
             <button
               type="button"
               onClick={() => setShowAll(true)}
-              className="sticky left-0 block px-3 py-1 font-sans text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
+              className="sticky left-0 block px-3 py-1 font-sans text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               Show {hidden} more {hidden === 1 ? "line" : "lines"}
             </button>

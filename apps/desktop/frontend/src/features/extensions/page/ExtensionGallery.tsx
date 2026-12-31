@@ -42,7 +42,7 @@ export function ExtensionGallery({ screenshots }: { screenshots: string[] }) {
               aria-pressed={i === shown}
               onClick={() => setIndex(i)}
               className={cn(
-                "shrink-0 overflow-hidden rounded-md border transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "shrink-0 overflow-hidden rounded-md border transition-opacity focus-ring",
                 i === shown ? "border-primary" : "border-border/60 opacity-70 hover:opacity-100",
               )}
             >

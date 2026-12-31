@@ -146,7 +146,7 @@ export function ExtensionFrame({
 
   if (!src) {
     return (
-      <div className={cn("size-full px-3 py-4 text-[12px] text-muted-foreground", className)}>
+      <div className={cn("size-full px-3 py-4 text-xs text-muted-foreground", className)}>
         {ready ? "Extension assets unavailable." : "Loading extension…"}
       </div>
     );

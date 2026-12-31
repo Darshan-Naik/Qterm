@@ -42,7 +42,7 @@ export type AgentToolItem = {
 
 function Chip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-md bg-secondary/80 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+    <span className="rounded-md bg-secondary/80 px-1.5 py-0.5 text-meta text-muted-foreground">
       {children}
     </span>
   );
@@ -51,9 +51,9 @@ function Chip({ children }: { children: React.ReactNode }) {
 function NestedPartRow({ part }: { part: AgentToolPart }) {
   return (
     <div className="px-2 py-1.5">
-      <div className="text-[12.5px] font-medium leading-snug">{part.name}</div>
+      <div className="text-sm font-medium leading-snug">{part.name}</div>
       {part.description?.trim() ? (
-        <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{part.description}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{part.description}</p>
       ) : null}
     </div>
   );
@@ -63,7 +63,7 @@ function NestedGroup({ label, items }: { label: string; items: AgentToolPart[] }
   if (items.length === 0) return null;
   return (
     <div>
-      <div className="mb-1 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 px-2 text-meta font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className="space-y-1">
@@ -138,41 +138,41 @@ export function AgentToolRow({
 
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="truncate text-[13px] font-medium leading-snug">{tool.name}</span>
+            <span className="truncate text-sm font-medium leading-snug">{tool.name}</span>
             {tool.system ? (
-              <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-md bg-status-success/12 px-1.5 py-0.5 text-micro font-medium text-status-success">
                 Qterm
               </span>
             ) : null}
             {managed ? (
-              <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+              <span className="rounded-md bg-secondary px-1.5 py-0.5 text-micro text-muted-foreground">
                 via {tool.managedBy}
               </span>
             ) : null}
             {tool.scope === "project" || tool.scope === "local" ? (
-              <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+              <span className="rounded-md bg-secondary px-1.5 py-0.5 text-micro text-muted-foreground">
                 This project
               </span>
             ) : null}
             {tool.version && tool.version.toLowerCase() !== "unknown" ? (
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-meta text-muted-foreground">
                 v{tool.version.replace(/^v/i, "")}
               </span>
             ) : null}
             {latestVersion ? (
-              <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-micro font-medium text-primary">
                 v{latestVersion.replace(/^v/i, "")} available
               </span>
             ) : null}
             {installed ? (
-              <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-md bg-status-success/12 px-1.5 py-0.5 text-micro font-medium text-status-success">
                 Installed
               </span>
             ) : null}
           </div>
 
           {tool.description && !expanded ? (
-            <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
+            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
               {tool.description}
             </p>
           ) : null}
@@ -201,7 +201,7 @@ export function AgentToolRow({
             <Button
               size="sm"
               variant="secondary"
-              className="h-7 rounded-md px-2.5 text-[11.5px]"
+              className="h-7 rounded-md px-2.5 text-xs"
               disabled={busy}
               onClick={onUpdate}
             >
@@ -213,7 +213,7 @@ export function AgentToolRow({
             <Button
               size="sm"
               variant="secondary"
-              className="h-7 rounded-md px-2.5 text-[11.5px]"
+              className="h-7 rounded-md px-2.5 text-xs"
               disabled={busy}
               onClick={onInstall}
             >
@@ -222,9 +222,9 @@ export function AgentToolRow({
           ) : null}
 
           {tool.system ? (
-            <span className="text-[11px] text-muted-foreground">Built-in</span>
+            <span className="text-meta text-muted-foreground">Built-in</span>
           ) : managed ? (
-            <span className="text-[11px] text-muted-foreground">Managed by plugin</span>
+            <span className="text-meta text-muted-foreground">Managed by plugin</span>
           ) : null}
           {showMenu ? (
             <DropdownMenu modal={false}>
@@ -273,14 +273,14 @@ export function AgentToolRow({
       {expanded ? (
         <div className="ml-8 mt-3 space-y-3 border-t border-border/40 pt-3">
           {tool.description ? (
-            <p className="px-2 text-[12.5px] leading-relaxed text-muted-foreground">{tool.description}</p>
+            <p className="px-2 text-sm leading-relaxed text-muted-foreground">{tool.description}</p>
           ) : null}
           <NestedGroup label="Skills" items={tool.skills || []} />
           <NestedGroup label="Agents" items={tool.agents || []} />
           <NestedGroup label="Hooks" items={tool.hooks || []} />
           <NestedGroup label="MCP" items={tool.mcpServers || []} />
           {nestedCount === 0 && !tool.description ? (
-            <p className="px-2 text-[12px] text-muted-foreground">No nested components.</p>
+            <p className="px-2 text-xs text-muted-foreground">No nested components.</p>
           ) : null}
         </div>
       ) : null}

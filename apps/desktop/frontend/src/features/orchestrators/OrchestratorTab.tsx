@@ -7,7 +7,7 @@ export function OrchestratorTab({ orchestratorId, paneId }: { orchestratorId: st
   const orchestrator = orchestrators.find((t) => t.id === orchestratorId);
   if (!orchestrator) {
     return (
-      <div className="flex size-full items-center justify-center bg-panel text-[12.5px] text-muted-foreground">
+      <div className="flex size-full items-center justify-center bg-panel text-sm text-muted-foreground">
         {loaded ? "This orchestrator is gone." : null}
       </div>
     );

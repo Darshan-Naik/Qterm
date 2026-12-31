@@ -145,13 +145,13 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
 
         <div className="space-y-3 pt-1">
           <div className="rounded-md border border-border/60 bg-muted/20">
-            <div className="flex items-center justify-between border-b border-border/50 px-3 py-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center justify-between border-b border-border/50 px-3 py-1.5 text-meta uppercase tracking-wide text-muted-foreground">
               <span>Brief preview</span>
               {briefError ? (
                 <button
                   type="button"
                   onClick={() => setReloadTick((n) => n + 1)}
-                  className="text-[11px] normal-case text-foreground underline-offset-2 hover:underline"
+                  className="text-meta normal-case text-foreground underline-offset-2 hover:underline"
                 >
                   Retry
                 </button>
@@ -159,18 +159,18 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
             </div>
             <ScrollArea className="h-40 px-3 py-2">
               {loadingBrief ? (
-                <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="size-3.5 animate-spin" />
                   Building brief…
                 </p>
               ) : briefError ? (
-                <p className="text-[12.5px] text-destructive">{briefError}</p>
+                <p className="text-sm text-destructive">{briefError}</p>
               ) : empty ? (
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Nothing to hand off yet. Chat or run a command in this session first.
                 </p>
               ) : (
-                <pre className="whitespace-pre-wrap font-sans text-[12px] leading-relaxed text-foreground/90">
+                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-foreground/90">
                   {brief}
                 </pre>
               )}
@@ -178,16 +178,16 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[12px] text-muted-foreground">Send to</div>
+            <div className="text-xs text-muted-foreground">Send to</div>
             <button
               type="button"
               disabled={busy || empty}
               onClick={() => setTargetId("")}
               className={cn(
-                "flex w-full items-center rounded-md border px-3 py-2 text-left text-[13px]",
+                "flex w-full items-center rounded-md border px-3 py-2 text-left text-sm",
                 targetId === ""
                   ? "border-primary/50 bg-accent/40"
-                  : "border-border/60 hover:bg-accent/30",
+                  : "border-border/60 hover:bg-hover",
                 (busy || empty) && "opacity-50"
               )}
             >
@@ -202,10 +202,10 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
                     disabled={busy || empty}
                     onClick={() => setTargetId(t.id)}
                     className={cn(
-                      "flex w-full items-center rounded-md border px-3 py-2 text-left text-[13px]",
+                      "flex w-full items-center rounded-md border px-3 py-2 text-left text-sm",
                       targetId === t.id
                         ? "border-primary/50 bg-accent/40"
-                        : "border-border/60 hover:bg-accent/30",
+                        : "border-border/60 hover:bg-hover",
                       (busy || empty) && "opacity-50"
                     )}
                   >
@@ -214,7 +214,7 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
                 ))}
               </div>
             ) : (
-              <p className="px-0.5 text-[12px] text-muted-foreground">
+              <p className="px-0.5 text-xs text-muted-foreground">
                 No other agent sessions in this project. Use a new session.
               </p>
             )}

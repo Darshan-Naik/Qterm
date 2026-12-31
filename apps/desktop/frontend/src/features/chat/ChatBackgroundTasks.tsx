@@ -67,7 +67,7 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
         return (
           <div
             key={task.id}
-            className="group/task flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground"
+            className="group/task flex min-w-0 items-center gap-2 text-sm text-muted-foreground"
           >
             <button
               type="button"
@@ -92,7 +92,7 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
                 type="button"
                 disabled={stopping.has(task.id)}
                 onClick={() => stop(task)}
-                className="shrink-0 rounded px-1.5 py-0.5 text-[12px] font-medium opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 disabled:opacity-60 group-hover/task:opacity-100"
+                className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 disabled:opacity-60 group-hover/task:opacity-100"
               >
                 {stopping.has(task.id) ? "Stopping" : "Stop"}
               </button>

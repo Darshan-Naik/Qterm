@@ -45,7 +45,7 @@ export type BotEditorTarget =
       };
     };
 
-const ROW_LABEL = "w-20 shrink-0 pt-2 text-[12.5px] font-normal text-muted-foreground";
+const ROW_LABEL = "w-20 shrink-0 pt-2 text-sm font-normal text-muted-foreground";
 
 export function BotEditorDialog({
   target,
@@ -207,7 +207,7 @@ export function BotEditorDialog({
             ) : null}
 
             <div className="flex items-start gap-4">
-              <span className="w-20 shrink-0 pt-2.5 text-[12.5px] font-normal text-muted-foreground">
+              <span className="w-20 shrink-0 pt-2.5 text-sm font-normal text-muted-foreground">
                 Face
               </span>
               <div className="min-w-0 flex-1">
@@ -258,7 +258,7 @@ export function BotEditorDialog({
             </label>
 
             {adaptersLoaded && adapters.length === 0 ? (
-              <p className="pl-24 text-[12.5px] text-amber-600 dark:text-amber-400">
+              <p className="pl-24 text-sm text-status-waiting">
                 No installed agent can run a bot. Install one in Settings.
               </p>
             ) : adapters.length > 0 ? (
@@ -290,7 +290,7 @@ export function BotEditorDialog({
             ) : null}
 
             <label className="flex items-center gap-4 pt-0.5">
-              <span className="w-20 shrink-0 text-[12.5px] font-normal text-muted-foreground">
+              <span className="w-20 shrink-0 text-sm font-normal text-muted-foreground">
                 Bubble
               </span>
               <div className="flex items-center gap-3">
@@ -299,11 +299,11 @@ export function BotEditorDialog({
                   onCheckedChange={setShowBubble}
                   aria-label="Show floating bubble"
                 />
-                <span className="text-[13px] text-muted-foreground">Floating face on the desktop</span>
+                <span className="text-sm text-muted-foreground">Floating face on the desktop</span>
               </div>
             </label>
 
-            {error ? <p className="pl-24 text-[12.5px] text-destructive">{error}</p> : null}
+            {error ? <p className="pl-24 text-sm text-destructive">{error}</p> : null}
           </div>
 
           <DialogFooter className="mt-6">

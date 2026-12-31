@@ -41,7 +41,7 @@ export function PRDiffFileHeader({
           className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-90")}
         />
         <span
-          className="min-w-0 truncate text-[12px]"
+          className="min-w-0 truncate text-xs"
           title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
         >
           <span className={cn("font-medium", viewed && "text-muted-foreground")}>{file.path.slice(slash + 1)}</span>
@@ -52,18 +52,18 @@ export function PRDiffFileHeader({
           ) : null}
         </span>
         {STATUS_TAG[file.status] ? (
-          <span className="shrink-0 text-[10px] text-muted-foreground">{STATUS_TAG[file.status]}</span>
+          <span className="shrink-0 text-micro text-muted-foreground">{STATUS_TAG[file.status]}</span>
         ) : null}
       </button>
       {threads?.queued ? (
-        <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">
+        <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-px text-micro font-medium text-primary">
           {threads.queued} queued
         </span>
       ) : null}
       {threads ? (
         <span
           className={cn(
-            "inline-flex shrink-0 items-center gap-1 text-[10.5px]",
+            "inline-flex shrink-0 items-center gap-1 text-meta",
             threads.open > 0 ? "text-status-waiting" : "text-muted-foreground"
           )}
           title={threads.open > 0 ? `${threads.open} of ${threads.total} open` : "All resolved"}
@@ -73,10 +73,10 @@ export function PRDiffFileHeader({
         </span>
       ) : null}
       {file.additions > 0 ? (
-        <span className="shrink-0 text-[11px] tabular-nums text-emerald-500">+{file.additions}</span>
+        <span className="shrink-0 text-meta tabular-nums text-git-added">+{file.additions}</span>
       ) : null}
       {file.deletions > 0 ? (
-        <span className="shrink-0 text-[11px] tabular-nums text-rose-500">−{file.deletions}</span>
+        <span className="shrink-0 text-meta tabular-nums text-git-deleted">−{file.deletions}</span>
       ) : null}
       <ViewedButton viewed={viewed} onToggle={() => onToggleViewed(file.path)} />
     </div>

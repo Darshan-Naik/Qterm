@@ -28,7 +28,7 @@ export function ArchivedOrchestratorRow({ orchestrator }: { orchestrator: Orches
       <span className="min-w-0 flex-1 truncate" title={orchestrator.title}>
         {orchestrator.title}
       </span>
-      <span className="shrink-0 text-[10px] text-muted-foreground/40 group-hover/arch:hidden">
+      <span className="shrink-0 text-micro text-muted-foreground/70 group-hover/arch:hidden">
         Orchestrator
       </span>
       <div className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/arch:pointer-events-auto group-hover/arch:opacity-100">

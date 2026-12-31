@@ -15,12 +15,12 @@ export function UsageWindowRow({ window: w, roomy = false }: { window: UsageWind
   const note = [w.detail, w.resetsAt ? `Resets ${w.resetsAt}` : null].filter(Boolean).join(" · ");
   return (
     <div className={roomy ? "space-y-1.5" : "space-y-1"}>
-      <div className={cn("flex items-center justify-between gap-3", roomy ? "text-[13px]" : "text-[11.5px]")}>
+      <div className={cn("flex items-center justify-between gap-3", roomy ? "text-sm" : "text-xs")}>
         <span className="min-w-0 truncate text-foreground/90">{w.label}</span>
         <span className={cn("shrink-0 tabular-nums", USAGE_TEXT[usageTone(percent)])}>{percent}% used</span>
       </div>
       <UsageBar percent={percent} className={roomy ? "h-2" : undefined} />
-      {note ? <div className="truncate text-[11px] text-muted-foreground">{note}</div> : null}
+      {note ? <div className="truncate text-meta text-muted-foreground">{note}</div> : null}
     </div>
   );
 }

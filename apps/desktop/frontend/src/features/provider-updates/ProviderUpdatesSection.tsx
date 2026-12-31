@@ -54,7 +54,7 @@ export function ProviderUpdatesSection() {
           {ready.length > 0 ? (
             <Button
               size="sm"
-              className="h-7 gap-1.5 text-[11.5px]"
+              className="h-7 gap-1.5 text-xs"
               disabled={busyUpdating}
               onClick={() => {
                 setUpdating(true);
@@ -72,7 +72,7 @@ export function ProviderUpdatesSection() {
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 text-[11.5px] text-muted-foreground"
+            className="h-7 gap-1.5 text-xs text-muted-foreground"
             disabled={busyChecking}
             onClick={() => {
               setChecking(true);
@@ -88,7 +88,7 @@ export function ProviderUpdatesSection() {
       </div>
       <SettingCard>
         {providers.length === 0 ? (
-          <div className="px-4 py-4 text-[12px] text-muted-foreground">
+          <div className="px-4 py-4 text-xs text-muted-foreground">
             Looking for agents…
           </div>
         ) : (

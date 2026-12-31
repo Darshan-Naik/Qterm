@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { ProviderUpdate } from "./types";
 
 const chip =
-  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium";
+  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium";
 
 /** Where one provider stands: checking, behind, current or unknown. */
 export function ProviderStatusChip({ provider }: { provider: ProviderUpdate }) {
@@ -28,7 +28,7 @@ export function ProviderStatusChip({ provider }: { provider: ProviderUpdate }) {
         <span
           className={cn(
             chip,
-            "bg-amber-500/12 text-amber-600 dark:text-amber-400",
+            "bg-status-waiting/12 text-status-waiting",
           )}
         >
           <AlertTriangle className="size-2.5" />
@@ -46,7 +46,7 @@ export function ProviderStatusChip({ provider }: { provider: ProviderUpdate }) {
         <span
           className={cn(
             chip,
-            "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+            "bg-status-success/12 text-status-success",
           )}
         >
           <Check className="size-2.5" />

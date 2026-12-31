@@ -7,9 +7,9 @@ const inputVariants = cva(
   {
     variants: {
       controlSize: {
-        sm: "h-8 px-2.5 text-[12.5px]",
-        default: "h-9 px-3 text-[13px]",
-        lg: "h-10 px-3.5 text-[13.5px]",
+        sm: "h-8 px-2.5 text-sm",
+        default: "h-9 px-3 text-sm",
+        lg: "h-10 px-3.5 text-sm",
       },
     },
     defaultVariants: { controlSize: "default" },

@@ -39,7 +39,7 @@ export function AgentRail({ agents, shownId, pickedId, onShow, onManage }: Agent
               aria-label={agent.name}
               onClick={() => onShow(agent.id)}
               className={cn(
-                "relative flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent",
+                "relative flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover",
                 agent.id === shownId ? "bg-accent" : "opacity-70"
               )}
             >

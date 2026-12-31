@@ -54,7 +54,7 @@ export type AgentModelPickerProps = {
 };
 
 const LOOKS = {
-  bare: "h-7 rounded-md px-1.5 hover:bg-accent aria-expanded:bg-accent",
+  bare: "h-7 rounded-md px-1.5 hover:bg-hover aria-expanded:bg-accent",
   field:
     "h-9 rounded-lg border border-input/90 bg-background/60 px-2.5 shadow-xs hover:border-foreground/20 hover:bg-background/80",
 };
@@ -148,7 +148,7 @@ export const AgentModelPicker = memo(function AgentModelPicker({
     "aria-label": "Agent, model and effort",
     title: value ? `${agentName}${label === agentName ? "" : ` · ${label}`}` : "Agent, model and effort",
     className: cn(
-      "inline-flex min-w-0 shrink cursor-pointer items-center gap-1.5 text-[12.5px] text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+      "inline-flex min-w-0 shrink cursor-pointer items-center gap-1.5 text-sm text-foreground transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50",
       LOOKS[look],
       className
     ),

@@ -454,7 +454,7 @@ export function FileTree({
   // root === null is the first open of this checkout: rows arrive in a moment.
   if (root !== null && displayItems.length === 0) {
     body = (
-      <p className="px-3 py-2 text-[11px] text-muted-foreground">
+      <p className="px-3 py-2 text-meta text-muted-foreground">
         {filter.trim() ? "No matching files" : "Empty folder"}
       </p>
     );

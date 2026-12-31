@@ -38,7 +38,7 @@ import type { InstallAppExtensionResult } from "./types";
 type Filter = "all" | "installed" | "available";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3";
-const HEADING = "mb-2 px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground";
+const HEADING = "mb-2 px-1 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground";
 
 /** Installed extensions first, the rest of the catalog under them. */
 export function ExtensionsPage() {
@@ -116,7 +116,7 @@ export function ExtensionsPage() {
           name={`The ${item.name} card`}
           resetKey={item.installed?.rev}
           fallback={() => (
-            <p className="rounded-xl border border-border/60 p-3 text-[12px] text-muted-foreground">
+            <p className="rounded-xl border border-border/60 p-3 text-xs text-muted-foreground">
               {item.name} can't be shown
             </p>
           )}
@@ -192,7 +192,7 @@ export function ExtensionsPage() {
                 Link a folder…
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[11px] font-normal">
+              <DropdownMenuLabel className="text-meta font-normal">
                 Or ask the agent for an extension for this app.
               </DropdownMenuLabel>
             </DropdownMenuContent>
@@ -202,7 +202,7 @@ export function ExtensionsPage() {
         {extensions.some((ext) => ext.paused) ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 px-3 py-2.5">
             <Power className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 text-[12.5px]">All extensions are off</span>
+            <span className="min-w-0 flex-1 text-sm">All extensions are off</span>
             <Button size="sm" onClick={() => void SetAppExtensionsPaused(false)}>
               Turn on
             </Button>
@@ -221,13 +221,13 @@ export function ExtensionsPage() {
             <h3 className={HEADING}>Catalog</h3>
             {showAvailable ? grid(available) : null}
             {showError ? (
-              <p className={cn("px-1 text-[11.5px] text-muted-foreground", showAvailable && "mt-3")}>{catalogError}</p>
+              <p className={cn("px-1 text-xs text-muted-foreground", showAvailable && "mt-3")}>{catalogError}</p>
             ) : null}
           </section>
         ) : null}
 
         {!showInstalled && !showAvailable && !showError ? (
-          <div className="flex flex-col items-center gap-2 py-12 text-[12.5px] text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground">
             <Puzzle className="size-6 opacity-40" />
             {query.trim() ? "No extensions match." : "No extensions here yet."}
           </div>

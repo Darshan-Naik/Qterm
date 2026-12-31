@@ -332,7 +332,7 @@ export function ChatTimeline({
       <div className="relative min-h-0 flex-1">
         <div ref={scrollRef} onScroll={handleScroll} className="relative h-full overflow-y-auto">
           {!loaded && state.items.length === 0 ? (
-            <div className="flex h-full items-center justify-center gap-2 px-6 py-10 text-[13px] text-muted-foreground">
+            <div className="flex h-full items-center justify-center gap-2 px-6 py-10 text-sm text-muted-foreground">
               <ChatOrb size={18} />
               <span>Loading conversation…</span>
             </div>
@@ -360,7 +360,7 @@ export function ChatTimeline({
               {hiddenCount > 0 ? (
                 <button
                   type="button"
-                  className="w-full rounded-lg border border-border/60 px-3 py-1.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                  className="w-full rounded-lg border border-border/60 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                   onClick={() => setMountTail((n) => n + CHAT_MOUNT_TAIL)}
                 >
                   Show {Math.min(CHAT_MOUNT_TAIL, hiddenCount)} earlier
@@ -417,7 +417,7 @@ export function ChatTimeline({
               ) : null}
 
               {showStateError ? (
-                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12.5px] break-words text-destructive">
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm break-words text-destructive">
                   {state.error}
                 </div>
               ) : null}
@@ -449,7 +449,7 @@ export function ChatTimeline({
             <button
               type="button"
               onClick={jumpToBottom}
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/95 px-3 py-1 text-[12px] text-muted-foreground shadow-md backdrop-blur transition-colors hover:text-foreground"
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/95 px-3 py-1 text-xs text-muted-foreground shadow-md backdrop-blur transition-colors hover:text-foreground"
             >
               <ArrowDown className="size-3.5" />
               <span>Jump to latest</span>

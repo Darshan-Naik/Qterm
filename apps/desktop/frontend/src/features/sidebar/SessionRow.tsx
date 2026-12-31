@@ -131,7 +131,7 @@ function NextRunTail({
   return (
     <span
       className={cn(
-        "flex min-w-5 shrink-0 items-center gap-1 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/60 transition-opacity duration-150 ease-out",
+        "flex min-w-5 shrink-0 items-center gap-1 text-right text-meta font-normal tabular-nums text-muted-foreground/70 transition-opacity duration-150 ease-out",
         hideOnHover && "group-hover/row:hidden",
         hidden && "opacity-0"
       )}
@@ -517,12 +517,12 @@ export function SessionRow({
                         setEditing(false);
                       }
                     }}
-                    className="box-border h-5 min-w-0 flex-1 bg-transparent px-0 text-[13px] leading-5 text-sidebar-foreground outline-none"
+                    className="box-border h-5 min-w-0 flex-1 bg-transparent px-0 text-sm leading-5 text-sidebar-foreground outline-none"
                   />
                 ) : (
                   <SessionFlowTitle
                     name={session.name}
-                    className={cn(nested && "text-[11.5px]", isPreview && "italic")}
+                    className={cn(nested && "text-xs", isPreview && "italic")}
                     title={sessionRowTitle(session.name, detail)}
                     onDoubleClick={(e) => {
                       e.preventDefault();
@@ -567,7 +567,7 @@ export function SessionRow({
                 ) : age && !live && !editing ? (
                   <span
                     className={cn(
-                      "min-w-5 shrink-0 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/40 transition-opacity duration-150 ease-out",
+                      "min-w-5 shrink-0 text-right text-meta font-normal tabular-nums text-muted-foreground/70 transition-opacity duration-150 ease-out",
                       !managed && "group-hover/row:hidden",
                       rowActive && "opacity-0"
                     )}

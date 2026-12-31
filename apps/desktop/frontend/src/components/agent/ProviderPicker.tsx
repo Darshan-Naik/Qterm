@@ -39,12 +39,12 @@ type ProviderPickerProps = {
 
 const LOOKS = {
   field:
-    "h-8 rounded-lg border border-input/90 bg-background/60 px-2.5 text-[12.5px] text-foreground shadow-xs hover:border-foreground/20 hover:bg-background/80",
-  chip: "h-7 rounded-md px-2 text-[12.5px] text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
+    "h-8 rounded-lg border border-input/90 bg-background/60 px-2.5 text-sm text-foreground shadow-xs hover:border-foreground/20 hover:bg-background/80",
+  chip: "h-7 rounded-md px-2 text-sm text-muted-foreground hover:bg-hover hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
 };
 
 const DefaultTag = () => (
-  <span className="shrink-0 rounded bg-secondary px-1 text-[10px] text-muted-foreground">Default</span>
+  <span className="shrink-0 rounded bg-secondary px-1 text-micro text-muted-foreground">Default</span>
 );
 
 const DOT: Record<AgentStatusTone, string> = {
@@ -82,7 +82,7 @@ export function ProviderPicker({
         aria-label={label}
         disabled={disabled || (providers.length === 0 && unsetLabel === undefined)}
         className={cn(
-          "inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
+          "inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50",
           LOOKS[look],
           className
         )}
@@ -122,7 +122,7 @@ export function ProviderPicker({
               }}
               placeholder="Search agents…"
               aria-label="Search agents"
-              className="h-7 w-full rounded-md bg-transparent pl-7 pr-2 text-[12.5px] placeholder:text-muted-foreground focus-visible:outline-none"
+              className="h-7 w-full rounded-md bg-transparent pl-7 pr-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none"
             />
           </div>
         ) : null}
@@ -143,7 +143,7 @@ export function ProviderPicker({
                   <span className="truncate">{p.name}</span>
                   {p.id === defaultId ? <DefaultTag /> : null}
                 </span>
-                <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="flex items-center gap-1.5 text-meta text-muted-foreground">
                   <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[p.status.tone])} />
                   <span className="truncate">{p.status.label}</span>
                 </span>
@@ -153,7 +153,7 @@ export function ProviderPicker({
             </DropdownMenuItem>
           ))}
           {shown.length === 0 && !showUnset ? (
-            <p className="px-2 py-3 text-center text-[12px] text-muted-foreground">
+            <p className="px-2 py-3 text-center text-xs text-muted-foreground">
               {providers.length === 0 ? "No agents installed" : "No matching agents"}
             </p>
           ) : null}

@@ -55,7 +55,7 @@ export function KeepAwakeButton() {
             className={cn(
               "size-7 shrink-0 rounded-md titlebar-no-drag",
               status.active
-                ? "text-[var(--color-status-waiting)] hover:text-[var(--color-status-waiting)]"
+                ? "text-status-waiting hover:text-status-waiting"
                 : status.mode === "off"
                   ? "text-muted-foreground"
                   : "text-foreground/80",
@@ -68,7 +68,7 @@ export function KeepAwakeButton() {
         </BarMenuTrigger>
       </WithTooltip>
       <DropdownMenuContent side={side} align={align} className="w-64" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <DropdownMenuLabel className="flex items-center justify-between gap-3 text-[12px] font-medium text-foreground">
+        <DropdownMenuLabel className="flex items-center justify-between gap-3 text-xs font-medium text-foreground">
           <span>Keep awake</span>
           <span className="font-normal text-muted-foreground">{stateLabel}</span>
         </DropdownMenuLabel>
@@ -87,7 +87,7 @@ export function KeepAwakeButton() {
             />
             <span className="flex flex-col leading-tight">
               <span>{option.label}</span>
-              <span className="text-[11px] text-muted-foreground">{option.description}</span>
+              <span className="text-meta text-muted-foreground">{option.description}</span>
             </span>
           </DropdownMenuItem>
         ))}
@@ -109,7 +109,7 @@ export function KeepAwakeButton() {
               <span className="flex flex-col leading-tight">
                 <span>Stay awake with the lid closed</span>
                 {!status.lidAvailable ? (
-                  <span className="text-[11px] text-muted-foreground">Allow it in Settings, Permissions</span>
+                  <span className="text-meta text-muted-foreground">Allow it in Settings, Permissions</span>
                 ) : null}
               </span>
             </DropdownMenuItem>

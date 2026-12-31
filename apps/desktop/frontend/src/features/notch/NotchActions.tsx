@@ -18,7 +18,7 @@ export function NotchActions({ alert }: { alert: NotchAlert }) {
           key={action.id}
           type="button"
           onClick={() => notchApi.act(alert.id, action.id)}
-          className={cn("h-6.5 rounded-lg px-2.5 text-[11.5px] transition-colors", TONE[action.tone])}
+          className={cn("h-6.5 rounded-lg px-2.5 text-xs transition-colors", TONE[action.tone])}
         >
           {action.label}
         </button>

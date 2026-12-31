@@ -59,7 +59,7 @@ export function BotMemorySection({ botId, botSessionId }: { botId: string; botSe
           rows={10}
           autoFocus
           aria-label="Memory"
-          className="min-h-[96px] resize-y rounded-md border border-input bg-background px-2 py-1.5 text-[11.5px] leading-relaxed text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="min-h-[96px] resize-y rounded-md border border-input bg-background px-2 py-1.5 text-xs leading-relaxed text-foreground outline-none focus-ring"
         />
         <div className="flex items-center gap-1">
           <button type="button" disabled={saving} className={textButton} onClick={() => void save()}>
@@ -76,11 +76,11 @@ export function BotMemorySection({ botId, botSessionId }: { botId: string; botSe
   return (
     <div className="flex flex-col gap-1">
       {text ? (
-        <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-[11.5px] leading-relaxed text-foreground/85">
+        <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground/85">
           {text}
         </p>
       ) : (
-        <p className="py-1 text-[11.5px] text-muted-foreground">Nothing remembered yet.</p>
+        <p className="py-1 text-xs text-muted-foreground">Nothing remembered yet.</p>
       )}
       <div className="-mx-1.5 flex items-center gap-1">
         <button type="button" className={textButton} onClick={() => setDraft(text)}>

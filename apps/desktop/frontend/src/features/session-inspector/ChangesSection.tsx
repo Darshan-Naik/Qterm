@@ -37,7 +37,7 @@ export function ChangesSection({
   onOpenGit,
 }: Props) {
   if (!isRepo) {
-    return <p className="text-[12px] text-muted-foreground">Not a git repository.</p>;
+    return <p className="text-xs text-muted-foreground">Not a git repository.</p>;
   }
 
   const bits: string[] = [];
@@ -67,12 +67,12 @@ export function ChangesSection({
         </div>
       ) : null}
       {bits.length || !dirty ? (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {bits.length ? bits.join(" · ") : "Working tree is clean."}
         </p>
       ) : null}
       {files ? (
-        <div className="flex items-center gap-2 text-[12px]">
+        <div className="flex items-center gap-2 text-xs">
           <span className="min-w-0 flex-1 truncate text-sidebar-foreground">{files}</span>
           {canOpenGit ? (
             <button
@@ -90,7 +90,7 @@ export function ChangesSection({
           {files ? null : (
             <button
               type="button"
-              className="text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
+              className="text-xs text-sidebar-foreground underline-offset-2 hover:underline"
               onClick={onOpenReview}
             >
               Review changes
@@ -98,7 +98,7 @@ export function ChangesSection({
           )}
           <button
             type="button"
-            className="text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
+            className="text-xs text-sidebar-foreground underline-offset-2 hover:underline"
             onClick={onOpenGit}
           >
             Git panel

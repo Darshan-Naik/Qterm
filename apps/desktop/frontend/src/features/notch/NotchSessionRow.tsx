@@ -13,7 +13,7 @@ export function NotchSessionRow({ row, tone }: { row: NotchRow; tone: NotchTone 
       className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors data-[lit]:bg-white/10"
     >
       <NotchOrb tone={tone} color={TONE_COLOR[tone]} size={13} />
-      <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-white/90">{row.name}</span>
+      <span className="min-w-0 flex-1 truncate text-xs font-medium text-white/90">{row.name}</span>
       <NotchProject name={row.project} color={row.color} className="max-w-36 shrink-0 text-white/50" />
     </button>
   );

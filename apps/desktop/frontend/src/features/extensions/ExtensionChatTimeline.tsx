@@ -39,7 +39,7 @@ export function ExtensionChatTimeline({ sessionId }: { sessionId: string }) {
           onClick={timelineOff.toggle}
           aria-pressed={!off}
           className={cn(
-            "absolute right-3 top-2 z-30 inline-flex h-6 items-center gap-1 rounded-md border border-border/60 bg-chat/90 px-1.5 text-[11px] text-muted-foreground backdrop-blur transition-colors hover:text-foreground",
+            "absolute right-3 top-2 z-30 inline-flex h-6 items-center gap-1 rounded-md border border-border/60 bg-chat/90 px-1.5 text-meta text-muted-foreground backdrop-blur transition-colors hover:text-foreground",
             !off && "text-foreground",
           )}
         >

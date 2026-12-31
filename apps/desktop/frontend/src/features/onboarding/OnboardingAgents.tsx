@@ -84,8 +84,8 @@ export function OnboardingAgents({ picked }: { picked: RefObject<string> }) {
     <div className="w-full">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Pick an agent to start with</h1>
-          <p className="mt-1.5 mb-6 text-[13px] leading-relaxed text-muted-foreground">
+          <h1 className="text-xl font-semibold tracking-tight">Pick an agent to start with</h1>
+          <p className="mt-1.5 mb-6 text-sm leading-relaxed text-muted-foreground">
             You can use the others too, and change this in Settings.
           </p>
         </div>
@@ -93,7 +93,7 @@ export function OnboardingAgents({ picked }: { picked: RefObject<string> }) {
           type="button"
           size="sm"
           variant="ghost"
-          className="mt-1 h-8 gap-1.5 text-[12px] text-muted-foreground"
+          className="mt-1 h-8 gap-1.5 text-xs text-muted-foreground"
           disabled={refreshing}
           onClick={() => void refresh()}
         >
@@ -118,7 +118,7 @@ export function OnboardingAgents({ picked }: { picked: RefObject<string> }) {
           ))}
         </div>
         {agents.length === 0 ? (
-          <div className="px-3 py-5 text-[12.5px] text-muted-foreground">
+          <div className="px-3 py-5 text-sm text-muted-foreground">
             {all ? "No agents found." : "Looking for agents…"}
           </div>
         ) : null}

@@ -4,7 +4,7 @@
 
 /** What a row that isn't already ringed wears while the keyboard is on it. */
 export const NAV_ROW_FOCUS =
-  "rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "rounded-md outline-none focus-ring-inset";
 
 /**
  * The row a key goes to from row `at` of `count`, or null when it isn't one of

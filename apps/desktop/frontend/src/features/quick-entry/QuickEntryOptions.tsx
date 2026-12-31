@@ -27,7 +27,7 @@ export function QuickEntryOptions({ label, options, activeIdx, empty, onHover, o
             disabled={option.disabled}
             aria-selected={Boolean(option.checked)}
             className={cn(
-              "flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] hover:bg-secondary/50 disabled:pointer-events-none disabled:opacity-45",
+              "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-secondary/50 disabled:pointer-events-none disabled:opacity-45",
               idx === activeIdx && "bg-secondary/60",
               option.checked ? "font-medium text-foreground" : "text-muted-foreground"
             )}
@@ -38,7 +38,7 @@ export function QuickEntryOptions({ label, options, activeIdx, empty, onHover, o
             {option.color ? <ProjectDot color={option.color} className="size-2" /> : null}
             <span className="truncate">{option.label}</span>
             {option.hint ? (
-              <span className="min-w-0 truncate text-[11.5px] font-normal text-muted-foreground/70">
+              <span className="min-w-0 truncate text-xs font-normal text-muted-foreground/70">
                 {option.hint}
               </span>
             ) : null}
@@ -46,7 +46,7 @@ export function QuickEntryOptions({ label, options, activeIdx, empty, onHover, o
           </button>
       ))}
       {!options.length && empty ? (
-        <p className="px-3 py-2 text-[12px] text-muted-foreground">{empty}</p>
+        <p className="px-3 py-2 text-xs text-muted-foreground">{empty}</p>
       ) : null}
     </div>
   );

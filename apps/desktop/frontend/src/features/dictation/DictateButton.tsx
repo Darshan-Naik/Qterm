@@ -29,9 +29,9 @@ export function DictateButton({
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void toggleDictation(inputRef.current)}
         className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent disabled:opacity-40",
+          "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover disabled:opacity-40",
           dictating
-            ? "text-[color:var(--color-status-waiting)]"
+            ? "text-status-waiting"
             : "text-muted-foreground hover:text-accent-foreground",
           className
         )}

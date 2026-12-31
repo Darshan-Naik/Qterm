@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { GitWorktree } from "./types";
 
 const ROW_ACTION =
-  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-accent group-hover/wt:opacity-100 group-focus-within/wt:opacity-100";
+  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-hover group-hover/wt:opacity-100 group-focus-within/wt:opacity-100";
 
 /** Inside the repo, from its folder; elsewhere, the whole path. */
 function shortPath(path: string, root?: string): string {
@@ -59,18 +59,18 @@ export function GitWorktreeList({
           <button
             type="button"
             aria-label="Back"
-            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
             onClick={onBack}
           >
             <ChevronLeft className="size-3.5" />
           </button>
         </WithTooltip>
-        <span className="min-w-0 flex-1 text-[13px] font-medium">Worktrees</span>
+        <span className="min-w-0 flex-1 text-sm font-medium">Worktrees</span>
         {onCreate ? (
           <button
             type="button"
             disabled={!!busy}
-            className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+            className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-meta text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
             onClick={onCreate}
           >
             <Plus className="size-3" />
@@ -80,32 +80,32 @@ export function GitWorktreeList({
         <button
           type="button"
           disabled={!!busy}
-          className="cursor-pointer rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+          className="cursor-pointer rounded-md px-2 py-1 text-meta text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
           onClick={onPrune}
         >
           {busy === "prune" ? <Loader2 className="inline size-3 animate-spin" /> : "Prune"}
         </button>
       </div>
       {error ? (
-        <p className="border-b border-border/70 px-3 py-1.5 text-[11px] text-destructive">{error}</p>
+        <p className="border-b border-border/70 px-3 py-1.5 text-meta text-destructive">{error}</p>
       ) : null}
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {extras.length === 0 ? (
-          <p className="px-2 py-8 text-center text-[12px] text-muted-foreground">No extra worktrees.</p>
+          <p className="px-2 py-8 text-center text-xs text-muted-foreground">No extra worktrees.</p>
         ) : (
           extras.map((w) => {
             const spinning = busy === `worktree-remove:${w.path}`;
             return (
               <div
                 key={w.path}
-                className="group/wt flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent/60"
+                className="group/wt flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-hover"
               >
                 <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12px] text-foreground" title={w.path}>
+                  <div className="truncate text-xs text-foreground" title={w.path}>
                     {w.branch === "HEAD" ? "Detached" : w.branch}
                   </div>
-                  <div className="truncate text-[11px] text-muted-foreground" title={w.path}>
+                  <div className="truncate text-meta text-muted-foreground" title={w.path}>
                     {w.prunable ? "Folder is gone. Prune to forget it." : shortPath(w.path, root)}
                   </div>
                 </div>

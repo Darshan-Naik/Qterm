@@ -38,7 +38,7 @@ export function WorkspaceTopBar() {
       <button
         type="button"
         className={cn(
-          "flex min-w-0 max-w-full cursor-pointer items-center rounded-md px-2 py-1 text-[12.5px] text-foreground/80 transition-colors hover:bg-accent/40 hover:text-foreground titlebar-no-drag",
+          "flex min-w-0 max-w-full cursor-pointer items-center rounded-md px-2 py-1 text-sm text-foreground/80 transition-colors hover:bg-hover hover:text-foreground titlebar-no-drag",
           menuOpen && "bg-accent/60 text-foreground"
         )}
         onClick={() => uiStore.set({ quickOpen: true, paletteOpen: false })}

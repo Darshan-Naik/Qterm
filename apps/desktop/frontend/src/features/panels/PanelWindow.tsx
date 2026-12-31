@@ -143,7 +143,7 @@ function PanelBody({
 
 function Empty({ message }: { message: string }) {
   return (
-    <div className="flex h-full items-center justify-center px-4 text-[12px] text-muted-foreground">
+    <div className="flex h-full items-center justify-center px-4 text-xs text-muted-foreground">
       {message}
     </div>
   );

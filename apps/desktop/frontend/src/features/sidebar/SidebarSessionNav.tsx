@@ -57,14 +57,14 @@ export function SidebarSessionNav() {
 
   return (
     <div className="sticky bottom-0 z-20 flex items-center gap-2 border-t border-sidebar-border/80 bg-sidebar px-3 py-2">
-      <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+      <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground">
         {selected.length} selected
       </span>
       <Button
         type="button"
         size="sm"
         variant="ghost"
-        className="h-7 gap-1 px-2 text-[11px]"
+        className="h-7 gap-1 px-2 text-meta"
         onClick={() => void archiveSelectedSessions()}
       >
         <Archive className="size-3.5" />

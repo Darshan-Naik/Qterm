@@ -23,7 +23,7 @@ export function ZenTitleBar() {
       onDoubleClick={handleTitlebarDoubleClick}
     >
       <div className="pointer-events-none absolute inset-x-0 flex justify-center px-24">
-        <span className="truncate text-[12px] font-medium text-foreground/80">{title}</span>
+        <span className="truncate text-xs font-medium text-foreground/80">{title}</span>
       </div>
       <div className="ml-auto pr-2 titlebar-no-drag">
         <WithTooltip label={exitLabel}>

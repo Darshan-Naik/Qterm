@@ -51,20 +51,20 @@ export function SettingsMode() {
         <div className="flex items-center">
           <button
             type="button"
-            className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground titlebar-no-drag"
+            className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground titlebar-no-drag"
             onClick={() => closeSettings()}
           >
             <ArrowLeft className="size-3.5" />
             <span>Back</span>
-            <kbd className="ml-0.5 rounded border border-border/70 bg-background/60 px-1 py-px font-mono text-[10px] text-muted-foreground">
+            <kbd className="ml-0.5 rounded border border-border/70 bg-background/60 px-1 py-px font-mono text-micro text-muted-foreground">
               Esc
             </kbd>
           </button>
         </div>
-        <span className="select-none text-[12.5px] font-medium text-foreground/90">Settings</span>
+        <span className="select-none text-sm font-medium text-foreground/90">Settings</span>
         <div className="flex justify-end">
           <div className="relative w-44 titlebar-no-drag">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/60" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
             <input
               value={query}
               onChange={(e) => {
@@ -82,7 +82,7 @@ export function SettingsMode() {
               }}
               placeholder="Search settings"
               aria-label="Search settings"
-              className="h-7 w-full rounded-md border border-border/60 bg-background/60 pl-8 pr-6 text-[12px] text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-primary/50"
+              className="h-7 w-full rounded-md border border-border/60 bg-background/60 pl-8 pr-6 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-primary/50"
             />
             {query ? (
               <button

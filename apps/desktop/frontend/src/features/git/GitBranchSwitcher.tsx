@@ -10,9 +10,9 @@ import { cn } from "@/lib/utils";
 import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./branchName";
 
 const ITEM_CLASS =
-  "group/branch relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] aria-selected:bg-accent";
+  "group/branch relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm aria-selected:bg-accent";
 const HEADING_CLASS =
-  "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted-foreground";
+  "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-meta [&_[cmdk-group-heading]]:text-muted-foreground";
 
 export function GitBranchSwitcher({
   local,
@@ -116,13 +116,13 @@ export function GitBranchSwitcher({
           <button
             type="button"
             aria-label="Back"
-            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
             onClick={onBack}
           >
             <ChevronLeft className="size-3.5" />
           </button>
         </WithTooltip>
-        <span className="text-[13px] font-medium">Switch branch</span>
+        <span className="text-sm font-medium">Switch branch</span>
       </div>
       <SearchCommand className="flex min-h-0 flex-1 flex-col" loop>
         <Command.Input
@@ -134,7 +134,7 @@ export function GitBranchSwitcher({
             onClearError?.();
           }}
           placeholder="Find or create a branch"
-          className="h-9 w-full shrink-0 border-b border-border/70 bg-transparent px-3 text-[13px] outline-none placeholder:text-muted-foreground"
+          className="h-9 w-full shrink-0 border-b border-border/70 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.preventDefault();
@@ -144,10 +144,10 @@ export function GitBranchSwitcher({
           }}
         />
         {error ? (
-          <p className="border-b border-border/70 px-3 py-1.5 text-[11px] text-destructive">{error}</p>
+          <p className="border-b border-border/70 px-3 py-1.5 text-meta text-destructive">{error}</p>
         ) : null}
         <Command.List className="min-h-0 flex-1 overflow-auto p-1.5">
-          <Command.Empty className="px-2 py-6 text-center text-[12px] text-muted-foreground">
+          <Command.Empty className="px-2 py-6 text-center text-xs text-muted-foreground">
             {loading
               ? "Loading…"
               : query && !valid
@@ -158,7 +158,7 @@ export function GitBranchSwitcher({
             <Command.Item
               value={`create ${candidate}`}
               onSelect={() => void create()}
-              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] aria-selected:bg-accent"
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm aria-selected:bg-accent"
             >
               {busy === "create" ? (
                 <Loader2 className="size-3.5 animate-spin opacity-70" />
@@ -169,7 +169,7 @@ export function GitBranchSwitcher({
             </Command.Item>
           ) : null}
           {query && !exact && !valid ? (
-            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+            <p className="px-2 py-1.5 text-xs text-muted-foreground">
               Invalid name: use letters, numbers, - and /
             </p>
           ) : null}
@@ -203,7 +203,7 @@ export function GitBranchSwitcher({
                           disabled={!!busy}
                           className={cn(
                             "absolute right-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                            "opacity-0 hover:bg-accent hover:text-destructive group-hover/branch:opacity-100 group-aria-selected/branch:opacity-100",
+                            "opacity-0 hover:bg-hover hover:text-destructive group-hover/branch:opacity-100 group-aria-selected/branch:opacity-100",
                             "disabled:opacity-0"
                           )}
                           onPointerDown={(e) => {

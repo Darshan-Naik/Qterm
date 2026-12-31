@@ -16,7 +16,7 @@ export function ExtensionLogs({ ext }: { ext: ExtensionInfo }) {
     };
   }, [ext.id, ext.logs]);
   return (
-    <pre className="max-h-48 overflow-auto rounded-lg bg-secondary/40 p-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
+    <pre className="max-h-48 overflow-auto rounded-lg bg-secondary/40 p-2 font-mono text-meta leading-relaxed text-muted-foreground">
       {lines.length === 0
         ? "No log lines yet."
         : lines.map((l) => `${l.ts ? formatTime(l.ts) : ""} [${l.level || "info"}] ${l.text}`).join("\n")}

@@ -90,8 +90,8 @@ export function OnboardingThemeCard({
         )}
       </span>
       <span>
-        <span className="block text-[12.5px] font-medium">{label}</span>
-        <span className="block text-[11px] text-muted-foreground">{hint}</span>
+        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-meta text-muted-foreground">{hint}</span>
       </span>
     </button>
   );

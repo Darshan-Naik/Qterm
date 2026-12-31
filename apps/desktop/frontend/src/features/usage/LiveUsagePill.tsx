@@ -44,7 +44,7 @@ export function LiveUsagePill() {
         aria-label={label}
         title={label}
         className={cn(
-          "titlebar-no-drag inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=open]:bg-accent",
+          "titlebar-no-drag inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring data-[state=open]:bg-accent",
           primary ? "px-2" : "w-7 justify-center"
         )}
       >
@@ -53,7 +53,7 @@ export function LiveUsagePill() {
             <AgentIcon agent={primary.adapterId} className="size-3.5" />
             <UsageBar percent={percent} className="w-7" />
             <span className={cn("tabular-nums", USAGE_TEXT[usageTone(percent)])}>{percent}%</span>
-            {others > 0 ? <span className="text-[10.5px] tabular-nums opacity-70">+{others}</span> : null}
+            {others > 0 ? <span className="text-meta tabular-nums opacity-70">+{others}</span> : null}
           </>
         ) : (
           <BarChart3 className="size-4" />

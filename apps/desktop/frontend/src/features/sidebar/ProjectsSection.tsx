@@ -132,7 +132,7 @@ export function ProjectsSection() {
           SIDEBAR_STICKY_SEAL
         )}
       >
-        <div className="min-w-0 flex-1 px-2 text-[8.5px] font-medium uppercase leading-none tracking-wider text-muted-foreground/45">
+        <div className="min-w-0 flex-1 px-2 text-tiny font-medium uppercase leading-none tracking-wider text-muted-foreground/70">
           Projects
         </div>
       </div>
@@ -147,7 +147,7 @@ export function ProjectsSection() {
           type="button"
           data-nav-row=""
           className={cn(
-            "mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 px-2 text-left text-[13px] leading-tight text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+            "mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 px-2 text-left text-sm leading-tight text-muted-foreground hover:bg-hover hover:text-foreground",
             NAV_ROW_FOCUS
           )}
           onClick={() => void addProjectFolder()}
@@ -161,7 +161,7 @@ export function ProjectsSection() {
         <div key={bucket.key || "ungrouped"} className="mb-1 min-w-0">
           {bucket.label && bucket.group ? (
             <div className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2">
-              <span className="min-w-0 flex-1 truncate text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground/65">
+              <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
                 {bucket.label}
               </span>
               <Button

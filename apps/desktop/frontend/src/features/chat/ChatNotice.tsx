@@ -34,7 +34,7 @@ export const ChatNotice = memo(function ChatNotice({
 
   if (tone === "info") {
     return (
-      <div className="flex items-start gap-1.5 py-0.5 text-[12px] text-muted-foreground">
+      <div className="flex items-start gap-1.5 py-0.5 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-3 shrink-0 opacity-70" />
         <div className="min-w-0 flex-1">
           <p className="whitespace-pre-wrap break-words">{item.text}</p>
@@ -50,7 +50,7 @@ export const ChatNotice = memo(function ChatNotice({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px]",
+        "flex items-start gap-2 rounded-lg border px-3 py-2 text-sm",
         tone === "error"
           ? "border-status-error/40 bg-status-error/10"
           : "border-status-waiting/40 bg-status-waiting/10"

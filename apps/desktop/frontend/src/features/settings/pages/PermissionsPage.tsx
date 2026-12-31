@@ -46,7 +46,7 @@ function StateBadge({ state }: { state: PermState }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 text-[11.5px] tabular-nums",
+        "inline-flex items-center gap-1.5 text-xs tabular-nums",
         state === "granted" ? "text-foreground/80" : "text-muted-foreground",
       )}
     >
@@ -110,18 +110,18 @@ export function PermissionsPage() {
     return (
       <div>
         <PageTitle>Permissions</PageTitle>
-        <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
+        <p className="mb-6 text-sm leading-snug text-muted-foreground">
           What this Mac must allow for each feature.
         </p>
         {error ? (
-          <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-[12.5px] text-destructive">
+          <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
             <p>{error}</p>
             <Button size="sm" variant="outline" onClick={() => void refresh()}>
               Retry
             </Button>
           </div>
         ) : (
-          <p className="text-[12.5px] text-muted-foreground">Checking system permissions…</p>
+          <p className="text-sm text-muted-foreground">Checking system permissions…</p>
         )}
       </div>
     );
@@ -183,7 +183,7 @@ export function PermissionsPage() {
   return (
     <div>
       <PageTitle>Permissions</PageTitle>
-      <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
+      <p className="mb-6 text-sm leading-snug text-muted-foreground">
         What this Mac must allow for each feature.
       </p>
 

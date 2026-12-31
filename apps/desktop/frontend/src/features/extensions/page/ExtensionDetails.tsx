@@ -59,8 +59,8 @@ function IconAction({
         aria-label={label}
         onClick={onClick}
         className={cn(
-          "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          destructive ? "hover:text-[color:var(--color-status-error)]" : "hover:text-accent-foreground",
+          "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover focus-ring",
+          destructive ? "hover:text-status-error" : "hover:text-accent-foreground",
           active && "bg-accent text-accent-foreground",
         )}
       >
@@ -74,8 +74,8 @@ function Chip({ children, tone }: { children: ReactNode; tone?: "error" }) {
   return (
     <li
       className={cn(
-        "rounded-full border border-border/60 px-2 py-0.5 text-[10.5px] text-muted-foreground",
-        tone === "error" && "text-[color:var(--color-status-error)]",
+        "rounded-full border border-border/60 px-2 py-0.5 text-meta text-muted-foreground",
+        tone === "error" && "text-status-error",
       )}
     >
       {children}
@@ -140,7 +140,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
               <div className="flex min-w-0 items-baseline gap-2">
                 <DialogTitle className="truncate">{item.name}</DialogTitle>
                 {manifest?.version ? (
-                  <span className="shrink-0 text-[12px] text-muted-foreground">{manifest.version}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{manifest.version}</span>
                 ) : null}
               </div>
               <DialogDescription>{[manifest?.author, source].filter(Boolean).join(" · ")}</DialogDescription>
@@ -154,7 +154,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
                     aria-label={`${item.name} on`}
                     onCheckedChange={(on) => setExtensionEnabled(installed, on)}
                   />
-                  <span className="text-[12px] text-muted-foreground">{switchLabel(installed)}</span>
+                  <span className="text-xs text-muted-foreground">{switchLabel(installed)}</span>
                   {fromCatalog(installed) ? (
                     <>
                       <Switch
@@ -163,7 +163,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
                         aria-label={`Auto-update ${item.name}`}
                         onCheckedChange={(on) => setExtensionAutoUpdate(installed, on)}
                       />
-                      <span className="text-[12px] text-muted-foreground">Auto-update</span>
+                      <span className="text-xs text-muted-foreground">Auto-update</span>
                     </>
                   ) : null}
                   {item.update ? (
@@ -223,15 +223,15 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
             </div>
 
             {installed?.error ? (
-              <p className="rounded-md bg-[color:var(--color-status-error)]/10 px-2.5 py-1.5 text-[11.5px] text-[color:var(--color-status-error)]">
+              <p className="rounded-md bg-status-error/10 px-2.5 py-1.5 text-xs text-status-error">
                 {installed.error}
               </p>
             ) : null}
 
             {installed?.enabled && needsApproval(installed) ? (
-              <div className="flex items-center gap-2 rounded-md bg-[color:var(--color-status-waiting)]/10 px-2.5 py-1.5">
-                <ShieldAlert className="size-3.5 shrink-0 text-[color:var(--color-status-waiting)]" />
-                <span className="min-w-0 flex-1 text-[11.5px] text-foreground/90">It asks for more than you allowed.</span>
+              <div className="flex items-center gap-2 rounded-md bg-status-waiting/10 px-2.5 py-1.5">
+                <ShieldAlert className="size-3.5 shrink-0 text-status-waiting" />
+                <span className="min-w-0 flex-1 text-xs text-foreground/90">It asks for more than you allowed.</span>
                 <Button size="sm" variant="outline" onClick={() => void approveExtension(installed)}>
                   Review
                 </Button>
@@ -243,9 +243,9 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
             {item.screenshots.length > 0 ? <ExtensionGallery key={item.id} screenshots={item.screenshots} /> : null}
 
             {manifest?.description ? (
-              <p className="text-[12.5px] leading-relaxed text-foreground/90">{manifest.description}</p>
+              <p className="text-sm leading-relaxed text-foreground/90">{manifest.description}</p>
             ) : null}
-            {adds ? <p className="-mt-2 text-[11.5px] text-muted-foreground">Adds {adds}</p> : null}
+            {adds ? <p className="-mt-2 text-xs text-muted-foreground">Adds {adds}</p> : null}
 
             {installed ? (
               installed.granted.length > 0 || background ? (
@@ -272,7 +272,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
 
             {readme.data ? (
               <div className="border-t border-border/60 pt-2">
-                <MarkdownView source={String(readme.data)} className="py-2 text-[13px]" />
+                <MarkdownView source={String(readme.data)} className="py-2 text-sm" />
               </div>
             ) : null}
           </div>

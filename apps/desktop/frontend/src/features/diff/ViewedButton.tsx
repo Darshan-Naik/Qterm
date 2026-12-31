@@ -11,7 +11,7 @@ export function ViewedButton({ viewed, onToggle }: { viewed: boolean; onToggle: 
         aria-pressed={viewed}
         aria-label="Viewed"
         className={cn(
-          "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent",
+          "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-hover",
           viewed ? "text-primary" : "text-muted-foreground hover:text-foreground",
         )}
         onClick={onToggle}

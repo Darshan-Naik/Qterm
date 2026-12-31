@@ -62,22 +62,22 @@ export function ProviderCard({
         <AgentIcon agent={cli.id} className={cn("mt-0.5 size-5", !enabled && "opacity-50")} />
         <div className={cn("min-w-0 flex-1", !enabled && "opacity-55")}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-[13px] font-medium">{cli.name}</span>
+            <span className="text-sm font-medium">{cli.name}</span>
             {update?.currentVersion ? (
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-meta text-muted-foreground">
                 {formatVersion(update.currentVersion)}
               </span>
             ) : null}
             {isDefault ? (
-              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-micro font-medium text-primary">
                 Default
               </span>
             ) : null}
-            <span className={cn("max-w-56 truncate text-[11.5px]", TONE[status.tone])}>{status.label}</span>
+            <span className={cn("max-w-56 truncate text-xs", TONE[status.tone])}>{status.label}</span>
             {enabled && update && isBehind(update) ? (
               <button
                 type="button"
-                className="cursor-pointer text-[11.5px] font-medium text-primary hover:underline"
+                className="cursor-pointer text-xs font-medium text-primary hover:underline"
                 onClick={() => openSettings("updates")}
               >
                 Update
@@ -85,9 +85,9 @@ export function ProviderCard({
             ) : null}
           </div>
           {cli.description ? (
-            <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{cli.description}</p>
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{cli.description}</p>
           ) : null}
-          <p className="mt-0.5 text-[11.5px] text-muted-foreground/80">{providerAbilities(cli).join(" · ")}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground/80">{providerAbilities(cli).join(" · ")}</p>
           {actions.signIns[cli.id] ? <ProviderSignInLog run={actions.signIns[cli.id]} name={cli.name} /> : null}
         </div>
 
@@ -96,7 +96,7 @@ export function ProviderCard({
             <Button
               size="sm"
               variant="secondary"
-              className="h-7 gap-1.5 text-[11.5px]"
+              className="h-7 gap-1.5 text-xs"
               title={cli.signInCommand}
               onClick={() => void actions.signIn(cli)}
             >
@@ -108,7 +108,7 @@ export function ProviderCard({
             <Button
               size="sm"
               variant="secondary"
-              className="h-7 text-[11.5px]"
+              className="h-7 text-xs"
               disabled={busy}
               onClick={() => void actions.connect(cli)}
             >
@@ -119,7 +119,7 @@ export function ProviderCard({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-[11.5px] text-muted-foreground"
+              className="h-7 px-2 text-xs text-muted-foreground"
               disabled={busy}
               onClick={() => void actions.makeDefault(cli)}
             >

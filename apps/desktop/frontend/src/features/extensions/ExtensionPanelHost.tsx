@@ -40,7 +40,7 @@ export function ExtensionPanelHost() {
           {sessionName ? (
             <button
               type="button"
-              className="flex h-full max-w-[216px] shrink-0 items-center px-3.5 text-xs text-muted-foreground opacity-[0.62] shadow-[inset_-1px_0_0_var(--border)] transition-opacity hover:bg-accent/35 hover:text-foreground hover:opacity-95"
+              className="flex h-full max-w-[216px] shrink-0 items-center px-3.5 text-xs text-muted-foreground opacity-[0.62] shadow-[inset_-1px_0_0_var(--border)] transition-opacity hover:bg-hover hover:text-foreground hover:opacity-95"
               onClick={() => setOpenExtensionPanel(null)}
             >
               <span className="truncate">{sessionName}</span>

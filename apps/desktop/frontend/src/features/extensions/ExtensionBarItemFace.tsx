@@ -27,7 +27,7 @@ export function ExtensionBarItemFace({ entry }: { entry: ExtensionBarEntry }) {
         </span>
       ))}
       {runtime?.badge ? (
-        <span className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-3.5 rounded-full bg-primary px-1 text-center text-[9px] font-semibold leading-[14px] text-primary-foreground">
+        <span className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-3.5 rounded-full bg-primary px-1 text-center text-tiny font-semibold leading-[14px] text-primary-foreground">
           {runtime.badge}
         </span>
       ) : null}

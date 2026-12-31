@@ -17,9 +17,9 @@ export function NotchApprovalCard({ alert }: { alert: NotchAlert }) {
         >
           <span className="flex items-center gap-1.5">
             {alert.color ? <span className="size-1.5 shrink-0 rounded-full" style={{ background: alert.color }} /> : null}
-            <span className="truncate text-[11.5px] font-medium text-white">{alert.title}</span>
+            <span className="truncate text-xs font-medium text-white">{alert.title}</span>
           </span>
-          {alert.body ? <span className="line-clamp-1 text-[11px] text-white/65">{alert.body}</span> : null}
+          {alert.body ? <span className="line-clamp-1 text-meta text-white/65">{alert.body}</span> : null}
         </button>
         <NotchIconButton small label="Dismiss" icon={X} onClick={() => notchApi.dismiss(alert.id)} />
       </div>

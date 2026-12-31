@@ -14,8 +14,8 @@ type CrashNoteProps = {
 export function CrashNote({ title, error, onRetry, onReload, onReloadWithoutExtensions }: CrashNoteProps) {
   return (
     <div role="alert" className="flex size-full min-h-0 flex-col items-center justify-center gap-3 bg-background p-6 text-center">
-      <p className="text-[13.5px] font-medium text-foreground">{title}</p>
-      <p className="line-clamp-4 max-w-md select-text break-words font-mono text-[11.5px] text-muted-foreground">
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="line-clamp-4 max-w-md select-text break-words font-mono text-xs text-muted-foreground">
         {error.message || error.name}
       </p>
       <div className="flex flex-wrap justify-center gap-2">

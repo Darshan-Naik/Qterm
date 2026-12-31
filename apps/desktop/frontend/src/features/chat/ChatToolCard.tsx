@@ -60,7 +60,7 @@ export const ChatToolCard = memo(function ChatToolCard({
   );
 
   return (
-    <div className="text-[13px]">
+    <div className="text-sm">
       <div
         className={cn(
           "group/step relative flex w-full items-center gap-2 rounded-md py-1 text-left text-muted-foreground transition-colors",
@@ -74,7 +74,7 @@ export const ChatToolCard = memo(function ChatToolCard({
           aria-expanded={open}
           aria-label={`${look.verb} ${summary}`}
           onClick={toggle}
-          className="absolute inset-0 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="absolute inset-0 rounded-md focus-ring"
         />
         {running ? (
           <ChatOrb tool={item.name} size={16} className="pointer-events-none shrink-0" />
@@ -96,19 +96,19 @@ export const ChatToolCard = memo(function ChatToolCard({
               type="button"
               onClick={() => onOpenFile(filePath)}
               title="Open the file"
-              className="relative z-10 min-w-0 truncate font-mono text-[12px] text-foreground/85 underline-offset-2 transition-colors hover:text-primary hover:underline"
+              className="relative z-10 min-w-0 truncate font-mono text-xs text-foreground/85 underline-offset-2 transition-colors hover:text-primary hover:underline"
             >
               {summary}
             </button>
             <span className="flex-1" />
           </>
         ) : (
-          <span className="pointer-events-none min-w-0 flex-1 truncate font-mono text-[12px] text-foreground/85">
+          <span className="pointer-events-none min-w-0 flex-1 truncate font-mono text-xs text-foreground/85">
             {summary}
           </span>
         )}
         {stats && (stats.additions > 0 || stats.deletions > 0) ? (
-          <span className="pointer-events-none shrink-0 font-mono text-[11.5px] tabular-nums">
+          <span className="pointer-events-none shrink-0 font-mono text-xs tabular-nums">
             {stats.additions > 0 ? <span className="text-status-success">+{stats.additions}</span> : null}
             {stats.deletions > 0 ? (
               <span className="ml-1.5 text-status-error">-{stats.deletions}</span>
@@ -135,7 +135,7 @@ export const ChatToolCard = memo(function ChatToolCard({
 
       {/* A sub-agent's own status line while it works, when its steps aren't streamed here. */}
       {running && !subSteps?.length && item.progress?.length ? (
-        <p className="ml-5 truncate py-0.5 text-[11.5px] text-muted-foreground">
+        <p className="ml-5 truncate py-0.5 text-xs text-muted-foreground">
           {item.progress[item.progress.length - 1]}
         </p>
       ) : null}
@@ -143,7 +143,7 @@ export const ChatToolCard = memo(function ChatToolCard({
       <Reveal open={open && hasDetails} className="ml-5 pb-1.5 pt-1">
         <div
           className={cn(
-            "divide-y divide-border/50 overflow-hidden rounded-md border bg-card/70 text-[12px]",
+            "divide-y divide-border/50 overflow-hidden rounded-md border bg-card/70 text-xs",
             isError ? "border-status-error/40" : "border-border/60"
           )}
         >
@@ -154,14 +154,14 @@ export const ChatToolCard = memo(function ChatToolCard({
               <ChatToolInput input={item.input} cwd={cwd} pathShown={!!filePath} onOpenDiff={onOpenDiff} />
             </div>
           ) : item.summary ? (
-            <p className="whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11.5px] text-foreground/85">
+            <p className="whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs text-foreground/85">
               {item.summary}
             </p>
           ) : null}
           {showResult && read && filePath ? (
             <ChatFileRead path={filePath} read={read} />
           ) : showResult ? (
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] text-muted-foreground">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-meta text-muted-foreground">
               {item.result}
             </pre>
           ) : null}
@@ -171,7 +171,7 @@ export const ChatToolCard = memo(function ChatToolCard({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-6 gap-1 px-2 text-[11px]"
+                className="h-6 gap-1 px-2 text-meta"
                 disabled={disabled || rerunning || running}
                 onClick={(e) => {
                   e.stopPropagation();

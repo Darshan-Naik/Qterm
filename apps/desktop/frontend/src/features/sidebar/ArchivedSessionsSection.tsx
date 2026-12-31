@@ -91,7 +91,7 @@ export function ArchivedSessionsSection() {
           <button
             type="button"
             aria-expanded={shown}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
             onClick={() => setOpen((v) => !v)}
           >
             <ChevronRight className={cn("size-3 shrink-0 transition-transform", shown && "rotate-90")} />
@@ -126,7 +126,7 @@ export function ArchivedSessionsSection() {
                       type="button"
                       aria-expanded={groupOpen}
                       onClick={toggleGroup}
-                      className="flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground/80 transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+                      className="flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left text-meta font-medium uppercase tracking-wider text-muted-foreground/80 transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
                     >
                       <ChevronRight
                         className={cn("size-3 shrink-0 transition-transform", groupOpen && "rotate-90")}
@@ -140,7 +140,7 @@ export function ArchivedSessionsSection() {
                         }}
                       />
                       <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                      <span className="tabular-nums text-muted-foreground/60 group-hover/archgrp:hidden">
+                      <span className="tabular-nums text-muted-foreground/70 group-hover/archgrp:hidden">
                         {size(group)}
                       </span>
                     </button>

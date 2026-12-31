@@ -35,11 +35,11 @@ export function SystemHotkeyRow({
       className={cn("group flex items-center gap-3 px-4 py-2.5 transition-colors", recording && "bg-secondary/40")}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium leading-snug">{label}</div>
+        <div className="text-sm font-medium leading-snug">{label}</div>
         <div
           className={cn(
-            "mt-0.5 text-[12px] leading-snug text-muted-foreground",
-            hotkey.taken && !recording && "text-[color:var(--color-status-waiting)]"
+            "mt-0.5 text-xs leading-snug text-muted-foreground",
+            hotkey.taken && !recording && "text-status-waiting"
           )}
         >
           {recording
@@ -71,7 +71,7 @@ export function SystemHotkeyRow({
           )}
         >
           {recording ? (
-            <span className="animate-pulse px-1.5 text-[12px] text-muted-foreground">Press keys…</span>
+            <span className="animate-pulse px-1.5 text-xs text-muted-foreground">Press keys…</span>
           ) : chord ? (
             <>
               <ShortcutKeys chords={[chord]} />
@@ -81,7 +81,7 @@ export function SystemHotkeyRow({
               />
             </>
           ) : (
-            <span className="px-1.5 text-[12px] text-muted-foreground">Off</span>
+            <span className="px-1.5 text-xs text-muted-foreground">Off</span>
           )}
         </button>
       </div>

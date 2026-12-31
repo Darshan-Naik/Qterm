@@ -124,7 +124,7 @@ export function ChatShellCard({
   const statusBadge = (() => {
     if (isRunning) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--color-status-running)]/15 px-2 py-0.5 text-[10.5px] font-medium text-[color:var(--color-status-running)]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-status-running/15 px-2 py-0.5 text-meta font-medium text-status-running">
           <Loader2 className="size-2.5 animate-spin" />
           Running…
         </span>
@@ -133,20 +133,20 @@ export function ChatShellCard({
     if (!run) return null;
     if (run.stopped) {
       return (
-        <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+        <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-meta font-medium text-muted-foreground">
           Stopped
         </span>
       );
     }
     if (run.exitCode === 0 && !run.error) {
       return (
-        <span className="inline-flex items-center rounded-full bg-[color:var(--color-status-success)]/15 px-2 py-0.5 text-[10.5px] font-medium text-[color:var(--color-status-success)]">
+        <span className="inline-flex items-center rounded-full bg-status-success/15 px-2 py-0.5 text-meta font-medium text-status-success">
           Finished
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-[10.5px] font-medium text-destructive">
+      <span className="inline-flex items-center rounded-full bg-destructive/15 px-2 py-0.5 text-meta font-medium text-destructive">
         {run.exitCode !== null ? `Failed · exit ${run.exitCode}` : "Failed"}
       </span>
     );
@@ -161,13 +161,13 @@ export function ChatShellCard({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg border border-border/50 bg-muted/15 text-[12.5px]",
+        "overflow-hidden rounded-lg border border-border/50 bg-muted/15 text-sm",
         hasErrorBorder && "border-destructive/40"
       )}
     >
       <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-3 py-1.5">
         <span className="font-medium text-foreground">{item.name || "Shell"}</span>
-        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+        <span className="text-meta uppercase tracking-wide text-muted-foreground">
           {item.language || "shell"}
         </span>
         {statusBadge}
@@ -176,18 +176,18 @@ export function ChatShellCard({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+            className="h-7 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
             disabled={!rawCommand}
             onClick={copy}
           >
-            {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+            {copied ? <Check className="size-3 text-status-success" /> : <Copy className="size-3" />}
             {copied ? "Copied" : "Copy"}
           </Button>
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+            className="h-7 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
             disabled={disabled || !command || openingTerminal}
             title={hasRun ? "Show this run in a terminal" : "Run in a terminal"}
             onClick={() => void openInTerminal()}
@@ -204,7 +204,7 @@ export function ChatShellCard({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+              className="h-7 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
               onClick={() => clearChatRun(runKey)}
             >
               <X className="size-3" />
@@ -216,7 +216,7 @@ export function ChatShellCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 border-destructive/40 px-2 text-[11px] text-destructive hover:bg-destructive/10"
+              className="h-7 gap-1 border-destructive/40 px-2 text-meta text-destructive hover:bg-destructive/10"
               onClick={stop}
             >
               <Square className="size-2.5 fill-current" />
@@ -227,7 +227,7 @@ export function ChatShellCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 px-2 text-[11px]"
+              className="h-7 gap-1 px-2 text-meta"
               disabled={disabled || isRunning || !command}
               onClick={() => void runInline()}
             >
@@ -244,14 +244,14 @@ export function ChatShellCard({
         </div>
       </div>
 
-      <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11.5px] text-foreground/90">
+      <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs text-foreground/90">
         {rawCommand}
       </pre>
 
       {showOutput && run ? (
         <div className="border-t border-border/50 bg-background/60">
           {run.truncated ? (
-            <div className="border-b border-border/30 px-3 py-1 text-[10.5px] text-muted-foreground">
+            <div className="border-b border-border/30 px-3 py-1 text-meta text-muted-foreground">
               Showing recent output…
             </div>
           ) : null}
@@ -262,7 +262,7 @@ export function ChatShellCard({
               stickToBottomRef.current =
                 el.scrollHeight - el.scrollTop - el.clientHeight < 28;
             }}
-            className="max-h-64 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground/85"
+            className="max-h-64 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-meta leading-relaxed text-foreground/85"
           >
             {run.output ? (
               renderLinkifiedOutput(run.output)

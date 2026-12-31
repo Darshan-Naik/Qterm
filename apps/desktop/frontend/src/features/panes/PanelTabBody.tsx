@@ -32,7 +32,7 @@ export function PanelTabBody({
   );
   if (!tab || (projectGone && tab.kind !== "file")) {
     return (
-      <div className="flex size-full items-center justify-center bg-panel text-[12.5px] text-muted-foreground">
+      <div className="flex size-full items-center justify-center bg-panel text-sm text-muted-foreground">
         This project is gone.
       </div>
     );

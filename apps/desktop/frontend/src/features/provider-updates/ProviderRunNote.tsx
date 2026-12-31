@@ -13,11 +13,11 @@ export function ProviderRunNote({ run }: { run: ProviderUpdate["run"] }) {
         <p
           aria-live="polite"
           className={cn(
-            "break-words text-[11.5px] leading-snug",
+            "break-words text-xs leading-snug",
             run.status === "failed" && "text-destructive",
-            run.status === "unchanged" && "text-amber-600 dark:text-amber-400",
+            run.status === "unchanged" && "text-status-waiting",
             run.status === "succeeded" &&
-              "text-emerald-600 dark:text-emerald-400",
+              "text-status-success",
             (run.status === "running" || run.status === "queued") &&
               "text-muted-foreground",
           )}
@@ -28,7 +28,7 @@ export function ProviderRunNote({ run }: { run: ProviderUpdate["run"] }) {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 text-meta text-muted-foreground hover:text-foreground"
           >
             {open ? (
               <ChevronDown className="size-3" />
@@ -40,7 +40,7 @@ export function ProviderRunNote({ run }: { run: ProviderUpdate["run"] }) {
         ) : null}
       </div>
       {open && run.output ? (
-        <pre className="mt-2 max-h-48 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2.5 font-mono text-[10.5px] leading-relaxed text-muted-foreground">
+        <pre className="mt-2 max-h-48 overflow-auto rounded-md border border-border/50 bg-muted/30 p-2.5 font-mono text-meta leading-relaxed text-muted-foreground">
           {run.output}
         </pre>
       ) : null}

@@ -34,23 +34,23 @@ export function ExtensionCard({ item, busy, onOpen, onInstall }: ExtensionCardPr
           <button
             type="button"
             onClick={() => onOpen(item)}
-            className="truncate text-left text-[13px] font-medium text-foreground after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            className="truncate text-left text-sm font-medium text-foreground after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {item.name}
           </button>
           {manifest?.version ? (
-            <span className="shrink-0 text-[11px] text-muted-foreground">{manifest.version}</span>
+            <span className="shrink-0 text-meta text-muted-foreground">{manifest.version}</span>
           ) : null}
         </div>
         {manifest?.author ? (
-          <span className="truncate text-[11px] text-muted-foreground/80">{manifest.author}</span>
+          <span className="truncate text-meta text-muted-foreground/80">{manifest.author}</span>
         ) : null}
         {manifest?.description ? (
-          <p className="line-clamp-2 text-[11.5px] leading-relaxed text-muted-foreground">{manifest.description}</p>
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{manifest.description}</p>
         ) : null}
         <div className="mt-auto flex items-center gap-2 pt-2">
           {kind ? (
-            <span className="truncate rounded-full border border-border/60 px-2 py-0.5 text-[10.5px] text-muted-foreground">
+            <span className="truncate rounded-full border border-border/60 px-2 py-0.5 text-meta text-muted-foreground">
               {kind}
             </span>
           ) : null}
@@ -59,11 +59,11 @@ export function ExtensionCard({ item, busy, onOpen, onInstall }: ExtensionCardPr
               <>
                 <span
                   className={cn(
-                    "text-[11px]",
-                    status.tone === "error" && "text-[color:var(--color-status-error)]",
-                    status.tone === "waiting" && "text-[color:var(--color-status-waiting)]",
+                    "text-meta",
+                    status.tone === "error" && "text-status-error",
+                    status.tone === "waiting" && "text-status-waiting",
                     status.tone === "on" && "text-muted-foreground",
-                    status.tone === "off" && "text-muted-foreground/60",
+                    status.tone === "off" && "text-muted-foreground/70",
                   )}
                 >
                   {status.text}

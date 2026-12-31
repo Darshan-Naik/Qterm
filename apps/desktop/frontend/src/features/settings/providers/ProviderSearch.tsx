@@ -17,7 +17,7 @@ export function ProviderSearch({ query, onQuery, filter, onFilter }: ProviderSea
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
-          className="h-8 pl-8 text-[12.5px]"
+          className="h-8 pl-8 text-sm"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           placeholder="Search agents…"

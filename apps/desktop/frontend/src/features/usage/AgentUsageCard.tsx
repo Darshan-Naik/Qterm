@@ -37,7 +37,7 @@ export function AgentUsageCard({
           <AgentIcon agent={report.adapterId} className="size-5 shrink-0" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-semibold">{report.name || report.adapterId}</span>
-            <span className="truncate text-[11px] text-muted-foreground">
+            <span className="truncate text-meta text-muted-foreground">
               {sessions} session{sessions === 1 ? "" : "s"} · last active {fullDate(report.lastAt)}
               {fetchedAt ? ` · updated ${formatTime(fetchedAt)}` : ""}
             </span>
@@ -51,7 +51,7 @@ export function AgentUsageCard({
             >
               {formatCompact(totalTokens)}
             </span>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span className="text-meta uppercase tracking-wider text-muted-foreground">
               tokens
             </span>
           </div>
@@ -59,7 +59,7 @@ export function AgentUsageCard({
             <span className="text-lg font-semibold leading-tight tabular-nums">
               {formatUsd(totals?.costUsd)}
             </span>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span className="text-meta uppercase tracking-wider text-muted-foreground">
               est. spent
             </span>
           </div>
@@ -87,7 +87,7 @@ export function AgentUsageCard({
 
         {daily.length > 0 ? (
           <div className="space-y-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <span className="text-meta uppercase tracking-wider text-muted-foreground">
               Last {daily.length} day{daily.length === 1 ? "" : "s"}
             </span>
             <DailyChart daily={daily} />
@@ -133,8 +133,8 @@ export function AgentUsageCard({
 function BreakdownCell({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-md border border-border/40 bg-secondary/20 px-2.5 py-1.5">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-[13px] font-medium tabular-nums" title={exactTokens(value)}>
+      <div className="text-meta uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-sm font-medium tabular-nums" title={exactTokens(value)}>
         {formatCompact(value)}
       </div>
     </div>

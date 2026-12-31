@@ -76,7 +76,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
         onChange={(e) => setQ(e.target.value)}
         placeholder="Find in terminal"
         aria-label="Find in terminal"
-        className="h-6 w-44 rounded-sm bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
+        className="h-6 w-44 rounded-sm bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground/70"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
@@ -94,7 +94,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
       />
       <span
         className={cn(
-          "min-w-[4.5rem] px-1 text-right text-[11px] tabular-nums text-muted-foreground",
+          "min-w-[4.5rem] px-1 text-right text-meta tabular-nums text-muted-foreground",
           q && resultCount === 0 && "text-destructive"
         )}
       >
@@ -102,7 +102,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
       </span>
       <button
         type="button"
-        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground"
         onClick={prev}
         aria-label="Previous match"
       >
@@ -110,7 +110,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
       </button>
       <button
         type="button"
-        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground"
         onClick={next}
         aria-label="Next match"
       >
@@ -118,7 +118,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
       </button>
       <button
         type="button"
-        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground"
         onClick={close}
         aria-label="Close find"
       >

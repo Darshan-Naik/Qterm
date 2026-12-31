@@ -18,15 +18,15 @@ export function LimitGauges({ limits, fetchedAt, refreshing, onRefresh }: LimitG
     <div className="space-y-4 rounded-lg border border-border/50 bg-background/40 px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-foreground/90">Usage limits</span>
-        <span className="text-[10.5px] text-muted-foreground">{limits.source}</span>
+        <span className="text-meta text-muted-foreground">{limits.source}</span>
       </div>
       {limits.note ? (
-        <p className="text-[11.5px] leading-relaxed text-muted-foreground">{limits.note}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{limits.note}</p>
       ) : null}
       {limits.windows.map((w) => (
         <UsageWindowRow key={w.label} window={w} roomy />
       ))}
-      <div className="flex items-center gap-2 border-t border-border/40 pt-2.5 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-2 border-t border-border/40 pt-2.5 text-meta text-muted-foreground">
         <button
           type="button"
           onClick={onRefresh}

@@ -29,7 +29,7 @@ export function ChatRecoveryCard({
   };
 
   return (
-    <div className="rounded-xl border border-border/60 bg-card/70 px-3.5 py-2.5 text-[12.5px]">
+    <div className="rounded-xl border border-border/60 bg-card/70 px-3.5 py-2.5 text-sm">
       <p className="font-medium text-foreground">{item.name || "Recover"}</p>
       {item.text ? <p className="mt-1 break-words text-muted-foreground">{item.text}</p> : null}
       {pending ? (
@@ -40,7 +40,7 @@ export function ChatRecoveryCard({
               type="button"
               size="sm"
               variant={a.id === "retry" || a.id === "continue" ? "default" : "outline"}
-              className="h-7 px-2.5 text-[11px]"
+              className="h-7 px-2.5 text-meta"
               disabled={disabled || submitting}
               onClick={() => trigger(a.id)}
             >
@@ -49,7 +49,7 @@ export function ChatRecoveryCard({
           ))}
         </div>
       ) : (
-        <p className="mt-1.5 text-[11px] capitalize text-muted-foreground">{item.status}</p>
+        <p className="mt-1.5 text-meta capitalize text-muted-foreground">{item.status}</p>
       )}
     </div>
   );

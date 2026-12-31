@@ -9,11 +9,11 @@ export function ChatFileRead({ path, read }: { path: string; read: ReadLines }) 
   const lines = read.code.split("\n");
   const width = String(read.numbers[read.numbers.length - 1] ?? 0).length;
   return (
-    <div className="max-h-72 overflow-auto py-2 font-mono text-[11px] leading-[1.5]">
+    <div className="max-h-72 overflow-auto py-2 font-mono text-meta leading-[1.5]">
       {lines.map((text, i) => (
         <div key={i} className="flex min-w-max">
           <span
-            className="shrink-0 select-none pl-3 text-right tabular-nums text-muted-foreground/60"
+            className="shrink-0 select-none pl-3 text-right tabular-nums text-muted-foreground/70"
             style={{ width: `calc(${width}ch + 0.75rem)` }}
           >
             {read.numbers[i]}

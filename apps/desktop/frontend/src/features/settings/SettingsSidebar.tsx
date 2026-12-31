@@ -19,7 +19,7 @@ export function SettingsSidebar({
     <aside className="flex w-52 shrink-0 flex-col select-none border-r border-border/60 bg-sidebar/50 px-2 py-3 text-sidebar-foreground titlebar-no-drag">
       <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" aria-label="Settings sections">
         {filteredNav.length === 0 ? (
-          <p className="px-2.5 py-2 text-[12px] text-muted-foreground">No matches</p>
+          <p className="px-2.5 py-2 text-xs text-muted-foreground">No matches</p>
         ) : (
           GROUPS.map((group) => {
             const items = filteredNav.filter((item) => item.group === group.id);
@@ -27,7 +27,7 @@ export function SettingsSidebar({
             return (
               <div key={group.id} className="space-y-0.5">
                 {group.heading ? (
-                  <div className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/65">
+                  <div className="px-2.5 pb-1 pt-1 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground/70">
                     {group.heading}
                   </div>
                 ) : null}
@@ -36,7 +36,7 @@ export function SettingsSidebar({
                     key={id}
                     type="button"
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                      "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                       page === id && "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                     )}
                     onClick={() => uiStore.set({ settingsPage: id as SettingsPage })}

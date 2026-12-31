@@ -22,7 +22,7 @@ export function DelegatePill({
       aria-pressed={active}
       title={session.delegated?.summary || session.name}
       className={cn(
-        "inline-flex h-7 max-w-64 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/30 px-2 text-[12px] transition-colors hover:bg-accent",
+        "inline-flex h-7 max-w-64 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/30 px-2 text-xs transition-colors hover:bg-accent",
         active && "border-primary/50 bg-primary/10"
       )}
     >
@@ -32,7 +32,7 @@ export function DelegatePill({
         <ChatOrb kind="agent" size={13} />
       ) : (
         <span
-          className="shrink-0 text-[11px] font-medium text-muted-foreground"
+          className="shrink-0 text-meta font-medium text-muted-foreground"
           style={look?.color ? { color: look.color } : undefined}
         >
           {look?.label}

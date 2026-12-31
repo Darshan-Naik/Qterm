@@ -73,16 +73,16 @@ function CommandPaletteDialog({
               value={q}
               onValueChange={setQ}
               placeholder="Type a command"
-              className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+              className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
+            <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">
               {filtered.length}
             </span>
           </div>
           <div className="mx-3 h-px shrink-0 bg-secondary" />
           <Command.List className="min-h-0 max-h-[50vh] flex-1 overflow-auto p-1.5">
             {filtered.length === 0 ? (
-              <div className="px-3 py-6 text-center text-[13px] text-muted-foreground">
+              <div className="px-3 py-6 text-center text-sm text-muted-foreground">
                 No matching commands
               </div>
             ) : (
@@ -93,20 +93,20 @@ function CommandPaletteDialog({
                     key={cmd.id}
                     value={cmd.id}
                     onSelect={() => runCommand(cmd)}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-foreground/90 aria-selected:bg-accent aria-selected:text-accent-foreground"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground/90 aria-selected:bg-accent aria-selected:text-accent-foreground"
                   >
                     <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate tracking-tight">{cmd.label}</span>
                     {cmd.detail ? (
-                      <span className="max-w-[160px] shrink-0 truncate text-[11px] text-muted-foreground">
+                      <span className="max-w-[160px] shrink-0 truncate text-meta text-muted-foreground">
                         {cmd.detail}
                       </span>
                     ) : null}
-                    <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground/60">
+                    <span className="shrink-0 text-meta uppercase tracking-wider text-muted-foreground/70">
                       {cmd.group}
                     </span>
                     {cmd.hotkey ? (
-                      <Kbd className="h-4 shrink-0 px-1 text-[9px]">{cmd.hotkey}</Kbd>
+                      <Kbd className="h-4 shrink-0 px-1 text-micro">{cmd.hotkey}</Kbd>
                     ) : null}
                   </Command.Item>
                 );

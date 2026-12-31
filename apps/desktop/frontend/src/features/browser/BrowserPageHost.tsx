@@ -74,27 +74,27 @@ export function BrowserPageHost({ tab, undocked, frozen = false, overlay, onOpen
         {live ? overlay : null}
       </div>
       {device && live ? (
-        <div className="pointer-events-none absolute bottom-1 right-2 text-[10px] tabular-nums text-muted-foreground">
+        <div className="pointer-events-none absolute bottom-1 right-2 text-micro tabular-nums text-muted-foreground">
           {device.label} · {device.width}×{device.height}
         </div>
       ) : null}
       {blank ? <BrowserStartPage onOpen={onOpen} /> : null}
       {tab && tab.poppedOut ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sidebar text-[12px] text-muted-foreground">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sidebar text-xs text-muted-foreground">
           <AppWindow className="size-5" />
           <span>Open in its own window</span>
-          <Button size="sm" variant="secondary" className="h-7 text-[11.5px]" onClick={() => dockTab(tab.id)}>
+          <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => dockTab(tab.id)}>
             Bring back
           </Button>
         </div>
       ) : null}
       {tab && !tab.inApp ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-sidebar px-6 text-center text-[12px] text-muted-foreground">
+        <div className="absolute inset-0 flex items-center justify-center bg-sidebar px-6 text-center text-xs text-muted-foreground">
           Opened in your system browser.
         </div>
       ) : null}
       {undocked && tab && !tab.poppedOut && tab.inApp ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-sidebar px-6 text-center text-[12px] text-muted-foreground">
+        <div className="absolute inset-0 flex items-center justify-center bg-sidebar px-6 text-center text-xs text-muted-foreground">
           Pages show in the main window.
         </div>
       ) : null}

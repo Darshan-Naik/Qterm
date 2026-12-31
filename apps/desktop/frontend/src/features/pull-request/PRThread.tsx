@@ -14,14 +14,14 @@ const HUNK_TAIL = 6;
 function HunkTail({ hunk }: { hunk: string }) {
   const lines = hunk.split("\n").slice(-HUNK_TAIL);
   return (
-    <pre className="overflow-x-auto border-b border-border/40 py-1 font-mono text-[11px] leading-[1.5]">
+    <pre className="overflow-x-auto border-b border-border/40 py-1 font-mono text-meta leading-[1.5]">
       {lines.map((line, i) => (
         <div
           key={i}
           className={cn(
             "px-3",
-            line.startsWith("+") && "bg-emerald-500/10",
-            line.startsWith("-") && "bg-rose-500/10",
+            line.startsWith("+") && "bg-(--diff-add-bg)",
+            line.startsWith("-") && "bg-(--diff-del-bg)",
             line.startsWith("@@") && "text-muted-foreground"
           )}
         >
@@ -90,7 +90,7 @@ export function PRThread({
         queued ? "border-primary/60 ring-1 ring-primary/20" : "border-border/60"
       )}
     >
-      <div className="flex min-w-0 items-center gap-1.5 bg-muted/40 px-2 py-1 text-[11.5px]">
+      <div className="flex min-w-0 items-center gap-1.5 bg-muted/40 px-2 py-1 text-xs">
         <button
           type="button"
           aria-expanded={open}
@@ -111,15 +111,15 @@ export function PRThread({
               type="button"
               disabled={!onShowFile}
               onClick={() => onShowFile?.(thread.path)}
-              className="min-w-0 truncate font-mono text-[11px] enabled:hover:underline"
+              className="min-w-0 truncate font-mono text-meta enabled:hover:underline"
             >
               {where}
             </button>
           </WithTooltip>
         )}
         <span className="flex-1" />
-        {thread.outdated ? <span className="shrink-0 text-[10.5px] text-muted-foreground">Outdated</span> : null}
-        {thread.resolved ? <span className="shrink-0 text-[10.5px] text-status-success">Resolved</span> : null}
+        {thread.outdated ? <span className="shrink-0 text-meta text-muted-foreground">Outdated</span> : null}
+        {thread.resolved ? <span className="shrink-0 text-meta text-status-success">Resolved</span> : null}
         {canQueue ? (
           <WithTooltip label={queued ? "Remove from agent brief" : "Queue for agent"}>
             <button
@@ -130,10 +130,10 @@ export function PRThread({
                 toggleThread(thread.id);
               }}
               className={cn(
-                "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium transition-colors",
+                "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-meta font-medium transition-colors",
                 queued
                   ? "bg-primary/15 text-primary hover:bg-primary/20"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  : "text-muted-foreground hover:bg-hover hover:text-foreground"
               )}
             >
               {queued ? <Check className="size-3" /> : <Plus className="size-3" />}

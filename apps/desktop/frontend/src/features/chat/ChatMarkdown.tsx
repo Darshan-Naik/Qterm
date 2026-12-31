@@ -16,7 +16,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({ source, className, card
   const tokens = useMemo(() => lexMarkdown(source), [source]);
   return (
     <MarkdownCardsContext.Provider value={cardsFor ?? null}>
-      <div className={cn("space-y-2 text-[13.5px] leading-relaxed text-foreground/95", className)}>
+      <div className={cn("space-y-2 text-read leading-relaxed text-foreground/95", className)}>
         <MarkdownBlocks tokens={tokens} />
       </div>
     </MarkdownCardsContext.Provider>

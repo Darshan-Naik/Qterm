@@ -43,10 +43,10 @@ export function ArchivedBotJobs({
                 type="button"
                 onClick={() => void restore(job.id)}
                 title="Restore and open"
-                className="group/row flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12px] text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
+                className="group/row flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
               >
                 <span className="min-w-0 flex-1 truncate">{job.title || "Job"}</span>
-                <span className="shrink-0 text-[10px] tabular-nums group-hover/row:hidden">
+                <span className="shrink-0 text-micro tabular-nums group-hover/row:hidden">
                   {formatAge(job.archivedAt, now)}
                 </span>
                 <ArchiveRestore className="hidden size-3 shrink-0 group-hover/row:block" />

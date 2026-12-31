@@ -39,8 +39,8 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
       <div className="flex size-full flex-col items-center justify-center gap-3 bg-panel text-center">
         {data ? (
           <>
-            <CalendarClock className="size-7 text-muted-foreground/50" />
-            <p className="text-[12.5px] text-muted-foreground">This schedule is gone.</p>
+            <CalendarClock className="size-7 text-muted-foreground/70" />
+            <p className="text-sm text-muted-foreground">This schedule is gone.</p>
           </>
         ) : null}
       </div>
@@ -70,12 +70,12 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {session ? (
           <>
-            <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-[11.5px]">
+            <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs">
               <span className="min-w-0 truncate font-medium">{session.name}</span>
               <div className="flex-1" />
               <button
                 type="button"
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-meta text-muted-foreground hover:text-foreground"
                 onClick={() => void focusSession(session.id)}
               >
                 Open in tab
@@ -91,14 +91,14 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
                   focusId={scheduleTabId(schedule.id)}
                 />
               ) : (
-                <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
+                <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
                   Runs in a terminal. Open it in a tab.
                 </div>
               )}
             </div>
           </>
         ) : (
-          <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
+          <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
             {sessionId ? "That run's session is archived or gone." : "No run yet."}
           </div>
         )}

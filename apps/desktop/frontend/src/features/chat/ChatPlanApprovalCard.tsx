@@ -28,7 +28,7 @@ export function ChatPlanApprovalCard({
   const changed = edited !== null && edited !== plan.text;
 
   return (
-    <div className="mb-2 flex flex-col gap-2 rounded-xl border border-status-waiting/50 bg-card px-3.5 py-3 text-[12.5px] shadow-sm">
+    <div className="mb-2 flex flex-col gap-2 rounded-xl border border-status-waiting/50 bg-card px-3.5 py-3 text-sm shadow-sm">
       <div className="flex items-center gap-2">
         <ClipboardList className="size-4 shrink-0 text-status-waiting" />
         <p className="min-w-0 flex-1 font-medium text-foreground">The agent has a plan ready</p>
@@ -40,14 +40,14 @@ export function ChatPlanApprovalCard({
           disabled={disabled}
           onChange={(e) => setEdited(e.target.value)}
           spellCheck={false}
-          className="block h-[40vh] w-full resize-y rounded-md border border-input bg-panel p-3 font-mono text-[12px] leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="block h-[40vh] w-full resize-y rounded-md border border-input bg-panel p-3 font-mono text-xs leading-relaxed focus-ring"
         />
       ) : (
-        <div className="max-h-[40vh] overflow-auto rounded-md border border-border/60 bg-panel p-3 text-[13px] leading-relaxed">
+        <div className="max-h-[40vh] overflow-auto rounded-md border border-border/60 bg-panel p-3 text-sm leading-relaxed">
           <ChatMarkdown source={plan.text} />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <button
           type="button"
           disabled={disabled}
@@ -75,14 +75,14 @@ export function ChatPlanApprovalCard({
         onChange={(e) => setFeedback(e.target.value)}
         placeholder="What should change? Sent with Keep planning."
         rows={2}
-        className="block w-full resize-y rounded-md border border-input bg-transparent p-2 text-[12px] leading-5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="block w-full resize-y rounded-md border border-input bg-transparent p-2 text-xs leading-5 focus-ring"
       />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[11.5px]"
+          className="h-7 px-2.5 text-xs"
           disabled={disabled}
           onClick={() =>
             onRespond({
@@ -100,7 +100,7 @@ export function ChatPlanApprovalCard({
         <Button
           type="button"
           size="sm"
-          className="h-7 px-3 text-[11.5px]"
+          className="h-7 px-3 text-xs"
           disabled={disabled}
           onClick={() => onRespond({ decision: "allow", ...(changed && edited ? { plan: edited } : {}) })}
         >

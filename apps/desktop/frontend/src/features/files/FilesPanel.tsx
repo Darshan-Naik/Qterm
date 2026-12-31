@@ -161,7 +161,7 @@ export function FilesPanel({
       }
     >
       <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 text-[12px] font-medium">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 text-xs font-medium">
           {project ? <ProjectDot color={project.color} /> : null}
           <span className="truncate">{title}</span>
           {place ? (
@@ -195,14 +195,14 @@ export function FilesPanel({
                 }
               }}
               placeholder="Search files and contents…"
-              className="h-7 w-full rounded-md border border-border/50 bg-background/30 pl-7 pr-6 text-[12px] outline-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring/50"
+              className="h-7 w-full rounded-md border border-border/50 bg-background/30 pl-7 pr-6 text-xs outline-none placeholder:text-muted-foreground/70 focus-ring"
             />
             {filter ? (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setFilter("")}
-                className="absolute right-1 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="absolute right-1 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground"
               >
                 <X className="size-3" />
               </button>
@@ -219,7 +219,7 @@ export function FilesPanel({
                     "relative flex size-7 shrink-0 items-center justify-center rounded-md border text-muted-foreground transition-colors",
                     narrowed
                       ? "border-primary/50 bg-primary/15 text-foreground"
-                      : "border-transparent hover:bg-accent hover:text-foreground",
+                      : "border-transparent hover:bg-hover hover:text-foreground",
                   )}
                 >
                   <SlidersHorizontal className="size-3.5" />
@@ -230,7 +230,7 @@ export function FilesPanel({
               </DropdownMenuTrigger>
             </WithTooltip>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel className="text-[10px] uppercase tracking-wide">Match</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-meta uppercase tracking-wide">Match</DropdownMenuLabel>
               <OptionItem
                 icon={<CaseSensitive className="size-3.5" />}
                 label="Match case"
@@ -244,7 +244,7 @@ export function FilesPanel({
                 onToggle={() => updateSearch({ wholeWord: !wholeWord })}
               />
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[10px] uppercase tracking-wide">View as</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-meta uppercase tracking-wide">View as</DropdownMenuLabel>
               <OptionItem
                 icon={<LayoutList className="size-3.5" />}
                 label="List"
@@ -278,7 +278,7 @@ export function FilesPanel({
               onChange={(e) => updateSearch({ include: e.target.value })}
               placeholder="Include, e.g. *.ts, src/**"
               spellCheck={false}
-              className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-[11px] outline-none placeholder:font-sans placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/50"
+              className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-meta outline-none placeholder:font-sans placeholder:text-muted-foreground/70 focus-ring"
             />
             <input
               type="text"
@@ -287,7 +287,7 @@ export function FilesPanel({
               onChange={(e) => updateSearch({ exclude: e.target.value })}
               placeholder="Exclude, e.g. **/*.test.ts"
               spellCheck={false}
-              className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-[11px] outline-none placeholder:font-sans placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/50"
+              className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-meta outline-none placeholder:font-sans placeholder:text-muted-foreground/70 focus-ring"
             />
           </>
         ) : null}
@@ -345,7 +345,7 @@ function OptionItem({
     >
       {icon}
       <span className="flex-1">{label}</span>
-      {hint ? <span className="text-[10px] text-primary">{hint}</span> : null}
+      {hint ? <span className="text-micro text-primary">{hint}</span> : null}
       <Check className={cn("size-3.5 shrink-0", checked ? "opacity-100" : "opacity-0")} />
     </DropdownMenuItem>
   );

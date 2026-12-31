@@ -36,7 +36,7 @@ export const ChatSentImage = memo(function ChatSentImage({
         type="button"
         aria-label={`Open ${name.toLowerCase()} larger`}
         onClick={() => setOpen(true)}
-        className="cursor-zoom-in rounded-md transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="cursor-zoom-in rounded-md transition-opacity hover:opacity-85 focus-ring"
       >
         {image}
       </button>

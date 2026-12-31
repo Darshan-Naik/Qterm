@@ -332,7 +332,7 @@ export function ProjectRow({
             <div
               className={cn(
                 "group relative flex h-8 w-full min-w-0 items-center gap-2 rounded-md pl-2 pr-1 transition-colors",
-                !active && "hover:bg-muted/40",
+                !active && "hover:bg-hover",
                 rowActive && !active && "bg-muted/40",
                 dragging && "opacity-50"
               )}
@@ -415,7 +415,7 @@ export function ProjectRow({
                 type="button"
                 data-nav-row=""
                 className={cn(
-                  "relative flex min-w-0 flex-1 cursor-pointer items-center py-1 pr-1 text-left text-[13.5px] leading-tight",
+                  "relative flex min-w-0 flex-1 cursor-pointer items-center py-1 pr-1 text-left text-sm leading-tight",
                   NAV_ROW_FOCUS,
                   active ? "font-medium text-foreground" : "text-foreground/80",
                   "group-hover:[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]",
@@ -434,7 +434,7 @@ export function ProjectRow({
                     {/* The orb already says something is happening now. */}
                     {lastActive && !status ? (
                       <span
-                        className="ml-auto shrink-0 pl-1 text-[10.5px] font-normal tabular-nums text-muted-foreground/40"
+                        className="ml-auto shrink-0 pl-1 text-meta font-normal tabular-nums text-muted-foreground/70"
                         title={`Last active ${formatTime(lastActive, sidebarNow)}`}
                       >
                         {formatAge(lastActive, sidebarNow)}
@@ -616,7 +616,7 @@ export function ProjectRow({
 
       {showChildren && expanded && !isHome && totalPlainOrOrchestrator === 0 ? (
         <div className="pl-4">
-          <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No sessions yet</div>
+          <div className="px-2.5 py-1 text-meta text-muted-foreground/70">No sessions yet</div>
         </div>
       ) : null}
 
@@ -662,7 +662,7 @@ export function ProjectRow({
 
       {showChildren && conversationOnly.length > 0 ? (
         <div className="pl-4">
-          <div className="flex items-center gap-1.5 px-3 pb-0.5 pt-1.5 text-[10px] uppercase tracking-wider text-muted-foreground/60">
+          <div className="flex items-center gap-1.5 px-3 pb-0.5 pt-1.5 text-meta uppercase tracking-wider text-muted-foreground/70">
             <MessageSquareText className="size-3" aria-hidden />
             In conversation
           </div>

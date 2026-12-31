@@ -84,16 +84,16 @@ export function SessionSearch() {
               value={q}
               onValueChange={setQ}
               placeholder={'Search in sessions, or "an exact phrase"'}
-              className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+              className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             {query ? (
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">{rows.length}</span>
+              <span className="shrink-0 text-meta tabular-nums text-muted-foreground/70">{rows.length}</span>
             ) : null}
           </div>
           <div className="mx-3 h-px shrink-0 bg-secondary" />
           <Command.List className="min-h-0 max-h-[50vh] flex-1 overflow-auto p-2">
             {rows.length === 0 ? (
-              <div className="px-2 py-6 text-center text-[13px] text-muted-foreground">
+              <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                 {query ? "No matching sessions" : "No sessions yet"}
               </div>
             ) : (
@@ -102,7 +102,7 @@ export function SessionSearch() {
                   key={row.session.id}
                   value={`session:${row.session.id}`}
                   onSelect={() => select(row)}
-                  className="flex cursor-pointer items-center rounded-md px-2.5 py-1.5 text-[13px] aria-selected:bg-accent"
+                  className="flex cursor-pointer items-center rounded-md px-2.5 py-1.5 text-sm aria-selected:bg-accent"
                 >
                   <SessionSearchRow
                     session={row.session}

@@ -15,7 +15,7 @@ const NO_SPEEDS = [{ id: "", label: "Fast" }];
 
 const segment = (on: boolean) =>
   cn(
-    "inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45",
+    "inline-flex h-6 items-center gap-1 rounded px-2 text-meta transition-colors hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-45",
     on ? "bg-accent text-foreground" : "text-muted-foreground"
   );
 

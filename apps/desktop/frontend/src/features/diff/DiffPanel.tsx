@@ -50,8 +50,8 @@ export function DiffPanel({
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
       <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium">{name}</p>
-          <p className="truncate text-[11px] text-muted-foreground">
+          <p className="truncate text-sm font-medium">{name}</p>
+          <p className="truncate text-meta text-muted-foreground">
             {diffScopeLabel({ staged, commit, base })}
             {" · "}
             {path}
@@ -80,7 +80,7 @@ export function DiffPanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 px-2 text-[11px] text-muted-foreground"
+            className="h-7 gap-1.5 px-2 text-meta text-muted-foreground"
             onClick={() => setSideBySide((v) => !v)}
           >
             {sideBySide ? <Rows2 className="size-3.5" /> : <Columns2 className="size-3.5" />}
@@ -131,7 +131,7 @@ export function DiffPanel({
             />
           </Suspense>
         ) : (
-          <div className="flex h-full items-center justify-center text-[12px] text-muted-foreground">
+          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
             Project not found
           </div>
         )}

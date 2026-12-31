@@ -43,7 +43,7 @@ export function PRFilesToolbar({
   const sidebarLabel = sidebarOpen ? "Hide file list" : "Show file list";
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 px-2 text-[11px] text-muted-foreground">
+    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 px-2 text-meta text-muted-foreground">
       <WithTooltip label={sidebarLabel}>
         <Button
           size="icon"
@@ -58,7 +58,7 @@ export function PRFilesToolbar({
       </WithTooltip>
       <Popover open={filesOpen} onOpenChange={setFilesOpen}>
         <PopoverTrigger asChild>
-          <Button size="sm" variant="ghost" className={cn("h-7 px-2 text-[11px]", sidebarOpen && "@2xl:hidden")}>
+          <Button size="sm" variant="ghost" className={cn("h-7 px-2 text-meta", sidebarOpen && "@2xl:hidden")}>
             <Files className="size-3.5" />
             Files
           </Button>
@@ -68,8 +68,8 @@ export function PRFilesToolbar({
         </PopoverContent>
       </Popover>
       <span className="min-w-0 truncate tabular-nums">
-        {fileCount} file{fileCount === 1 ? "" : "s"} · <span className="text-emerald-500">+{pr.additions}</span>{" "}
-        <span className="text-rose-500">−{pr.deletions}</span>
+        {fileCount} file{fileCount === 1 ? "" : "s"} · <span className="text-git-added">+{pr.additions}</span>{" "}
+        <span className="text-git-deleted">−{pr.deletions}</span>
       </span>
       <span className="flex-1" />
       <span className="shrink-0 tabular-nums">
@@ -89,7 +89,7 @@ export function PRFilesToolbar({
       {live ? (
         <Popover open={reviewOpen} onOpenChange={setReviewOpen}>
           <PopoverTrigger asChild>
-            <Button size="sm" className="h-7 px-2.5 text-[11px]">
+            <Button size="sm" className="h-7 px-2.5 text-meta">
               Review
             </Button>
           </PopoverTrigger>

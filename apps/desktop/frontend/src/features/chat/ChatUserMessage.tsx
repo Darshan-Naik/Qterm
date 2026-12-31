@@ -57,7 +57,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
           queued message, until the agent's next step takes it in. */}
       <div
         className={cn(
-          "max-w-[85%] rounded-2xl rounded-br-none border border-border/60 bg-chat-user px-4 py-2.5 text-[13.5px] leading-relaxed text-chat-user-foreground",
+          "max-w-[85%] rounded-2xl rounded-br-none border border-border/60 bg-chat-user px-4 py-2.5 text-read leading-relaxed text-chat-user-foreground",
           item.pending && "border-dashed"
         )}
       >
@@ -69,7 +69,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
           </div>
         ) : null}
         {unshownCount > 0 ? (
-          <p className="pb-1 text-[11.5px] text-muted-foreground">
+          <p className="pb-1 text-xs text-muted-foreground">
             {unshownCount === 1 ? "1 file attached" : `${unshownCount} files attached`}
           </p>
         ) : null}
@@ -77,7 +77,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
           <PromptText text={text} names={names} onOpenFile={onOpenFile} />
         </p>
         {item.pending ? (
-          <p className="pt-1 text-[11.5px] text-muted-foreground">Goes in after the current step</p>
+          <p className="pt-1 text-xs text-muted-foreground">Goes in after the current step</p>
         ) : null}
       </div>
 

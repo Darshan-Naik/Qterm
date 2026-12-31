@@ -38,7 +38,7 @@ export const ChatTaskItem = memo(function ChatTaskItem({ item }: { item: ChatIte
         onOpenTask?.({ id: item.taskId, kind, description: item.text || "", usage: item.usage || undefined })
       }
       className={cn(
-        "flex w-full min-w-0 items-center gap-1.5 py-1 text-left text-[12.5px] transition-colors disabled:cursor-default",
+        "flex w-full min-w-0 items-center gap-1.5 py-1 text-left text-sm transition-colors disabled:cursor-default",
         failed ? "text-status-error" : "text-muted-foreground enabled:hover:text-foreground"
       )}
     >

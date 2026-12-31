@@ -32,13 +32,13 @@ export function ReviewNoteBox({
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-meta">
         <span className="font-medium">{label}</span>
         <button
           type="button"
           aria-label="Cancel note"
           onClick={onCancel}
-          className="flex size-4 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="flex size-4 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground"
         >
           <X className="size-3" />
         </button>
@@ -58,13 +58,13 @@ export function ReviewNoteBox({
           }
         }}
         placeholder="Note for the agent"
-        className="w-full resize-none rounded-md border border-border/70 bg-background px-2 py-1.5 text-[12px] leading-snug outline-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring"
+        className="w-full resize-none rounded-md border border-border/70 bg-background px-2 py-1.5 text-xs leading-snug outline-none placeholder:text-muted-foreground/70 focus-ring"
       />
       <div className="mt-1.5 flex justify-end gap-1.5">
-        <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={onCancel}>
+        <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-meta" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" size="sm" className="h-6 px-2.5 text-[11px]" disabled={!text.trim()} onClick={submit}>
+        <Button type="button" size="sm" className="h-6 px-2.5 text-meta" disabled={!text.trim()} onClick={submit}>
           {initial ? "Save" : "Add note"}
         </Button>
       </div>

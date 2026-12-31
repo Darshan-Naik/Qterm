@@ -252,7 +252,7 @@ export function ChangesReviewPanel({
               type="button"
               aria-pressed={kind === k}
               className={cn(
-                "relative cursor-pointer rounded px-2 py-0.5 text-[11px] transition-colors",
+                "relative cursor-pointer rounded px-2 py-0.5 text-meta transition-colors",
                 kind === k ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
               onClick={() => pickScope(k)}
@@ -273,12 +273,12 @@ export function ChangesReviewPanel({
           <>
             <ReviewBasePicker path={path} base={data?.base ?? (base || null)} onPick={setBase} />
             <ArrowRight className="size-3 shrink-0 text-muted-foreground" />
-            <span className="max-w-[10rem] truncate text-[11px]">{data?.head ?? "HEAD"}</span>
+            <span className="max-w-[10rem] truncate text-meta">{data?.head ?? "HEAD"}</span>
           </>
         ) : kind === "commit" ? (
           <ReviewCommitPicker commits={branch.data?.commits ?? []} hash={commitHash} onPick={setCommitHash} />
         ) : (
-          <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
             {project ? <ProjectDot color={project.color} /> : null}
             <span className="truncate">
               {project?.name || "Project"}
@@ -287,9 +287,9 @@ export function ChangesReviewPanel({
           </span>
         )}
         {files && files.length > 0 ? (
-          <span className="shrink-0 text-[11px] tabular-nums">
-            <span className="text-emerald-500">+{totals.additions}</span>
-            <span className="pl-1 text-rose-500">−{totals.deletions}</span>
+          <span className="shrink-0 text-meta tabular-nums">
+            <span className="text-git-added">+{totals.additions}</span>
+            <span className="pl-1 text-git-deleted">−{totals.deletions}</span>
           </span>
         ) : null}
         <span className="flex-1" />
@@ -335,7 +335,7 @@ export function ChangesReviewPanel({
       </div>
 
       {review.error && files ? (
-        <div className="border-b border-border/60 px-3 py-1.5 text-[11px] text-destructive">{review.error}</div>
+        <div className="border-b border-border/60 px-3 py-1.5 text-meta text-destructive">{review.error}</div>
       ) : null}
 
       <div className="flex min-h-0 flex-1">
@@ -361,20 +361,20 @@ export function ChangesReviewPanel({
           }}
         >
           {review.error && !files ? (
-            <p className="px-4 py-8 text-center text-[12px] text-destructive">{review.error}</p>
+            <p className="px-4 py-8 text-center text-xs text-destructive">{review.error}</p>
           ) : kind === "commit" && !commitHash ? (
-            <p className="px-4 py-8 text-center text-[12px] text-muted-foreground">Pick a commit</p>
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground">Pick a commit</p>
           ) : showSpinner ? (
-            <div className="flex h-40 items-center justify-center gap-2 text-[12px] text-muted-foreground">
+            <div className="flex h-40 items-center justify-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
               Reading changes…
             </div>
           ) : files && files.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[12px] text-muted-foreground">{EMPTY[kind]}</p>
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground">{EMPTY[kind]}</p>
           ) : files ? (
             <>
               {!data?.fullContext ? (
-                <p className="border-b border-border/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+                <p className="border-b border-border/40 px-3 py-1.5 text-meta text-muted-foreground">
                   Large change: only lines near each edit are shown
                 </p>
               ) : null}
@@ -395,7 +395,7 @@ export function ChangesReviewPanel({
                 />
               ))}
               {mountLimit < files.length ? (
-                <p className="px-4 py-3 text-center text-[11px] text-muted-foreground">
+                <p className="px-4 py-3 text-center text-meta text-muted-foreground">
                   Showing {mountLimit} of {files.length}
                 </p>
               ) : null}

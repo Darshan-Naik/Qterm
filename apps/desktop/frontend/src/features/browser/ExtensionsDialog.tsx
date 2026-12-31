@@ -59,7 +59,7 @@ type ExtensionsDialogProps = {
 };
 
 const ICON_BUTTON =
-  "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40";
+  "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
 
 function ExtensionIcon({ src }: { src?: string }) {
   return src ? (
@@ -100,7 +100,7 @@ function IconAction({
 function UnsupportedNote({ features }: { features?: string[] }) {
   const note = unsupportedExtensionNote(features);
   return note ? (
-    <div className="line-clamp-2 text-[11px] text-amber-500 dark:text-amber-400" title={note}>
+    <div className="line-clamp-2 text-meta text-status-waiting" title={note}>
       {note}
     </div>
   ) : null;
@@ -265,7 +265,7 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
         </div>
 
         {supported === false ? (
-          <div className="shrink-0 border-b border-border/60 bg-amber-500/10 px-5 py-2 text-[12px] text-amber-600 dark:text-amber-400">
+          <div className="shrink-0 border-b border-border/60 bg-status-waiting/10 px-5 py-2 text-xs text-status-waiting">
             Native browser extensions require macOS 15.4 or newer.
           </div>
         ) : null}
@@ -299,7 +299,7 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
               type="button"
               size="sm"
               variant="outline"
-              className="h-8 px-3 text-[12px]"
+              className="h-8 px-3 text-xs"
               disabled={busy}
               onClick={() => void handleLoadUnpacked()}
             >
@@ -313,7 +313,7 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-8 px-3 text-[12px]"
+                  className="h-8 px-3 text-xs"
                   disabled={busy || profiles.length === 0}
                 >
                   {profiles.length === 0 ? "No browser profiles with extensions" : "Import from browser"}
@@ -327,16 +327,16 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                     onSelect={() => showProfileExtensions(profile)}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[12.5px]">
+                      <div className="truncate text-sm">
                         {profile.browserName} · {profile.name}
                       </div>
                       {profile.email ? (
-                        <div className="truncate text-[11px] text-muted-foreground">
+                        <div className="truncate text-meta text-muted-foreground">
                           {profile.email}
                         </div>
                       ) : null}
                     </div>
-                    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                    <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
                       {profile.extensionCount}
                     </span>
                   </DropdownMenuItem>
@@ -350,12 +350,12 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
           {selectedProfile ? (
             <section className="border-b border-border/60 px-5 py-3">
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-[11.5px] font-medium text-muted-foreground">
+                <h3 className="text-xs font-medium text-muted-foreground">
                   In {selectedProfile.browserName} ({selectedProfile.name})
                 </h3>
                 <button
                   type="button"
-                  className="text-[11.5px] text-muted-foreground hover:text-foreground"
+                  className="text-xs text-muted-foreground hover:text-foreground"
                   onClick={() => {
                     setSelectedProfile(null);
                     setExternalList(null);
@@ -365,9 +365,9 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                 </button>
               </div>
               {externalList === null ? (
-                <p className="py-2 text-[12px] text-muted-foreground">Looking for extensions…</p>
+                <p className="py-2 text-xs text-muted-foreground">Looking for extensions…</p>
               ) : externalList.length === 0 ? (
-                <p className="py-2 text-[12px] text-muted-foreground">
+                <p className="py-2 text-xs text-muted-foreground">
                   No extensions found in this profile.
                 </p>
               ) : (
@@ -376,8 +376,8 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                     <li key={ext.id} className="flex items-center gap-3 rounded-md px-1 py-1.5">
                       <ExtensionIcon src={ext.icon} />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px]">{ext.name}</div>
-                        <div className="truncate text-[11.5px] text-muted-foreground">
+                        <div className="truncate text-sm">{ext.name}</div>
+                        <div className="truncate text-xs text-muted-foreground">
                           {ext.description || ext.version}
                         </div>
                         <UnsupportedNote features={ext.unsupported} />
@@ -385,7 +385,7 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2.5 text-[11.5px]"
+                        className="h-7 px-2.5 text-xs"
                         disabled={busy}
                         onClick={() => handleImportExternal(ext)}
                       >
@@ -399,9 +399,9 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
           ) : null}
 
           <section className="px-5 py-3">
-            <h3 className="mb-2 text-[11.5px] font-medium text-muted-foreground">Installed</h3>
+            <h3 className="mb-2 text-xs font-medium text-muted-foreground">Installed</h3>
             {installed.length === 0 ? (
-              <p className="py-6 text-center text-[12px] text-muted-foreground">
+              <p className="py-6 text-center text-xs text-muted-foreground">
                 No extensions installed. Install from the Chrome Web Store, import from Chrome /
                 Arc / Brave / Edge, or load an unpacked folder.
               </p>
@@ -420,23 +420,23 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                       <ExtensionIcon src={ext.icon} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[13px] font-medium">{ext.name}</span>
+                          <span className="truncate text-sm font-medium">{ext.name}</span>
                           {ext.version ? (
-                            <span className="shrink-0 text-[11px] text-muted-foreground">
+                            <span className="shrink-0 text-meta text-muted-foreground">
                               {ext.version}
                             </span>
                           ) : null}
-                          <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[10px] text-muted-foreground">
+                          <span className="shrink-0 rounded bg-muted px-1.5 py-px text-micro text-muted-foreground">
                             {ext.sourceLabel}
                           </span>
                         </div>
                         {ext.error ? (
-                          <div className="truncate text-[11.5px] text-destructive" title={ext.error}>
+                          <div className="truncate text-xs text-destructive" title={ext.error}>
                             {ext.error}
                           </div>
                         ) : (
                           <div
-                            className="truncate text-[11.5px] text-muted-foreground"
+                            className="truncate text-xs text-muted-foreground"
                             title={ext.source === "unpacked" ? ext.path : ext.description}
                           >
                             {ext.source === "unpacked" ? ext.path : ext.description}
@@ -450,7 +450,7 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-[11.5px]"
+                            className="h-7 px-2 text-xs"
                             onClick={() => setConfirmRemoveKey(null)}
                           >
                             Cancel
@@ -458,7 +458,7 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
                           <Button
                             size="sm"
                             variant="destructive"
-                            className="h-7 px-2 text-[11.5px]"
+                            className="h-7 px-2 text-xs"
                             onClick={() => void handleRemove(ext)}
                           >
                             Remove

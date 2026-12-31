@@ -12,7 +12,7 @@ const PINCH_RATE = 0.01;
 const UNSIZED: Size = { w: 512, h: 512 };
 
 const CONTROL =
-  "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded px-1 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground";
+  "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded px-1 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
 
 // WebKit's own pinch events; the DOM types don't have them.
 type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
@@ -161,7 +161,7 @@ export function ImageView({ url, name }: { url: string; name: string }) {
         </div>
       </div>
       {size ? (
-        <div className="absolute bottom-3 right-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-popover/90 px-1 py-0.5 text-[10px] text-muted-foreground shadow-sm backdrop-blur">
+        <div className="absolute bottom-3 right-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-popover/90 px-1 py-0.5 text-micro text-muted-foreground shadow-sm backdrop-blur">
           <span className="px-1.5 tabular-nums">
             {size.w} × {size.h}
           </span>

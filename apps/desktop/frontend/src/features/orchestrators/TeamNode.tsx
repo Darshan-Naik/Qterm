@@ -145,16 +145,16 @@ function ArrivalPing({ ping, below }: { ping: NodePing | undefined; below?: bool
       >
         <span className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
         <span
-          className="shrink-0 font-mono text-[8.5px] uppercase tracking-[0.08em]"
+          className="shrink-0 font-mono text-micro uppercase tracking-[0.08em]"
           style={{ color }}
         >
           {messageKindLabel(ping.kind)}
         </span>
-        <span className="max-w-[10rem] shrink-0 truncate text-[10px] font-semibold text-foreground">
+        <span className="max-w-[10rem] shrink-0 truncate text-micro font-semibold text-foreground">
           {ping.fromLabel}
         </span>
         {ping.preview ? (
-          <span className="min-w-0 truncate text-[10px] text-muted-foreground">
+          <span className="min-w-0 truncate text-micro text-muted-foreground">
             {ping.preview}
           </span>
         ) : null}
@@ -256,7 +256,7 @@ export function TeamNode({
             }}
             className={cn(
               "relative flex h-full w-full overflow-hidden rounded-lg border text-left transition-shadow",
-              "hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "hover:border-primary/60 focus-ring",
               dragging ? "cursor-grabbing shadow-xl" : "cursor-pointer",
               selected && "ring-2 ring-primary/30",
               connectRingClass(connect),
@@ -298,11 +298,11 @@ export function TeamNode({
                 >
                   <RoleBadgeIcon role={member.role} className="size-3" />
                 </span>
-                <span className="truncate font-mono text-[8.5px] uppercase tracking-[0.08em] text-muted-foreground">
+                <span className="truncate font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
                   {roleLabel}
                 </span>
                 {member.writes === false && !isLead ? (
-                  <span className="shrink-0 rounded-[3px] bg-secondary px-1 font-mono text-[7.5px] text-muted-foreground">
+                  <span className="shrink-0 rounded-[3px] bg-secondary px-1 font-mono text-tiny text-muted-foreground">
                     read-only
                   </span>
                 ) : null}
@@ -326,7 +326,7 @@ export function TeamNode({
                     color={accent ?? STATUS_COLOR[tone]}
                   />
                 ) : null}
-                <span className="truncate text-[12px] font-semibold leading-tight text-foreground">
+                <span className="truncate text-xs font-semibold leading-tight text-foreground">
                   {displayName}
                 </span>
               </span>
@@ -334,7 +334,7 @@ export function TeamNode({
               {/* Row 3: live status label + adapter + jump action */}
               <span className="flex items-center gap-1.5">
                 <span
-                  className="truncate text-[9.5px] font-medium"
+                  className="truncate text-micro font-medium"
                   style={{ color: statusTint(tone, 90) }}
                 >
                   {statusLabel}
@@ -350,7 +350,7 @@ export function TeamNode({
                     e.stopPropagation();
                     onJumpToSession();
                   }}
-                  className="inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover/node:opacity-100"
+                  className="inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/node:opacity-100"
                 >
                   <ArrowUpRight className="size-3" />
                 </button>
@@ -366,21 +366,21 @@ export function TeamNode({
                 className="size-1.5 shrink-0 rounded-full"
                 style={{ background: STATUS_COLOR[tone] }}
               />
-              <span className="truncate text-[12px] font-semibold text-foreground">
+              <span className="truncate text-xs font-semibold text-foreground">
                 {displayName}
               </span>
-              <span className="ml-auto shrink-0 font-mono text-[8.5px] uppercase tracking-[0.08em] text-muted-foreground">
+              <span className="ml-auto shrink-0 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
                 {roleLabel}
               </span>
             </div>
 
             {charterText ? (
-              <p className="line-clamp-4 text-[11px] leading-snug text-muted-foreground">
+              <p className="line-clamp-4 text-meta leading-snug text-muted-foreground">
                 {charterText}
               </p>
             ) : null}
 
-            <div className="flex items-center gap-3 font-mono text-[9.5px] text-muted-foreground">
+            <div className="flex items-center gap-3 font-mono text-micro text-muted-foreground">
               <span>↑ {stats.sent} sent</span>
               <span>↓ {stats.received} received</span>
               {adapterName ? <span className="ml-auto truncate">{adapterName}</span> : null}
@@ -388,7 +388,7 @@ export function TeamNode({
 
             {last ? (
               <div className="flex flex-col gap-0.5 border-t border-border/60 pt-1.5">
-                <div className="flex items-center gap-1.5 text-[9.5px]">
+                <div className="flex items-center gap-1.5 text-micro">
                   <span
                     className="font-mono uppercase tracking-[0.08em]"
                     style={{ color: messageKindColor(last.kind) }}
@@ -403,7 +403,7 @@ export function TeamNode({
                     {formatTime(last.ts)}
                   </span>
                 </div>
-                <p className="line-clamp-2 text-[11px] leading-snug text-foreground/90">
+                <p className="line-clamp-2 text-meta leading-snug text-foreground/90">
                   {previewMessageBody(last.body, 160)}
                 </p>
               </div>

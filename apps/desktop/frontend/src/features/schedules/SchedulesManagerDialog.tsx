@@ -141,21 +141,21 @@ export function SchedulesManagerDialog({
       >
         <DialogContent size="lg" className="gap-0 p-0" showClose>
           <DialogHeader className="border-b border-border/50 px-4 py-3 pr-10">
-            <DialogTitle className="text-[14px]">Schedules</DialogTitle>
-            <DialogDescription className="text-[12px]">
+            <DialogTitle className="text-sm">Schedules</DialogTitle>
+            <DialogDescription className="text-xs">
               Prompts sent to the agent at set times, or once.
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex items-center justify-between gap-2 px-4 py-2">
-            <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               {current ? <ProjectDot color={current.color} /> : null}
               <span className="truncate">{current?.name || "No project"}</span>
             </div>
             <Button
               size="sm"
               variant="secondary"
-              className="h-7 gap-1 px-2 text-[11px]"
+              className="h-7 gap-1 px-2 text-meta"
               disabled={!projectId}
               onClick={onCreate}
             >
@@ -168,7 +168,7 @@ export function SchedulesManagerDialog({
             {visible.length === 0 ? (
               <button
                 type="button"
-                className="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] leading-snug text-muted-foreground hover:bg-accent/50 hover:text-foreground disabled:opacity-50"
+                className="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm leading-snug text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
                 onClick={onCreate}
                 disabled={!projectId}
               >
@@ -187,7 +187,7 @@ export function SchedulesManagerDialog({
                     <li key={item.id} className="rounded-lg">
                       <div
                         className={cn(
-                          "group flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-accent/50",
+                          "group flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-hover",
                           !item.enabled && !running && "opacity-60"
                         )}
                       >
@@ -200,32 +200,32 @@ export function SchedulesManagerDialog({
                           }}
                         >
                           <div className="flex items-center gap-2">
-                            <span className="truncate text-[13px] font-medium leading-snug">
+                            <span className="truncate text-sm font-medium leading-snug">
                               {item.name}
                             </span>
                             {running ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-sky-500/15 px-1.5 py-px text-[10px] text-sky-500">
-                                <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded bg-status-running/15 px-1.5 py-px text-micro text-status-running">
+                                <span className="size-1.5 animate-pulse rounded-full bg-status-running" />
                                 Running
                               </span>
                             ) : lastRun?.status === "failed" ? (
                               <span
-                                className="shrink-0 rounded bg-destructive/15 px-1.5 py-px text-[10px] text-destructive"
+                                className="shrink-0 rounded bg-destructive/15 px-1.5 py-px text-micro text-destructive"
                                 title={lastRun.error || "Last run failed"}
                               >
                                 Failed
                               </span>
                             ) : lastRun?.status === "cancelled" ? (
-                              <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-px text-[10px] text-amber-500">
+                              <span className="shrink-0 rounded bg-status-waiting/15 px-1.5 py-px text-micro text-status-waiting">
                                 Stopped
                               </span>
                             ) : item.runCount ? (
-                              <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                              <span className="shrink-0 text-micro tabular-nums text-muted-foreground">
                                 {item.runCount} run{item.runCount === 1 ? "" : "s"}
                               </span>
                             ) : null}
                           </div>
-                          <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <div className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
                             {project ? (
                               <>
                                 <ProjectDot color={project.color} />
@@ -239,7 +239,7 @@ export function SchedulesManagerDialog({
                             </span>
                           </div>
                           {lastRun?.status === "failed" && lastRun.error ? (
-                            <div className="mt-0.5 truncate text-[11px] text-destructive/90">
+                            <div className="mt-0.5 truncate text-meta text-destructive/90">
                               {lastRun.error}
                             </div>
                           ) : null}

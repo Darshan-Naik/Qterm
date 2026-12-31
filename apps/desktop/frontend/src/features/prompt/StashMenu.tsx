@@ -41,7 +41,7 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
       <DropdownMenuTrigger
         aria-label={`Stashed prompts: ${stashed.length}`}
         title="Stashed prompts (⌘S)"
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px] tabular-nums text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
+        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring data-[state=open]:bg-accent"
       >
         <Archive className="size-3.5" />
         {stashed.length}
@@ -55,7 +55,7 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
           onClosed();
         }}
       >
-        <DropdownMenuLabel className="text-[10.5px] font-normal text-muted-foreground">Stashed prompts</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-meta font-normal text-muted-foreground">Stashed prompts</DropdownMenuLabel>
         {stashed.map((prompt) => {
           const project = projects.find((p) => p.id === prompt.projectId);
           return (
@@ -63,14 +63,14 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
               <span className="flex size-2 shrink-0" title={project?.name}>
                 {project ? <ProjectDot color={project.color} className="size-2" /> : null}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[12px]">{labelOf(prompt)}</span>
+              <span className="min-w-0 flex-1 truncate text-xs">{labelOf(prompt)}</span>
               {prompt.attachments?.length ? (
-                <span className="flex shrink-0 items-center gap-0.5 text-[10.5px] text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-0.5 text-meta text-muted-foreground">
                   <Paperclip className="size-3" />
                   {prompt.attachments.length}
                 </span>
               ) : null}
-              <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground group-hover/stash:hidden">
+              <span className="shrink-0 text-meta tabular-nums text-muted-foreground group-hover/stash:hidden">
                 {formatTime(prompt.createdAt)}
               </span>
               <button

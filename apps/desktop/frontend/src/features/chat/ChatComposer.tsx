@@ -56,7 +56,7 @@ import type {
 const BOX_RADIUS = 16;
 
 const ICON_BUTTON_CLASS =
-  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
+  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
 
 const NO_COMMANDS: ChatCommand[] = [];
 const NO_APP_COMMANDS: PromptCommand[] = [];
@@ -589,7 +589,7 @@ export function ChatComposer({
       className={cn(
         "relative flex cursor-text flex-col border border-border/70 bg-composer transition-colors focus-within:border-border",
         compact ? "gap-1 rounded-xl px-3 py-1.5" : "gap-2 rounded-2xl px-4 pb-2.5 pt-3.5",
-        dictating && !glow && "border-[color:var(--color-status-waiting)]"
+        dictating && !glow && "border-status-waiting"
       )}
       onClick={() => inputRef.current?.focus()}
     >
@@ -616,7 +616,7 @@ export function ChatComposer({
           ariaLabel="Message the agent"
           placeholder={placeholderText}
           // About ten lines; past that it scrolls.
-          className={cn("max-h-56 text-[13.5px] leading-relaxed text-foreground", disabled && "opacity-60")}
+          className={cn("max-h-56 text-read leading-relaxed text-foreground", disabled && "opacity-60")}
         />
       </div>
 

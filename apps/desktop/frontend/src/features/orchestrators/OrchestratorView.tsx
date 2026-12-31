@@ -42,12 +42,12 @@ const fail = (fallback: string) => (e: unknown) =>
   toast.error(String((e as { message?: string })?.message || e || fallback));
 
 function orchestratorStatusLabel(status: string, hasGate: boolean): { text: string; tone: string } {
-  if (hasGate || status === "awaiting-approval") return { text: "Awaiting approval", tone: "text-amber-500" };
+  if (hasGate || status === "awaiting-approval") return { text: "Awaiting approval", tone: "text-status-waiting" };
   if (status === "paused") return { text: "Paused", tone: "text-muted-foreground" };
-  if (status === "done") return { text: "Done", tone: "text-emerald-500" };
+  if (status === "done") return { text: "Done", tone: "text-status-success" };
   if (status === "cancelled") return { text: "Cancelled", tone: "text-muted-foreground" };
   if (status === "archived") return { text: "Archived", tone: "text-muted-foreground" };
-  return { text: "Active", tone: "text-sky-500" };
+  return { text: "Active", tone: "text-status-running" };
 }
 
 /** Graph, coordination log and a member's live chat side by side: each hides, resizes and trades places. */
@@ -134,7 +134,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
 
   const chatPane = (
     <>
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-[11.5px]">
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs">
         <OrchestratorPaneGrip pane="chat" />
         {selected && selectedStatus ? (
           <>
@@ -147,7 +147,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             <div className="flex-1" />
             <button
               type="button"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-meta text-muted-foreground hover:text-foreground"
               onClick={() => openInTab(selected.sessionId)}
             >
               Open in tab
@@ -165,7 +165,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             focusId={orchestratorTabId(orchestrator.id)}
           />
         ) : (
-          <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
+          <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
             Pick a member.
           </div>
         )}
@@ -198,10 +198,10 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
     <div className="flex size-full min-h-0 flex-col bg-panel">
       <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border/70 px-4">
         <Network className="size-4 shrink-0" style={accent ? { color: accent } : undefined} />
-        <span className="min-w-0 truncate text-[13.5px] font-semibold tracking-tight">{orchestrator.title}</span>
-        <span className={cn("shrink-0 text-[11.5px] font-medium", status.tone)}>{status.text}</span>
+        <span className="min-w-0 truncate text-sm font-semibold tracking-tight">{orchestrator.title}</span>
+        <span className={cn("shrink-0 text-xs font-medium", status.tone)}>{status.text}</span>
         <OrchestratorElapsed startedAt={orchestrator.createdAt} endedAt={orchestrator.endedAt} />
-        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+        <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
           {activeMembers.length} on the team
         </span>
         <div className="flex-1" />
@@ -211,7 +211,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 px-2 text-[11.5px] text-muted-foreground hover:text-foreground"
+            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
             onClick={() =>
               void SetOrchestratorApprovalMode(orchestrator.id, gated ? "autonomous" : "gated")
                 .then(() => refreshOrchestrators())
@@ -227,7 +227,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 px-2 text-[11.5px] text-muted-foreground hover:text-foreground"
+            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
             onClick={() =>
               void (paused ? ResumeOrchestrator(orchestrator.id) : PauseOrchestrator(orchestrator.id))
                 .then(() => refreshOrchestrators())

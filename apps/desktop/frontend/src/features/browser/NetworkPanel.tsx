@@ -58,7 +58,7 @@ export function NetworkPanel({ tabId }: { tabId: string }) {
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter requests…"
             aria-label="Filter network requests"
-            className="h-6 w-full rounded border border-input/80 bg-background pl-6 pr-2 text-[11px] outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-6 w-full rounded border border-input/80 bg-background pl-6 pr-2 text-meta outline-none placeholder:text-muted-foreground focus-ring"
           />
         </div>
         <button
@@ -66,7 +66,7 @@ export function NetworkPanel({ tabId }: { tabId: string }) {
           aria-pressed={errorsOnly}
           onClick={() => setErrorsOnly((v) => !v)}
           className={cn(
-            "h-6 shrink-0 cursor-pointer rounded px-2 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+            "h-6 shrink-0 cursor-pointer rounded px-2 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
             errorsOnly && "bg-destructive/15 text-destructive"
           )}
         >
@@ -77,7 +77,7 @@ export function NetworkPanel({ tabId }: { tabId: string }) {
           aria-label="Clear logs"
           title="Clear logs"
           onClick={() => void handleClear()}
-          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
           <Trash2 className="size-3" />
         </button>
@@ -92,7 +92,7 @@ export function NetworkPanel({ tabId }: { tabId: string }) {
         }}
       >
         {visible.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {entries.length === 0
               ? "No requests recorded yet."
               : "No requests match the filter."}
@@ -105,13 +105,13 @@ export function NetworkPanel({ tabId }: { tabId: string }) {
               const sizeText = formatSize(entry.sizeBytes);
               const timeText = formatDuration(entry.ms);
               return (
-                <div key={entry.id} className="text-[11px]">
+                <div key={entry.id} className="text-meta">
                   <button
                     type="button"
                     aria-expanded={expanded}
                     onClick={() => setExpandedId(expanded ? null : entry.id)}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-1.5 px-2 py-1 text-left transition-colors hover:bg-accent/50",
+                      "flex w-full cursor-pointer items-center gap-1.5 px-2 py-1 text-left transition-colors hover:bg-hover",
                       expanded && "bg-accent/40"
                     )}
                   >
@@ -122,13 +122,13 @@ export function NetworkPanel({ tabId }: { tabId: string }) {
                     )}
                     <span
                       className={cn(
-                        "w-11 shrink-0 rounded px-1 py-px text-center font-mono text-[10px] font-medium tabular-nums",
+                        "w-11 shrink-0 rounded px-1 py-px text-center font-mono text-micro font-medium tabular-nums",
                         requestStatusClass(entry)
                       )}
                     >
                       {requestStatus(entry)}
                     </span>
-                    <span className="w-10 shrink-0 font-mono text-[10px] font-medium text-muted-foreground">
+                    <span className="w-10 shrink-0 font-mono text-micro font-medium text-muted-foreground">
                       {entry.method}
                     </span>
                     <span
@@ -141,17 +141,17 @@ export function NetworkPanel({ tabId }: { tabId: string }) {
                       {requestName(entry.url)}
                     </span>
                     {entry.type ? (
-                      <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:inline">
+                      <span className="hidden shrink-0 text-micro text-muted-foreground sm:inline">
                         {entry.type.toLowerCase()}
                       </span>
                     ) : null}
                     {sizeText ? (
-                      <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground">
+                      <span className="shrink-0 tabular-nums text-micro text-muted-foreground">
                         {sizeText}
                       </span>
                     ) : null}
                     {timeText ? (
-                      <span className="w-12 shrink-0 text-right tabular-nums text-[10px] text-muted-foreground">
+                      <span className="w-12 shrink-0 text-right tabular-nums text-micro text-muted-foreground">
                         {timeText}
                       </span>
                     ) : null}

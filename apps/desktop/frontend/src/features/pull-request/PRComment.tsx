@@ -27,10 +27,10 @@ const REACTIONS = [
 ] as const;
 
 export const TEXTAREA_CLASS =
-  "block w-full resize-y rounded-lg border border-input/90 bg-background/60 px-3 py-2 text-[13px] leading-relaxed text-foreground shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground/70 hover:border-foreground/20 focus-visible:border-ring/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
+  "block w-full resize-y rounded-lg border border-input/90 bg-background/60 px-3 py-2 text-sm leading-relaxed text-foreground shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground/70 hover:border-foreground/20 focus-visible:border-ring/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 
 const ACTION_CLASS =
-  "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover/comment:opacity-100 data-[state=open]:opacity-100";
+  "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/comment:opacity-100 data-[state=open]:opacity-100";
 
 /** One comment: who, when, what, its reactions, and edit/delete for your own. */
 export function PRComment({
@@ -88,11 +88,11 @@ export function PRComment({
 
   return (
     <div className="group/comment flex min-w-0 flex-col gap-1 px-3 py-2">
-      <div className="flex min-w-0 items-center gap-1.5 text-[11.5px]">
+      <div className="flex min-w-0 items-center gap-1.5 text-xs">
         <span className="truncate font-medium text-foreground">{comment.author}</span>
         {verb ? <span className={cn("shrink-0 text-muted-foreground", verbTone)}>{verb}</span> : null}
         {Number.isFinite(ts) ? (
-          <span className="shrink-0 text-[10.5px] text-muted-foreground/70">{formatTime(ts)}</span>
+          <span className="shrink-0 text-meta text-muted-foreground/70">{formatTime(ts)}</span>
         ) : null}
         <span className="flex-1" />
         {comment.canReact ? (
@@ -111,7 +111,7 @@ export function PRComment({
                   type="button"
                   aria-label={r.label}
                   onClick={() => react(r.content)}
-                  className="flex size-7 items-center justify-center rounded text-sm hover:bg-accent"
+                  className="flex size-7 items-center justify-center rounded text-sm hover:bg-hover"
                 >
                   {r.emoji}
                 </button>
@@ -184,7 +184,7 @@ export function PRComment({
                 aria-label={known.label}
                 onClick={() => react(r.content)}
                 className={cn(
-                  "inline-flex h-5 items-center gap-1 rounded-full border px-1.5 text-[10.5px] tabular-nums transition-colors enabled:hover:bg-accent",
+                  "inline-flex h-5 items-center gap-1 rounded-full border px-1.5 text-meta tabular-nums transition-colors enabled:hover:bg-hover",
                   r.viewerReacted ? "border-primary/50 bg-primary/10 text-foreground" : "border-border/60 text-muted-foreground"
                 )}
               >

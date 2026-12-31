@@ -36,14 +36,14 @@ export function ExtensionWindowPage() {
 
   if (!extId || !winId) {
     return (
-      <div className="h-full bg-background p-4 text-[12.5px] text-muted-foreground">
+      <div className="h-full bg-background p-4 text-sm text-muted-foreground">
         Missing window.
       </div>
     );
   }
   if (!ready) {
     return (
-      <div className="flex h-full items-center justify-center gap-2 bg-background p-4 text-[12.5px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center gap-2 bg-background p-4 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
         Loading extension…
       </div>
@@ -51,7 +51,7 @@ export function ExtensionWindowPage() {
   }
   if (!target) {
     return (
-      <div className="h-full bg-background p-4 text-[12.5px] text-muted-foreground">
+      <div className="h-full bg-background p-4 text-sm text-muted-foreground">
         Extension window unavailable.
       </div>
     );

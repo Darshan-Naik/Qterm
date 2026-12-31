@@ -189,7 +189,7 @@ export function SessionInspector() {
 
   if (!session) {
     return (
-      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+      <div className="px-3 py-4 text-sm text-muted-foreground">
         Focus a session to inspect environment, changes, and connectors.
       </div>
     );
@@ -203,8 +203,8 @@ export function SessionInspector() {
       <div className="flex items-center gap-2 border-b border-sidebar-border/60 px-3 py-2.5">
         {bot ? <LiveBotFace bot={bot} size={26} /> : null}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium text-sidebar-foreground">{session.name || "Session"}</div>
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <div className="truncate text-sm font-medium text-sidebar-foreground">{session.name || "Session"}</div>
+          <div className="flex items-center gap-1.5 text-meta text-muted-foreground">
             {project && !bot ? <ProjectDot color={project.color} /> : null}
             <span className="truncate">
               {bot ? bot.purpose || "Bot" : project?.name || (isUnbound(session.projectId) ? "Home" : "Project")}

@@ -71,7 +71,7 @@ export function DialogContent({
           {showClose ? (
             <DialogPrimitive.Close
               aria-label="Close"
-              className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
             >
               <X className="h-4 w-4" />
             </DialogPrimitive.Close>
@@ -89,8 +89,8 @@ export function DialogFooter({ className, ...props }: React.ComponentProps<"div"
   return <div className={cn("flex items-center justify-end gap-2.5 pt-3", className)} {...props} />
 }
 export function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("text-[16px] font-semibold tracking-tight", className)} {...props} />
+  return <DialogPrimitive.Title className={cn("text-base font-semibold tracking-tight", className)} {...props} />
 }
 export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return <DialogPrimitive.Description className={cn("text-[13px] leading-relaxed text-muted-foreground", className)} {...props} />
+  return <DialogPrimitive.Description className={cn("text-sm leading-relaxed text-muted-foreground", className)} {...props} />
 }

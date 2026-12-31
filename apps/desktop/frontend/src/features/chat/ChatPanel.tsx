@@ -465,13 +465,13 @@ export function ChatPanel({
       {nextAgent ? null : <LimitResumeBar sessionId={sessionId} />}
       <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
       {state.canUndoRewind && !locked ? (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-sm text-muted-foreground">
           <span>Conversation rewound.</span>
           <button
             type="button"
             onClick={() => void handleUndoRewind()}
             disabled={state.working || approvals.length > 0}
-            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-foreground transition-colors hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent"
+            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-foreground transition-colors hover:bg-hover disabled:opacity-50 disabled:hover:bg-transparent"
           >
             <Undo2 className="size-3.5" />
             Undo rewind
@@ -730,7 +730,7 @@ export function ChatPanel({
       <div className="relative flex min-w-0 flex-1 flex-col">
         {dragActive ? (
           <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-background/85 backdrop-blur-xs">
-            <div className="flex items-center gap-2 rounded-full border border-border/70 bg-popover px-4 py-2 text-[13px] font-medium text-foreground shadow-md">
+            <div className="flex items-center gap-2 rounded-full border border-border/70 bg-popover px-4 py-2 text-sm font-medium text-foreground shadow-md">
               <Paperclip className="size-4 text-primary" />
               <span>Drop to attach</span>
             </div>

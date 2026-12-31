@@ -52,11 +52,11 @@ export function ShortcutRow({
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium leading-snug">{label}</div>
+        <div className="text-sm font-medium leading-snug">{label}</div>
         {(description || problem) && (
           <div
             className={cn(
-              "mt-0.5 text-[12px] leading-snug",
+              "mt-0.5 text-xs leading-snug",
               problem ? "text-destructive" : "text-muted-foreground"
             )}
           >
@@ -93,7 +93,7 @@ export function ShortcutRow({
           )}
         >
           {recording ? (
-            <span className="animate-pulse px-1.5 text-[12px] text-muted-foreground">Press keys…</span>
+            <span className="animate-pulse px-1.5 text-xs text-muted-foreground">Press keys…</span>
           ) : (
             <>
               <ShortcutKeys chords={chords} />

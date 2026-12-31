@@ -146,7 +146,7 @@ export function McpServerDialog({
         >
           <div className="mt-5 space-y-4">
             <label className="block space-y-1.5">
-              <span className="block text-[12px] font-medium text-muted-foreground">Name</span>
+              <span className="block text-xs font-medium text-muted-foreground">Name</span>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -157,7 +157,7 @@ export function McpServerDialog({
 
             <div className="grid grid-cols-2 gap-3.5">
               <label className="block min-w-0 space-y-1.5">
-                <span className="block text-[12px] font-medium text-muted-foreground">Type</span>
+                <span className="block text-xs font-medium text-muted-foreground">Type</span>
                 <PillSelect
                   className="w-full"
                   value={type}
@@ -170,7 +170,7 @@ export function McpServerDialog({
                 />
               </label>
               <label className="block min-w-0 space-y-1.5">
-                <span className="block text-[12px] font-medium text-muted-foreground">Scope</span>
+                <span className="block text-xs font-medium text-muted-foreground">Scope</span>
                 <PillSelect
                   className="w-full"
                   value={scope}
@@ -183,68 +183,68 @@ export function McpServerDialog({
             {type === "stdio" ? (
               <>
                 <label className="block space-y-1.5">
-                  <span className="block text-[12px] font-medium text-muted-foreground">Command</span>
+                  <span className="block text-xs font-medium text-muted-foreground">Command</span>
                   <Input
                     value={command}
                     onChange={(e) => setCommand(e.target.value)}
                     placeholder="npx"
-                    className="font-mono text-[12.5px]"
+                    className="font-mono text-sm"
                   />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="block text-[12px] font-medium text-muted-foreground">Args</span>
+                  <span className="block text-xs font-medium text-muted-foreground">Args</span>
                   <Input
                     value={argsText}
                     onChange={(e) => setArgsText(e.target.value)}
                     placeholder="-y @scope/package"
-                    className="font-mono text-[12.5px]"
+                    className="font-mono text-sm"
                   />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="block text-[12px] font-medium text-muted-foreground">Env</span>
+                  <span className="block text-xs font-medium text-muted-foreground">Env</span>
                   <Textarea
                     value={envText}
                     onChange={(e) => setEnvText(e.target.value)}
                     placeholder={"API_KEY=\nOTHER=value"}
                     rows={3}
                     spellCheck={false}
-                    className="min-h-[80px] font-mono text-[12.5px]"
+                    className="min-h-[80px] font-mono text-sm"
                   />
                 </label>
               </>
             ) : (
               <>
                 <label className="block space-y-1.5">
-                  <span className="block text-[12px] font-medium text-muted-foreground">URL</span>
+                  <span className="block text-xs font-medium text-muted-foreground">URL</span>
                   <Input
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     placeholder="https://…"
-                    className="font-mono text-[12.5px]"
+                    className="font-mono text-sm"
                   />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="block text-[12px] font-medium text-muted-foreground">Headers</span>
+                  <span className="block text-xs font-medium text-muted-foreground">Headers</span>
                   <Textarea
                     value={headersText}
                     onChange={(e) => setHeadersText(e.target.value)}
                     placeholder={"Authorization=Bearer …"}
                     rows={3}
                     spellCheck={false}
-                    className="min-h-[80px] font-mono text-[12.5px]"
+                    className="min-h-[80px] font-mono text-sm"
                   />
                 </label>
               </>
             )}
 
             {required.length > 0 ? (
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Fill in before use: {required.join(", ")}.
               </p>
             ) : null}
 
             {needsProject ? (
-              <p className="text-[12.5px] text-amber-600 dark:text-amber-400">
+              <p className="text-sm text-status-waiting">
                 Open a project to save with {scope} scope.
               </p>
             ) : null}

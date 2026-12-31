@@ -181,7 +181,7 @@ export function AgentTargetPicker({
           aria-label="Choose session to receive hand-off"
           title="Session that receives this hand-off"
           className={cn(
-            "inline-flex h-6 min-w-0 max-w-[13rem] cursor-pointer items-center gap-1 rounded-md px-1.5 text-[11px] font-normal normal-case tracking-normal text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+            "inline-flex h-6 min-w-0 max-w-[13rem] cursor-pointer items-center gap-1 rounded-md px-1.5 text-meta font-normal normal-case tracking-normal text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-50",
             className
           )}
         >
@@ -242,7 +242,7 @@ export function AgentTargetPicker({
           </>
         ) : null}
 
-        <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+        <DropdownMenuLabel className="text-meta font-medium text-muted-foreground">
           {label}
         </DropdownMenuLabel>
         {candidates.map((session) => (

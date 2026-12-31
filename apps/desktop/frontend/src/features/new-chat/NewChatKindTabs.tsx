@@ -51,8 +51,8 @@ export function NewChatKindTabs({ kind, onPick }: NewChatKindTabsProps) {
             aria-selected={on}
             onClick={() => onPick(id)}
             className={cn(
-              "relative isolate inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              on ? "text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+              "relative isolate inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors focus-ring",
+              on ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
           >
             {on ? (

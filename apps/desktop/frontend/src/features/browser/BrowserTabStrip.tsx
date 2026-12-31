@@ -70,7 +70,7 @@ export function BrowserTabStrip({
     >
       <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto titlebar-no-drag [scrollbar-width:none]">
         {showPlaceholder ? (
-          <div className="group/btab relative flex min-w-[116px] max-w-[200px] shrink-0 items-center gap-2 border-r border-border bg-panel px-3 text-[12px] text-foreground">
+          <div className="group/btab relative flex min-w-[116px] max-w-[200px] shrink-0 items-center gap-2 border-r border-border bg-panel px-3 text-xs text-foreground">
             <span
               aria-hidden
               className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
@@ -82,7 +82,7 @@ export function BrowserTabStrip({
               <button
                 type="button"
                 aria-label="Close browser"
-                className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-75 transition-opacity hover:bg-muted/80 hover:text-foreground hover:opacity-100"
+                className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-75 transition-opacity hover:bg-hover hover:text-foreground hover:opacity-100"
                 onClick={onCloseEmpty}
               >
                 <X className="size-3" />
@@ -124,11 +124,11 @@ export function BrowserTabStrip({
                       }
                     }}
                     className={cn(
-                      "group/btab relative flex min-w-[116px] max-w-[200px] shrink-0 cursor-pointer items-center gap-2 border-r border-border px-3 text-[12px] transition-colors",
+                      "group/btab relative flex min-w-[116px] max-w-[200px] shrink-0 cursor-pointer items-center gap-2 border-r border-border px-3 text-xs transition-colors",
                       index === 0 && "border-l-0",
                       active
                         ? "bg-panel text-foreground"
-                        : "text-muted-foreground hover:bg-muted/30 hover:text-foreground/90"
+                        : "text-muted-foreground hover:bg-hover hover:text-foreground/90"
                     )}
                   >
                     <span
@@ -154,7 +154,7 @@ export function BrowserTabStrip({
                         type="button"
                         aria-label={`Close ${label}`}
                         className={cn(
-                          "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-muted/80 hover:text-foreground",
+                          "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-hover hover:text-foreground",
                           active
                             ? "opacity-75 hover:opacity-100"
                             : "opacity-0 group-hover/btab:opacity-75 hover:!opacity-100"

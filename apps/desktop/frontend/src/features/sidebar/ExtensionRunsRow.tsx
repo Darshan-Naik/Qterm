@@ -36,7 +36,7 @@ export function ExtensionRunsRow({
         aria-expanded={open}
         data-nav-row=""
         className={cn(
-          "group/ext flex h-7 w-full min-w-0 items-center gap-1.5 px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground",
+          "group/ext flex h-7 w-full min-w-0 items-center gap-1.5 px-1.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground",
           NAV_ROW_FOCUS
         )}
         onClick={() => setOpen((v) => !v)}
@@ -44,7 +44,7 @@ export function ExtensionRunsRow({
         <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
         <ExtensionIcon extensionId={extensionId} className="size-3.5" />
         <span className="min-w-0 flex-1 truncate text-left">{name}</span>
-        <span className="shrink-0 text-[10.5px] tabular-nums opacity-65">{sessions.length}</span>
+        <span className="shrink-0 text-meta tabular-nums opacity-65">{sessions.length}</span>
       </button>
       {open ? (
         <div className="pl-3">

@@ -11,7 +11,7 @@ export type ProjectLineInfo = {
 export function SessionProjectLine({ line, className }: { line: ProjectLineInfo; className?: string }) {
   return (
     <span
-      className={cn("block min-w-0 truncate text-[10.5px] font-normal leading-4 opacity-80", className)}
+      className={cn("block min-w-0 truncate text-meta font-normal leading-4 opacity-80", className)}
       style={{ color: line.color }}
     >
       {line.label}

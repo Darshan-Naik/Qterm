@@ -52,7 +52,7 @@ export function ArchivedSessionRow({ session }: { session: SessionInfo }) {
           </span>
           {age ? (
             <span
-              className="shrink-0 text-[10px] tabular-nums text-muted-foreground/40 group-hover/arch:hidden"
+              className="shrink-0 text-micro tabular-nums text-muted-foreground/70 group-hover/arch:hidden"
               title={`Last active ${formatTime(at, now)}`}
             >
               {age}

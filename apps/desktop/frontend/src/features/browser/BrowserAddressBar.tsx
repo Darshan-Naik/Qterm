@@ -114,7 +114,7 @@ export function BrowserAddressBar({ url, focusToken, onSubmit }: BrowserAddressB
           }
         }}
         placeholder="Search or type a URL"
-        className="h-7 w-full rounded-md border border-input bg-transparent px-2.5 text-[12px] placeholder:text-muted-foreground focus-visible:ring-1"
+        className="h-7 w-full rounded-md border border-input bg-transparent px-2.5 text-xs placeholder:text-muted-foreground focus-ring"
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
@@ -130,7 +130,7 @@ export function BrowserAddressBar({ url, focusToken, onSubmit }: BrowserAddressB
               key={row.url}
               className={cn(
                 "group/sug flex items-center",
-                i === pick ? "bg-accent" : "hover:bg-accent/60"
+                i === pick ? "bg-accent" : "hover:bg-hover"
               )}
             >
               <button
@@ -141,14 +141,14 @@ export function BrowserAddressBar({ url, focusToken, onSubmit }: BrowserAddressB
                   submit(row.url);
                 }}
               >
-                <span className="truncate text-[12px]">{row.title || displayUrl(row.url)}</span>
-                <span className="truncate text-[10.5px] text-muted-foreground">{displayUrl(row.url)}</span>
+                <span className="truncate text-xs">{row.title || displayUrl(row.url)}</span>
+                <span className="truncate text-meta text-muted-foreground">{displayUrl(row.url)}</span>
               </button>
               <button
                 type="button"
                 aria-label={`Remove ${displayUrl(row.url)} from suggestions`}
                 title="Remove from history"
-                className="mr-1.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover/sug:opacity-100 focus-visible:opacity-100"
+                className="mr-1.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground group-hover/sug:opacity-100 focus-visible:opacity-100"
                 onMouseDown={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

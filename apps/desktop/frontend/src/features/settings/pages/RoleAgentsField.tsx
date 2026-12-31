@@ -20,7 +20,7 @@ export function RoleAgentsField({ value, agents, isLead, onChange }: RoleAgentsF
   const next = left.find((a) => a.installed) ?? left[0];
   return (
     <div className="space-y-1">
-      <span className="block text-[11px] text-muted-foreground">Runs on</span>
+      <span className="block text-meta text-muted-foreground">Runs on</span>
       <div className="flex flex-wrap items-center gap-1.5">
         {value.length === 0 ? (
           <AgentModelPicker
@@ -35,7 +35,7 @@ export function RoleAgentsField({ value, agents, isLead, onChange }: RoleAgentsF
         ) : null}
         {value.map((pick, i) => (
           <span key={pick.adapterId} className="inline-flex items-center gap-1.5">
-            {i > 0 ? <span className="text-[11px] text-muted-foreground">then</span> : null}
+            {i > 0 ? <span className="text-meta text-muted-foreground">then</span> : null}
             <AgentModelPicker
               look="field"
               align="start"
@@ -60,7 +60,7 @@ export function RoleAgentsField({ value, agents, isLead, onChange }: RoleAgentsF
             type="button"
             variant="ghost"
             size="sm"
-            className="gap-1 text-[12px] text-muted-foreground"
+            className="gap-1 text-xs text-muted-foreground"
             title="Takes over when the one before it can't go on"
             onClick={() => onChange([...value, { adapterId: next.id }])}
           >

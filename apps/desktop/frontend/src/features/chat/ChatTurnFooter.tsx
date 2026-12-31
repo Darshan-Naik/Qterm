@@ -14,13 +14,13 @@ export function ChatTurnFooter({
   const time =
     durationMs > 0 ? <span className="tabular-nums text-muted-foreground/75">{formatElapsed(durationMs)}</span> : null;
   return (
-    <div className="mt-1.5 flex items-center text-[11.5px] text-muted-foreground">
+    <div className="mt-1.5 flex items-center text-xs text-muted-foreground">
       {files.length > 0 ? (
         <button
           type="button"
           onClick={() => onReview(files[0])}
           title={files.slice(0, 8).join("\n")}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted/60 hover:text-foreground"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover hover:text-foreground"
         >
           <FileDiff className="size-3 shrink-0 opacity-75" />
           <span>{files.length === 1 ? "1 file changed" : `${files.length} files changed`}</span>

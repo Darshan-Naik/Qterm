@@ -47,10 +47,10 @@ export function BrowserFindBar({ tabId, focusToken = 0, onClose }: BrowserFindBa
           }
         }}
         placeholder="Find in page"
-        className="h-6 min-w-0 flex-1 rounded-md border-border/50 bg-background/70 px-2 text-[12px]"
+        className="h-6 min-w-0 flex-1 rounded-md border-border/50 bg-background/70 px-2 text-xs"
         aria-label="Find in page"
       />
-      {missing ? <span className="shrink-0 text-[11px] text-muted-foreground">No matches</span> : null}
+      {missing ? <span className="shrink-0 text-meta text-muted-foreground">No matches</span> : null}
       <Button type="button" size="icon" variant="ghost" className="size-6" aria-label="Previous match" onClick={() => find(true)}>
         <ChevronUp className="size-3.5" />
       </Button>

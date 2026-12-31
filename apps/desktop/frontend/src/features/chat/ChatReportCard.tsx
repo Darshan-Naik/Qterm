@@ -6,8 +6,8 @@ import type { ChatItem } from "./types";
 export const ChatReportCard = memo(function ChatReportCard({ item }: { item: ChatItem }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-[12px] text-muted-foreground">Message from a background agent</p>
-      <div className="text-[13.5px] leading-relaxed">
+      <p className="text-xs text-muted-foreground">Message from a background agent</p>
+      <div className="text-read leading-relaxed">
         <ChatMarkdown source={item.text || ""} />
       </div>
     </div>

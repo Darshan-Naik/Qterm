@@ -86,17 +86,17 @@ export function ChatApprovalBanner({
 
   const hasInput = approval.input !== undefined && approval.input !== null;
   return (
-    <div className="mb-2 rounded-xl border border-status-waiting/50 bg-card px-3.5 py-3 text-[12.5px] shadow-sm">
+    <div className="mb-2 rounded-xl border border-status-waiting/50 bg-card px-3.5 py-3 text-sm shadow-sm">
       <div className="flex items-start gap-2.5">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-status-waiting" />
         <div className="min-w-0 flex-1 space-y-2">
           <div>
-            <p className="text-[11px] text-muted-foreground">The agent wants to</p>
-            <p className="break-words font-mono text-[12px] text-foreground">
+            <p className="text-meta text-muted-foreground">The agent wants to</p>
+            <p className="break-words font-mono text-xs text-foreground">
               {approval.title || approval.toolName || "Approval needed"}
             </p>
             {approval.reason ? (
-              <p className="mt-1 text-[11.5px] text-muted-foreground">{approval.reason}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{approval.reason}</p>
             ) : null}
           </div>
 
@@ -106,7 +106,7 @@ export function ChatApprovalBanner({
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={expanded}
-                className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1 text-meta text-muted-foreground transition-colors hover:text-foreground"
               >
                 <ChevronRight className={cn("size-3 transition-transform", expanded && "rotate-90")} />
                 Details
@@ -124,7 +124,7 @@ export function ChatApprovalBanner({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 px-2.5 text-[11.5px]"
+              className="h-7 px-2.5 text-xs"
               disabled={busy}
               onClick={() => void respond({ decision: "deny" })}
             >
@@ -135,7 +135,7 @@ export function ChatApprovalBanner({
                 type="button"
                 size="sm"
                 variant="secondary"
-                className="h-7 px-2.5 text-[11.5px]"
+                className="h-7 px-2.5 text-xs"
                 disabled={busy}
                 onClick={() => void respond({ decision: "allow-always" })}
               >
@@ -145,7 +145,7 @@ export function ChatApprovalBanner({
             <Button
               type="button"
               size="sm"
-              className="h-7 px-3 text-[11.5px]"
+              className="h-7 px-3 text-xs"
               disabled={busy}
               onClick={() => void respond({ decision: "allow" })}
             >

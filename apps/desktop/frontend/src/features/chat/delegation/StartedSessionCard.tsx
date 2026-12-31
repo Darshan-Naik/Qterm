@@ -19,7 +19,7 @@ import { startedSessionId } from "./taskMessages";
 import { useStartedLook } from "./useStartedLook";
 
 const ACTION =
-  "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
+  "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
 
 /**
  * A session the agent started, in the conversation that started it: who is on
@@ -57,8 +57,8 @@ export const StartedSessionCard = memo(function StartedSessionCard({
     : (look?.label ?? (archived ? "Archived" : item.status === "error" ? "Didn’t start" : "Closed"));
 
   return (
-    <div className="my-1 overflow-hidden rounded-xl border border-border/70 bg-muted/20 text-[13px]">
-      <div className={cn("relative flex items-center gap-2.5 px-3 py-2 transition-colors", shown && "hover:bg-accent/40")}>
+    <div className="my-1 overflow-hidden rounded-xl border border-border/70 bg-muted/20 text-sm">
+      <div className={cn("relative flex items-center gap-2.5 px-3 py-2 transition-colors", shown && "hover:bg-hover")}>
         {/* The whole row opens it: one button laid under its contents, as the
             others on it can't be inside one. */}
         {shown ? (
@@ -66,7 +66,7 @@ export const StartedSessionCard = memo(function StartedSessionCard({
             type="button"
             onClick={() => (session ? onOpen(session.id) : void unarchiveSession(shown.id))}
             aria-label={`Open ${title}`}
-            className="absolute inset-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            className="absolute inset-0 focus-ring-inset"
           />
         ) : null}
         <span className="pointer-events-none flex size-7 shrink-0 items-center justify-center rounded-lg bg-background ring-1 ring-inset ring-border/70">
@@ -75,11 +75,11 @@ export const StartedSessionCard = memo(function StartedSessionCard({
         <span className="pointer-events-none flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate font-medium text-foreground">{title}</span>
-            <span className="min-w-0 shrink-[4] truncate text-[11.5px] text-muted-foreground">
+            <span className="min-w-0 shrink-[4] truncate text-xs text-muted-foreground">
               {[agent && agentLabel(agent), model].filter(Boolean).join(" · ")}
             </span>
             {project && session?.worktree ? (
-              <span className="flex min-w-0 items-center gap-1 text-[11.5px] text-muted-foreground">
+              <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                 <span
                   aria-hidden
                   className="size-2 shrink-0 rounded-[3px]"
@@ -89,10 +89,10 @@ export const StartedSessionCard = memo(function StartedSessionCard({
               </span>
             ) : null}
           </span>
-          {line ? <span className="truncate text-[12px] text-muted-foreground">{line}</span> : null}
+          {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
         </span>
         <span
-          className="pointer-events-none flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground"
+          className="pointer-events-none flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground"
           style={look?.color ? { color: look.color } : undefined}
         >
           {starting || look?.live ? <ChatOrb kind={label === "Needs you" ? "waiting" : "agent"} size={14} /> : null}
@@ -124,7 +124,7 @@ export const StartedSessionCard = memo(function StartedSessionCard({
         ) : null}
       </div>
       {item.status === "error" && item.result ? (
-        <div className="border-t border-border/60 px-3 py-2 text-[12px] break-words text-status-error">{item.result}</div>
+        <div className="border-t border-border/60 px-3 py-2 text-xs break-words text-status-error">{item.result}</div>
       ) : null}
     </div>
   );

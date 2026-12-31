@@ -5,7 +5,7 @@ import { parseDelimitedTable } from "./parseDelimited";
 const ROW_HEIGHT = 26;
 const CELL_CLASS = "w-44 shrink-0 truncate border-r border-border/40 px-2";
 const INDEX_CLASS =
-  "sticky left-0 w-12 shrink-0 border-r border-border/40 bg-panel px-2 text-right font-mono text-[10px] text-muted-foreground";
+  "sticky left-0 w-12 shrink-0 border-r border-border/40 bg-panel px-2 text-right font-mono text-micro text-muted-foreground";
 
 /** Virtualized CSV / TSV preview: renders only rows on screen so large files scroll smoothly. */
 export function TablePreview({ source, path }: { source: string; path?: string }) {
@@ -53,7 +53,7 @@ export function TablePreview({ source, path }: { source: string; path?: string }
             return (
               <div
                 key={item.key}
-                className="absolute left-0 flex border-b border-border/30 hover:bg-accent/30"
+                className="absolute left-0 flex border-b border-border/30 hover:bg-hover"
                 style={{
                   top: item.start,
                   height: ROW_HEIGHT,

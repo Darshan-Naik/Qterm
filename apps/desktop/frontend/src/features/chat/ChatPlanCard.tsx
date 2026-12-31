@@ -25,7 +25,7 @@ export function ChatPlanCard({
     return (
       <div
         className={cn(
-          "rounded-xl border border-border/60 bg-rail/60 px-3.5 py-2.5 text-[12.5px] text-muted-foreground",
+          "rounded-xl border border-border/60 bg-rail/60 px-3.5 py-2.5 text-sm text-muted-foreground",
           className
         )}
       >
@@ -68,7 +68,7 @@ export function ChatPlanCard({
           <StepStatusIcon status={summaryStatus} />
           <span
             className={cn(
-              "min-w-0 flex-1 truncate text-[13px] leading-snug",
+              "min-w-0 flex-1 truncate text-sm leading-snug",
               summaryStatus === "in_progress"
                 ? "font-medium text-foreground"
                 : summaryStatus === "done"
@@ -78,7 +78,7 @@ export function ChatPlanCard({
           >
             {summaryText}
           </span>
-          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
             {done}/{total}
           </span>
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/70" />
@@ -92,7 +92,7 @@ export function ChatPlanCard({
             aria-expanded={true}
             aria-label="Collapse task list"
             title="Collapse task list"
-            className="absolute right-2 top-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground/75 opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground focus-visible:opacity-100 group-hover/plan:opacity-100"
+            className="absolute right-2 top-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta tabular-nums text-muted-foreground/75 opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/plan:opacity-100"
           >
             <span>
               {done}/{total}
@@ -108,7 +108,7 @@ export function ChatPlanCard({
                   <StepStatusIcon status={status} />
                   <span
                     className={cn(
-                      "min-w-0 flex-1 text-[13px] leading-snug",
+                      "min-w-0 flex-1 text-sm leading-snug",
                       status === "done" && "text-muted-foreground",
                       status === "in_progress" && "font-medium text-foreground",
                       status === "pending" && "text-foreground/90",
@@ -181,7 +181,7 @@ function StepStatusIcon({ status }: { status: NormalizedPlanStatus }) {
   if (status === "skipped") {
     return (
       <MinusCircle
-        className="mt-[2px] size-4 shrink-0 text-muted-foreground/50"
+        className="mt-[2px] size-4 shrink-0 text-muted-foreground/70"
         strokeWidth={1.6}
         aria-label="Skipped"
       />
@@ -189,7 +189,7 @@ function StepStatusIcon({ status }: { status: NormalizedPlanStatus }) {
   }
   return (
     <Circle
-      className="mt-[2px] size-4 shrink-0 text-muted-foreground/55"
+      className="mt-[2px] size-4 shrink-0 text-muted-foreground/70"
       strokeWidth={1.6}
       aria-label="Pending"
     />

@@ -46,35 +46,35 @@ export function GitStashList({
           <button
             type="button"
             aria-label="Back"
-            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
             onClick={onBack}
           >
             <ChevronLeft className="size-3.5" />
           </button>
         </WithTooltip>
-        <span className="text-[13px] font-medium">Stashes</span>
+        <span className="text-sm font-medium">Stashes</span>
       </div>
       {error ? (
-        <p className="border-b border-sidebar-border/80 px-3 py-1.5 text-[11px] text-destructive">
+        <p className="border-b border-sidebar-border/80 px-3 py-1.5 text-meta text-destructive">
           {error}
         </p>
       ) : null}
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {stashes.length === 0 ? (
-          <p className="px-2 py-8 text-center text-[12px] text-muted-foreground">No stashes.</p>
+          <p className="px-2 py-8 text-center text-xs text-muted-foreground">No stashes.</p>
         ) : (
           stashes.map((s) => {
             const spinning = busy?.startsWith("stash-") && busy.endsWith(s.ref);
             return (
               <div
                 key={s.ref}
-                className="group/stash flex min-w-0 items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent/60"
+                className="group/stash flex min-w-0 items-start gap-2 rounded-md px-2 py-1.5 hover:bg-hover"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12px] text-foreground">
+                  <div className="truncate text-xs text-foreground">
                     {s.message || s.ref}
                   </div>
-                  <div className="truncate text-[11px] text-muted-foreground">
+                  <div className="truncate text-meta text-muted-foreground">
                     {s.ref}
                     {s.age ? ` · ${s.age}` : ""}
                   </div>
@@ -87,7 +87,7 @@ export function GitStashList({
                       <button
                         type="button"
                         disabled={!!busy}
-                        className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                        className="cursor-pointer rounded-md px-1.5 py-0.5 text-meta text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
                         onClick={() => onPop(s.ref)}
                       >
                         Pop
@@ -95,7 +95,7 @@ export function GitStashList({
                       <button
                         type="button"
                         disabled={!!busy}
-                        className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                        className="cursor-pointer rounded-md px-1.5 py-0.5 text-meta text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
                         onClick={() => onApply(s.ref)}
                       >
                         Apply
@@ -107,7 +107,7 @@ export function GitStashList({
                           aria-label="Drop stash"
                           className={cn(
                             "flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                            "hover:bg-accent hover:text-destructive disabled:opacity-50"
+                            "hover:bg-hover hover:text-destructive disabled:opacity-50"
                           )}
                           onClick={() => void drop(s.ref)}
                         >

@@ -15,7 +15,7 @@ export function ChatDiffRow({
   width: number;
 }) {
   if (line.kind === "hunk") {
-    return <div className="select-none px-3 text-muted-foreground/60">⋯</div>;
+    return <div className="select-none px-3 text-muted-foreground/70">⋯</div>;
   }
   const no = line.kind === "del" ? line.oldNo : line.newNo;
   return (
@@ -28,7 +28,7 @@ export function ChatDiffRow({
     >
       {numbered ? (
         <span
-          className="shrink-0 select-none pl-3 text-right tabular-nums text-muted-foreground/60"
+          className="shrink-0 select-none pl-3 text-right tabular-nums text-muted-foreground/70"
           style={{ width: `calc(${width}ch + 0.75rem)` }}
         >
           {no ?? ""}

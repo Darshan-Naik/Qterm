@@ -11,11 +11,11 @@ export function ContextBreadcrumb({
   emptyLabel?: string;
 }) {
   if (segments.length === 0) {
-    return <span className="select-none text-[12.5px] leading-none text-muted-foreground">{emptyLabel}</span>;
+    return <span className="select-none text-sm leading-none text-muted-foreground">{emptyLabel}</span>;
   }
 
   return (
-    <div className="flex min-w-0 max-w-full select-none items-center gap-1 text-[12.5px] leading-none">
+    <div className="flex min-w-0 max-w-full select-none items-center gap-1 text-sm leading-none">
       {segments.map((segment, index) => {
         const current = index === segments.length - 1;
         return (

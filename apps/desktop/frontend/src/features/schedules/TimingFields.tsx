@@ -35,10 +35,10 @@ export function TimingFields({ draft, onChange, preview, className }: TimingFiel
             key={id}
             type="button"
             className={cn(
-              "h-8 cursor-pointer rounded-lg border px-3 text-[12.5px] transition-colors",
+              "h-8 cursor-pointer rounded-lg border px-3 text-sm transition-colors",
               draft.preset === id
                 ? "border-foreground/30 bg-accent font-medium text-foreground"
-                : "border-input/80 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                : "border-input/80 text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
             onClick={() => set({ preset: id })}
           >
@@ -68,7 +68,7 @@ export function TimingFields({ draft, onChange, preview, className }: TimingFiel
         </div>
       ) : null}
       {timed ? (
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           {draft.preset === "weekly" ? (
             <NativeSelect
               value={String(draft.weekday)}
@@ -108,13 +108,13 @@ export function TimingFields({ draft, onChange, preview, className }: TimingFiel
         <Input
           value={draft.cronExpr}
           onChange={(e) => set({ cronExpr: e.target.value })}
-          className="font-mono text-[12.5px]"
+          className="font-mono text-sm"
           placeholder="0 9 * * 1-5"
           aria-label="Cron expression"
         />
       ) : null}
       {preview ? (
-        <p className={cn("text-[12px]", preview.ok ? "text-muted-foreground" : "text-destructive")}>
+        <p className={cn("text-xs", preview.ok ? "text-muted-foreground" : "text-destructive")}>
           {words ? `${words}. ${preview.text}` : preview.text}
         </p>
       ) : null}

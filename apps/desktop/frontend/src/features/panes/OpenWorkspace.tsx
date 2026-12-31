@@ -51,7 +51,7 @@ export function OpenWorkspace() {
       {dragging ? (
         <div
           className={cn(
-            "absolute inset-0 z-30 flex items-center justify-center text-[13px] font-medium text-foreground transition-colors",
+            "absolute inset-0 z-30 flex items-center justify-center text-sm font-medium text-foreground transition-colors",
             over && "bg-primary/10"
           )}
           onDragOver={onDragOver}

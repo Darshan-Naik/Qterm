@@ -59,11 +59,11 @@ export function ChatMcpFormCard({
   };
 
   return (
-    <div className="mb-2 flex flex-col gap-3 rounded-xl border border-primary/40 bg-card px-3.5 py-3 text-[12.5px] shadow-sm">
+    <div className="mb-2 flex flex-col gap-3 rounded-xl border border-primary/40 bg-card px-3.5 py-3 text-sm shadow-sm">
       <div className="flex items-start gap-2">
         <Plug className="mt-0.5 size-4 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
-          {approval.reason ? <p className="text-[11px] text-muted-foreground">{approval.reason}</p> : null}
+          {approval.reason ? <p className="text-meta text-muted-foreground">{approval.reason}</p> : null}
           <p className="whitespace-pre-wrap break-words font-medium text-foreground">
             {approval.title || approval.toolName || "A tool server needs input"}
           </p>
@@ -80,7 +80,7 @@ export function ChatMcpFormCard({
       ) : null}
       {fields.map((f) => (
         <label key={f.id} className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             {f.label || f.id}
             {f.required ? <span className="font-normal"> (required)</span> : null}
           </span>
@@ -114,7 +114,7 @@ export function ChatMcpFormCard({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-[11.5px]"
+          className="h-7 px-2.5 text-xs"
           disabled={disabled}
           onClick={() => onRespond({ decision: "deny" })}
         >
@@ -123,7 +123,7 @@ export function ChatMcpFormCard({
         <Button
           type="button"
           size="sm"
-          className="h-7 px-3 text-[11.5px]"
+          className="h-7 px-3 text-xs"
           disabled={disabled || !complete}
           onClick={submit}
         >

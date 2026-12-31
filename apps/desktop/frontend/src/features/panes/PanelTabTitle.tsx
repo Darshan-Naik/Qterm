@@ -19,7 +19,7 @@ export function PanelTabTitle({ tabId, tab }: { tabId: string; tab: PanelTab }) 
       )}
       <span className={cn("min-w-0 flex-1 truncate", preview && "italic")}>{panelTabTitle(tab, root)}</span>
       {dirty ? (
-        <span className="inline-block size-1.5 shrink-0 rounded-full bg-amber-400" title="Unsaved changes" />
+        <span className="inline-block size-1.5 shrink-0 rounded-full bg-status-waiting" title="Unsaved changes" />
       ) : null}
     </span>
   );

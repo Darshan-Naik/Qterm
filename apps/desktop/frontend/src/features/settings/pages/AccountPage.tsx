@@ -28,7 +28,7 @@ type Profile = {
 
 const NAME_MAX = 40;
 const EDIT_BTN =
-  "flex items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring";
 
 function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -105,12 +105,12 @@ export function AccountPage() {
   return (
     <div>
       <PageTitle>Account</PageTitle>
-      <p className="mb-6 text-[13px] leading-snug text-muted-foreground">Your name and photo.</p>
+      <p className="mb-6 text-sm leading-snug text-muted-foreground">Your name and photo.</p>
 
       <section className="flex flex-col items-center gap-4 rounded-xl border border-border/60 bg-card/40 px-6 py-8">
         <div className="relative">
           <div
-            className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full text-[28px] font-semibold text-white"
+            className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full text-xl font-semibold text-white"
             style={{ backgroundColor: account?.color || "#6b7c93" }}
             aria-hidden
           >
@@ -184,7 +184,7 @@ export function AccountPage() {
         </div>
 
         {!loaded ? (
-          <div className="h-8 text-[13px] text-muted-foreground">Loading…</div>
+          <div className="h-8 text-sm text-muted-foreground">Loading…</div>
         ) : typing ? (
           <form
             className="flex items-center gap-2"
@@ -205,7 +205,7 @@ export function AccountPage() {
                 setEditing(false);
                 setName(account.name);
               }}
-              className="h-8 w-56 text-center text-[13px]"
+              className="h-8 w-56 text-center text-sm"
               aria-label="Name"
             />
             <Button type="submit" size="sm" className="h-8" disabled={!name.trim()}>
@@ -229,7 +229,7 @@ export function AccountPage() {
         ) : (
           <div className="flex items-center gap-1.5">
             <span aria-hidden className="w-7" />
-            <span className="max-w-[320px] truncate text-[17px] font-semibold leading-8">
+            <span className="max-w-[320px] truncate text-lg font-semibold leading-8">
               {account?.name}
             </span>
             <button

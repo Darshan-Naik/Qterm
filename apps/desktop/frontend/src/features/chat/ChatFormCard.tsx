@@ -22,16 +22,16 @@ export function ChatFormCard({
   };
 
   return (
-    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 text-[12.5px]">
+    <div className="rounded-xl border border-status-waiting/30 bg-status-waiting/5 px-3.5 py-2.5 text-sm">
       <p className="font-medium text-foreground">{item.name || "Confirm change"}</p>
       {item.text ? <p className="mt-1 break-words text-muted-foreground">{item.text}</p> : null}
       {item.summary ? (
-        <p className="mt-2 break-words rounded-md bg-background/60 px-2.5 py-2 font-mono text-[11.5px] text-foreground/90">
+        <p className="mt-2 break-words rounded-md bg-background/60 px-2.5 py-2 font-mono text-xs text-foreground/90">
           {item.summary}
         </p>
       ) : null}
       {item.code && item.code !== item.summary ? (
-        <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background/60 px-2.5 py-2 font-mono text-[11px] text-muted-foreground">
+        <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background/60 px-2.5 py-2 font-mono text-meta text-muted-foreground">
           {item.code}
         </pre>
       ) : null}
@@ -40,7 +40,7 @@ export function ChatFormCard({
           <Button
             type="button"
             size="sm"
-            className="h-7 px-2.5 text-[11px]"
+            className="h-7 px-2.5 text-meta"
             disabled={disabled || submitting}
             onClick={() => respond(true)}
           >
@@ -50,7 +50,7 @@ export function ChatFormCard({
             type="button"
             size="sm"
             variant="outline"
-            className="h-7 px-2.5 text-[11px]"
+            className="h-7 px-2.5 text-meta"
             disabled={disabled || submitting}
             onClick={() => respond(false)}
           >
@@ -58,7 +58,7 @@ export function ChatFormCard({
           </Button>
         </div>
       ) : (
-        <p className="mt-1.5 text-[11px] capitalize text-muted-foreground">{item.status}</p>
+        <p className="mt-1.5 text-meta capitalize text-muted-foreground">{item.status}</p>
       )}
     </div>
   );

@@ -79,7 +79,7 @@ export function FileHistoryDialog({
               <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
             ) : null}
           </div>
-          <DialogDescription className="truncate font-mono text-[11px]">
+          <DialogDescription className="truncate font-mono text-meta">
             {path}
           </DialogDescription>
         </DialogHeader>
@@ -99,7 +99,7 @@ export function FileHistoryDialog({
                 <li key={entry.hash}>
                   <button
                     type="button"
-                    className="flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-accent"
+                    className="flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-hover"
                     onClick={() => {
                       onOpenChange(false);
                       openDiffViewer({
@@ -112,14 +112,14 @@ export function FileHistoryDialog({
                       });
                     }}
                   >
-                    <span className="truncate text-[12.5px] text-foreground">{entry.subject}</span>
-                    <span className="flex gap-2 text-[11px] text-muted-foreground">
+                    <span className="truncate text-sm text-foreground">{entry.subject}</span>
+                    <span className="flex gap-2 text-meta text-muted-foreground">
                       <span className="font-mono">{entry.shortHash}</span>
                       <span className="min-w-0 truncate">{entry.author}</span>
                       <span className="ml-auto shrink-0">{formatTime(entry.ts)}</span>
                     </span>
                     {entry.oldPath ? (
-                      <span className="truncate text-[11px] text-muted-foreground">
+                      <span className="truncate text-meta text-muted-foreground">
                         Renamed from {entry.oldPath}
                       </span>
                     ) : null}

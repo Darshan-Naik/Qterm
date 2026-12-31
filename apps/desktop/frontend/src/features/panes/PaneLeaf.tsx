@@ -208,7 +208,7 @@ function DropIndicator({ edge, merge }: { edge: DropEdge; merge: boolean }) {
     <div className="pointer-events-none absolute inset-0 z-20">
       {merge ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <span className="rounded-md bg-background/85 px-2 py-1 text-[11px] text-foreground shadow-sm">
+          <span className="rounded-md bg-background/85 px-2 py-1 text-meta text-foreground shadow-sm">
             Merge context
           </span>
         </div>

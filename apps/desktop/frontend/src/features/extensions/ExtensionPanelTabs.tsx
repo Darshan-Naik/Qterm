@@ -30,7 +30,7 @@ export function ExtensionPanelTabs({ hasPrecedingTabs }: { hasPrecedingTabs: boo
                 "-ml-px before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border",
               isActive
                 ? "bg-panel text-foreground"
-                : "bg-transparent text-muted-foreground opacity-[0.62] hover:bg-accent/35 hover:text-foreground hover:opacity-95"
+                : "bg-transparent text-muted-foreground opacity-[0.62] hover:bg-hover hover:text-foreground hover:opacity-95"
             )}
             onMouseDown={(e) => {
               if (e.button === 1) {
@@ -52,7 +52,7 @@ export function ExtensionPanelTabs({ hasPrecedingTabs }: { hasPrecedingTabs: boo
               <button
                 type="button"
                 aria-label={`Close ${tab.title}`}
-                className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();

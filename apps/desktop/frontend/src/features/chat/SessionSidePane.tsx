@@ -77,12 +77,12 @@ export function SessionSidePane({
         <div className="min-w-0 flex-1 py-0.5">
           <div className="flex items-center gap-1.5">
             {icon}
-            <span className="truncate text-[12.5px] font-medium" title={title}>
+            <span className="truncate text-sm font-medium" title={title}>
               {title}
             </span>
           </div>
           {status ? (
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
               <span className="shrink-0 font-medium" style={status.color ? { color: status.color } : undefined}>
                 {status.label}
               </span>
@@ -132,7 +132,7 @@ export function SessionSidePane({
         {known ? (
           <ChatPanel key={sessionId} sessionId={sessionId} paneId={`beside:${sessionId}`} />
         ) : (
-          <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">{gone}</div>
+          <div className="flex size-full items-center justify-center text-xs text-muted-foreground">{gone}</div>
         )}
       </div>
     </aside>

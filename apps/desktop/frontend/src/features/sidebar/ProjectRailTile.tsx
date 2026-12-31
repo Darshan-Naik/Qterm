@@ -62,7 +62,7 @@ export function ProjectRailTile({
         className={cn(
           "group/tile relative flex h-9 w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] text-left transition-colors",
           showName ? "px-1" : "justify-center",
-          active ? "bg-muted/70" : "hover:bg-muted/40",
+          active ? "bg-muted/70" : "hover:bg-hover",
           dragging && "opacity-50"
         )}
       >
@@ -77,7 +77,7 @@ export function ProjectRailTile({
         ) : null}
         <span
           className={cn(
-            "relative flex size-7 shrink-0 items-center justify-center rounded-lg text-[10.5px] font-semibold tracking-wide",
+            "relative flex size-7 shrink-0 items-center justify-center rounded-lg text-meta font-semibold tracking-wide",
             active ? "text-foreground" : "text-foreground/70"
           )}
           style={
@@ -96,7 +96,7 @@ export function ProjectRailTile({
         {showName ? (
           <span
             className={cn(
-              "min-w-0 flex-1 truncate text-[12.5px]",
+              "min-w-0 flex-1 truncate text-sm",
               active ? "font-medium text-foreground" : "text-foreground/75"
             )}
           >

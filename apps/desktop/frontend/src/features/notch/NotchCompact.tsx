@@ -22,7 +22,7 @@ export function NotchCompact({ snap }: { snap: NotchSnapshot }) {
       <span className="shrink-0" style={{ width: snap.housing.width }} aria-hidden />
       <span className="flex flex-1 justify-start pl-2.5">
         <span
-          className="flex items-center gap-1 text-[11px] font-medium leading-none tabular-nums"
+          className="flex items-center gap-1 text-meta font-medium leading-none tabular-nums"
           style={{ color: TONE_COLOR[head.tone] }}
         >
           {head.tone === "waiting" ? <Hand className="size-2.5" /> : null}

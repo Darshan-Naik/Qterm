@@ -19,12 +19,12 @@ export function OnboardingWelcome({
         <OnboardingWelcomeArt />
         <OnboardingWelcomeTitle />
         <div className="setup-welcome-cta mt-10 flex w-full max-w-[15rem] flex-col items-center gap-2 titlebar-no-drag">
-          <Button className="h-10 w-full rounded-lg text-[13.5px]" onClick={onStart}>
+          <Button className="h-10 w-full rounded-lg text-sm" onClick={onStart}>
             Get started
           </Button>
           <Button
             variant="ghost"
-            className="h-8 text-[12.5px] text-white/65 hover:bg-white/10 hover:text-white/90"
+            className="h-8 text-sm text-white/65 hover:bg-white/10 hover:text-white/90"
             onClick={onSkip}
           >
             Skip

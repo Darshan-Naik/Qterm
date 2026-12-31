@@ -108,7 +108,7 @@ export function PRCreate({
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit();
       }}
     >
-      <div className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <span className="truncate font-mono">{d.branch}</span>
         <span className="shrink-0">into</span>
         <NativeSelect
@@ -117,7 +117,7 @@ export function PRCreate({
           aria-label="Base branch"
           controlSize="sm"
           wrapperClassName="w-auto max-w-[16rem]"
-          className="font-mono text-[12px]"
+          className="font-mono text-xs"
         >
           {(d.bases?.length ? d.bases : [base]).map((b) => (
             <option key={b} value={b}>
@@ -148,17 +148,17 @@ export function PRCreate({
         rows={8}
         className="min-h-[168px]"
       />
-      <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <Switch checked={draft} onCheckedChange={setDraft} aria-label="Draft" />
         Draft
       </label>
-      {error ? <p className="text-[11.5px] text-destructive">{error}</p> : null}
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
       <div className="flex items-center gap-2">
         <Button size="sm" disabled={busy || !title.trim()} onClick={() => void submit()}>
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
           {d.hasUpstream ? "Create pull request" : "Push and create"}
         </Button>
-        <span className="text-[11px] text-muted-foreground">⌘↵</span>
+        <span className="text-meta text-muted-foreground">⌘↵</span>
         <span className="flex-1" />
         <AgentTargetPicker
           candidates={agentTarget.candidates}

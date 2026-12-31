@@ -52,12 +52,12 @@ export function AboutDialog() {
 
           <div className="space-y-2">
             <DialogTitle className="text-lg font-semibold tracking-tight">{info.title}</DialogTitle>
-            <p className="min-h-[2.75rem] text-[13px] leading-relaxed text-muted-foreground">
+            <p className="min-h-[2.75rem] text-sm leading-relaxed text-muted-foreground">
               {info.description}
             </p>
           </div>
 
-          <div className="min-h-[2.5rem] space-y-0.5 text-[12px] text-muted-foreground/90">
+          <div className="min-h-[2.5rem] space-y-0.5 text-xs text-muted-foreground/90">
             <p>{info.version ? `Version ${info.version}` : "\u00A0"}</p>
             <p>{info.author ? `Designed by ${info.author}` : "\u00A0"}</p>
           </div>

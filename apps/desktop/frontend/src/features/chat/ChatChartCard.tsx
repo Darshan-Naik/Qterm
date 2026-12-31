@@ -26,9 +26,9 @@ export function ChatChartCard({
 
   if (!spec || !geometry) {
     return (
-      <div className="rounded-lg border border-border/60 bg-card/70 px-3 py-2.5 text-[12.5px]">
+      <div className="rounded-lg border border-border/60 bg-card/70 px-3 py-2.5 text-sm">
         <p className="mb-1.5 font-medium text-foreground">{name || "Chart"}</p>
-        <pre className="overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+        <pre className="overflow-auto whitespace-pre-wrap break-words font-mono text-meta text-muted-foreground">
           {source}
         </pre>
       </div>
@@ -45,11 +45,11 @@ export function ChatChartCard({
   const flipLeft = tooltipPercentX > 62;
 
   return (
-    <figure className="overflow-hidden rounded-lg border border-border/60 bg-card/70 text-[12.5px]">
+    <figure className="overflow-hidden rounded-lg border border-border/60 bg-card/70 text-sm">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-3 py-2">
         <figcaption className="min-w-0 truncate font-medium text-foreground">{title}</figcaption>
         {spec.unit ? (
-          <span className="rounded bg-muted/80 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+          <span className="rounded bg-muted/80 px-1.5 py-0.5 text-meta text-muted-foreground">
             {spec.unit}
           </span>
         ) : null}
@@ -58,10 +58,10 @@ export function ChatChartCard({
           aria-expanded={showTable}
           onClick={() => setShowTable((v) => !v)}
           className={cn(
-            "ml-auto inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] transition-colors",
+            "ml-auto inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-meta transition-colors",
             showTable
               ? "bg-accent text-accent-foreground"
-              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+              : "text-muted-foreground hover:bg-hover hover:text-foreground"
           )}
         >
           <Table2 className="size-3" />
@@ -70,7 +70,7 @@ export function ChatChartCard({
       </div>
 
       {spec.series.length > 1 ? (
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-3 pt-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-3 pt-2 text-meta text-muted-foreground">
           {spec.series.map((s, idx) => (
             <span key={`${s.name}-${idx}`} className="inline-flex items-center gap-1.5">
               <span
@@ -254,7 +254,7 @@ export function ChatChartCard({
         {/* Interactive tooltip */}
         {hoveredCol ? (
           <div
-            className="pointer-events-none absolute top-3 z-20 min-w-28 rounded-md border border-border bg-popover/95 px-2.5 py-1.5 text-[11px] text-popover-foreground shadow-md backdrop-blur-xs"
+            className="pointer-events-none absolute top-3 z-20 min-w-28 rounded-md border border-border bg-popover/95 px-2.5 py-1.5 text-meta text-popover-foreground shadow-md backdrop-blur-xs"
             style={
               flipLeft
                 ? { right: `${Math.max(3, 100 - tooltipPercentX + 2)}%` }
@@ -294,7 +294,7 @@ export function ChatChartCard({
 
       {showTable ? (
         <div className="max-h-56 overflow-auto border-t border-border/50 bg-muted/20">
-          <table className="w-full border-collapse text-[11.5px]">
+          <table className="w-full border-collapse text-xs">
             <thead className="sticky top-0 border-b border-border/50 bg-muted/60 backdrop-blur-xs">
               <tr>
                 <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">Label</th>
@@ -318,7 +318,7 @@ export function ChatChartCard({
             </thead>
             <tbody className="divide-y divide-border/40">
               {spec.x.map((label, rowIdx) => (
-                <tr key={`row-${rowIdx}`} className="hover:bg-muted/30">
+                <tr key={`row-${rowIdx}`} className="hover:bg-hover">
                   <td className="px-3 py-1 text-foreground">{label}</td>
                   {spec.series.map((s, colIdx) => (
                     <td

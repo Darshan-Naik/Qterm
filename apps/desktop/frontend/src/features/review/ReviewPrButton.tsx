@@ -15,8 +15,8 @@ export function ReviewPrButton({ projectId, path }: { projectId: string; path: s
         type="button"
         onClick={() => openPullRequests(projectId, path)}
         className={cn(
-          "flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px]",
-          pr ? "text-foreground hover:bg-accent" : "bg-primary font-medium text-primary-foreground hover:bg-primary/90"
+          "flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-meta",
+          pr ? "text-foreground hover:bg-hover" : "bg-primary font-medium text-primary-foreground hover:bg-primary/90"
         )}
       >
         <GitPullRequest className="size-3.5" />

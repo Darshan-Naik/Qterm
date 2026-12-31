@@ -152,7 +152,7 @@ export function MemoryPage() {
   return (
     <div>
       <PageTitle>Memory</PageTitle>
-      <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
+      <p className="mb-6 text-sm leading-snug text-muted-foreground">
         Standing notes each agent reads when a session starts. Edit them here; only that agent uses
         its own file.
       </p>
@@ -160,7 +160,7 @@ export function MemoryPage() {
       <SectionLabel>Agent memory</SectionLabel>
       <SettingCard>
         {agents.length === 0 ? (
-          <div className="px-4 py-3.5 text-[13px] text-muted-foreground">No agent memory files yet.</div>
+          <div className="px-4 py-3.5 text-sm text-muted-foreground">No agent memory files yet.</div>
         ) : (
           agents.map((memory) => (
             <SettingRow
@@ -178,7 +178,7 @@ export function MemoryPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 px-2.5 text-[12px]"
+                  className="h-7 px-2.5 text-xs"
                   onClick={() => {
                     setEditingBot(null);
                     setEditingAgent(memory);
@@ -197,7 +197,7 @@ export function MemoryPage() {
       </div>
       <SettingCard>
         {bots.length === 0 ? (
-          <div className="px-4 py-3.5 text-[13px] text-muted-foreground">
+          <div className="px-4 py-3.5 text-sm text-muted-foreground">
             Create a bot in the sidebar to give it a memory file.
           </div>
         ) : (
@@ -210,7 +210,7 @@ export function MemoryPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 px-2.5 text-[12px]"
+                  className="h-7 px-2.5 text-xs"
                   onClick={() => {
                     setEditingAgent(null);
                     setEditingBot(bot);
@@ -236,12 +236,12 @@ export function MemoryPage() {
         <DialogContent size="xl" showClose>
           <DialogHeader>
             <DialogTitle>{editorTitle}</DialogTitle>
-            <DialogDescription className="select-text break-all font-mono text-[11px]">
+            <DialogDescription className="select-text break-all font-mono text-meta">
               {editorDesc}
             </DialogDescription>
           </DialogHeader>
           {text === null ? (
-            <p className="py-6 text-[12px] text-muted-foreground">Reading…</p>
+            <p className="py-6 text-xs text-muted-foreground">Reading…</p>
           ) : (
             <textarea
               autoFocus
@@ -249,7 +249,7 @@ export function MemoryPage() {
               spellCheck={false}
               onChange={(e) => setText(e.target.value)}
               aria-label={editorTitle}
-              className="min-h-[50vh] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="min-h-[50vh] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs leading-relaxed focus-ring"
             />
           )}
           <DialogFooter>

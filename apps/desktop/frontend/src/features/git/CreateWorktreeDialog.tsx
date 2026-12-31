@@ -245,7 +245,7 @@ export function CreateWorktreeDialog({
               type="button"
               onClick={() => setMode(value)}
               className={cn(
-                "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                 mode === value
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -259,7 +259,7 @@ export function CreateWorktreeDialog({
         {mode === "new-branch" ? (
           <div className="mt-4 flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-medium text-muted-foreground">Branch name</span>
+              <span className="text-xs font-medium text-muted-foreground">Branch name</span>
               <Input
                 value={branch}
                 onChange={(e) => {
@@ -277,11 +277,11 @@ export function CreateWorktreeDialog({
               />
             </label>
             <div className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-medium text-muted-foreground">Start from</span>
+              <span className="text-xs font-medium text-muted-foreground">Start from</span>
               <DropdownMenu open={baseOpen} onOpenChange={setBaseOpen}>
                 <DropdownMenuTrigger
                   disabled={loading || saving}
-                  className="inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input/90 bg-background/60 px-3 text-[13px] shadow-xs transition-[border-color,background-color] duration-150 hover:border-foreground/20 hover:bg-background/80 disabled:opacity-50"
+                  className="inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input/90 bg-background/60 px-3 text-sm shadow-xs transition-[border-color,background-color] duration-150 hover:border-foreground/20 hover:bg-background/80 disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
@@ -290,7 +290,7 @@ export function CreateWorktreeDialog({
                   )}
                   <span className="truncate font-medium">{base ?? DETACHED_LABEL}</span>
                   {base && base === currentBranch ? (
-                    <span className="ml-auto text-[10px] text-muted-foreground">current</span>
+                    <span className="ml-auto text-micro text-muted-foreground">current</span>
                   ) : null}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="max-h-72 w-[22rem] overflow-auto">
@@ -314,7 +314,7 @@ export function CreateWorktreeDialog({
                   ) : null}
                   {baseOptions.local.length > 0 ? (
                     <>
-                      <DropdownMenuLabel className="text-[10px] uppercase tracking-wider">
+                      <DropdownMenuLabel className="text-meta uppercase tracking-wider">
                         Local
                       </DropdownMenuLabel>
                       {baseOptions.local.map((b) => (
@@ -328,7 +328,7 @@ export function CreateWorktreeDialog({
                   {baseOptions.remote.length > 0 ? (
                     <>
                       {baseOptions.local.length > 0 ? <DropdownMenuSeparator /> : null}
-                      <DropdownMenuLabel className="text-[10px] uppercase tracking-wider">
+                      <DropdownMenuLabel className="text-meta uppercase tracking-wider">
                         Remote
                       </DropdownMenuLabel>
                       {baseOptions.remote.map((b) => (
@@ -378,7 +378,7 @@ export function CreateWorktreeDialog({
                       onClick={() => setExistingBranch(b)}
                       className={cn(
                         "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs",
-                        existingBranch === b ? "bg-accent text-accent-foreground" : "hover:bg-muted/60"
+                        existingBranch === b ? "bg-accent text-accent-foreground" : "hover:bg-hover"
                       )}
                     >
                       <GitBranch className="size-3 text-muted-foreground" />
@@ -389,7 +389,7 @@ export function CreateWorktreeDialog({
               </>
             )}
             {inUse.length > 0 ? (
-              <span className="text-[10.5px] text-muted-foreground">
+              <span className="text-meta text-muted-foreground">
                 Already checked out: {inUse.join(", ")}
               </span>
             ) : null}
@@ -397,7 +397,7 @@ export function CreateWorktreeDialog({
         )}
 
         {dirName ? (
-          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-meta leading-relaxed text-muted-foreground">
             Creates under <span className="font-mono text-foreground/80">.worktree/{dirName}</span>
             {mode === "new-branch" && base ? (
               <>
@@ -411,7 +411,7 @@ export function CreateWorktreeDialog({
 
         <button
           type="button"
-          className="mt-3 flex w-full cursor-pointer items-center gap-1.5 text-left text-[12px] text-muted-foreground hover:text-foreground"
+          className="mt-3 flex w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
           onClick={() => setScriptsOpen((v) => !v)}
         >
           <ChevronRight className={cn("size-3.5 transition-transform", scriptsOpen && "rotate-90")} />
@@ -424,26 +424,26 @@ export function CreateWorktreeDialog({
               onChange={(e) => setSetupScript(e.target.value)}
               placeholder="Setup script (runs in the new worktree)"
               rows={3}
-              className="min-h-[72px] font-mono text-[12px]"
+              className="min-h-[72px] font-mono text-xs"
             />
             <Textarea
               value={cleanupScript}
               onChange={(e) => setCleanupScript(e.target.value)}
               placeholder="Cleanup script (before remove)"
               rows={2}
-              className="min-h-[60px] font-mono text-[12px]"
+              className="min-h-[60px] font-mono text-xs"
             />
             <Textarea
               value={sharedPaths}
               onChange={(e) => setSharedPaths(e.target.value)}
               placeholder={"Shared paths (one per line)\ne.g. node_modules"}
               rows={2}
-              className="min-h-[60px] font-mono text-[12px]"
+              className="min-h-[60px] font-mono text-xs"
             />
           </div>
         ) : null}
 
-        {error ? <p className="mt-3 text-[12px] text-destructive">{error}</p> : null}
+        {error ? <p className="mt-3 text-xs text-destructive">{error}</p> : null}
 
         <DialogFooter className="mt-4">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
@@ -457,17 +457,17 @@ export function CreateWorktreeDialog({
 
         {extras.length > 0 ? (
           <div className="mt-3 max-h-36 overflow-auto border-t border-border/60 pt-2">
-            <p className="mb-1 text-[11px] text-muted-foreground">Existing worktrees</p>
+            <p className="mb-1 text-meta text-muted-foreground">Existing worktrees</p>
             {extras.map((w) => (
               <button
                 key={w.path}
                 type="button"
                 title={w.path}
                 disabled={saving}
-                className="flex w-full min-w-0 cursor-pointer items-center rounded-md px-2 py-1.5 text-left hover:bg-accent disabled:opacity-50"
+                className="flex w-full min-w-0 cursor-pointer items-center rounded-md px-2 py-1.5 text-left hover:bg-hover disabled:opacity-50"
                 onClick={() => void openExisting(w.path)}
               >
-                <span className="min-w-0 truncate text-[13px]">{w.branch || "HEAD"}</span>
+                <span className="min-w-0 truncate text-sm">{w.branch || "HEAD"}</span>
               </button>
             ))}
           </div>

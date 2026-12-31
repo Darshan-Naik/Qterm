@@ -189,7 +189,7 @@ export function BranchPickerMenu({
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {loading ? (
-          <div className="flex items-center gap-1.5 px-2 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-1.5 px-2 py-2 text-meta text-muted-foreground">
             <Loader2 className="size-3 animate-spin" />
             Loading branches…
           </div>
@@ -197,7 +197,7 @@ export function BranchPickerMenu({
 
         {localHits.length > 0 ? (
           <>
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
+            <DropdownMenuLabel className="text-meta uppercase tracking-wider text-muted-foreground/70">
               Local
             </DropdownMenuLabel>
             {localHits.map(({ item: name, indexes }) => {
@@ -218,7 +218,7 @@ export function BranchPickerMenu({
                     <MatchText text={name} indexes={indexes[0]} />
                   </span>
                   {isCurrent ? (
-                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">current</span>
+                    <span className="ml-auto shrink-0 text-micro text-muted-foreground">current</span>
                   ) : null}
                 </DropdownMenuItem>
               );
@@ -229,7 +229,7 @@ export function BranchPickerMenu({
         {remoteHits.length > 0 ? (
           <>
             {localHits.length > 0 ? <DropdownMenuSeparator className="mx-0" /> : null}
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
+            <DropdownMenuLabel className="text-meta uppercase tracking-wider text-muted-foreground/70">
               Remote
             </DropdownMenuLabel>
             {remoteHits.map(({ item: name, indexes }) => (
@@ -261,14 +261,14 @@ export function BranchPickerMenu({
               </span>
             </DropdownMenuItem>
           ) : (
-            <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
+            <div className="px-2 py-1.5 text-meta text-muted-foreground">
               Invalid branch name
             </div>
           )
         ) : null}
 
         {branches && !trimmed && local.length === 0 && remote.length === 0 ? (
-          <div className="px-2 py-1.5 text-[11px] text-muted-foreground">No branches yet</div>
+          <div className="px-2 py-1.5 text-meta text-muted-foreground">No branches yet</div>
         ) : null}
       </div>
     </>

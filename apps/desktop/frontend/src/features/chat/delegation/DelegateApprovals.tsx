@@ -10,7 +10,7 @@ export function DelegateApprovals({ session }: { session: SessionInfo }) {
   if (!chat?.approvals?.length) return null;
   return (
     <div className="mb-2 flex flex-col gap-1">
-      <span className="flex items-center gap-1.5 px-1 text-[11.5px] text-muted-foreground">
+      <span className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
         <AgentIcon agent={session.adapterId} className="size-3 shrink-0" />
         <span className="truncate">{session.name} asks</span>
       </span>

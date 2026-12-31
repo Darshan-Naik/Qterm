@@ -334,7 +334,7 @@ export function PullRequestPanel({
       <div className="shrink-0 border-b border-border/70 px-4 pt-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
           {pr ? <PRStateIcon state={pr.state} className="size-4" /> : <GitPullRequest className="size-4 text-muted-foreground" />}
-          <h2 className="selectable min-w-32 flex-1 truncate text-[13px] font-medium">
+          <h2 className="selectable min-w-32 flex-1 truncate text-sm font-medium">
             {pr ? `#${pr.number} ${pr.title}` : ownNumber ? `Pull request #${ownNumber}` : "Pull requests"}
           </h2>
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
@@ -391,7 +391,7 @@ export function PullRequestPanel({
             >
               {label}
               {count ? (
-                <span className="rounded-full bg-muted px-1.5 text-[10.5px] tabular-nums text-muted-foreground">{count}</span>
+                <span className="rounded-full bg-muted px-1.5 text-meta tabular-nums text-muted-foreground">{count}</span>
               ) : null}
               {tab === id ? (
                 <motion.span
@@ -407,7 +407,7 @@ export function PullRequestPanel({
       </div>
 
       {pr && detail.error && !logCheck ? (
-        <div className="shrink-0 border-b border-border/60 bg-muted/40 px-4 py-1.5 text-[11px] text-muted-foreground">
+        <div className="shrink-0 border-b border-border/60 bg-muted/40 px-4 py-1.5 text-meta text-muted-foreground">
           Couldn’t refresh. Showing the last copy.
         </div>
       ) : null}
@@ -450,7 +450,7 @@ export function PullRequestPanel({
         </div>
 
         {pr && queuedThreads.length > 0 && !logCheck ? (
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/70 bg-muted/30 px-4 py-2 text-[12px]">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/70 bg-muted/30 px-4 py-2 text-xs">
             <span className="text-foreground/90">
               <span className="font-medium tabular-nums">{queuedThreads.length}</span>{" "}
               review {queuedThreads.length === 1 ? "conversation" : "conversations"} queued
@@ -470,7 +470,7 @@ export function PullRequestPanel({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 px-2 text-[11.5px]"
+                className="h-7 px-2 text-xs"
                 disabled={writes > 0}
                 onClick={() => setQueuedThreadIds(new Set())}
               >
@@ -479,7 +479,7 @@ export function PullRequestPanel({
               <Button
                 type="button"
                 size="sm"
-                className="h-7 gap-1.5 px-2.5 text-[11.5px]"
+                className="h-7 gap-1.5 px-2.5 text-xs"
                 disabled={writes > 0}
                 onClick={() => void sendQueuedThreads()}
               >

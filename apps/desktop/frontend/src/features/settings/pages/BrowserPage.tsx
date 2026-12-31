@@ -35,7 +35,7 @@ export function BrowserPage() {
             <Button
               size="sm"
               variant="outline"
-              className="h-8 gap-1.5 text-[12px]"
+              className="h-8 gap-1.5 text-xs"
               onClick={() => setImportOpen(true)}
             >
               <LogIn className="size-3.5" />
@@ -60,7 +60,7 @@ export function BrowserPage() {
             <Button
               size="sm"
               variant="outline"
-              className="h-8 gap-1.5 text-[12px]"
+              className="h-8 gap-1.5 text-xs"
               onClick={() => setExtensionsOpen(true)}
             >
               <Puzzle className="size-3.5" />

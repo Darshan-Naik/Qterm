@@ -84,8 +84,8 @@ export function BranchBadge({
         aria-label="Switch branch"
         title={git.branch}
         className={cn(
-          "flex h-6 max-w-[11rem] items-center gap-1 rounded-md px-2 text-[11px] text-muted-foreground",
-          "titlebar-no-drag transition-colors hover:bg-accent hover:text-accent-foreground",
+          "flex h-6 max-w-[11rem] items-center gap-1 rounded-md px-2 text-meta text-muted-foreground",
+          "titlebar-no-drag transition-colors hover:bg-hover hover:text-foreground",
           "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
           className
         )}
@@ -97,19 +97,19 @@ export function BranchBadge({
         )}
         <span className="truncate">{git.branch}</span>
         {git.ahead > 0 ? (
-          <span className="flex items-center gap-0.5 text-[10px] tabular-nums opacity-80">
+          <span className="flex items-center gap-0.5 text-micro tabular-nums opacity-80">
             <ArrowUp className="size-2.5" />
             {git.ahead}
           </span>
         ) : null}
         {git.behind > 0 ? (
-          <span className="flex items-center gap-0.5 text-[10px] tabular-nums opacity-80">
+          <span className="flex items-center gap-0.5 text-micro tabular-nums opacity-80">
             <ArrowDown className="size-2.5" />
             {git.behind}
           </span>
         ) : null}
         {git.dirty && !track ? (
-          <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
+          <span className="size-1.5 shrink-0 rounded-full bg-status-waiting" />
         ) : null}
       </BarMenuTrigger>
       <DropdownMenuContent
@@ -145,7 +145,7 @@ export function BranchBadge({
           <ArrowDownToLine className="size-3.5 opacity-70" />
           <span className="flex-1">{opLabels.pull}</span>
           {git.behind > 0 ? (
-            <span className="text-[10px] tabular-nums text-muted-foreground">↓{git.behind}</span>
+            <span className="text-micro tabular-nums text-muted-foreground">↓{git.behind}</span>
           ) : null}
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -156,7 +156,7 @@ export function BranchBadge({
           <ArrowUpFromLine className="size-3.5 opacity-70" />
           <span className="flex-1">{hasUpstream ? "Push" : "Publish branch"}</span>
           {git.ahead > 0 ? (
-            <span className="text-[10px] tabular-nums text-muted-foreground">↑{git.ahead}</span>
+            <span className="text-micro tabular-nums text-muted-foreground">↑{git.ahead}</span>
           ) : null}
         </DropdownMenuItem>
         <DropdownMenuSeparator className="shrink-0" />

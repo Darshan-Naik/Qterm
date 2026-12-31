@@ -49,16 +49,16 @@ export function OrchestratorGateBar({
   return (
     <div
       className={cn(
-        "space-y-1.5 rounded-md border border-amber-500/30 bg-amber-500/[0.07] px-2 py-1.5",
+        "space-y-1.5 rounded-md border border-status-waiting/30 bg-status-waiting/8 px-2 py-1.5",
         className
       )}
     >
       <div className="min-w-0">
-        <p className="truncate text-[11.5px] font-medium text-foreground">
+        <p className="truncate text-xs font-medium text-foreground">
           {memberLabel ? `${memberLabel} is asking to proceed` : "Approval needed"}
         </p>
-        <p className="truncate text-[10.5px] text-muted-foreground" title={stripInlineMarkdown(summary) || undefined}>
-          <span className="font-mono text-[10px] opacity-80">{gate.checkpoint}</span>
+        <p className="truncate text-meta text-muted-foreground" title={stripInlineMarkdown(summary) || undefined}>
+          <span className="font-mono text-micro opacity-80">{gate.checkpoint}</span>
           {summary ? (
             <>
               {" · "}
@@ -72,13 +72,13 @@ export function OrchestratorGateBar({
         onChange={(e) => setNote(e.target.value)}
         placeholder="Note (optional)"
         aria-label="Note to the team"
-        className="h-7 w-full rounded border border-input bg-background px-2 text-[11px] outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="h-7 w-full rounded border border-input bg-background px-2 text-meta outline-none focus-ring"
       />
       <div className="flex items-center justify-end gap-1.5">
         <Button
           variant="outline"
           size="sm"
-          className="h-7 px-2 text-[11px]"
+          className="h-7 px-2 text-meta"
           disabled={busy}
           onClick={() => void decide("rejected")}
         >
@@ -86,7 +86,7 @@ export function OrchestratorGateBar({
         </Button>
         <Button
           size="sm"
-          className="h-7 px-2 text-[11px]"
+          className="h-7 px-2 text-meta"
           disabled={busy}
           onClick={() => void decide("approved")}
         >

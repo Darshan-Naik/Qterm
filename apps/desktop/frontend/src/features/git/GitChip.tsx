@@ -45,8 +45,8 @@ export function GitChip({
       <button
         type="button"
         className={cn(
-          "flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] titlebar-no-drag",
-          "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+          "flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-meta titlebar-no-drag",
+          "text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
           active && "bg-accent text-accent-foreground",
           !always && "opacity-0 group-hover/pane:opacity-100"
         )}
@@ -68,7 +68,7 @@ export function GitChip({
         )}
         <span className="truncate">{git.branch}</span>
         {track ? <span className="tabular-nums opacity-80">{track}</span> : null}
-        {git.dirty && !track ? <Circle className="size-1.5 fill-amber-400 text-amber-400" /> : null}
+        {git.dirty && !track ? <Circle className="size-1.5 fill-status-waiting text-status-waiting" /> : null}
       </button>
     </WithTooltip>
   );

@@ -47,7 +47,7 @@ export function BotJobsPanel({
           type="button"
           aria-expanded={open}
           onClick={() => setChosen({ botId, open: !open })}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <ChevronRight
             className={cn("size-3.5 shrink-0 transition-transform duration-150", open && "rotate-90")}
@@ -55,19 +55,19 @@ export function BotJobsPanel({
           <span className="font-medium text-foreground">Jobs</span>
           <div className="flex flex-wrap items-center gap-1.5">
             {running > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--color-status-running)]/12 px-2 py-0.5 text-[11px] font-medium text-[color:var(--color-status-running)]">
-                <span className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-status-running)]" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-status-running/12 px-2 py-0.5 text-meta font-medium text-status-running">
+                <span className="size-1.5 animate-pulse rounded-full bg-status-running" />
                 {running} running
               </span>
             ) : null}
             {needsYou > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--color-status-waiting)]/15 px-2 py-0.5 text-[11px] font-medium text-[color:var(--color-status-waiting)]">
-                <span className="size-1.5 rounded-full bg-[color:var(--color-status-waiting)]" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-status-waiting/15 px-2 py-0.5 text-meta font-medium text-status-waiting">
+                <span className="size-1.5 rounded-full bg-status-waiting" />
                 {needsYou} {needsYou === 1 ? "needs you" : "need you"}
               </span>
             ) : null}
             {live === 0 ? (
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-meta text-muted-foreground">
                 {jobs.length === 1 ? "1 recent" : `${jobs.length} recent`}
               </span>
             ) : null}
@@ -79,7 +79,7 @@ export function BotJobsPanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+            className="h-6 gap-1 px-2 text-meta text-muted-foreground hover:text-destructive"
             onClick={() => void botActions.stopAll({ id: botId, name: botName }, live)}
           >
             <CircleStop className="size-3" />
@@ -103,7 +103,7 @@ export function BotJobsPanel({
               return (
                 <div
                   key={job.id}
-                  className="flex items-center gap-2 px-2.5 py-1.5 text-[12px]"
+                  className="flex items-center gap-2 px-2.5 py-1.5 text-xs"
                 >
                   <span
                     aria-hidden
@@ -120,7 +120,7 @@ export function BotJobsPanel({
                         {job.title || "Job"}
                       </span>
                       {project ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-muted-foreground">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-meta text-muted-foreground">
                           <span
                             aria-hidden
                             className="size-1.5 rounded-full"
@@ -130,7 +130,7 @@ export function BotJobsPanel({
                         </span>
                       ) : null}
                       <span
-                        className="shrink-0 text-[10.5px] text-muted-foreground"
+                        className="shrink-0 text-meta text-muted-foreground"
                         style={
                           job.status === "needs-you" || job.status === "failed"
                             ? { color: look.color }
@@ -141,7 +141,7 @@ export function BotJobsPanel({
                       </span>
                     </div>
                     {detail ? (
-                      <p className="truncate text-[11px] text-muted-foreground" title={stripInlineMarkdown(detail)}>
+                      <p className="truncate text-meta text-muted-foreground" title={stripInlineMarkdown(detail)}>
                         <InlineMarkdown text={detail} />
                       </p>
                     ) : null}
@@ -153,7 +153,7 @@ export function BotJobsPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 gap-1 px-2 text-[11px]"
+                        className="h-6 gap-1 px-2 text-meta"
                         onClick={() =>
                           onOpenWorker
                             ? onOpenWorker(job.sessionId!)
@@ -169,7 +169,7 @@ export function BotJobsPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                        className="h-6 px-2 text-meta text-muted-foreground hover:text-destructive"
                         onClick={() => void botActions.cancelJob(job)}
                       >
                         Cancel
@@ -179,7 +179,7 @@ export function BotJobsPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                        className="h-6 gap-1 px-1.5 text-meta text-muted-foreground hover:text-foreground"
                         onClick={() => void botActions.archiveJob(job)}
                       >
                         <Archive className="size-3" />

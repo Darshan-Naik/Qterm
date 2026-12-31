@@ -45,7 +45,7 @@ export function McpLog({ target }: { target: McpLogTarget }) {
   return (
     <div className="flex min-h-0 flex-col gap-3">
       {lines.length ? (
-        <div className="max-h-80 select-text overflow-auto rounded-md border border-border/60 bg-muted/30 px-3 py-2 font-mono text-[11px] leading-[1.6]">
+        <div className="max-h-80 select-text overflow-auto rounded-md border border-border/60 bg-muted/30 px-3 py-2 font-mono text-meta leading-[1.6]">
           {lines.map((line, i) => (
             <div
               key={i}
@@ -57,7 +57,7 @@ export function McpLog({ target }: { target: McpLogTarget }) {
           ))}
         </div>
       ) : (
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {reading ? "Reading…" : "The agent hasn't logged anything about this server here."}
         </p>
       )}

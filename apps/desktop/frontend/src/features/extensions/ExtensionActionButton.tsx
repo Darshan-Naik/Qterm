@@ -25,7 +25,7 @@ export function ExtensionActionButton({
         data-extension-action={`${ext.id}:${action.id}`}
         onClick={() => void runExtensionCommand(ext, action.command, args())}
         className={cn(
-          "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+          "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
           className,
         )}
       >

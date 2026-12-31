@@ -26,12 +26,12 @@ export function ChatNextStepCard({
   const actions = (item.actions || []).filter((a) => a.label.trim());
 
   return (
-    <div className="relative rounded-lg border border-border/60 bg-muted/15 px-3.5 py-2.5 text-[12.5px]">
+    <div className="relative rounded-lg border border-border/60 bg-muted/15 px-3.5 py-2.5 text-sm">
       <button
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
       >
         <X className="size-3.5" />
       </button>
@@ -47,7 +47,7 @@ export function ChatNextStepCard({
               type="button"
               size="sm"
               variant={idx === 0 ? "default" : "outline"}
-              className="h-7 gap-1.5 px-2.5 text-[12px]"
+              className="h-7 gap-1.5 px-2.5 text-xs"
               onClick={() => onPick(action.label)}
             >
               {action.label}

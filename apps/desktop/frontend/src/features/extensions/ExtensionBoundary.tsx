@@ -31,7 +31,7 @@ export function ExtensionBoundary({
         silent
           ? undefined
           : (_error, retry) => (
-              <div role="alert" className="flex items-center gap-2 px-3 py-2.5 text-[12px] text-muted-foreground">
+              <div role="alert" className="flex items-center gap-2 px-3 py-2.5 text-xs text-muted-foreground">
                 <Puzzle className="size-3.5 shrink-0" />
                 <span className="min-w-0 flex-1">{name} stopped working</span>
                 <Button size="sm" variant="outline" onClick={retry}>

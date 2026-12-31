@@ -32,6 +32,7 @@ html.drag-resize .motion-sidebar {
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -53,6 +54,21 @@ html.drag-resize .motion-sidebar {
   --color-chat-user-foreground: var(--chat-user-foreground);
   --color-chat-assistant: var(--chat-assistant);
   --color-composer: var(--composer);
+  /* What git says about a file, the same in the tree, diffs and pull requests. */
+  --color-git-added: var(--status-success);
+  --color-git-modified: var(--status-waiting);
+  --color-git-deleted: var(--status-error);
+  --color-git-renamed: var(--status-running);
+  --color-git-untracked: var(--status-success);
+  --color-git-conflict: var(--status-error);
+  /* What the pointer is over. Picked or open is `accent`. */
+  --color-hover: var(--hover);
+  /* What a dialog dims the app with. */
+  --color-scrim: var(--scrim);
+  --shadow-menu: var(--elevation-menu);
+  --shadow-dialog: var(--elevation-dialog);
+  /* The app's one curve (see lib/motion): `ease-snappy`. */
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -64,6 +80,51 @@ html.drag-resize .motion-sidebar {
 @theme {
   --font-sans: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
+
+  /* The app's whole type scale; nothing in between. `lib/utils` names the
+     ones Tailwind doesn't ship, so `cn` can tell them from colours. */
+  --text-tiny: 9px;
+  --text-tiny--line-height: 12px;
+  --text-micro: 10px;
+  --text-micro--line-height: 14px;
+  --text-meta: 11px;
+  --text-meta--line-height: 16px;
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-read: 13.5px;
+  --text-read--line-height: 1.6;
+  --text-base: 15px;
+  --text-base--line-height: 22px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-xl: 22px;
+  --text-xl--line-height: 30px;
+
+  /* A bare `transition-*` moves at the app's quick pace, on its curve. */
+  --default-transition-duration: var(--motion-quick);
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The one focus ring. An outline, so it never fights a shadow or shifts what
+   is around it, and it follows the corners of whatever it is on. */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--ring) 75%, transparent);
+    outline-offset: 1px;
+  }
+}
+
+/* For what sits flush in a list or a clipped box, where an outside ring would
+   be cut off. */
+@utility focus-ring-inset {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--ring) 75%, transparent);
+    outline-offset: -2px;
+  }
 }
 
 /* The chat's own surfaces. Built-in themes draw them from the shared ladder;
@@ -74,6 +135,44 @@ html.drag-resize .motion-sidebar {
   --chat-user-foreground: var(--foreground);
   --chat-assistant: transparent;
   --composer: var(--rail);
+
+  /* Diff rows and the words changed in them, and a lift that keeps syntax
+     colours readable on both. */
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 7%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 7%, transparent);
+  --diff-add-word: color-mix(in oklab, var(--status-success) 16%, transparent);
+  --diff-del-word: color-mix(in oklab, var(--status-error) 16%, transparent);
+  --diff-token-filter: brightness(0.8) contrast(1.08);
+
+  /* From the text colour, so it reads the same on every surface and theme. */
+  --hover: color-mix(in oklab, var(--foreground) 7%, transparent);
+  /* How much of the text colour goes into coloured text (`inkOf`). Project
+     colours are picked to glow on dark; on white, yellow can't be read. */
+  --ink-mix: 52%;
+  /* How strongly a second line in such a colour is drawn. */
+  --ink-fade: 1;
+  --scrim: rgb(0 0 0 / 0.28);
+  /* A tight shadow that draws the edge, a wide one that lifts. */
+  --elevation-menu: 0 2px 6px -1px rgb(0 0 0 / 0.07), 0 14px 36px -10px rgb(0 0 0 / 0.2);
+  --elevation-dialog: 0 4px 14px -2px rgb(0 0 0 / 0.08), 0 32px 80px -20px rgb(0 0 0 / 0.3);
+}
+
+.dark {
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 8%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 8%, transparent);
+  --diff-add-word: color-mix(in oklab, var(--status-success) 20%, transparent);
+  --diff-del-word: color-mix(in oklab, var(--status-error) 20%, transparent);
+  --diff-token-filter: brightness(1.08);
+  --ink-mix: 0%;
+  --ink-fade: 0.7;
+  --scrim: rgb(0 0 0 / 0.5);
+  /* And a lit top edge. */
+  --elevation-menu:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.07), 0 2px 6px -1px rgb(0 0 0 / 0.3),
+    0 14px 36px -10px rgb(0 0 0 / 0.55);
+  --elevation-dialog:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.08), 0 4px 14px -2px rgb(0 0 0 / 0.35),
+    0 32px 80px -20px rgb(0 0 0 / 0.7);
 }
 
 /* Replies are flat; a theme that colours them gets them as cards. */
@@ -104,14 +203,15 @@ html[data-chat-replies="card"] [data-chat-reply] {
   --accent: #e5e7eb;
   --accent-foreground: #1f2328;
   --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
   --border: #e5e7eb;
   --input: #d1d5db;
   --ring: oklch(0.55 0.18 250);
   --status-idle: #6b7280;
-  --status-running: #2563eb;
-  --status-waiting: #d97706;
+  --status-running: oklch(0.55 0.18 250);
+  --status-waiting: #b45309;
   --status-error: #dc2626;
-  --status-success: #16a34a;
+  --status-success: #15803d;
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);
@@ -133,11 +233,10 @@ html[data-chat-replies="card"] [data-chat-reply] {
    */
   --titlebar-height: 40px;
   --traffic-inset: 80px;
-  /* Snappy macOS-like motion - transform/opacity/grid only on hot paths. */
-  --motion-duration-fast: 140ms;
-  --motion-duration-normal: 220ms;
-  --motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* The app's two timings, as in lib/motion: quick for appearing, move for
+     travelling. --motion-scale is the Motion setting's. */
+  --motion-quick: calc(140ms * var(--motion-scale, 1));
+  --motion-move: calc(220ms * var(--motion-scale, 1));
 }
 
 html[data-fullscreen] {
@@ -152,7 +251,7 @@ html[data-fullscreen] {
   --foreground: oklch(0.81 0 0);
   --card: oklch(0.167 0.005 270);
   --card-foreground: oklch(0.81 0 0);
-  --popover: oklch(0.150 0.005 270);
+  --popover: oklch(0.176 0.005 270);
   --popover-foreground: oklch(0.81 0 0);
   --primary: oklch(0.60 0.17 250);
   --primary-foreground: #ffffff;
@@ -163,8 +262,9 @@ html[data-fullscreen] {
   --accent: oklch(0.250 0.005 270);
   --accent-foreground: oklch(0.96 0 0);
   --destructive: oklch(0.60 0.21 25);
-  --border: oklch(0.201 0.005 270);
-  --input: oklch(0.226 0.005 270);
+  --destructive-foreground: #ffffff;
+  --border: oklch(0.250 0.005 270);
+  --input: oklch(0.270 0.005 270);
   --ring: oklch(0.60 0.17 250);
   --status-idle: oklch(0.62 0.01 270);
   --status-running: oklch(0.70 0.16 250);
@@ -182,7 +282,7 @@ html[data-fullscreen] {
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: oklch(0.205 0.005 270);
   --sidebar-accent-foreground: oklch(0.95 0 0);
-  --sidebar-border: oklch(0.215 0.005 270);
+  --sidebar-border: oklch(0.250 0.005 270);
   --sidebar-ring: oklch(0.60 0.17 250);
 }
 
@@ -195,7 +295,7 @@ html[data-fullscreen] {
   --foreground: #cccccc;
   --card: #1f1f1f;
   --card-foreground: #cccccc;
-  --popover: #1f1f1f;
+  --popover: #212121;
   --popover-foreground: #cccccc;
   --primary: #0078d4;
   --primary-foreground: #ffffff;
@@ -206,9 +306,20 @@ html[data-fullscreen] {
   --accent: #04395e;
   --accent-foreground: #ffffff;
   --destructive: #f85149;
+  --destructive-foreground: #ffffff;
   --border: #272727;
   --input: #2d2d2d;
   --ring: #0078d4;
+  --status-idle: #858585;
+  --status-running: #3794ff;
+  --status-waiting: #cca700;
+  --status-error: #f85149;
+  --status-success: #4ec9b0;
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 6%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 7%, transparent);
+  --diff-add-word: color-mix(in oklab, var(--status-success) 16%, transparent);
+  --diff-del-word: color-mix(in oklab, var(--status-error) 17%, transparent);
+  --diff-token-filter: brightness(1.12);
   --chart-1: #4daafc;
   --chart-2: #0078d4;
   --chart-3: #2ea043;
@@ -242,8 +353,10 @@ html[data-fullscreen] {
   --muted: #141414;
   --muted-foreground: #d4d4d4;
   --accent: #0f4a85;
+  --hover: #0f4a85;
   --accent-foreground: #ffffff;
   --destructive: #f48771;
+  --destructive-foreground: #000000;
   --border: #5a9fb5;
   --input: #5a9fb5;
   --ring: #f38518;
@@ -252,6 +365,9 @@ html[data-fullscreen] {
   --status-waiting: #ffba00;
   --status-error: #f48771;
   --status-success: #b5cea8;
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 9%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 9%, transparent);
+  --diff-token-filter: brightness(1.12);
   --sidebar: #000000;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #f38518;
@@ -333,14 +449,27 @@ body {
     0 8px 28px -10px rgb(0 0 0 / 0.55);
 }
 
-* {
-  border-color: var(--border);
-}
+/* In the base layer, or they would win over every `border-*` and `font-*` class. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
 
-button,
-input,
-textarea {
-  font-weight: 400;
+  button,
+  input,
+  textarea {
+    font-weight: 400;
+  }
+
+  /* Columns of digits don't dance. */
+  [data-tabular="true"],
+  kbd,
+  time,
+  .font-mono {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
 }
 
 /* Actionable cursor defaults — keep UI controls feeling clickable */
@@ -451,10 +580,10 @@ input[type="number"]::-webkit-outer-spin-button {
   }
 }
 .animate-collapsible-down {
-  animation: collapsible-down var(--motion-duration-normal) var(--motion-ease-out);
+  animation: collapsible-down var(--motion-move) var(--ease-snappy);
 }
 .animate-collapsible-up {
-  animation: collapsible-up var(--motion-duration-normal) var(--motion-ease-out);
+  animation: collapsible-up var(--motion-move) var(--ease-snappy);
 }
 /* A sidebar row arriving fades in rather than popping. */
 @keyframes sidebar-row-in {
@@ -463,7 +592,7 @@ input[type="number"]::-webkit-outer-spin-button {
   }
 }
 .sidebar-row-in {
-  animation: sidebar-row-in 160ms var(--motion-ease-out);
+  animation: sidebar-row-in 160ms var(--ease-snappy);
 }
 /* A row made elsewhere (the New tab) flashes once so the eye can find it. */
 @keyframes row-arrive {
@@ -475,7 +604,7 @@ input[type="number"]::-webkit-outer-spin-button {
   }
 }
 .row-arrive {
-  animation: row-arrive 1.1s var(--motion-ease-out);
+  animation: row-arrive 1.1s var(--ease-snappy);
 }
 
 /* List view transitions (lib/viewTransition): rows glide to their new place
@@ -485,13 +614,13 @@ input[type="number"]::-webkit-outer-spin-button {
   pointer-events: none;
 }
 ::view-transition-group(*) {
-  animation-duration: var(--motion-duration-normal);
-  animation-timing-function: var(--motion-ease-out);
+  animation-duration: var(--motion-move);
+  animation-timing-function: var(--ease-snappy);
 }
 ::view-transition-old(*),
 ::view-transition-new(*) {
-  animation-duration: var(--motion-duration-fast);
-  animation-timing-function: var(--motion-ease-out);
+  animation-duration: var(--motion-quick);
+  animation-timing-function: var(--ease-snappy);
   /* A row that changes height between states keeps its top edge still
      rather than stretching. */
   height: 100%;
@@ -575,7 +704,7 @@ html.vt-list::view-transition-old(root) {
   fill: none;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: setup-wire-draw 1.8s var(--motion-ease-out) both;
+  animation: setup-wire-draw 1.8s var(--ease-snappy) both;
 }
 .setup-wire-a { animation-delay: 0.05s; }
 .setup-wire-b { animation-delay: 0.28s; }
@@ -618,11 +747,11 @@ html.vt-list::view-transition-old(root) {
 .setup-letter {
   opacity: 0;
   transform: translateY(6px);
-  animation: setup-letter-in 0.42s var(--motion-ease-out) both;
+  animation: setup-letter-in 0.42s var(--ease-snappy) both;
 }
 .setup-welcome-cta {
   opacity: 0;
-  animation: setup-cta-in 0.7s var(--motion-ease-out) 2.7s both;
+  animation: setup-cta-in 0.7s var(--ease-snappy) 2.7s both;
 }
 
 @keyframes setup-orb-drift-a {
@@ -708,7 +837,7 @@ html.vt-list::view-transition-old(root) {
 }
 
 .motion-sidebar {
-  transition: width var(--motion-duration-normal) var(--motion-ease-out);
+  transition: width var(--motion-move) var(--ease-snappy);
   pointer-events: auto;
 }
 .motion-sidebar[aria-hidden="true"] {
@@ -752,16 +881,16 @@ html.vt-list::view-transition-old(root) {
   }
 }
 .motion-dialog-overlay[data-state="open"] {
-  animation: motion-dialog-overlay-in var(--motion-duration-fast) var(--motion-ease-out) both;
+  animation: motion-dialog-overlay-in var(--motion-quick) var(--ease-snappy) both;
 }
 .motion-dialog-overlay[data-state="closed"] {
-  animation: motion-dialog-overlay-out var(--motion-duration-fast) var(--motion-ease-in) both;
+  animation: motion-dialog-overlay-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
 }
 .motion-dialog-content[data-state="open"] {
-  animation: motion-dialog-content-in var(--motion-duration-normal) var(--motion-ease-out) both;
+  animation: motion-dialog-content-in var(--motion-move) var(--ease-snappy) both;
 }
 .motion-dialog-content[data-state="closed"] {
-  animation: motion-dialog-content-out var(--motion-duration-fast) var(--motion-ease-in) both;
+  animation: motion-dialog-content-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 @keyframes motion-popover-in {
@@ -875,7 +1004,7 @@ html.vt-list::view-transition-old(root) {
   }
 }
 .motion-crumb {
-  animation: motion-crumb-in 180ms var(--motion-ease-out) both;
+  animation: motion-crumb-in 180ms var(--ease-snappy) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1083,7 +1212,7 @@ html[data-transparent] #root {
 }
 
 .orchestrator-node-enter {
-  animation: orchestrator-node-enter 280ms var(--motion-ease-out) both;
+  animation: orchestrator-node-enter 280ms var(--ease-snappy) both;
 }
 
 @keyframes orchestrator-node-breathe {
@@ -1139,7 +1268,7 @@ html[data-transparent] #root {
 
 .orchestrator-node-ping {
   outline: 1.5px solid color-mix(in oklab, var(--ping) 82%, transparent);
-  animation: orchestrator-node-ping 900ms var(--motion-ease-out) both;
+  animation: orchestrator-node-ping 900ms var(--ease-snappy) both;
 }
 
 @keyframes orchestrator-bubble-in {
@@ -1158,7 +1287,7 @@ html[data-transparent] #root {
 .orchestrator-node-bubble {
   transform: translateX(-50%);
   animation:
-    orchestrator-bubble-in 220ms var(--motion-ease-out) both,
+    orchestrator-bubble-in 220ms var(--ease-snappy) both,
     orchestrator-bubble-out 350ms ease-in 2.4s forwards;
 }
 

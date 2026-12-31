@@ -51,8 +51,8 @@ export function ProjectRail() {
             aria-label="Add project"
             onClick={() => void addProjectFolder()}
             className={cn(
-              "mt-0.5 flex h-9 w-full shrink-0 cursor-pointer items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground",
-              showName ? "gap-2 px-1 text-[12.5px]" : "justify-center"
+              "mt-0.5 flex h-9 w-full shrink-0 cursor-pointer items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
+              showName ? "gap-2 px-1 text-sm" : "justify-center"
             )}
           >
             <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-dashed border-border">

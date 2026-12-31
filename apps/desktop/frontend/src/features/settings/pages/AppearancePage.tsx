@@ -78,7 +78,7 @@ export function AppearancePage() {
             control={
               <Input
                 inputMode="numeric"
-                className="h-8 w-20 rounded-lg border-border/60 bg-secondary/50 text-center text-[12.5px] shadow-none"
+                className="h-8 w-20 rounded-lg border-border/60 bg-secondary/50 text-center text-sm shadow-none"
                 value={zoomDraft}
                 onChange={(e) => setZoomDraft(e.target.value)}
                 onBlur={commitZoom}

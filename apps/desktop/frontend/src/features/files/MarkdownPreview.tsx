@@ -48,7 +48,7 @@ export function MarkdownPreview({
   );
   return (
     <div className="h-full overflow-auto px-6 py-5">
-      <MarkdownView source={source} onOpenFile={openFile} loadImage={loadImage} className="text-[13.5px]" />
+      <MarkdownView source={source} onOpenFile={openFile} loadImage={loadImage} className="text-read" />
     </div>
   );
 }

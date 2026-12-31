@@ -135,11 +135,11 @@ function CommentChip({ token, onOpenFile }: TokenChipProps) {
       title={note.text}
       details={
         <>
-          <p className="mt-2 max-h-40 select-text overflow-auto whitespace-pre-wrap break-words text-[12px] leading-relaxed text-foreground">
+          <p className="mt-2 max-h-40 select-text overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground">
             {note.text}
           </p>
           {note.codeSnippet?.trim() ? (
-            <pre className="mt-2 max-h-32 overflow-auto rounded border border-border/60 bg-muted/30 px-2 py-1 font-mono text-[11px] leading-relaxed text-foreground/85">
+            <pre className="mt-2 max-h-32 overflow-auto rounded border border-border/60 bg-muted/30 px-2 py-1 font-mono text-meta leading-relaxed text-foreground/85">
               {note.codeSnippet}
             </pre>
           ) : null}
@@ -148,7 +148,7 @@ function CommentChip({ token, onOpenFile }: TokenChipProps) {
             disabled={!onOpenFile}
             onClick={() => onOpenFile?.(`${note.path}:${note.line}`)}
             title={onOpenFile ? "Open the file" : undefined}
-            className="mt-2 block max-w-full truncate font-mono text-[10.5px] text-muted-foreground underline-offset-2 transition-colors enabled:hover:text-primary enabled:hover:underline"
+            className="mt-2 block max-w-full truncate font-mono text-meta text-muted-foreground underline-offset-2 transition-colors enabled:hover:text-primary enabled:hover:underline"
           >
             {noteLocation(note)}
             {note.side === "original" ? " (before changes)" : ""}

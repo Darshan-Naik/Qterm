@@ -2,7 +2,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { noteLines, type ReviewNote } from "./reviewNotes";
 
 const BUTTON =
-  "flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground";
+  "flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground";
 
 /** A note left on the diff. Without onEdit its lines are gone, and it can only be deleted. */
 export function ReviewNoteCard({
@@ -17,8 +17,8 @@ export function ReviewNoteCard({
   return (
     <div className="group/note mx-3 my-1.5 flex max-w-3xl items-start gap-2 rounded-md border border-primary/30 bg-primary/10 px-2.5 py-1.5 font-sans">
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] text-muted-foreground">{noteLines(note)}</p>
-        <p className="whitespace-pre-wrap break-words text-[12px] text-foreground">{note.text}</p>
+        <p className="text-micro text-muted-foreground">{noteLines(note)}</p>
+        <p className="whitespace-pre-wrap break-words text-xs text-foreground">{note.text}</p>
       </div>
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/note:opacity-100">
         {onEdit ? (

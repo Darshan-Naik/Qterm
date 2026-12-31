@@ -22,7 +22,7 @@ export function ToolbarToggle({
         onMouseDown={(e) => e.preventDefault()}
         onClick={onClick}
         className={cn(
-          "flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+          "flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
           active && "bg-primary/15 text-foreground",
         )}
       >

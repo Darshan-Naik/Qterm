@@ -196,7 +196,7 @@ export function FilesSearchResults({
 
   if (displayRows.length === 0) {
     return (
-      <p className="px-3 py-4 text-center text-[11px] text-muted-foreground">
+      <p className="px-3 py-4 text-center text-meta text-muted-foreground">
         {tooShort ? "Type at least 2 characters" : loading ? "Searching…" : "No matches"}
       </p>
     );
@@ -269,10 +269,10 @@ export function FilesSearchResults({
                   className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left hover:bg-sidebar-accent/60"
                   onClick={() => onOpenMatch(row.path, row.line)}
                 >
-                  <span className="w-7 shrink-0 text-right font-mono text-[10px] tabular-nums text-muted-foreground/70">
+                  <span className="w-7 shrink-0 text-right font-mono text-micro tabular-nums text-muted-foreground/70">
                     {row.line}
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground/90">
+                  <span className="min-w-0 flex-1 truncate font-mono text-meta text-foreground/90">
                     {highlightQueryMatch(row.snippet, query, caseSensitive)}
                   </span>
                 </button>
@@ -288,10 +288,10 @@ export function FilesSearchResults({
                 >
                   <FileIcon path={m.path} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-[11px] text-foreground/90">
+                    <span className="block truncate font-mono text-meta text-foreground/90">
                       {highlightQueryMatch(m.snippet.trim(), query, caseSensitive)}
                     </span>
-                    <span className="block truncate text-[10.5px] text-muted-foreground">
+                    <span className="block truncate text-meta text-muted-foreground">
                       {m.path}:{m.line}
                     </span>
                   </span>
@@ -301,7 +301,7 @@ export function FilesSearchResults({
             }
             case "loading-contents":
               content = (
-                <p className="px-3 py-2 text-[11px] text-muted-foreground">Searching file contents…</p>
+                <p className="px-3 py-2 text-meta text-muted-foreground">Searching file contents…</p>
               );
               break;
           }
@@ -349,7 +349,7 @@ function SidebarFileRow({
       type="button"
       style={depth > 0 ? { paddingLeft: 10 + depth * INDENT_PX } : undefined}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-2 py-1 pr-2.5 text-left text-[12px] hover:bg-sidebar-accent/60",
+        "flex w-full cursor-pointer items-center gap-2 py-1 pr-2.5 text-left text-xs hover:bg-sidebar-accent/60",
         depth === 0 && "px-2.5",
       )}
       onClick={onClick}
@@ -362,7 +362,7 @@ function SidebarFileRow({
           <MatchText text={base} indexes={indexes} offset={slash + 1} />
         )}
         {!hideDir && dir ? (
-          <span className="ml-1.5 text-[10.5px] text-muted-foreground">
+          <span className="ml-1.5 text-meta text-muted-foreground">
             {useSplit ? <MatchText text={dir} indexes={dirIndexes} /> : <MatchText text={dir} indexes={indexes} />}
           </span>
         ) : null}
@@ -388,7 +388,7 @@ function SectionLabel({
       type="button"
       onClick={onToggle}
       aria-expanded={!folded}
-      className="flex w-full cursor-pointer items-center gap-0.5 px-2 pb-0.5 pt-1.5 text-left text-[10px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+      className="flex w-full cursor-pointer items-center gap-0.5 px-2 pb-0.5 pt-1.5 text-left text-meta font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
     >
       <Chevron className="size-3 shrink-0" />
       <span className="truncate">{children}</span>
@@ -419,7 +419,7 @@ function TreeHeaderRow({
       type="button"
       onClick={onClick}
       style={{ paddingLeft: 8 + depth * INDENT_PX }}
-      className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left text-[11.5px] hover:bg-sidebar-accent/60"
+      className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left text-xs hover:bg-sidebar-accent/60"
     >
       {collapsed ? (
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
@@ -428,7 +428,7 @@ function TreeHeaderRow({
       )}
       {kind === "file" && path ? <FileIcon path={path} /> : null}
       <span className="min-w-0 flex-1 truncate text-foreground/90">{label}</span>
-      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{count}</span>
+      <span className="shrink-0 text-micro tabular-nums text-muted-foreground">{count}</span>
     </button>
   );
 }

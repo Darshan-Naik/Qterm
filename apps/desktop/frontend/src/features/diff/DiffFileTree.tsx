@@ -43,7 +43,7 @@ export function DiffFileTree({
   }, [activePath, files, virtualizer]);
 
   return (
-    <div ref={scrollRef} role="list" className={cn("min-h-0 overflow-y-auto py-1 text-[12px]", className)}>
+    <div ref={scrollRef} role="list" className={cn("min-h-0 overflow-y-auto py-1 text-xs", className)}>
       <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((vItem) => {
           const file = files[vItem.index];
@@ -61,7 +61,7 @@ export function DiffFileTree({
                 type="button"
                 title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
                 className={cn(
-                  "flex h-full w-full cursor-pointer items-center gap-1.5 px-2.5 text-left hover:bg-accent/60",
+                  "flex h-full w-full cursor-pointer items-center gap-1.5 px-2.5 text-left hover:bg-hover",
                   activePath === file.path && "bg-accent text-accent-foreground"
                 )}
                 onClick={() => onJump(file.path)}
@@ -79,12 +79,12 @@ export function DiffFileTree({
                 <NoteCount count={noteCounts?.get(file.path) ?? 0} noun={noteNoun} />
                 {viewed ? <CircleCheck className="size-3 shrink-0 text-primary" aria-label="Viewed" /> : null}
                 {file.additions > 0 ? (
-                  <span className="shrink-0 text-[10.5px] tabular-nums text-emerald-500">
+                  <span className="shrink-0 text-meta tabular-nums text-git-added">
                     +{file.additions}
                   </span>
                 ) : null}
                 {file.deletions > 0 ? (
-                  <span className="shrink-0 text-[10.5px] tabular-nums text-rose-500">
+                  <span className="shrink-0 text-meta tabular-nums text-git-deleted">
                     −{file.deletions}
                   </span>
                 ) : null}

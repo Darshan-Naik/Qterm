@@ -200,9 +200,9 @@ export function AnnotationTray({
             return (
               <li
                 key={note.id}
-                className="group/item flex items-start gap-2 px-2.5 py-1.5 transition-colors hover:bg-accent/40"
+                className="group/item flex items-start gap-2 px-2.5 py-1.5 transition-colors hover:bg-hover"
               >
-                <span className="mt-0.5 flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground">
+                <span className="mt-0.5 flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-tiny font-semibold text-primary-foreground">
                   {index + 1}
                 </span>
                 {thumb ? (
@@ -213,11 +213,11 @@ export function AnnotationTray({
                   />
                 ) : null}
                 <div className="min-w-0 flex-1">
-                  <div className="line-clamp-2 whitespace-pre-wrap break-words text-[12px] leading-4">
+                  <div className="line-clamp-2 whitespace-pre-wrap break-words text-xs leading-4">
                     {body}
                   </div>
                   <div
-                    className="mt-0.5 truncate text-[10px] text-muted-foreground/80"
+                    className="mt-0.5 truncate text-micro text-muted-foreground/80"
                     title={note.element.source || note.element.selector || note.pageUrl}
                   >
                     {meta}
@@ -228,7 +228,7 @@ export function AnnotationTray({
                   onClick={() => onRemove(note.id)}
                   aria-label="Remove comment"
                   title="Remove comment"
-                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-accent-foreground focus-visible:opacity-100 group-hover/item:opacity-100"
+                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/item:opacity-100"
                 >
                   <X className="size-3" />
                 </button>
@@ -244,12 +244,12 @@ export function AnnotationTray({
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           title={expanded ? "Hide annotations" : "Show annotations"}
-          className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-accent"
+          className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
         >
-          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/15 px-1 text-[10px] font-semibold text-primary">
+          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/15 px-1 text-micro font-semibold text-primary">
             {notes.length}
           </span>
-          <span className="truncate text-[11.5px]">
+          <span className="truncate text-xs">
             comment{notes.length === 1 ? "" : "s"} for the agent
           </span>
           <ChevronUp
@@ -271,7 +271,7 @@ export function AnnotationTray({
               onPointerDown={() => {
                 if (tabId) void captureTabSnapshot(tabId, { force: true });
               }}
-              className="inline-flex h-6 min-w-0 max-w-[11rem] items-center gap-1 rounded-md px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="inline-flex h-6 min-w-0 max-w-[11rem] items-center gap-1 rounded-md px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
             >
               <span className="shrink-0">Session:</span>
               <span className="truncate text-foreground">
@@ -325,7 +325,7 @@ export function AnnotationTray({
               </>
             ) : null}
 
-            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+            <DropdownMenuLabel className="text-meta font-medium text-muted-foreground">
               Send annotations to
             </DropdownMenuLabel>
             {candidates.map((session) => (
@@ -358,7 +358,7 @@ export function AnnotationTray({
           type="button"
           onClick={onClear}
           disabled={sending}
-          className="h-6 rounded-md px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+          className="h-6 rounded-md px-1.5 text-meta text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-50"
         >
           Clear
         </button>
@@ -367,7 +367,7 @@ export function AnnotationTray({
           type="button"
           onClick={() => void handleSend()}
           disabled={sending}
-          className="inline-flex h-6 items-center gap-1 rounded-md bg-primary px-2 text-[11px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="inline-flex h-6 items-center gap-1 rounded-md bg-primary px-2 text-meta font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           {sending ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}
           Send

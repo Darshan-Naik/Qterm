@@ -24,7 +24,7 @@ export const ComposerAttachments = memo(function ComposerAttachments({
           {isPdf(a) ? (
             <div className="flex size-full flex-col items-center justify-center gap-0.5 bg-muted/40 px-1 text-muted-foreground">
               <FileText className="size-4" />
-              <span className="w-full truncate text-center text-[9px]">{a.name}</span>
+              <span className="w-full truncate text-center text-micro">{a.name}</span>
             </div>
           ) : (
             <img

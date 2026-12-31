@@ -40,7 +40,7 @@ export function ToolPanelHost() {
     content = <SessionInspector />;
   } else if (view === "files") {
     content = !filesCheckout ? (
-      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+      <div className="px-3 py-4 text-sm text-muted-foreground">
         Select a project to browse files.
       </div>
     ) : (
@@ -49,7 +49,7 @@ export function ToolPanelHost() {
   } else if (view === "git") {
     const project = gitProjectId ? projectById(gitProjectId) : undefined;
     content = !project || !gitPath ? (
-      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+      <div className="px-3 py-4 text-sm text-muted-foreground">
         Select a project with Git to use this panel.
       </div>
     ) : (
@@ -72,7 +72,7 @@ export function ToolPanelHost() {
     const slot = ext?.contributes?.sidebar?.find((s) => s.id === viewId);
     const project = fallbackProjectId ? projectById(fallbackProjectId) : undefined;
     content = !ext || !slot || !project ? (
-      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+      <div className="px-3 py-4 text-sm text-muted-foreground">
         Extension panel unavailable.
       </div>
     ) : (

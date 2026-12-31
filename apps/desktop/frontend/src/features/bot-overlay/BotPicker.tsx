@@ -68,12 +68,12 @@ export function BotPicker() {
   return (
     <div className="flex size-full select-none items-start bg-transparent p-2.5" onContextMenu={(e) => e.preventDefault()}>
       <div className="flex max-h-full w-full flex-col overflow-hidden rounded-xl border border-border/80 bg-popover/95 text-popover-foreground shadow-[0_10px_28px_rgba(0,0,0,0.42)] backdrop-blur-md">
-        <div className="px-3 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        <div className="px-3 pb-1 pt-2.5 text-meta font-medium uppercase tracking-wider text-muted-foreground">
           Bots
         </div>
         <div role="listbox" aria-label="Bots" className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
           {bots.length === 0 ? (
-            <p className="px-2 py-3 text-[12px] text-muted-foreground">No bots yet.</p>
+            <p className="px-2 py-3 text-xs text-muted-foreground">No bots yet.</p>
           ) : (
             bots.map((bot, i) => (
               <BotPickerRow
@@ -87,11 +87,11 @@ export function BotPicker() {
             ))
           )}
         </div>
-        <div className="flex items-center justify-between border-t border-border/60 px-3 py-1.5 text-[10.5px] text-muted-foreground">
+        <div className="flex items-center justify-between border-t border-border/60 px-3 py-1.5 text-meta text-muted-foreground">
           <span>Enter or 1-9 to open</span>
           <button
             type="button"
-            className="rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground"
+            className="rounded px-1.5 py-0.5 hover:bg-hover hover:text-foreground"
             onClick={() => void ToggleBotBubbles()}
           >
             Faces on or off

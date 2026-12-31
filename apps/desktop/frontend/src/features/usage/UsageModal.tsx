@@ -75,7 +75,7 @@ export function UsageModal() {
                   if (!r || !hasLimits(r)) return null;
                   const percent = reportPercent(r);
                   return (
-                    <span className={cn("text-[11px] tabular-nums", USAGE_TEXT[usageTone(percent)])}>
+                    <span className={cn("text-meta tabular-nums", USAGE_TEXT[usageTone(percent)])}>
                       {percent}%
                     </span>
                   );
@@ -114,7 +114,7 @@ export function UsageModal() {
               onRefresh={() => refresh({ adapterId: report.adapterId })}
             />
           ) : syncing ? (
-            <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
+            <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
               Loading usage…
             </div>
@@ -125,7 +125,7 @@ export function UsageModal() {
           )}
         </div>
 
-        <label className="flex items-center justify-between gap-4 border-t border-border/50 px-6 py-3 text-[12.5px]">
+        <label className="flex items-center justify-between gap-4 border-t border-border/50 px-6 py-3 text-sm">
           <span className="text-muted-foreground">Show live usage in the title bar</span>
           <Switch
             checked={showLiveUsage}
