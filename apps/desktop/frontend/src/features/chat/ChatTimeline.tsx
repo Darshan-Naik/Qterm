@@ -7,6 +7,8 @@ import { useBotReading } from "@/features/bots/useBotReading";
 import { ChatOrb } from "@/features/orb";
 import { readablePrompt } from "@/features/prompt/readable";
 import { openReview } from "@/features/review/openReview";
+import { GLIDE_PX, glideToTop } from "@/lib/glideScroll";
+import { readMotionLevel } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
@@ -45,6 +47,8 @@ import { useWaitingCalls } from "./useWaitingCalls";
 import type { ChatApproval, ChatBackgroundTask, ChatCommand, ChatItem, ChatModelOption, ChatState } from "./types";
 
 const NO_APPROVALS: ChatApproval[] = [];
+
+const smoothly = (): ScrollBehavior => (readMotionLevel() === "full" ? "smooth" : "auto");
 
 /** What the user asked, for the minimap; null for a message an agent or the app sent. */
 function askedIn(item: ChatItem): string | null {
@@ -197,17 +201,44 @@ export function ChatTimeline({
   // Dynamic measurement can shift offsets after a jump across unmeasured rows,
   // so settle onto the mounted row on the next frame.
   const scrollToEntry = useCallback(
-    (idx: number, align: "start" | "center" = "start") => {
+    (idx: number) => {
       if (idx < 0 || idx >= entries.length) return;
-      virtualizer.scrollToIndex(idx, { align });
+      virtualizer.scrollToIndex(idx, { align: "start" });
       const key = entries[idx].key;
       requestAnimationFrame(() => {
         const row = scrollRef.current ? findEntry(scrollRef.current, key) : null;
-        if (row) row.scrollIntoView({ block: align });
-        else virtualizer.scrollToIndex(idx, { align });
+        if (row) row.scrollIntoView({ block: "start" });
+        else virtualizer.scrollToIndex(idx, { align: "start" });
       });
     },
     [entries, virtualizer]
+  );
+
+  // The same for the reader who asked to go there: they see which way it went.
+  const glideToEntry = useCallback(
+    (idx: number) => {
+      const scroller = scrollRef.current;
+      if (!scroller || idx < 0 || idx >= entries.length) return;
+      const { key } = entries[idx];
+      const row = findEntry(scroller, key);
+      if (!row && readMotionLevel() !== "full") {
+        scrollToEntry(idx);
+        return;
+      }
+      if (row) {
+        glideToTop(scroller, row);
+        return;
+      }
+      // Off the page: to just short of it first, for its row to be there to aim at.
+      const at = virtualizer.getOffsetForIndex(idx, "start")?.[0] ?? 0;
+      virtualizer.scrollToOffset(at - Math.sign(at - scroller.scrollTop) * GLIDE_PX);
+      requestAnimationFrame(() => {
+        const mounted = findEntry(scroller, key);
+        if (mounted) glideToTop(scroller, mounted);
+        else scrollToEntry(idx);
+      });
+    },
+    [entries, virtualizer, scrollToEntry]
   );
 
   const listShown = state.items.length > 0 || (loaded && !!state.error);
@@ -280,14 +311,13 @@ export function ChatTimeline({
   }, [items, reading.unread, reading.newFrom, syncUnreadBelow]);
 
   const jumpToUnread = () => {
-    const still = document.documentElement.dataset.motion === "off";
     const idx = reading.newFrom ? findEntryIndex(reading.newFrom) : -1;
     if (idx >= 0) {
       setFollow(false);
-      scrollToEntry(idx, "start");
+      glideToEntry(idx);
     } else {
       setFollow(true);
-      bottomRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "end" });
+      bottomRef.current?.scrollIntoView({ behavior: smoothly(), block: "end" });
     }
     setUnreadBelow(false);
   };
@@ -346,7 +376,7 @@ export function ChatTimeline({
       return;
     }
     setFollow(true);
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    bottomRef.current?.scrollIntoView({ behavior: smoothly(), block: "end" });
     if (sinceLeft?.target !== "approval") return;
     // The request stands above the message box, outside the conversation.
     const panel = scrollRef.current?.closest('[data-chat="panel"]');
@@ -362,7 +392,7 @@ export function ChatTimeline({
       const id = CSS.escape(revealId);
       scrollRef.current
         ?.querySelector(`[data-chat-item="${id}"], [${ENTRY_ATTR}="${id}"]`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        ?.scrollIntoView({ behavior: smoothly(), block: "center" });
       setRevealId(null);
     });
     return () => cancelAnimationFrame(frame);
@@ -407,9 +437,9 @@ export function ChatTimeline({
       const idx = findEntryIndex(id);
       if (idx < 0) return;
       setFollow(false);
-      scrollToEntry(idx, "start");
+      glideToEntry(idx);
     },
-    [findEntryIndex, setFollow, scrollToEntry]
+    [findEntryIndex, setFollow, glideToEntry]
   );
 
   // Locate each user message for the minimap, reporting +/-Infinity when virtualized off screen.

@@ -112,6 +112,7 @@ Lucide, stroke as it ships. 14px (`size-3.5`) in rows, menus and small buttons,
 - `quick` (140ms) for appearing, `move` (220ms) for travelling, `follow` for what
   chases a target. CSS transitions already default to quick.
 - Animate `transform` and `opacity`. Height only through `fold` (`Reveal`).
+- A list goes to the row the user asked for with `glideToTop` (`lib/glideScroll.ts`).
 - Things leave faster than they arrive, or at once.
 - Nothing moves forever except what says an agent is at work, and that stops when it
   can't be seen.
