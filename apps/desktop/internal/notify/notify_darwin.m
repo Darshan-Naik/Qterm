@@ -186,17 +186,30 @@ void QtermNotifyInit(void) {
 	});
 }
 
-void QtermNotifyRequestAuth(void) {
+// QtermNotifyRequestAuth raises the system's prompt, which only shows while the
+// app was never asked. Returns 0 when macOS turned the request down without
+// showing one, which it says within waitMs; the user's own answer takes as long
+// as they do, and isn't waited for.
+int QtermNotifyRequestAuth(int waitMs) {
 	QtermNotifyInit();
 	UNUserNotificationCenter *c = qtermNotificationCenter();
 	if (c == nil) {
-		return;
+		return 0;
 	}
+	__block _Atomic int refused = 0;
+	dispatch_semaphore_t answered = dispatch_semaphore_create(0);
 	[c requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge)
 	                completionHandler:^(BOOL granted, NSError *error) {
 		(void)granted;
-		(void)error;
+		if (error != nil) {
+			refused = 1;
+		}
+		dispatch_semaphore_signal(answered);
 	}];
+	if (waitMs > 0) {
+		dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, waitMs * NSEC_PER_MSEC));
+	}
+	return refused ? 0 : 1;
 }
 
 // QtermNotifyAuthStatus: 0 granted, 1 not asked, 2 denied, 3 unknown (no

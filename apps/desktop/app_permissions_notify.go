@@ -12,15 +12,17 @@ func notificationsPermission() sysperm.State {
 	return sysperm.NotificationState(notify.AuthStatus())
 }
 
-// requestNotifications asks the system once; after a refusal it opens the
-// app's notification switch in System Settings.
+// requestNotifications has the system ask, once. After a refusal, the user's or
+// macOS's own, it opens the app's notification switch in System Settings.
 func (a *App) requestNotifications() {
 	switch notificationsPermission() {
 	case sysperm.Unset:
-		if a.poster != nil {
-			a.poster.RequestAuth()
+		if notify.AskAuth() {
+			return
 		}
 	case sysperm.Denied:
-		_ = exec.Command("open", sysperm.NotificationsPane(sysperm.AppBundleID())).Start()
+	default:
+		return
 	}
+	_ = exec.Command("open", sysperm.NotificationsPane(sysperm.AppBundleID())).Start()
 }

@@ -20,3 +20,6 @@ func (s *stubPoster) BringToFront()                   {}
 
 // AuthStatus is unknown off macOS.
 func AuthStatus() string { return "unknown" }
+
+// AskAuth is a no-op off macOS.
+func AskAuth() bool { return false }

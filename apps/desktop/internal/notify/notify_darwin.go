@@ -9,7 +9,7 @@ package notify
 #include <stdlib.h>
 
 void QtermNotifyInit(void);
-void QtermNotifyRequestAuth(void);
+int QtermNotifyRequestAuth(int waitMs);
 int QtermNotifyAuthStatus(void);
 void QtermNotifyPost(const char *ident, const char *title, const char *from, const char *body, const char *sessionId, const char *approvalId, const char *answers, int silent);
 void QtermNotifyRemove(const char *ident);
@@ -20,6 +20,7 @@ void QtermBringToFront(void);
 import "C"
 import (
 	"sync"
+	"time"
 	"unsafe"
 )
 
@@ -79,7 +80,7 @@ func newPoster() Poster {
 }
 
 func (darwinPoster) RequestAuth() {
-	C.QtermNotifyRequestAuth()
+	C.QtermNotifyRequestAuth(0)
 }
 
 func (darwinPoster) Post(n Note) {
@@ -150,6 +151,15 @@ func (darwinPoster) AppActive() bool {
 
 func (darwinPoster) BringToFront() {
 	C.QtermBringToFront()
+}
+
+// refusalWait is how long macOS gets to turn a request down by itself.
+const refusalWait = 500 * time.Millisecond
+
+// AskAuth asks for permission to notify, and reports whether the user is being
+// asked: false when macOS refused without a word to them.
+func AskAuth() bool {
+	return C.QtermNotifyRequestAuth(C.int(refusalWait.Milliseconds())) != 0
 }
 
 // AuthStatus reports whether macOS lets the app post notifications:
