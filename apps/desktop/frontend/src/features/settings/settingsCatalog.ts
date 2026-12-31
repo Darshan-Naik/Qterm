@@ -247,8 +247,8 @@ export const SETTINGS = {
   codeFontSize: {
     page: "terminal",
     label: "Code font size",
-    description: "Terminals and diffs.",
-    terms: ["text", "bigger", "smaller"],
+    description: "Terminals, the file viewer and diffs.",
+    terms: ["font", "text", "editor", "file", "bigger", "smaller"],
   },
   shell: {
     page: "terminal",

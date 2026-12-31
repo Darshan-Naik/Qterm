@@ -18,7 +18,7 @@ export function useSettingNeeds(): ReadonlySet<SettingNeed> {
       here("notch", GetNotchSettings().then((s) => s.available)),
       here("openAtLogin", GetOpenAtLogin().then((s) => s.supported)),
       here("notifications", GetSystemPermissions().then((p) => !!p.notifications && p.notifications !== "unsupported")),
-      here("dictation", getDictationStatus().then((s) => s.available && s.supported)),
+      here("dictation", getDictationStatus().then((s) => s.available)),
     ]).then((found) => {
       if (alive) setAsked(found.flat());
     });

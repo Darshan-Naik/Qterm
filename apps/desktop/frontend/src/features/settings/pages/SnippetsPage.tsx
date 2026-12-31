@@ -103,57 +103,57 @@ export function SnippetsPage() {
         </div>
       ) : null}
 
-      <SettingsGroup>
-        {snippets.length === 0 && !editor ? (
-          <div className="px-4 py-3" data-snippet-empty="">
-            <EmptyState
-              look="inline"
-              icon={SquareTerminal}
-              title="No snippets yet"
-              description="Commands and prompts you reuse, one click away."
-              actions={[{ id: "add", label: "Add", primary: true, onClick: startNew }]}
-            />
-          </div>
-        ) : null}
-
-        {snippets.map((snippet) => {
-          if (editor && !editor.isNew && editor.draft.id === snippet.id) {
+      {snippets.length === 0 && !editor ? (
+        <div data-snippet-empty="">
+          <EmptyState
+            look="inline"
+            icon={SquareTerminal}
+            title="No snippets yet"
+            description="Commands and prompts you reuse, one click away."
+            actions={[{ id: "add", label: "Add", primary: true, onClick: startNew }]}
+          />
+        </div>
+      ) : (
+        <SettingsGroup>
+          {snippets.map((snippet) => {
+            if (editor && !editor.isNew && editor.draft.id === snippet.id) {
+              return (
+                <SnippetInlineEditor
+                  key={snippet.id}
+                  draft={editor.draft}
+                  initial={editor.initial}
+                  isNew={false}
+                  saving={saving}
+                  onChange={(draft) => setEditor((cur) => (cur ? { ...cur, draft } : cur))}
+                  onSave={() => void save()}
+                  onCancel={closeEditor}
+                />
+              );
+            }
             return (
-              <SnippetInlineEditor
+              <SnippetCard
                 key={snippet.id}
-                draft={editor.draft}
-                initial={editor.initial}
-                isNew={false}
-                saving={saving}
-                onChange={(draft) => setEditor((cur) => (cur ? { ...cur, draft } : cur))}
-                onSave={() => void save()}
-                onCancel={closeEditor}
+                snippet={snippet}
+                disabled={editor !== null}
+                onEdit={() => startEdit(snippet)}
+                onDelete={() => void remove(snippet)}
               />
             );
-          }
-          return (
-            <SnippetCard
-              key={snippet.id}
-              snippet={snippet}
-              disabled={editor !== null}
-              onEdit={() => startEdit(snippet)}
-              onDelete={() => void remove(snippet)}
-            />
-          );
-        })}
+          })}
 
-        {editor && editor.isNew ? (
-          <SnippetInlineEditor
-            draft={editor.draft}
-            initial={editor.initial}
-            isNew
-            saving={saving}
-            onChange={(draft) => setEditor((cur) => (cur ? { ...cur, draft } : cur))}
-            onSave={() => void save()}
-            onCancel={closeEditor}
-          />
-        ) : null}
-      </SettingsGroup>
+          {editor && editor.isNew ? (
+            <SnippetInlineEditor
+              draft={editor.draft}
+              initial={editor.initial}
+              isNew
+              saving={saving}
+              onChange={(draft) => setEditor((cur) => (cur ? { ...cur, draft } : cur))}
+              onSave={() => void save()}
+              onCancel={closeEditor}
+            />
+          ) : null}
+        </SettingsGroup>
+      )}
     </div>
   );
 }

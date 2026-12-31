@@ -126,7 +126,7 @@ func (a *App) lookSettings() []control.Setting {
 		numberSetting("uiZoom", "Window zoom", "Size of the whole app, in percent, by tens.", config.MinUiZoom, config.MaxUiZoom,
 			func() int { return config.ClampUiZoom(cfg().UiZoom) },
 			func(n int) error { return a.editConfig(func(c *config.AppConfig) { c.UiZoom = config.ClampUiZoom(n) }) }),
-		numberSetting("fontSize", "Code font size", "Size of the terminal text, in points.", config.MinFontSize, config.MaxFontSize,
+		numberSetting("fontSize", "Code font size", "Font size of terminals, the file viewer and diffs, in px.", config.MinFontSize, config.MaxFontSize,
 			func() int { return cfg().FontSize }, a.SaveFontSize),
 		choiceSetting("sidebarGroupBy", "Group sessions by", "What the sidebar groups sessions by.",
 			[]string{config.SidebarGroupByProject, config.SidebarGroupByStatus, config.SidebarGroupByRecent},

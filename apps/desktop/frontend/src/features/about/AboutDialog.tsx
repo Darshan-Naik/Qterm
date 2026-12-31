@@ -73,7 +73,7 @@ export function AboutDialog() {
             </Button>
             <DialogClose asChild>
               <Button className="min-w-[88px]">
-                OK
+                Close
               </Button>
             </DialogClose>
           </div>
