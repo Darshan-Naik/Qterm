@@ -22,7 +22,6 @@ import { focusSession, promotePreviewSession } from "@/lib/sessions";
 import { selectOnClick, startSelectionAt } from "@/lib/sessionSelection";
 import { backgroundDetail } from "@/lib/sessionStates";
 import { cn } from "@/lib/utils";
-import { isWorkingState } from "@/lib/workingStates";
 import { viewportRect } from "@/lib/viewportRect";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { AgentMark } from "./AgentMark";
@@ -36,7 +35,7 @@ import { SessionNestingGuides } from "./SessionNestingGuides";
 import { SessionProjectLine, type ProjectLineInfo } from "./SessionProjectLine";
 import { SessionPullRequestMark } from "./SessionPullRequestMark";
 import { SessionRowTail } from "./SessionRowTail";
-import { sessionRowTitle, sessionStatusDetail, statusOfAnim } from "./sidebarStatus";
+import { sessionRowTitle, sessionStatusDetail, statusOfSession } from "./sidebarStatus";
 import { INDENT_PX } from "./treeGeometry";
 
 type SessionRowProps = {
@@ -124,9 +123,9 @@ export const SessionRow = memo(function SessionRow({
 
   const nested = depth > 0;
   const hasFold = foldable > 0 && !!onToggleFold;
-  const live = isLiveAgentStatus(anim);
   const detail = sessionStatusDetail(anim, notice, { failed, background });
-  const status = failed && !isWorkingState(anim) ? "failed" : statusOfAnim(anim);
+  const status = statusOfSession(anim, failed);
+  const live = isLiveAgentStatus(anim) || status === "failed";
 
   const onDragStart = (e: DragEvent) => {
     if (editing) {
@@ -233,6 +232,7 @@ export const SessionRow = memo(function SessionRow({
           <AgentMark
             agent={agent}
             state={anim}
+            failed={status === "failed"}
             side="right"
             iconClassName={nested ? "size-3" : "size-3.5"}
             orbSize={nested ? 16 : 20}

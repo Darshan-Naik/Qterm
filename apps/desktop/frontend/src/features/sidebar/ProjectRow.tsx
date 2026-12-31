@@ -172,7 +172,7 @@ export const ProjectRow = memo(function ProjectRow({
   const ownIds = useMemo(() => collectNodeIds(groupProjectSessions(sessions, path).roots), [sessions, path]);
   const allIds = useMemo(() => sessions.map((s) => s.id), [sessions]);
   const statusIds = expanded && mode !== "header" ? ownIds : allIds;
-  const status = useUI((s) => rollupStatus(s.paneAnimations, statusIds));
+  const status = useUI((s) => rollupStatus(s.paneAnimations, statusIds, s.sessionStates));
   const lastActive = useUI((s) => latestActivity(sessions, s.sessionActivityAt));
   const sidebarNow = useSidebarNow();
   const rawDropMark = useProjectDropMark(id);
@@ -277,7 +277,12 @@ export const ProjectRow = memo(function ProjectRow({
               )}
             >
               {status ? (
-                <AgentStatusOrb state={animForStatus(status)} size={18} color={isHome ? undefined : accent} />
+                <AgentStatusOrb
+                  state={animForStatus(status)}
+                  failed={status === "failed"}
+                  size={18}
+                  color={isHome ? undefined : accent}
+                />
               ) : isHome ? (
                 <Home className="size-4 text-muted-foreground" aria-hidden />
               ) : (

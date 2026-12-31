@@ -2,29 +2,38 @@ import { isWorkingState } from "../../lib/workingStates.ts";
 import type { AnimateState } from "../../store/types.ts";
 
 /** What a row (or a group of rows) needs from the user, loudest first. */
-export type RollupStatus = "waiting" | "working" | "done";
+export type RollupStatus = "waiting" | "failed" | "working" | "done";
 
 /** One session's status bucket, or null when nothing is live. */
-export function statusOfAnim(state: AnimateState | undefined): RollupStatus | null {
+export function statusOfAnim(state: AnimateState | undefined): Exclude<RollupStatus, "failed"> | null {
   if (!state) return null;
   if (state === "action_required") return "waiting";
   if (state === "task_complete") return "done";
   return isWorkingState(state) ? "working" : null;
 }
 
+/** One session's status bucket, taking a failed last turn into account. */
+export function statusOfSession(state: AnimateState | undefined, failed?: boolean): RollupStatus | null {
+  if (state === "action_required") return "waiting";
+  if (failed && !isWorkingState(state)) return "failed";
+  return statusOfAnim(state);
+}
+
 /**
- * Loudest status across a set of sessions: waiting beats working beats done.
+ * Loudest status across a set of sessions: waiting beats failed beats working beats done.
  * Loops instead of mapping so store selectors stay allocation-free.
  */
 export function rollupStatus(
   anims: Readonly<Record<string, AnimateState | undefined>>,
-  ids: readonly string[]
+  ids: readonly string[],
+  states?: Readonly<Record<string, { failed?: boolean } | undefined>>
 ): RollupStatus | null {
   let best: RollupStatus | null = null;
   for (const id of ids) {
-    const status = statusOfAnim(anims[id]);
+    const status = statusOfSession(anims[id], states?.[id]?.failed);
     if (status === "waiting") return "waiting";
-    if (status === "working") best = "working";
+    if (status === "failed") best = "failed";
+    else if (status === "working" && best !== "failed") best = "working";
     else if (status === "done" && !best) best = "done";
   }
   return best;
@@ -32,12 +41,13 @@ export function rollupStatus(
 
 /** The orb state that draws a rolled-up status. */
 export function animForStatus(status: RollupStatus): AnimateState {
-  if (status === "waiting") return "action_required";
+  if (status === "failed" || status === "waiting") return "action_required";
   if (status === "done") return "task_complete";
   return "thinking";
 }
 
 export const ROLLUP_LABEL: Record<RollupStatus, string> = {
+  failed: "Turn failed",
   waiting: "Needs your input",
   working: "Working",
   done: "Turn complete",
@@ -65,11 +75,11 @@ export function sessionStatusDetail(
   notice?: string,
   extra?: { failed?: boolean; background?: string }
 ): string {
-  if (!state) return "";
+  if (!state && !extra?.failed) return "";
   if (state === "background" && extra?.background) return extra.background;
-  let detail = DETAIL[state] ?? "";
+  let detail = (state && DETAIL[state]) || "";
   if (state === "action_required" && notice?.trim()) detail = notice.trim();
-  else if (state === "task_complete" && extra?.failed) detail = "Turn failed";
+  else if (state !== "action_required" && extra?.failed && !isWorkingState(state)) detail = "Turn failed";
   return [detail, extra?.background].filter(Boolean).join(" · ");
 }
 

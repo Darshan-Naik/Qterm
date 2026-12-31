@@ -61,7 +61,7 @@ export function WorktreeGroup({
   const foldKey = worktreeFoldKey(worktree.cwd);
   const folded = useIsFolded(foldKey);
   const ids = useMemo(() => collectNodeIds(worktree.roots), [worktree.roots]);
-  const status = useUI((s) => rollupStatus(s.paneAnimations, ids));
+  const status = useUI((s) => rollupStatus(s.paneAnimations, ids, s.sessionStates));
   const active = useUI((s) => !!projectId && worktree.linked && checkoutInFront(s) === checkoutId(projectId, worktree.cwd));
   const line = treeLineColor(color);
   const spine = worktreeSpine(index, count);
@@ -135,7 +135,7 @@ export function WorktreeGroup({
                   )}
                 >
                   {status ? (
-                    <AgentStatusOrb state={animForStatus(status)} size={18} color={color} />
+                    <AgentStatusOrb state={animForStatus(status)} failed={status === "failed"} size={18} color={color} />
                   ) : (
                     <GitBranch className="size-3.5" strokeWidth={2.25} style={{ color }} aria-hidden />
                   )}

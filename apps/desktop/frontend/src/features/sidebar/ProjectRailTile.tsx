@@ -34,7 +34,7 @@ export function ProjectRailTile({
 }) {
   const sessions = useProjectSessions(id);
   const ids = useMemo(() => sessions.map((s) => s.id), [sessions]);
-  const status = useUI((s) => rollupStatus(s.paneAnimations, ids));
+  const status = useUI((s) => rollupStatus(s.paneAnimations, ids, s.sessionStates));
   const dropMark = useProjectDropMark(id);
   const dragging = useProjectDragging(id);
   const accent = projectAccent(color);
@@ -85,7 +85,7 @@ export function ProjectRailTile({
           {isHome ? <Home className="size-3.5 text-muted-foreground" aria-hidden /> : projectInitials(name)}
           {status ? (
             <span className="absolute -right-1 -top-1 flex items-center justify-center rounded-full bg-sidebar p-px">
-              <AgentStatusOrb state={animForStatus(status)} size={12} />
+              <AgentStatusOrb state={animForStatus(status)} failed={status === "failed"} size={12} />
             </span>
           ) : null}
         </span>

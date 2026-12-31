@@ -7,6 +7,7 @@ import { AgentStatusOrb, isLiveAgentStatus } from "./AgentStatusOrb";
 export function AgentMark({
   agent,
   state,
+  failed = false,
   iconClassName,
   side = "right",
   orbSize,
@@ -15,6 +16,7 @@ export function AgentMark({
 }: {
   agent?: string;
   state: AnimateState;
+  failed?: boolean;
   iconClassName?: string;
   side?: "right" | "bottom" | "top";
   orbSize?: number;
@@ -22,9 +24,9 @@ export function AgentMark({
   /** Tooltip while live; defaults to the agent's name. */
   label?: string;
 }) {
-  const live = isLiveAgentStatus(state);
+  const live = failed || isLiveAgentStatus(state);
   const mark = live ? (
-    <AgentStatusOrb state={state} size={orbSize} color={orbColor} />
+    <AgentStatusOrb state={state} failed={failed} size={orbSize} color={orbColor} />
   ) : (
     <AgentIcon agent={agent} className={iconClassName} />
   );

@@ -4,7 +4,7 @@ import type { RollupStatus } from "./sidebarStatus";
 /** The open row, of any kind: a wash the tree's lines show through, not the fill a picked item has in a menu. */
 export const ROW_ACTIVE = "bg-primary/10 font-medium text-foreground";
 
-const STATUS_TEXT: Record<RollupStatus | "failed", string> = {
+const STATUS_TEXT: Record<RollupStatus, string> = {
   failed: "text-status-error hover:text-status-error",
   waiting: "text-status-waiting hover:text-status-waiting",
   working: "",
@@ -22,7 +22,7 @@ export function rowLook(row: {
   selected?: boolean;
   /** Its menu is open. */
   menuOpen?: boolean;
-  status?: RollupStatus | "failed" | null;
+  status?: RollupStatus | null;
 }): string {
   return cn(
     "text-xs leading-tight transition-colors",

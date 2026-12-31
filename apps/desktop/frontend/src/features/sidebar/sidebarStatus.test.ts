@@ -8,13 +8,31 @@ import {
   sessionRowTitle,
   sessionStatusDetail,
   statusOfAnim,
+  statusOfSession,
 } from "./sidebarStatus.ts";
 
 describe("rollupStatus", () => {
-  it("ranks waiting over working over done", () => {
+  it("ranks waiting over failed over working over done", () => {
     assert.equal(rollupStatus({ a: "task_complete", b: "editing" }, ["a", "b"]), "working");
     assert.equal(rollupStatus({ a: "editing", b: "action_required" }, ["a", "b"]), "waiting");
     assert.equal(rollupStatus({ a: "task_complete", b: "idle" }, ["a", "b"]), "done");
+    assert.equal(
+      rollupStatus({ a: "task_complete", b: "action_required" }, ["a", "b"], { a: { failed: true } }),
+      "waiting"
+    );
+    assert.equal(
+      rollupStatus({ a: "idle", b: "editing" }, ["a", "b"], { a: { failed: true } }),
+      "failed"
+    );
+    assert.equal(
+      rollupStatus({ a: "task_complete", b: "task_complete" }, ["a", "b"], { a: { failed: true } }),
+      "failed"
+    );
+    // A new turn starting on the failed session clears its failed bucket until it ends.
+    assert.equal(
+      rollupStatus({ a: "thinking", b: "task_complete" }, ["a", "b"], { a: { failed: true } }),
+      "working"
+    );
   });
 
   it("is null when nothing is live", () => {
@@ -84,5 +102,9 @@ describe("sessionStatusDetail with work left running", () => {
   });
   it("says a turn failed", () => {
     assert.equal(sessionStatusDetail("task_complete", "", { failed: true }), "Turn failed");
+    assert.equal(sessionStatusDetail("idle", "", { failed: true }), "Turn failed");
+    assert.equal(statusOfSession("task_complete", true), "failed");
+    assert.equal(statusOfSession("idle", true), "failed");
+    assert.equal(statusOfSession("thinking", true), "working");
   });
 });
