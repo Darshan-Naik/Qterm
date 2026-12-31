@@ -15,7 +15,8 @@ func (adapter) Features() core.Features {
 func (adapter) Chat() core.ChatProvider {
 	return acp.NewChat(acp.Agent{
 		Bin:  "gemini",
-		Args: []string{"--acp"},
+		Args: []string{"--acp", "--approval-mode", "default"},
+		Env:  map[string]string{"NO_BROWSER": "true"},
 		// Mode ids are matched against what the agent offers, best first.
 		// None reviews calls itself, so in auto the app does.
 		Modes: map[string][]string{
