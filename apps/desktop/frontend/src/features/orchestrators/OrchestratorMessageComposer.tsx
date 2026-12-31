@@ -158,6 +158,7 @@ export function OrchestratorMessageComposer({
           size="icon"
           disabled={!target || !body.trim() || sending}
           aria-label="Send"
+          title="Send"
           className="size-8 shrink-0"
         >
           <Send className="size-3.5" />

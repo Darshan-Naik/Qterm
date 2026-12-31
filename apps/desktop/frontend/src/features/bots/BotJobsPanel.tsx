@@ -77,7 +77,7 @@ export function BotJobsPanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 gap-1 px-2 text-meta text-muted-foreground hover:text-destructive"
+            className="gap-1 px-2 text-meta text-muted-foreground hover:text-destructive"
             onClick={() => void botActions.stopAll({ id: botId, name: botName })}
           >
             <CircleStop className="size-3" />
@@ -159,7 +159,7 @@ export function BotJobsPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 gap-1 px-2 text-meta"
+                        className="gap-1 px-2 text-meta"
                         onClick={() =>
                           onOpenWorker
                             ? onOpenWorker(job.sessionId!)
@@ -175,7 +175,7 @@ export function BotJobsPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-2 text-meta text-muted-foreground hover:text-destructive"
+                        className="px-2 text-meta text-muted-foreground hover:text-destructive"
                         onClick={() => void botActions.cancelJob(job)}
                       >
                         Cancel
@@ -185,7 +185,7 @@ export function BotJobsPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 gap-1 px-1.5 text-meta text-muted-foreground hover:text-foreground"
+                        className="gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
                         onClick={() => void botActions.archiveJob(job)}
                       >
                         <Archive className="size-3" />

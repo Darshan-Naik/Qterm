@@ -195,7 +195,7 @@ export const ChatToolCard = memo(function ChatToolCard({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-6 gap-1 px-2 text-meta"
+                className="gap-1 px-2 text-meta"
                 disabled={disabled || rerunning || running}
                 onClick={(e) => {
                   e.stopPropagation();

@@ -1,6 +1,7 @@
 import { Copy, ExternalLink, LogIn, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -96,7 +97,6 @@ export function ProviderCard({
             <Button
               size="sm"
               variant="secondary"
-              className="h-7 gap-1.5 text-xs"
               title={cli.signInCommand}
               onClick={() => void actions.signIn(cli)}
             >
@@ -108,7 +108,6 @@ export function ProviderCard({
             <Button
               size="sm"
               variant="secondary"
-              className="h-7 text-xs"
               disabled={busy}
               onClick={() => void actions.connect(cli)}
             >
@@ -119,7 +118,7 @@ export function ProviderCard({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-xs text-muted-foreground"
+              className="px-2 text-muted-foreground"
               disabled={busy}
               onClick={() => void actions.makeDefault(cli)}
             >
@@ -129,15 +128,14 @@ export function ProviderCard({
           {enabled ? (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-7 text-muted-foreground"
+                <IconButton
+                  size="md"
+                  label={`${cli.name} options`}
+                  className="[&_svg]:size-3.5"
                   disabled={busy}
-                  aria-label={`${cli.name} options`}
                 >
-                  <MoreHorizontal className="size-3.5" />
-                </Button>
+                  <MoreHorizontal />
+                </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[11rem]">
                 <DropdownMenuItem disabled={!cli.installed} onSelect={onOpenTools}>

@@ -203,15 +203,13 @@ export function AccountPage() {
               className="h-8 w-56 text-center text-sm"
               aria-label="Name"
             />
-            <Button type="submit" size="sm" className="h-8" disabled={!name.trim()}>
+            <Button type="submit" disabled={!name.trim()}>
               Save
             </Button>
             {account ? (
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-8"
                 onClick={() => {
                   setEditing(false);
                   setName(account.name);

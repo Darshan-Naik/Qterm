@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { ChatOrb } from "@/features/orb";
 import { errorMessage } from "@/lib/errorMessage";
 import { useUI } from "@/store/ui";
@@ -134,7 +135,7 @@ export function ChatTaskPane({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 shrink-0 gap-1 px-2 text-xs text-muted-foreground"
+            className="shrink-0 gap-1 px-2 text-muted-foreground"
             disabled={stopping}
             onClick={stop}
           >
@@ -142,16 +143,9 @@ export function ChatTaskPane({
             {stopping ? "Stopping" : "Stop"}
           </Button>
         ) : null}
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-6 shrink-0 text-muted-foreground"
-          onClick={onClose}
-          aria-label="Close"
-        >
-          <X className="size-3.5" />
-        </Button>
+        <IconButton label="Close" onClick={onClose}>
+          <X />
+        </IconButton>
       </div>
       <div ref={scrollRef} className="min-h-0 flex-1 select-text overflow-auto px-4 py-3">
         {!log ? (

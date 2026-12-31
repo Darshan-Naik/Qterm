@@ -40,7 +40,6 @@ export function ChatRecoveryCard({
               type="button"
               size="sm"
               variant={a.id === "retry" || a.id === "continue" ? "default" : "outline"}
-              className="h-7 px-2.5 text-meta"
               disabled={disabled || submitting}
               onClick={() => trigger(a.id)}
             >

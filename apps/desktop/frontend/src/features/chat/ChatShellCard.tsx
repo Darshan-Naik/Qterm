@@ -176,7 +176,7 @@ export function ChatShellCard({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
+            className="gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
             disabled={!rawCommand}
             onClick={copy}
           >
@@ -187,7 +187,7 @@ export function ChatShellCard({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
+            className="gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
             disabled={disabled || !command || openingTerminal}
             title={hasRun ? "Show this run in a terminal" : "Run in a terminal"}
             onClick={() => void openInTerminal()}
@@ -204,7 +204,7 @@ export function ChatShellCard({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
+              className="gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
               onClick={() => clearChatRun(runKey)}
             >
               <X className="size-3" />
@@ -216,7 +216,7 @@ export function ChatShellCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 border-destructive/40 px-2 text-meta text-destructive hover:bg-destructive/10"
+              className="gap-1 border-destructive/40 px-2 text-meta text-destructive hover:bg-destructive/10"
               onClick={stop}
             >
               <Square className="size-2.5 fill-current" />
@@ -227,7 +227,7 @@ export function ChatShellCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 px-2 text-meta"
+              className="gap-1 px-2 text-meta"
               disabled={disabled || isRunning || !command}
               onClick={() => void runInline()}
             >

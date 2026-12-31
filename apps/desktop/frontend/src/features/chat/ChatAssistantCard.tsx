@@ -43,7 +43,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({
               className={cn("size-3.5 shrink-0 transition-transform", show && "rotate-90")}
             />
           )}
-          <span>{streaming ? "Thinking..." : "Thought"}</span>
+          <span>{streaming ? "Thinking…" : "Thought"}</span>
           {streaming ? (
             <ChevronRight
               className={cn("size-3 shrink-0 transition-transform", show && "rotate-90")}

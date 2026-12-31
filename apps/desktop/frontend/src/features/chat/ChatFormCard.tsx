@@ -40,7 +40,6 @@ export function ChatFormCard({
           <Button
             type="button"
             size="sm"
-            className="h-7 px-2.5 text-meta"
             disabled={disabled || submitting}
             onClick={() => respond(true)}
           >
@@ -50,7 +49,6 @@ export function ChatFormCard({
             type="button"
             size="sm"
             variant="outline"
-            className="h-7 px-2.5 text-meta"
             disabled={disabled || submitting}
             onClick={() => respond(false)}
           >

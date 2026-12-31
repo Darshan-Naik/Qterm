@@ -44,7 +44,6 @@ export function ChatPermissionCard({
             type="button"
             size="sm"
             variant="outline"
-            className="h-7"
             disabled={disabled || submitting}
             onClick={() => respond(false)}
           >
@@ -53,7 +52,6 @@ export function ChatPermissionCard({
           <Button
             type="button"
             size="sm"
-            className="h-7"
             disabled={disabled || submitting}
             onClick={() => respond(true)}
           >

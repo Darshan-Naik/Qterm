@@ -155,7 +155,7 @@ export function PageSketchBar({
               }}
             >
               {kind === "step" ? (
-                <span className="flex size-3.5 items-center justify-center rounded-full border border-current text-tiny font-bold">
+                <span className="flex size-3.5 items-center justify-center rounded-full border border-current text-tiny font-semibold">
                   1
                 </span>
               ) : (

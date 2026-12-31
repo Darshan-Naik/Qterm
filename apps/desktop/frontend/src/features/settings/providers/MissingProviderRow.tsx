@@ -28,7 +28,7 @@ export function MissingProviderRow({ cli }: { cli: AgentCLI }) {
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground"
+          className="shrink-0 px-2 text-muted-foreground"
           title={homepage}
           onClick={() => BrowserOpenURL(homepage)}
         >
@@ -40,7 +40,7 @@ export function MissingProviderRow({ cli }: { cli: AgentCLI }) {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 shrink-0 gap-1.5 text-xs"
+          className="shrink-0"
           title={installCommand}
           disabled={starting}
           onClick={() => {

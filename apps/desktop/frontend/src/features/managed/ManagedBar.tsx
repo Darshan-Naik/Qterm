@@ -90,7 +90,7 @@ export function ManagedBar({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 shrink-0"
+          className="shrink-0"
           disabled={busy}
           onClick={() => void takeOver()}
         >
@@ -101,7 +101,7 @@ export function ManagedBar({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 max-w-[45%] shrink-0"
+          className="max-w-[45%] shrink-0"
           onClick={() => focusSession(manager.ownerSessionId!)}
         >
           <span className="truncate">Open {manager.ownerName}</span>

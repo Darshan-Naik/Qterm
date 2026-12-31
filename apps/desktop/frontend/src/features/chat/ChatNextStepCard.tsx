@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Kbd } from "@/components/ui/kbd";
 import { shortcutLabel } from "@/lib/shortcutLabel";
 import type { ChatItem } from "./types";
@@ -27,14 +28,9 @@ export function ChatNextStepCard({
 
   return (
     <div className="relative rounded-lg border border-border/60 bg-muted/15 px-3.5 py-2.5 text-sm">
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss"
-        className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-      >
-        <X className="size-3.5" />
-      </button>
+      <IconButton label="Dismiss" onClick={onDismiss} className="absolute right-2 top-2">
+        <X />
+      </IconButton>
       {recap ? <p className="pr-8 leading-relaxed text-muted-foreground">{recap}</p> : null}
       <p className={recap ? "mt-1.5 pr-8 font-medium text-foreground/95" : "pr-8 font-medium text-foreground/95"}>
         {ask}
@@ -47,7 +43,6 @@ export function ChatNextStepCard({
               type="button"
               size="sm"
               variant={idx === 0 ? "default" : "outline"}
-              className="h-7 gap-1.5 px-2.5 text-xs"
               onClick={() => onPick(action.label)}
             >
               {action.label}

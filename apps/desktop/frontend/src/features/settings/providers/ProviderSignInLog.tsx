@@ -20,7 +20,7 @@ export function ProviderSignInLog({ run, name }: ProviderSignInLogProps) {
           <Button
             size="sm"
             variant="ghost"
-            className="ml-auto h-6 gap-1 px-1.5 text-meta"
+            className="ml-auto gap-1 px-2 text-meta"
             onClick={() => void focusSession(run.sessionId)}
           >
             <ExternalLink className="size-3" />

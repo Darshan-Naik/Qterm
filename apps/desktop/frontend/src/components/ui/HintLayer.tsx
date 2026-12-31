@@ -19,11 +19,12 @@ const LISTEN = { capture: true, passive: true } as const;
 const USES = ["pointerdown", "keydown", "wheel", "focusout"] as const;
 
 /** A page of the browser is drawn over everything in the window, a hint too. */
-function underPage(bottom: number, left: number, right: number): boolean {
-  const el = document.querySelector<HTMLElement>("[data-native-page]");
-  if (!el) return false;
-  const page = viewportRect(el);
-  return bottom > page.top && bottom < page.bottom && right > page.left && left < page.right;
+function underPage(top: number, bottom: number, left: number, right: number): boolean {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-native-page]")) {
+    const page = viewportRect(el);
+    if (top < page.bottom && bottom > page.top && right > page.left && left < page.right) return true;
+  }
+  return false;
 }
 
 /**
@@ -150,7 +151,7 @@ export function HintLayer() {
     const left = Math.max(GAP, Math.min(hint.x - width / 2, window.innerWidth - width - GAP));
     const below = hint.rect.bottom + GAP;
     const top =
-      below + height + GAP > window.innerHeight || underPage(below + height, left, left + width)
+      below + height + GAP > window.innerHeight || underPage(below, below + height, left, left + width)
         ? hint.rect.top - GAP - height
         : below;
     el.style.top = `${Math.max(GAP, top)}px`;

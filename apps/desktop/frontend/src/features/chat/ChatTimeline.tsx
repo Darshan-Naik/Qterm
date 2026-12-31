@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
-import { ChatFindBar } from "./ChatFindBar";
+import { FindBar } from "@/components/ui/find-bar";
 import { ChatItemView } from "./ChatItemView";
 import { ChatMinimap, userMessageElement } from "./ChatMinimap";
 import { ChatNextStepCard } from "./ChatNextStepCard";
@@ -550,11 +550,12 @@ export function ChatTimeline({
         </div>
 
         {findOpen ? (
-          <ChatFindBar
+          <FindBar
             query={find.query}
             current={find.current}
             count={find.count}
             focusToken={findFocusToken}
+            placeholder="Find in conversation"
             onQuery={find.search}
             onStep={find.step}
             onClose={closeFind}

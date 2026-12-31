@@ -33,8 +33,8 @@ export default function BotFacePicker({ name, value, onChange }: BotFacePickerPr
               aria-label={o.label}
               onClick={() => onChange(o.icon, o.color)}
               className={cn(
-                "flex size-10 cursor-pointer items-center justify-center rounded-xl transition-[background-color,transform,box-shadow] duration-150 hover:bg-secondary/70 active:scale-95 focus-ring",
-                on && "bg-secondary/80 ring-1 ring-foreground/30 shadow-xs"
+                "flex size-10 cursor-pointer items-center justify-center rounded-xl transition-[background-color,transform,box-shadow] duration-150 hover:bg-hover active:scale-95 focus-ring",
+                on && "bg-accent ring-1 ring-foreground/30 shadow-xs"
               )}
             >
               <BotFace bot={{ name: name || "Bot", icon: o.icon }} size={30} />
