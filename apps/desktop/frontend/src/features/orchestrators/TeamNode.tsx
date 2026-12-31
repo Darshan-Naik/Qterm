@@ -1,36 +1,28 @@
-import { useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ANIMATE_LOOK, AgentOrb } from "@/features/orb";
 import { RoleIcon } from "@/features/settings/roles/RoleIcon";
 import { formatTime } from "@/lib/formatTime";
-import { isWorkingAnim } from "@/lib/sessionAnim";
 import { cn } from "@/lib/utils";
-import type { AnimateState } from "@/store/ui";
+import { ArrivalPing, type NodePing } from "./ArrivalPing";
 import {
   NODE_H,
   NODE_W,
   messageKindColor,
   messageKindLabel,
   previewMessageBody,
-  type OrchestratorMessageKind,
   type OrchestratorMessageRecord,
 } from "./graphGeometry";
+import { STATUS_COLOR, type MemberTone } from "./memberStatus";
+import type { Team } from "./team";
+import { useMemberStatus } from "./useMemberStatus";
 import type { OrchestratorMember } from "./useOrchestrators";
 
 export type TeamCanvasMember = OrchestratorMember & {
   charter?: string;
   reportsTo?: string;
   writes?: boolean;
-};
-
-export type NodeStatusTone = "idle" | "working" | "waiting" | "done" | "released";
-
-export type NodePing = {
-  key: string;
-  kind: OrchestratorMessageKind;
-  fromLabel: string;
-  preview: string;
 };
 
 export type NodeTrafficStats = {
@@ -41,29 +33,7 @@ export type NodeTrafficStats = {
 
 export type ConnectRole = "source" | "eligible" | "target" | null;
 
-export const STATUS_COLOR: Record<NodeStatusTone, string> = {
-  idle: "var(--color-status-idle)",
-  working: "var(--color-status-running)",
-  waiting: "var(--color-status-waiting)",
-  done: "var(--color-status-success)",
-  released: "var(--color-status-idle)",
-};
-
-export function resolveMemberNodeStatus(
-  state: string | undefined,
-  anim: AnimateState | undefined
-): { tone: NodeStatusTone; label: string } {
-  if (state === "dismissed") return { tone: "released", label: "Released" };
-  if (state === "blocked") return { tone: "waiting", label: "Blocked" };
-  if (state === "waiting" || anim === "action_required") {
-    return { tone: "waiting", label: "Needs you" };
-  }
-  if (isWorkingAnim(anim)) return { tone: "working", label: "Working" };
-  if (state === "done" || anim === "task_complete") return { tone: "done", label: "Done" };
-  return { tone: "idle", label: "Ready" };
-}
-
-function statusTint(tone: NodeStatusTone, pct: number): string {
+function statusTint(tone: MemberTone, pct: number): string {
   return `color-mix(in oklab, ${STATUS_COLOR[tone]} ${pct}%, transparent)`;
 }
 
@@ -104,46 +74,9 @@ function RelayPort({
   );
 }
 
-function ArrivalPing({ ping, below }: { ping: NodePing | undefined; below?: boolean }) {
-  if (!ping) return null;
-  const color = messageKindColor(ping.kind);
-  return (
-    <>
-      <span
-        key={`ripple-${ping.key}`}
-        className="orchestrator-node-ping pointer-events-none absolute inset-0 rounded-lg"
-        style={{ "--ping": color } as CSSProperties}
-      />
-      <span
-        key={`bubble-${ping.key}`}
-        className={cn(
-          "orchestrator-node-bubble pointer-events-none absolute left-1/2 z-30 flex max-w-[260px] items-center gap-1.5 whitespace-nowrap rounded-full border bg-popover px-2.5 py-[3px] shadow-md",
-          below ? "top-[calc(100%+8px)]" : "bottom-[calc(100%+8px)]"
-        )}
-        style={{ borderColor: `color-mix(in oklab, ${color} 55%, transparent)` }}
-      >
-        <span className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
-        <span
-          className="shrink-0 font-mono text-micro uppercase tracking-[0.08em]"
-          style={{ color }}
-        >
-          {messageKindLabel(ping.kind)}
-        </span>
-        <span className="max-w-[10rem] shrink-0 truncate text-micro font-semibold text-foreground">
-          {ping.fromLabel}
-        </span>
-        {ping.preview ? (
-          <span className="min-w-0 truncate text-micro text-muted-foreground">
-            {ping.preview}
-          </span>
-        ) : null}
-      </span>
-    </>
-  );
-}
-
 export type TeamNodeProps = {
   member: TeamCanvasMember;
+  team: Team<TeamCanvasMember>;
   displayName: string;
   roleLabel: string;
   roleIcon?: string;
@@ -151,7 +84,6 @@ export type TeamNodeProps = {
   adapterName?: string;
   accent?: string;
   isLead: boolean;
-  anim: AnimateState | undefined;
   selected: boolean;
   x: number;
   y: number;
@@ -170,6 +102,7 @@ export type TeamNodeProps = {
 
 export function TeamNode({
   member,
+  team,
   displayName,
   roleLabel,
   roleIcon,
@@ -177,7 +110,6 @@ export function TeamNode({
   adapterName,
   accent,
   isLead,
-  anim,
   selected,
   x,
   y,
@@ -194,10 +126,10 @@ export function TeamNode({
   onHover,
 }: TeamNodeProps) {
   const [hover, setHover] = useState(false);
-  const { tone, label: statusLabel } = resolveMemberNodeStatus(member.state, anim);
+  const { tone, label: statusLabel, anim } = useMemberStatus(team, member);
   const released = tone === "released";
   const working = tone === "working";
-  const orbLook = anim && anim !== "none" ? ANIMATE_LOOK[anim] : undefined;
+  const orbLook = anim !== "none" ? ANIMATE_LOOK[anim] : undefined;
   const charterText = member.charter?.trim() || roleDescription?.trim() || "";
   const last = stats.last;
 
@@ -208,7 +140,7 @@ export function TeamNode({
       onPointerEnter={() => onHover(true)}
       onPointerLeave={() => onHover(false)}
     >
-      <ArrivalPing ping={ping} below={isLead} />
+      <ArrivalPing ping={ping} />
 
       {onPortPointerDown ? (
         <RelayPort
@@ -354,6 +286,10 @@ export function TeamNode({
                 {roleLabel}
               </span>
             </div>
+
+            <span className="text-micro font-medium" style={{ color: statusTint(tone, 90) }}>
+              {statusLabel}
+            </span>
 
             {charterText ? (
               <p className="line-clamp-4 text-meta leading-snug text-muted-foreground">

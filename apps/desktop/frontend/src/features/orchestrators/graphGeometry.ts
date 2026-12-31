@@ -93,6 +93,20 @@ export type OrchestratorMessageRecord = {
   ts: number;
 };
 
+/** The orchestrator's own node: the graph's root, and the user's end of its messages. */
+export const ROOT_ID = "orchestrator";
+
+/** The nodes a message goes between. One without a sender or a receiver is from or to the user. */
+export function messageEnds(msg: Pick<OrchestratorMessageRecord, "fromSessionId" | "toSessionId">): {
+  from: string;
+  to: string;
+} | null {
+  const from = msg.fromSessionId || ROOT_ID;
+  const to = msg.toSessionId || ROOT_ID;
+  // A note on the record is between nobody.
+  return from === to ? null : { from, to };
+}
+
 export type LayoutMemberInput = {
   sessionId: string;
   role: string;

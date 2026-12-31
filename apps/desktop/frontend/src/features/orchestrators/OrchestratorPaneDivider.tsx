@@ -1,6 +1,7 @@
 import { useDragResize } from "@/hooks/useDragResize";
 import { cn } from "@/lib/utils";
-import { MIN_ORCHESTRATOR_PANE } from "./paneLayout";
+import { vtKey } from "@/lib/viewTransition";
+import { MIN_ORCHESTRATOR_PANE, type OrchestratorPaneId } from "./paneLayout";
 
 type OrchestratorPaneDividerProps = {
   /** The widths of the panes on either side now, in px. */
@@ -8,10 +9,12 @@ type OrchestratorPaneDividerProps = {
   onResize: (share: number) => void;
   onEnd: (share: number) => void;
   order: number;
+  /** The pane to its right, which it glides along with. */
+  before: OrchestratorPaneId;
 };
 
 /** The edge between two panes, dragged to give one more of the width they share. */
-export function OrchestratorPaneDivider({ measure, onResize, onEnd, order }: OrchestratorPaneDividerProps) {
+export function OrchestratorPaneDivider({ measure, onResize, onEnd, order, before }: OrchestratorPaneDividerProps) {
   const total = () => {
     const { left, right } = measure();
     return left + right;
@@ -29,7 +32,7 @@ export function OrchestratorPaneDivider({ measure, onResize, onEnd, order }: Orc
     onEnd: (width) => onEnd(shareOf(width)),
   });
   return (
-    <div style={{ order }} className="relative z-10 w-px shrink-0 bg-border/70">
+    <div style={{ order }} className="relative z-10 w-px shrink-0 bg-border/70" {...vtKey(`team-divider-${before}`)}>
       <div
         role="separator"
         aria-orientation="vertical"

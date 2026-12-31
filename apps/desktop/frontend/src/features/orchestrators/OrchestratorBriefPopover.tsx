@@ -1,6 +1,11 @@
 import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { isSessionWorktree } from "@/features/git";
+import { formatDateTime } from "@/lib/formatTime";
+import { isUnbound } from "@/lib/sessions";
+import { useGitStatus } from "@/queries";
+import { useUI } from "@/store/ui";
 import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
 import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
 import type { OrchestratorItem } from "./useOrchestrators";
@@ -20,16 +25,24 @@ export function OrchestratorBriefPopover({
   orchestrator,
   roles,
   clis,
+  open,
+  onOpenChange,
 }: {
   orchestrator: OrchestratorItem;
   roles: OrchestratorRoleOpt[];
   clis: AgentCLIOption[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
+  const project = useUI((s) => s.projects.find((p) => p.id === orchestrator.projectId));
+  const folder = orchestrator.cwd || project?.path || "";
+  const inWorktree = !!project && isSessionWorktree(folder, project.path);
+  const { data: git } = useGitStatus(open && project ? folder : undefined);
   const roster = (orchestrator.roleIds || [])
     .map((id) => roles.find((r) => r.id === id)?.label || id)
     .join(", ");
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -47,6 +60,12 @@ export function OrchestratorBriefPopover({
           {orchestrator.brief || "No brief."}
         </p>
         <div className="space-y-1.5 border-t border-border/60 pt-2.5">
+          <Row
+            label="Project"
+            value={project ? `${project.name}${inWorktree ? " (worktree)" : ""}` : isUnbound(orchestrator.projectId || "") ? "Home" : undefined}
+          />
+          <Row label="Branch" value={(git as { branch?: string } | undefined)?.branch} />
+          <Row label="Started" value={orchestrator.createdAt ? formatDateTime(orchestrator.createdAt) : undefined} />
           <Row label="Agent" value={orchestrator.adapterId ? adapterLabel(clis, orchestrator.adapterId) : undefined} />
           <Row label="Model" value={orchestrator.model} />
           <Row label="Effort" value={orchestrator.effort} />

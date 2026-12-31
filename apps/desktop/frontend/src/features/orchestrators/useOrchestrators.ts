@@ -37,6 +37,8 @@ export type OrchestratorItem = {
   plan?: string;
   summary?: string;
   projectId?: string;
+  /** Where the team works, when not in the project's own folder. */
+  cwd?: string;
   leadSessionId?: string;
   status: string;
   approvalMode?: string;

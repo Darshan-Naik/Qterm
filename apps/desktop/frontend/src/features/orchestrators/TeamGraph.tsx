@@ -27,21 +27,23 @@ import {
 } from "@/components/ui/tooltip";
 import { readDeviceRecord, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { readMotionLevel } from "@/lib/motion";
-import { isWorkingAnim } from "@/lib/sessionAnim";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
 import {
   GAP_X,
+  GAP_Y,
   HIT_SLOP,
   NODE_H,
   NODE_W,
+  ROOT_ID,
   approxLength,
   computeBounds,
   cubicBetween,
   fitViewportToBounds,
   hitTestNode,
   layoutTeamMembers,
+  messageEnds,
   messageKindColor,
   midpointOf,
   pairKey,
@@ -54,14 +56,11 @@ import {
 } from "./graphGeometry";
 import { SparkLayer, type SparkItem } from "./SparkLayer";
 import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
-import {
-  STATUS_COLOR,
-  TeamNode,
-  type ConnectRole,
-  type NodePing,
-  type NodeTrafficStats,
-  type TeamCanvasMember,
-} from "./TeamNode";
+import type { NodePing } from "./ArrivalPing";
+import { STATUS_COLOR, memberStatus } from "./memberStatus";
+import { teamOf } from "./team";
+import { TeamNode, type ConnectRole, type NodeTrafficStats, type TeamCanvasMember } from "./TeamNode";
+import { TeamRootNode } from "./TeamRootNode";
 
 const STORAGE_PREFIX = "qterm.teamGraphPos.";
 const CHATTER_BOW = 28;
@@ -103,6 +102,8 @@ type PendingRelayDraft = {
 
 export type TeamGraphProps = {
   orchestratorId: string;
+  title: string;
+  status: { text: string; tone: string };
   leadSessionId?: string;
   accent?: string;
   members: TeamCanvasMember[];
@@ -110,6 +111,8 @@ export type TeamGraphProps = {
   roles: OrchestratorRoleOpt[];
   clis: AgentCLIOption[];
   selectedSessionId: string | null;
+  briefOpen: boolean;
+  onOpenBrief: () => void;
   onSelectSession: (sessionId: string) => void;
   onJumpToSession: (sessionId: string) => void;
   /** Absent while a bot owns the team and steers it itself. */
@@ -157,6 +160,8 @@ function displayNameOf(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): 
 
 export function TeamGraph({
   orchestratorId,
+  title,
+  status,
   leadSessionId,
   accent,
   members,
@@ -164,11 +169,18 @@ export function TeamGraph({
   roles,
   clis,
   selectedSessionId,
+  briefOpen,
+  onOpenBrief,
   onSelectSession,
   onJumpToSession,
   onSendRelay,
 }: TeamGraphProps) {
-  const paneAnimations = useUI((s) => s.paneAnimations);
+  const team = useMemo(() => teamOf(members, leadSessionId), [members, leadSessionId]);
+  // One string, so the graph is only drawn again when someone starts or stops.
+  const workingIds = useUI((s) =>
+    team.members.map((m) => (memberStatus(team, m, s).tone === "working" ? m.sessionId : "")).join()
+  );
+  const working = useMemo(() => new Set(workingIds.split(",").filter(Boolean)), [workingIds]);
   const paneRef = useRef<HTMLDivElement>(null);
   const [paneSize, setPaneSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<ViewportTransform>({ x: 0, y: 0, k: 1 });
@@ -282,6 +294,9 @@ export function TeamGraph({
     const out: Record<string, Point> = {};
     for (const node of layout.nodes) {
       out[node.sessionId] = positions[node.sessionId] ?? { x: node.x, y: node.y };
+      if (node.tier === "lead") {
+        out[ROOT_ID] = positions[ROOT_ID] ?? { x: node.x, y: node.y - NODE_H - GAP_Y };
+      }
     }
     return out;
   }, [layout.nodes, positions]);
@@ -313,7 +328,9 @@ export function TeamGraph({
   // Build reporting + peer links with directional counts.
   const links = useMemo(() => {
     const map = new Map<string, GraphLink>();
-    for (const edge of layout.edges) {
+    const lead = layout.nodes.find((node) => node.tier === "lead");
+    const edges = lead ? [{ fromId: ROOT_ID, toId: lead.sessionId }, ...layout.edges] : layout.edges;
+    for (const edge of edges) {
       const key = pairKey(edge.fromId, edge.toId);
       map.set(key, {
         key,
@@ -330,9 +347,9 @@ export function TeamGraph({
     }
 
     for (const msg of messages) {
-      const from = msg.fromSessionId;
-      const to = msg.toSessionId;
-      if (!from || !to || from === to || !rects[from] || !rects[to]) continue;
+      const ends = messageEnds(msg);
+      if (!ends || !rects[ends.from] || !rects[ends.to]) continue;
+      const { from, to } = ends;
       const key = pairKey(from, to);
       let link = map.get(key);
       if (!link) {
@@ -358,7 +375,7 @@ export function TeamGraph({
       else link.ba += 1;
     }
     return map;
-  }, [layout.edges, messages, rects]);
+  }, [layout.nodes, layout.edges, messages, rects]);
 
   // Per-member traffic statistics for hover cards.
   const stats = useMemo(() => {
@@ -442,14 +459,15 @@ export function TeamGraph({
 
       batch.forEach((msg, index) => {
         const { rects: at, links: allLinks } = geometryRef.current;
-        const from = msg.fromSessionId;
-        const to = msg.toSessionId;
-        const link = from && to && from !== to ? allLinks.get(pairKey(from, to)) : undefined;
+        const ends = messageEnds(msg);
+        if (!ends) return;
+        const { from, to } = ends;
+        const link = allLinks.get(pairKey(from, to));
         const a = link ? at[link.a] : undefined;
         const b = link ? at[link.b] : undefined;
 
         if (!link || !a || !b || motion === "off") {
-          if (to && at[to]) triggerPing(to, msg);
+          if (at[to]) triggerPing(to, msg);
           return;
         }
 
@@ -582,7 +600,7 @@ export function TeamGraph({
     if (!pane) return;
     const box = pane.getBoundingClientRect();
     const curView = viewRef.current;
-    const exclude = new Set<string>([fromId, ...releasedIds]);
+    const exclude = new Set<string>([ROOT_ID, fromId, ...releasedIds]);
 
     const toCanvas = (e: { clientX: number; clientY: number }) =>
       screenToCanvas(e.clientX, e.clientY, box.left, box.top, curView);
@@ -722,6 +740,13 @@ export function TeamGraph({
     target.addEventListener("pointerup", onUp);
     target.addEventListener("pointercancel", onUp);
   };
+
+  // Letting go of a node that was dragged isn't a click on it.
+  const onNodeClick = (pick: () => void) => () => {
+    if (suppressClickRef.current) suppressClickRef.current = false;
+    else pick();
+  };
+  const onNodeHover = (id: string) => (on: boolean) => setHoverId((cur) => (on ? id : cur === id ? null : cur));
 
   const onBackgroundPointerDown = useCallback((event: ReactPointerEvent) => {
     if (event.button !== 0) return;
@@ -865,8 +890,7 @@ export function TeamGraph({
                 const color = link.last
                   ? messageKindColor(link.last.kind)
                   : "var(--color-border)";
-                const childWorking =
-                  link.reporting && isWorkingAnim(paneAnimations[link.b]);
+                const childWorking = link.reporting && working.has(link.b);
 
                 return (
                   <g
@@ -990,6 +1014,22 @@ export function TeamGraph({
               onArrive={handleSparkArrive}
             />
 
+            {rects[ROOT_ID] ? (
+              <TeamRootNode
+                title={title}
+                status={status}
+                accent={accent}
+                selected={briefOpen}
+                x={rects[ROOT_ID].x}
+                y={rects[ROOT_ID].y}
+                dragging={draggingId === ROOT_ID}
+                ping={pings[ROOT_ID]}
+                onPointerDown={startNodeDrag(ROOT_ID)}
+                onClick={onNodeClick(onOpenBrief)}
+                onHover={onNodeHover(ROOT_ID)}
+              />
+            ) : null}
+
             {/* Member nodes */}
             {layout.nodes.map((node) => {
               const member = memberById.get(node.sessionId);
@@ -1000,6 +1040,7 @@ export function TeamGraph({
                 <TeamNode
                   key={member.sessionId}
                   member={member}
+                  team={team}
                   displayName={displayNameOf(member, roles)}
                   roleLabel={roleLabelOf(member, roles)}
                   roleIcon={roleIconOf(member, roles)}
@@ -1009,7 +1050,6 @@ export function TeamGraph({
                   }
                   accent={accent}
                   isLead={isLead}
-                  anim={paneAnimations[member.sessionId]}
                   selected={member.sessionId === selectedSessionId}
                   x={at.x}
                   y={at.y}
@@ -1024,24 +1064,14 @@ export function TeamGraph({
                   }
                   labelOf={labelOf}
                   onPointerDown={startNodeDrag(member.sessionId)}
-                  onClick={() => {
-                    if (suppressClickRef.current) {
-                      suppressClickRef.current = false;
-                      return;
-                    }
-                    onSelectSession(member.sessionId);
-                  }}
+                  onClick={onNodeClick(() => onSelectSession(member.sessionId))}
                   onJumpToSession={() => onJumpToSession(member.sessionId)}
                   onPortPointerDown={
                     !onSendRelay || releasedIds.has(member.sessionId)
                       ? undefined
                       : startRelayCable(member.sessionId)
                   }
-                  onHover={(on) =>
-                    setHoverId((cur) =>
-                      on ? member.sessionId : cur === member.sessionId ? null : cur
-                    )
-                  }
+                  onHover={onNodeHover(member.sessionId)}
                 />
               );
             })}

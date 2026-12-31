@@ -9,7 +9,9 @@ import {
   cubicBetween,
   fitViewportToBounds,
   hitTestNode,
+  ROOT_ID,
   layoutTeamMembers,
+  messageEnds,
   messageKindColor,
   messageKindLabel,
   midpointOf,
@@ -194,6 +196,15 @@ describe("viewport math", () => {
     assert.ok(Math.abs(before.y - after.y) < 1e-9);
     assert.equal(clampZoom(10), 1.85);
     assert.equal(clampZoom(0.01), 0.35);
+  });
+});
+
+describe("messageEnds", () => {
+  it("puts the user at the orchestrator's own node", () => {
+    assert.deepEqual(messageEnds({ fromSessionId: "a", toSessionId: "b" }), { from: "a", to: "b" });
+    assert.deepEqual(messageEnds({ fromSessionId: "", toSessionId: "b" }), { from: ROOT_ID, to: "b" });
+    assert.deepEqual(messageEnds({ fromSessionId: "a", toSessionId: "" }), { from: "a", to: ROOT_ID });
+    assert.equal(messageEnds({ fromSessionId: "", toSessionId: "" }), null);
   });
 });
 

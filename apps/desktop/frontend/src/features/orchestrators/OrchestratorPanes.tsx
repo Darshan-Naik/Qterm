@@ -1,5 +1,6 @@
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
+import { vtKey } from "@/lib/viewTransition";
 import { ORCHESTRATOR_PANE_MIME } from "./OrchestratorPaneGrip";
 import { OrchestratorPaneDivider } from "./OrchestratorPaneDivider";
 import {
@@ -10,8 +11,11 @@ import {
 } from "./paneLayout";
 
 type OrchestratorPanesProps = {
+  /** What the panes glide within as they come, go and trade places. */
+  scopeRef: RefObject<HTMLDivElement | null>;
   layout: OrchestratorViewLayout;
-  onLayout: (patch: Partial<OrchestratorViewLayout>) => void;
+  onResize: (sizes: OrchestratorViewLayout["sizes"]) => void;
+  onReorder: (order: OrchestratorPaneId[]) => void;
   panes: Record<OrchestratorPaneId, ReactNode>;
 };
 
@@ -22,7 +26,7 @@ const PANES: OrchestratorPaneId[] = ["graph", "chat", "log"];
  * themselves aren't drawn again for each step, and the order is CSS, so moving
  * a pane keeps its scroll and what is typed in it.
  */
-export function OrchestratorPanes({ layout, onLayout, panes }: OrchestratorPanesProps) {
+export function OrchestratorPanes({ scopeRef, layout, onResize, onReorder, panes }: OrchestratorPanesProps) {
   const els = useRef<Partial<Record<OrchestratorPaneId, HTMLDivElement | null>>>({});
   const [dragged, setDragged] = useState<OrchestratorViewLayout["sizes"] | null>(null);
   const [over, setOver] = useState<OrchestratorPaneId | null>(null);
@@ -36,19 +40,20 @@ export function OrchestratorPanes({ layout, onLayout, panes }: OrchestratorPanes
     e.stopPropagation();
     setOver(null);
     const from = e.dataTransfer.getData(ORCHESTRATOR_PANE_MIME) as OrchestratorPaneId;
-    if (from !== target && layout[from]) onLayout({ order: swapPanes(layout.order, from, target) });
+    if (from !== target && layout[from]) onReorder(swapPanes(layout.order, from, target));
   };
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div ref={scopeRef} className="flex min-h-0 flex-1">
       {PANES.filter((id) => layout[id]).map((id) => (
         <div
           key={id}
+          {...vtKey(`team-pane-${id}`)}
           ref={(el) => {
             els.current[id] = el;
           }}
           style={{ order: shown.indexOf(id) * 2, flex: `${sizes[id]} 1 0` }}
-          className={cn("relative flex min-h-0 min-w-0 flex-col", over === id && "ring-2 ring-inset ring-primary/60")}
+          className={cn("relative flex min-h-0 min-w-0 flex-col bg-panel", over === id && "ring-2 ring-inset ring-primary/60")}
           // Captured: a chat takes files dropped on it.
           onDragOverCapture={(e) => {
             if (!isPaneDrag(e)) return;
@@ -71,6 +76,7 @@ export function OrchestratorPanes({ layout, onLayout, panes }: OrchestratorPanes
           <OrchestratorPaneDivider
             key={`${left}-${right}`}
             order={i * 2 + 1}
+            before={right}
             measure={() => ({
               left: els.current[left]?.offsetWidth ?? 0,
               right: els.current[right]?.offsetWidth ?? 0,
@@ -78,7 +84,7 @@ export function OrchestratorPanes({ layout, onLayout, panes }: OrchestratorPanes
             onResize={(share) => setDragged(resizePanes(layout.sizes, left, right, share))}
             onEnd={(share) => {
               setDragged(null);
-              onLayout({ sizes: resizePanes(layout.sizes, left, right, share) });
+              onResize(resizePanes(layout.sizes, left, right, share));
             }}
           />
         );

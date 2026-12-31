@@ -42,6 +42,7 @@ function upsertMessage(list: OrchestratorMessageRecord[], incoming: Orchestrator
 /** An orchestrator's full coordination log, live while mounted, plus a way to message a member. */
 export function useOrchestratorMessages(orchestratorId: string) {
   const [messages, setMessages] = useState<OrchestratorMessageRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +59,9 @@ export function useOrchestratorMessages(orchestratorId: string) {
       })
       .catch(() => {
         if (!cancelled) setMessages([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
       });
     const off = EventsOn("orchestrator:message", (raw: unknown) => {
       const msg = normalizeMessage(raw);
@@ -87,5 +91,5 @@ export function useOrchestratorMessages(orchestratorId: string) {
     [orchestratorId]
   );
 
-  return { messages, send };
+  return { messages, loaded, send };
 }
