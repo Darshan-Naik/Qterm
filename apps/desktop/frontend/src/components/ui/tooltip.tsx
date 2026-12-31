@@ -20,6 +20,7 @@ export function TooltipContent({
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
+        collisionPadding={8}
         className="motion-tooltip z-[60] bg-transparent p-0 shadow-none outline-none"
         {...props}
       >

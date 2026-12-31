@@ -57,7 +57,7 @@ export function LiveUsagePill() {
           <BarChart3 className="size-4" />
         )}
       </PopoverTrigger>
-      <PopoverContent side={side} align={align} className="w-80">
+      <PopoverContent side={side} align={align} className="flex w-80 flex-col">
         <LiveUsagePanel
           reports={ordered}
           updatedAt={updatedAt}

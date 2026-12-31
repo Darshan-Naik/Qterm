@@ -71,7 +71,7 @@ export function PRFilesToolbar({
               Review
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="p-3">
+          <PopoverContent align="end" className="overflow-y-auto overscroll-contain p-3">
             <PRReviewBox
               path={path}
               pr={pr}

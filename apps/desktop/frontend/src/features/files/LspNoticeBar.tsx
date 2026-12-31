@@ -34,7 +34,7 @@ export function LspNoticeBar({ notice }: { notice: LspNotice }) {
       {notice.detail ? (
         <Popover>
           <PopoverTrigger className={TEXT_BUTTON}>Details</PopoverTrigger>
-          <PopoverContent align="end" className="w-80 max-w-[min(28rem,90vw)] p-3">
+          <PopoverContent align="end" className="w-80 max-w-[min(28rem,90vw)] overflow-y-auto overscroll-contain p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">{notice.message}</span>
               <button type="button" onClick={copy} className={TEXT_BUTTON}>

@@ -42,7 +42,7 @@ export function OrchestratorBriefPopover({
           <span className="@max-[520px]/orchestrator:hidden">Brief</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[26rem] space-y-3 p-3">
+      <PopoverContent align="end" className="w-[26rem] space-y-3 overflow-y-auto overscroll-contain p-3">
         <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">
           {orchestrator.brief || "No brief."}
         </p>
