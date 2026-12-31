@@ -78,7 +78,8 @@ and the notch, which is always black, are the exceptions.
 - `Dialog`: always `DialogHeader`, `DialogBody` and `DialogFooter` as they are, with
   `size` for its width. A form around the body and footer is `className="contents"`.
   `ghost` `sm` Cancel, one filled `sm` action on the right. It asks before typed text
-  goes; pass `dirty` for what isn't in a text field.
+  goes; pass `dirty` for what isn't in a text field. One that is mounted only while it
+  is open goes inside an `AnimatePresence`, which lets it close before it is gone.
 - `DropdownMenu`, `ContextMenu`, `Popover` share `surfaces.ts`; searchable menus
   use `DropdownMenuSearch`. Don't restyle one. What deletes is last, after a
   separator, with `tone="danger"`.
@@ -94,6 +95,10 @@ and the notch, which is always black, are the exceptions.
   (`data-composer` marks one). The top right belongs to the title bar.
 - `EmptyState` for anything empty: what this is and the one thing to do. `look` is
   `page`, `compact` in a panel, `inline` in a list.
+- The interface isn't text to select, and what was written, said or logged is: a place
+  that holds such text says `select-text`.
+- What loads on first use is a `lazyPart` (`lib/lazyPart.tsx`), warmed once the window is
+  idle (`app/lazyParts.ts`), so it never opens on an empty box.
 - `FindBar` for finding in a view, `DiskNotice` for text that changed underneath,
   `RelativeTime` for how long ago.
 
