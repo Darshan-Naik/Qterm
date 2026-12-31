@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"qterm/internal/appwin"
-	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/notch"
@@ -130,21 +129,14 @@ func (a *App) workWindowFocused() bool {
 }
 
 func (a *App) notchBots() []notch.Bot {
-	jobs := a.ListBotJobs()
 	list := a.ListBots()
 	out := make([]notch.Bot, 0, len(list))
 	for _, b := range list {
-		bot := notch.Bot{ID: b.ID, SessionID: b.SessionID, Name: b.Name, Color: b.Color}
-		for _, j := range jobs {
-			switch {
-			case j.BotID != b.ID || !bots.LiveJob(j.Status):
-			case a.waitsOnApproval(j.SessionID):
-				bot.Waiting++
-			default:
-				bot.Running++
-			}
-		}
-		out = append(out, bot)
+		live, waiting, _ := a.botJobStats(b.ID)
+		out = append(out, notch.Bot{
+			ID: b.ID, SessionID: b.SessionID, Name: b.Name, Color: b.Color,
+			Waiting: waiting, Running: live - waiting,
+		})
 	}
 	return out
 }

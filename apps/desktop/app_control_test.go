@@ -100,34 +100,6 @@ func TestCloseSessionKeepsWhatIsBuiltOnIt(t *testing.T) {
 	}
 }
 
-func TestBotAttachesOnlyWhatItStarted(t *testing.T) {
-	a, h, _ := newTestControl(t)
-	refusal(t, h, "attach_bot_job", "bot-s", map[string]any{"sessionId": "other"}, "you started")
-	refusal(t, h, "attach_bot_job", "bot-s", map[string]any{"sessionId": "builder-s"}, "already has an owner")
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Sessions {
-			if cfg.Sessions[i].ID == "other" {
-				cfg.Sessions[i].CreatedBy = createdByAgent
-			}
-		}
-		cfg.Bots[0].FollowedSessionIDs = []string{"other"}
-	})
-	if _, err := control.RunTool(h, "attach_bot_job", "bot-s", map[string]any{"sessionId": "other"}); err != nil {
-		t.Fatal(err)
-	}
-	job := a.BotJobForSession("other")
-	if job == nil || job.BotID != "b1" || job.Title != "other" || len(a.ListBots()[0].FollowedSessionIDs) != 0 {
-		t.Fatalf("job %+v", job)
-	}
-	if _, err := control.RunTool(h, "update_bot_job", "bot-s", map[string]any{"jobId": job.ID, "status": "done", "result": "ok"}); err != nil {
-		t.Fatal(err)
-	}
-	if job = a.BotJobForSession("other"); job.Status != "done" || job.Result != "ok" || job.EndedAt == 0 {
-		t.Fatalf("job %+v", job)
-	}
-	refusal(t, h, "update_bot_job", "bot-s", map[string]any{"jobId": job.ID, "status": "lost"}, "Status must be")
-}
-
 func TestControlTerminals(t *testing.T) {
 	a, h, _ := newTestControl(t)
 	out, err := control.RunTool(h, "create_terminal", "me", map[string]any{"command": "echo ready"})

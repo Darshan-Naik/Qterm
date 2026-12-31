@@ -96,7 +96,7 @@ func (a *App) botChatNote(botID string) *BotOverlayNote {
 	return &n
 }
 
-// noteBotTurnEnd offers the opening of a bot's reply beside its face.
+// noteBotTurnEnd offers the opening of what a bot said beside its face.
 func (a *App) noteBotTurnEnd(sessionID, reply string) {
 	if bots.IsSilentReply(reply) {
 		return

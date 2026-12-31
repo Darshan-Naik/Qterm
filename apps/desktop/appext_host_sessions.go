@@ -12,7 +12,6 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/git"
-	"qterm/internal/managed"
 	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
 )
@@ -383,7 +382,7 @@ func (a *App) sweepBackgroundSessions() bool {
 		if state.NeedsUser() || (!seen.sawBusy && now.Sub(seen.since) < backgroundStartGrace) {
 			continue
 		}
-		if s.Pinned || s.ID == a.focusedSession() || managed.IsReadOnly(a.harnessState(), s.ID) {
+		if s.Pinned || s.ID == a.focusedSession() || a.owners().IsReadOnly(s.ID) {
 			continue
 		}
 		done = append(done, s.ID)

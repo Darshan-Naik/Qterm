@@ -11,8 +11,8 @@ import (
 	"qterm/internal/project"
 )
 
-// Worktrees a bot made. A bot gives a job its own checkout; left alone those
-// pile up, one per pull request it ever reviewed. So the app remembers which a
+// Worktrees a bot made, for what it runs in projects. Left alone they pile up, one
+// per branch it ever worked on. So the app remembers which a
 // bot made and takes each away once nothing is left in it.
 
 // botWorktreeGrace is how long one is left alone after it was made. A bot makes
@@ -49,7 +49,7 @@ func (a *App) hiddenWorktrees() map[string]bool {
 	if a.store == nil {
 		return nil
 	}
-	return bots.HiddenWorktrees(a.store.Get())
+	return bots.HiddenWorktrees(a.store.Get(), func(id string) bool { return a.keptBy(id) != "" })
 }
 
 // projectOfWorktree is the project a linked worktree belongs to.

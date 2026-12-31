@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"qterm/internal/config"
-	"qterm/internal/managed"
 	"qterm/internal/orchestrators"
 	"qterm/internal/sessionlaunch"
 )
@@ -23,14 +22,13 @@ type promoteInput struct {
 
 // promotionRefusal is why a session can't become a lead, nil when it can.
 func (a *App) promotionRefusal(meta config.SessionMeta) error {
-	st := a.harnessState()
 	_, _, onTeam := a.orchestratorSeat(meta.ID)
 	switch {
 	case meta.Kind != sessionlaunch.KindAgent || !a.isChatView(meta.ID):
 		return fmt.Errorf("Only a session in the chat view can lead a team.")
 	case onTeam:
 		return fmt.Errorf("This session is on a team already.")
-	case managed.IsManaged(st, meta.ID) || managed.IsBotSession(st, meta.ID):
+	case a.owners().Locked(meta.ID):
 		return fmt.Errorf("A bot's session can't become an orchestrator.")
 	case isMoving(meta.ID):
 		return fmt.Errorf("This session is about to start again. Try once it has.")

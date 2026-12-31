@@ -60,7 +60,7 @@ func TestVisible_ByRole(t *testing.T) {
 		{"user", "bot_follow_session", false},
 		{"worker", "bot_follow_session", false},
 		{"bot", "bot_follow_session", true},
-		{"bot", "attach_bot_job", true},
+		{"bot", "bot_start_session", true},
 		// Bots can access general session, terminal, project, and extension tools,
 		// while team-only tools stay scoped to team members.
 		{"bot", "write_terminal", true},

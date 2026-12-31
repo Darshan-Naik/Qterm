@@ -188,11 +188,16 @@ type SessionDTO struct {
 	ParentSessionID string    `json:"parentSessionId,omitempty"`
 	CreatedBy       string    `json:"createdBy,omitempty"`
 	BotID           string    `json:"botId,omitempty"`
-	Archived        bool      `json:"archived,omitempty"`
-	ArchivedAt      time.Time `json:"archivedAt,omitempty"`
-	SortOrder       int       `json:"sortOrder,omitempty"`
-	ExtensionID     string    `json:"extensionId,omitempty"`
-	Background      bool      `json:"background,omitempty"`
+	// BotRun is set on what a bot started in a project, and says who holds it.
+	BotRun *config.BotRun `json:"botRun,omitempty"`
+	// KeptBy is the bot that has the session to itself: a worker, or what it runs
+	// in a project. It is listed, named and coloured by the bot.
+	KeptBy      string    `json:"keptBy,omitempty"`
+	Archived    bool      `json:"archived,omitempty"`
+	ArchivedAt  time.Time `json:"archivedAt,omitempty"`
+	SortOrder   int       `json:"sortOrder,omitempty"`
+	ExtensionID string    `json:"extensionId,omitempty"`
+	Background  bool      `json:"background,omitempty"`
 	// Worktree is the worktree it works in, empty in the project's own checkout.
 	Worktree string `json:"worktree,omitempty"`
 	// Delegated is the work another session gave it, and how that stands.
@@ -214,6 +219,7 @@ func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
 		dto.ParentSessionID = meta.ParentSessionID
 		dto.CreatedBy = meta.CreatedBy
 		dto.BotID = meta.BotID
+		dto.BotRun, dto.KeptBy = meta.BotRun, a.keptBy(meta.ID)
 		dto.Archived = meta.Archived
 		dto.ArchivedAt = meta.ArchivedAt
 		dto.SortOrder = meta.SortOrder

@@ -14,7 +14,6 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/git"
-	"qterm/internal/managed"
 	"qterm/internal/sessionlaunch"
 )
 
@@ -44,8 +43,8 @@ func (a *App) moveRefusal(meta config.SessionMeta) error {
 	if isMoving(meta.ID) {
 		return control.Fail("That session is already being moved.")
 	}
-	st := a.harnessState()
-	if m := managed.Of(st, meta.ID); managed.IsBotSession(st, meta.ID) || (m != nil && m.Kind == "bot") {
+	_, _, worker := a.jobForSession(meta.ID)
+	if worker || a.owners().IsBotSession(meta.ID) {
 		return control.Fail("That session belongs to a bot, so where it works is fixed.")
 	}
 	if meta.Kind != sessionlaunch.KindAgent {

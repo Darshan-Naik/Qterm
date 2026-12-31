@@ -61,6 +61,10 @@ func (a *App) gateSettled(orchestratorID string) {
 // announceOrchestratorDone replaces whatever approval was still up.
 func (a *App) announceOrchestratorDone(orchestratorID, summary string) {
 	a.withdraw(orchestratorTabID(orchestratorID))
+	// A team a bot keeps reports to it, and the bot says what matters.
+	if _, kept := a.owners().KeeperOfTeam(orchestratorID); kept {
+		return
+	}
 	a.announceOrchestrator(orchestratorID, notch.KindDone, "is done", mdtext.Preview(summary, orchestratorNewsMax))
 }
 

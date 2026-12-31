@@ -22,11 +22,8 @@ import (
 	"qterm/internal/sessionlaunch"
 )
 
-func (a *App) harnessState() managed.State {
-	if a.store == nil {
-		return managed.State{}
-	}
-	cfg := a.store.Get()
+// ownershipOf is the part of the config that says whose a session is.
+func ownershipOf(cfg config.AppConfig) managed.State {
 	st := managed.State{
 		Bots:                make([]managed.Bot, 0, len(cfg.Bots)),
 		BotJobs:             make([]managed.BotJob, 0, len(cfg.BotJobs)),
@@ -37,9 +34,6 @@ func (a *App) harnessState() managed.State {
 		st.Bots = append(st.Bots, managed.Bot{ID: b.ID, Name: b.Name, SessionID: b.SessionID})
 	}
 	for _, j := range cfg.BotJobs {
-		if j.SessionID == "" {
-			continue
-		}
 		st.BotJobs = append(st.BotJobs, managed.BotJob{BotID: j.BotID, SessionID: j.SessionID})
 	}
 	for _, t := range cfg.Orchestrators {
@@ -50,64 +44,51 @@ func (a *App) harnessState() managed.State {
 			OrchestratorID: m.OrchestratorID, SessionID: m.SessionID, Role: m.Role, State: m.State,
 		})
 	}
+	for _, s := range cfg.Sessions {
+		if s.ParentSessionID == "" && s.BotRun == nil {
+			continue
+		}
+		o := managed.Session{ID: s.ID, ParentID: s.ParentSessionID}
+		if s.BotRun != nil {
+			o.RunBotID, o.RunReadOnly = s.BotRun.BotID, s.BotRun.ReadOnly
+		}
+		st.Sessions = append(st.Sessions, o)
+	}
 	return st
 }
 
-// SessionManager returns who manages a session, or nil.
-func (a *App) SessionManager(sessionID string) *managed.Manager {
-	return managed.Of(a.harnessState(), sessionID)
-}
-
-// SessionViewLocked reports whether the session must stay in chat view.
-func (a *App) SessionViewLocked(sessionID string) bool {
-	return managed.ViewLocked(a.harnessState(), sessionID)
-}
-
-type managedCacheSnapshot struct {
+type ownersSnapshot struct {
 	store   *config.Store
 	version uint64
-	ids     map[string]struct{}
+	owners  *managed.Owners
 }
 
-func (a *App) isManagedSessionFast(sessionID string) bool {
+// owners says whose every session is: the one place that is asked. Read again
+// only once something saved has changed, so the typing path can ask it.
+func (a *App) owners() *managed.Owners {
 	if a.store == nil {
-		return false
+		return managed.Resolve(managed.State{})
 	}
-	ver := a.store.Version()
-	if snap := a.managedCache.Load(); snap != nil && snap.store == a.store && snap.version == ver {
-		if len(snap.ids) == 0 {
-			return false
-		}
-		_, ok := snap.ids[sessionID]
-		return ok
+	version := a.store.Version()
+	if snap := a.ownersNow.Load(); snap != nil && snap.store == a.store && snap.version == version {
+		return snap.owners
 	}
-	st := a.harnessState()
-	// Re-read version after building state; only cache if unchanged.
-	verAfter := a.store.Version()
-	ids := make(map[string]struct{}, len(st.BotJobs)+len(st.OrchestratorMembers))
-	for _, j := range st.BotJobs {
-		if j.SessionID != "" {
-			ids[j.SessionID] = struct{}{}
-		}
+	owners := managed.Resolve(ownershipOf(a.store.Get()))
+	// Kept only if nothing changed while it was read.
+	if a.store.Version() == version {
+		a.ownersNow.Store(&ownersSnapshot{store: a.store, version: version, owners: owners})
 	}
-	for _, m := range st.OrchestratorMembers {
-		if m.SessionID != "" && managed.IsManaged(st, m.SessionID) {
-			ids[m.SessionID] = struct{}{}
-		}
-	}
-	if ver == verAfter {
-		a.managedCache.Store(&managedCacheSnapshot{
-			store:   a.store,
-			version: ver,
-			ids:     ids,
-		})
-	}
-	_, ok := ids[sessionID]
-	return ok
+	return owners
 }
+
+// SessionManager returns who manages a session, or nil.
+func (a *App) SessionManager(sessionID string) *managed.Manager { return a.owners().Of(sessionID) }
+
+// SessionViewLocked reports whether the session must stay in chat view.
+func (a *App) SessionViewLocked(sessionID string) bool { return a.owners().ViewLocked(sessionID) }
 
 func (a *App) userMayType(sessionID string) bool {
-	if !a.isManagedSessionFast(sessionID) {
+	if !a.owners().IsManaged(sessionID) {
 		return true
 	}
 	return a.activity.State(sessionID).Blocked
@@ -120,9 +101,17 @@ func (a *App) guardUserInput(sessionID string) error {
 	return fmt.Errorf("%s", managed.Refusal)
 }
 
+// guardUserTeam is the user steering a team: refused on one a bot keeps to
+// itself. Answering what it is paused on stays theirs.
+func (a *App) guardUserTeam(orchestratorID string) error {
+	if _, kept := a.owners().KeeperOfTeam(strings.TrimSpace(orchestratorID)); kept {
+		return fmt.Errorf("%s", managed.Refusal)
+	}
+	return nil
+}
+
 func (a *App) guardUserLifecycle(sessionID string) error {
-	st := a.harnessState()
-	if managed.IsManaged(st, sessionID) || managed.IsBotSession(st, sessionID) {
+	if a.owners().Locked(sessionID) {
 		return fmt.Errorf("%s", managed.Refusal)
 	}
 	return nil
@@ -317,7 +306,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,
 			EarlierConversations: spec.Earlier,
 			ExtensionID:          spec.ExtensionID, Background: spec.Background,
-			NameLocked: spec.NameFixed, Delegated: spec.Delegated,
+			NameLocked: spec.NameFixed, Delegated: spec.Delegated, BotRun: spec.BotRun,
 		}
 		if view == sessionlaunch.ViewChat {
 			meta.Chat = starting

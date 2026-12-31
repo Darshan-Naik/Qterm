@@ -128,7 +128,7 @@ func (a *App) indexTalkSoon(ctx context.Context, sessionID string) {
 		delete(t.settling, sessionID)
 		t.mu.Unlock()
 		meta, ok := a.sessionMeta(sessionID)
-		if ctx.Err() != nil || !ok || !inTalkIndex(meta, a.harnessState()) {
+		if ctx.Err() != nil || !ok || !inTalkIndex(meta, a.owners()) {
 			return
 		}
 		starts := 1
@@ -206,18 +206,18 @@ func (a *App) announceTalk() {
 }
 
 // inTalkIndex: a session of the user's with an agent. An orchestrator member's
-// or a bot worker's is found through the one that runs it.
-func inTalkIndex(meta config.SessionMeta, st managed.State) bool {
-	return (isAgentSessionMeta(meta) || meta.AgentCLI != "") && !meta.Background && !managed.IsManaged(st, meta.ID)
+// or a bot's worker's is found through the one that runs it.
+func inTalkIndex(meta config.SessionMeta, owners *managed.Owners) bool {
+	return (isAgentSessionMeta(meta) || meta.AgentCLI != "") && !meta.Background && !owners.IsManaged(meta.ID)
 }
 
 func (a *App) talkSessions() []config.SessionMeta {
 	if a.store == nil {
 		return nil
 	}
-	st := a.harnessState()
+	owners := a.owners()
 	return slices.DeleteFunc(a.store.Get().Sessions, func(meta config.SessionMeta) bool {
-		return !inTalkIndex(meta, st)
+		return !inTalkIndex(meta, owners)
 	})
 }
 

@@ -1340,7 +1340,7 @@ export function DeleteArchivedSession(id: string): $CancellablePromise<void> {
 
 /**
  * DeleteBot removes a bot with its jobs, archived ones too, its workers'
- * sessions and its schedules. Its folder (and memory) stays on disk: deleting a
+ * sessions and its schedules. What it ran in projects becomes the user's. Its folder (and memory) stays on disk: deleting a
  * bot by accident should not also lose what it had learned.
  */
 export function DeleteBot(botID: string): $CancellablePromise<void> {
@@ -2366,6 +2366,14 @@ export function LspShutdown(projectID: string): $CancellablePromise<void> {
     return $Call.ByID(1672461626, projectID);
 }
 
+/**
+ * MarkBotRead: this reply has been on screen. Counted from here rather than by
+ * the window that saw it, which may not have heard of a newer one yet.
+ */
+export function MarkBotRead(botID: string, itemID: string): $CancellablePromise<void> {
+    return $Call.ByID(2129224437, botID, itemID);
+}
+
 export function MarkPullRequestReady(path: string, $number: number): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(3724135247, path, $number);
 }
@@ -3382,6 +3390,14 @@ export function SetBotMood(botID: string, mood: string, durationMs: number): $Ca
 }
 
 /**
+ * SetBotRunAccess is the user taking over what a bot runs in a project, or giving
+ * it back.
+ */
+export function SetBotRunAccess(sessionID: string, readOnly: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3829953875, sessionID, readOnly);
+}
+
+/**
  * SetBotShowBubble toggles the floating face for a bot and syncs windows.
  */
 export function SetBotShowBubble(botID: string, show: boolean): $CancellablePromise<void> {
@@ -3641,10 +3657,19 @@ export function StashPrompt(draft: promptstash$0.Draft, projectID: string): $Can
 }
 
 /**
- * StopAllBotJobs cancels every live job for a bot.
+ * StopAllBotJobs cancels every live job for a bot, and stops what it runs in
+ * projects.
  */
 export function StopAllBotJobs(botID: string): $CancellablePromise<void> {
     return $Call.ByID(3141856689, botID);
+}
+
+/**
+ * StopBotRun is the user stopping what one is doing. It stays, and stays the
+ * bot's.
+ */
+export function StopBotRun(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(4289350191, sessionID);
 }
 
 /**
@@ -3740,7 +3765,8 @@ export function TakeHandedText(tabID: string): $CancellablePromise<$models.Hande
 
 /**
  * TakeOverBotJob ends the job's hold on its worker's session, which carries on
- * as an ordinary one of the user's.
+ * as an ordinary one of the user's: listed in the project the job is about, in
+ * the folder it was working in.
  */
 export function TakeOverBotJob(jobID: string): $CancellablePromise<string> {
     return $Call.ByID(3479983856, jobID);

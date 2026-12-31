@@ -482,7 +482,11 @@ func (a *App) finishOrchestrator(orchestratorID, bySession, summary string) (int
 // interrupted rather than closed, since it is the one session the user can
 // pick the orchestrator back up with.
 func (a *App) CancelOrchestrator(orchestratorID string) error {
-	return a.cancelOrchestrator(strings.TrimSpace(orchestratorID), "")
+	orchestratorID = strings.TrimSpace(orchestratorID)
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
+	}
+	return a.cancelOrchestrator(orchestratorID, "")
 }
 
 func (a *App) cancelOrchestrator(orchestratorID, reason string) error {
@@ -532,12 +536,19 @@ func (a *App) cancelOrchestrator(orchestratorID, reason string) error {
 // orchestrator still at work is cancelled first: an archived orchestrator is a record.
 func (a *App) SetOrchestratorArchived(orchestratorID string, archived bool) error {
 	orchestratorID = strings.TrimSpace(orchestratorID)
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
+	}
+	return a.setOrchestratorArchived(orchestratorID, archived, "Archived by the user.")
+}
+
+func (a *App) setOrchestratorArchived(orchestratorID string, archived bool, why string) error {
 	t, ok := a.orchestratorMeta(orchestratorID)
 	if !ok {
 		return fmt.Errorf("orchestrator not found")
 	}
 	if archived && !orchestratorEnded(t.Status) {
-		if err := a.cancelOrchestrator(orchestratorID, "Archived by the user."); err != nil {
+		if err := a.cancelOrchestrator(orchestratorID, why); err != nil {
 			return err
 		}
 	}

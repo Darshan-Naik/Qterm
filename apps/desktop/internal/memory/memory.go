@@ -57,7 +57,10 @@ var (
 	errNoBot  = errors.New("Need a bot id.")
 )
 
-const botMemoryFile = "MEMORY.md"
+const (
+	botMemoryFile = "MEMORY.md"
+	botWorkFolder = "work"
+)
 
 func botDir(dataDir, botID string) string {
 	return filepath.Join(dataDir, "bots", botID)
@@ -65,6 +68,11 @@ func botDir(dataDir, botID string) string {
 
 // BotDir is a bot's own folder (its MEMORY.md and notes live here).
 func BotDir(dataDir, botID string) string { return botDir(dataDir, botID) }
+
+// BotWorkDir is the folder a bot's workers run in, inside its own.
+func BotWorkDir(dataDir, botID string) string {
+	return filepath.Join(botDir(dataDir, botID), botWorkFolder)
+}
 
 // BotMemoryPath is the path of a bot's MEMORY.md.
 func BotMemoryPath(dataDir, botID string) string {

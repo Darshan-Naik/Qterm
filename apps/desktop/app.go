@@ -79,7 +79,7 @@ type App struct {
 	focusMu          sync.RWMutex
 	focusedSessionID string
 	panelTabs        panelTabs // tabs moving between windows
-	managedCache     atomic.Pointer[managedCacheSnapshot]
+	ownersNow        atomic.Pointer[ownersSnapshot]
 	agentMu          sync.Mutex
 	agentBind        map[string]string // CLI session id → Qterm session id (sticky)
 	agentLastQterm   string            // last Qterm pane that received agent activity
@@ -110,7 +110,9 @@ type App struct {
 	followSent             map[string][]time.Time // session id → recent updates to its followers
 	botMailOnce            sync.Once
 	botMail                *bots.Mailroom
-	botMailDelay           time.Duration // overrides bots.MailDelay (tests)
+	botAlertMu             sync.Mutex
+	botAlerts              map[string]string // bot session → what it wants said when its turn ends
+	botMailDelay           time.Duration     // overrides bots.MailDelay (tests)
 	agentHealthOnce        sync.Once
 	agentHealth            *agentpick.Health // use health()
 	failureHooks           []turnFailureHook

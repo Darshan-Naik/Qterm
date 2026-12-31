@@ -12,9 +12,11 @@ import (
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/git"
 	"qterm/internal/managed"
 	"qterm/internal/memory"
 	"qterm/internal/orchestrators"
+	"qterm/internal/project"
 )
 
 // What a chat connection starts with: where it runs, its standing
@@ -151,13 +153,39 @@ func (a *App) chatCwd(meta config.SessionMeta) string {
 			return dir
 		}
 	}
+	if job, _, ok := a.jobForSession(meta.ID); ok {
+		if dir, err := a.botWorkDir(job.BotID); err == nil && !isDir(meta.Cwd) {
+			return dir
+		}
+	}
 	return meta.Cwd
+}
+
+// workerBrief is what a worker is told of its job and where it works.
+func (a *App) workerBrief(job config.BotJobMeta, bot config.BotMeta) string {
+	dir, _ := a.botWorkDir(bot.ID)
+	w := bots.Worker{BotName: bot.Name, Soul: bot.Soul, Title: job.Title, JobID: job.ID, WorkDir: dir}
+	if a.projects == nil {
+		return bots.WorkerInstructions(w)
+	}
+	if p, ok := a.projects.Get(job.ProjectID); ok && p.ID != project.HomeID {
+		w.ProjectName, w.ProjectPath = p.Name, p.Path
+		if job.Cwd != "" && job.Cwd != p.Path && isDir(job.Cwd) {
+			w.ProjectPath, w.Branch = job.Cwd, git.Probe(job.Cwd).Branch
+		}
+	}
+	return bots.WorkerInstructions(w)
 }
 
 // chatInstructions is the session's standing brief: its role as a bot, a
 // bot's worker or a team seat, then the user's own standing instructions.
 func (a *App) chatInstructions(meta config.SessionMeta) string {
 	var parts []string
+	if meta.BotRun != nil {
+		if bot, ok := a.botByID(meta.BotRun.BotID); ok {
+			parts = append(parts, bots.RunInstructions(bot.Name))
+		}
+	}
 	if bot, ok := a.botForOwnSession(meta.ID); ok {
 		mem, path := "", ""
 		var notes []bots.NoteSummary
@@ -168,9 +196,9 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 				notes = append(notes, bots.NoteSummary{Name: n.Name, Path: n.Path, FirstLine: n.FirstLine})
 			}
 		}
-		parts = append(parts, bots.InstructionsWithNotes(bot.Name, bot.Purpose, bot.Soul, path, mem, notes))
+		parts = append(parts, bots.Instructions(bot.Name, bot.Purpose, bot.Soul, path, mem, notes))
 	} else if job, bot, ok := a.jobForSession(meta.ID); ok {
-		parts = append(parts, bots.WorkerInstructions(bot.Name, bot.Soul, job.Title))
+		parts = append(parts, a.workerBrief(job, bot))
 	} else if orchestrator, seat, ok := a.orchestratorSeat(meta.ID); ok {
 		role := a.seatRole(seat)
 		// The obligations a seat was hired under don't move under it.

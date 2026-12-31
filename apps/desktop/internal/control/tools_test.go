@@ -106,9 +106,11 @@ func (stubHost) CreateWorktree(string, map[string]any) (any, error) {
 func (stubHost) RemoveWorktree(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) ListBots(string, map[string]any) (any, error)     { return []any{}, nil }
-func (stubHost) AttachBotJob(string, map[string]any) (any, error) { return nil, nil }
-func (stubHost) UpdateBotJob(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) ListBots(string, map[string]any) (any, error)        { return []any{}, nil }
+func (stubHost) BotStartSession(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) BotSetAccess(string, map[string]any) (any, error)    { return nil, nil }
+func (stubHost) BotEndSessions(string, map[string]any) (any, error)  { return nil, nil }
+func (stubHost) UpdateBotJob(string, map[string]any) (any, error)    { return nil, nil }
 func (stubHost) BotFollowSession(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
@@ -294,7 +296,7 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"bot_archive_jobs",
 		"bot_restore_job",
 		"bot_follow_session",
-		"attach_bot_job",
+		"bot_start_session", "bot_set_access", "bot_end_sessions",
 		"update_bot_job",
 		"list_orchestrators",
 		"send_orchestrator_prompt",

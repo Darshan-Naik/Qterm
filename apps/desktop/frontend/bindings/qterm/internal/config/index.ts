@@ -12,6 +12,7 @@ export type {
     BotExpression,
     BotJobMeta,
     BotMeta,
+    BotRun,
     BubblePlace,
     ChatBoosts,
     ChatChoices,

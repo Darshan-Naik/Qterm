@@ -14,7 +14,6 @@ import (
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
 	"qterm/internal/config"
-	"qterm/internal/managed"
 	"qterm/internal/mcp"
 	"qterm/internal/pullrequest"
 )
@@ -161,7 +160,7 @@ func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionIn
 		ExtensionID: s.ExtensionID,
 		Background:  s.Background,
 		Archived:    s.Archived,
-		ReadOnly:    managed.IsReadOnly(c.app.harnessState(), s.ID),
+		ReadOnly:    c.app.owners().IsReadOnly(s.ID),
 	}
 }
 

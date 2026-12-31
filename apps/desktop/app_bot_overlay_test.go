@@ -56,7 +56,7 @@ func TestBotJobStatsAndShowBubble(t *testing.T) {
 	})
 	a := &App{store: store}
 	live, needs, waiting := a.botJobStats("b1")
-	if live != 2 || needs != 1 || waiting == nil || waiting.ID != "j2" {
+	if live != 2 || needs != 1 || waiting == nil || waiting.key != "j2" {
 		t.Fatalf("got live=%d needs=%d waiting=%+v", live, needs, waiting)
 	}
 

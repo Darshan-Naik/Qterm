@@ -61,6 +61,11 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 	if spec.ExtraArgs != "" && spec.View == sessionlaunch.ViewChat {
 		return control.SessionView{}, control.Fail(`A session in the chat view takes no flags. Leave out extraArgs, or pass view "cli".`)
 	}
+	// The user's from the start; a bot that wants it to itself uses
+	// bot_start_session.
+	if caller.Role == control.RoleBot {
+		spec.BotRun = &config.BotRun{BotID: caller.BotID}
+	}
 	if isSubSession(caller, args, place.projectID) {
 		spec.ParentID = callerSessionID
 	}

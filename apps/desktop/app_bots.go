@@ -237,7 +237,7 @@ func (a *App) nameBotSession(sessionID, name string) {
 }
 
 // DeleteBot removes a bot with its jobs, archived ones too, its workers'
-// sessions and its schedules. Its folder (and memory) stays on disk: deleting a
+// sessions and its schedules. What it ran in projects becomes the user's. Its folder (and memory) stays on disk: deleting a
 // bot by accident should not also lose what it had learned.
 func (a *App) DeleteBot(botID string) error {
 	botID = strings.TrimSpace(botID)
@@ -255,6 +255,7 @@ func (a *App) DeleteBot(botID string) error {
 	}
 	a.mailroom().Forget(botID)
 	a.budgets().Follow(bot.SessionID, bots.TurnIdle)
+	a.clearBotAlert(bot.SessionID)
 	a.deleteBotSchedules(bot.SessionID)
 	for _, sid := range append(workers, bot.SessionID) {
 		if sid != "" {
@@ -269,6 +270,7 @@ func (a *App) DeleteBot(botID string) error {
 	a.hideOverlaysForBot(botID)
 	a.emit("bots:changed")
 	a.emit("sessions:changed")
+	a.emit("orchestrators:changed")
 	a.emit("bot-overlay:changed", botID)
 	return nil
 }
@@ -330,21 +332,17 @@ func (a *App) SetBotExpression(botID, mood string, durationMs int64) (config.Bot
 	return updated, nil
 }
 
-// noteBotPrompt stamps the bot whose own session was just asked something, so
-// its face can doze off after a long quiet spell and wake when asked again. A
-// mood belongs to the exchange it was put on in, so it goes.
+// noteBotPrompt: something was just asked of the bot this session belongs to, if
+// any. A mood belongs to the exchange it was put on in, so it goes.
 func (a *App) noteBotPrompt(sessionID string) {
 	if a == nil || a.store == nil {
 		return
 	}
 	bot, ok := a.botForOwnSession(strings.TrimSpace(sessionID))
-	if !ok {
+	if !ok || bot.Expression == nil {
 		return
 	}
-	_, _ = a.updateBotMeta(bot.ID, func(b *config.BotMeta) {
-		b.LastPromptAt = time.Now().UnixMilli()
-		b.Expression = nil
-	})
+	_, _ = a.updateBotMeta(bot.ID, func(b *config.BotMeta) { b.Expression = nil })
 	a.emit("bots:changed")
 	a.emit("bot-overlay:changed", bot.ID)
 }

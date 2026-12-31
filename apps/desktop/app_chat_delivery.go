@@ -183,7 +183,7 @@ func (a *App) interruptUnconnected(sessionID string) error {
 // user may just read (bot workers, released team members). Live orchestrator
 // members take the user's messages and stops.
 func (a *App) guardChatUser(sessionID string) error {
-	if managed.IsReadOnly(a.harnessState(), sessionID) {
+	if a.owners().IsReadOnly(sessionID) {
 		return fmt.Errorf("%s", managed.Refusal)
 	}
 	return nil

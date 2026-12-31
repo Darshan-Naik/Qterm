@@ -82,17 +82,19 @@ func (a *App) updateBotJob(jobID string, edit func(*config.BotJobMeta)) (config.
 // ── starting one ────────────────────────────────────────────────────────────
 
 type botJobInput struct {
-	Bot       config.BotMeta
+	Bot config.BotMeta
+	// ProjectID is the project the job is about, and Worktree the checkout of it,
+	// when that isn't its main one.
 	ProjectID string
-	// Worktree is a checkout of the project to work in instead of its main one.
 	Worktree  string
 	AdapterID string
 	Title     string
 	Brief     string
 }
 
-// dispatchBotJob starts a worker on a brief. Every job starts at once: there is
-// no limit to wait under.
+// dispatchBotJob starts a worker on a brief, in the bot's own folder whatever the
+// job is about: work in a project itself is a run (app_bot_runs.go). Every job
+// starts at once: there is no limit to wait under.
 func (a *App) dispatchBotJob(in botJobInput) (config.BotJobMeta, error) {
 	if in.Brief == "" {
 		return config.BotJobMeta{}, errors.New("A job needs a brief: it is all the worker will know.")
@@ -109,11 +111,16 @@ func (a *App) dispatchBotJob(in botJobInput) (config.BotJobMeta, error) {
 	if err != nil {
 		return config.BotJobMeta{}, err
 	}
+	dir, err := a.botWorkDir(in.Bot.ID)
+	if err != nil {
+		return config.BotJobMeta{}, err
+	}
 	now := time.Now()
 	job := config.BotJobMeta{
 		ID: shortBotID(), BotID: in.Bot.ID, Title: title, Brief: in.Brief,
 		ProjectID: in.ProjectID, Cwd: in.Worktree, SessionID: shortBotID(),
 		Status: bots.JobRunning, CreatedAt: now, StartedAt: now.UnixMilli(),
+		Batch: a.budgets().Turn(in.Bot.SessionID),
 	}
 	// The job points at the session before the session exists: both the lock
 	// and the worker's instructions are looked up through it, and neither may
@@ -121,9 +128,10 @@ func (a *App) dispatchBotJob(in botJobInput) (config.BotJobMeta, error) {
 	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.BotJobs = append(cfg.BotJobs, job) })
 	if _, err := a.createAgentSession(sessionlaunch.Spec{
 		ID:        job.SessionID,
-		ProjectID: in.ProjectID,
+		ProjectID: project.HomeID,
 		Name:      title,
-		Cwd:       in.Worktree,
+		NameFixed: true,
+		Cwd:       dir,
 		AdapterID: adapter,
 		View:      sessionlaunch.ViewChat,
 		CreatedBy: "bot",
@@ -137,23 +145,6 @@ func (a *App) dispatchBotJob(in botJobInput) (config.BotJobMeta, error) {
 	go func() { _ = a.sendToWorker(job.SessionID, bots.JobFirstPrompt(job.Title, job.Brief)) }()
 	go a.tidyBotJobs(in.Bot.ID)
 	return job, nil
-}
-
-// attachBotJob makes a session the bot started into one of its jobs.
-func (a *App) attachBotJob(bot config.BotMeta, meta config.SessionMeta, title, brief string) config.BotJobMeta {
-	if title == "" {
-		title = meta.Name
-	}
-	now := time.Now()
-	job := config.BotJobMeta{
-		ID: shortBotID(), BotID: bot.ID, Title: title, Brief: brief,
-		ProjectID: normProjectID(meta.ProjectID), Cwd: meta.Cwd, SessionID: meta.ID,
-		Status: bots.JobRunning, CreatedAt: now, StartedAt: now.UnixMilli(),
-	}
-	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.BotJobs = append(cfg.BotJobs, job) })
-	// It reports as a job from here on, not as a session the bot follows.
-	_ = a.RemoveBotFollowedSession(bot.ID, meta.ID)
-	return job
 }
 
 // sendToWorker hands a worker a message, as its next turn when it is on one.
@@ -188,10 +179,15 @@ func (a *App) messageBotJob(botID, jobID, text string) (config.BotJobMeta, error
 	if _, live := a.sessionMeta(job.SessionID); !live {
 		return config.BotJobMeta{}, errors.New("That job's worker is gone. Dispatch a new job instead.")
 	}
+	bot, _ := a.botByID(botID)
 	job, _ = a.updateBotJob(job.ID, func(j *config.BotJobMeta) {
 		j.Status = bots.JobRunning
 		j.Question = ""
 		j.EndedAt = 0
+		// Another pass goes with whatever else this turn sends out.
+		if turn := a.budgets().Turn(bot.SessionID); turn != "" {
+			j.Batch = turn
+		}
 	})
 	go func() { _ = a.sendToWorker(job.SessionID, text) }()
 	return job, nil
@@ -218,6 +214,8 @@ func (a *App) workerWaiting(sessionID string, waiting bool) {
 	case waiting && job.Status == bots.JobRunning:
 		a.updateBotJob(job.ID, func(j *config.BotJobMeta) { j.Status = bots.JobNeedsYou })
 		a.wakeBotBubble(job.BotID)
+		// Results that were waiting for this one needn't: it may stay so for long.
+		a.mailroom().Schedule(job.BotID)
 	case !waiting && bots.WaitingOnUser(job.Status, job.Question):
 		a.updateBotJob(job.ID, func(j *config.BotJobMeta) { j.Status = bots.JobRunning })
 	default:
@@ -324,11 +322,14 @@ func (a *App) cancelBotJob(jobID, by string) error {
 	if by == "user" {
 		a.tellBotOfJob(job, bots.JobMessageCancelledByUser, "The user stopped this job.", true)
 	}
+	// Results that were waiting for this one needn't any more.
+	a.mailroom().Schedule(job.BotID)
 	a.emit("bot-overlay:changed", job.BotID)
 	return nil
 }
 
-// StopAllBotJobs cancels every live job for a bot.
+// StopAllBotJobs cancels every live job for a bot, and stops what it runs in
+// projects.
 func (a *App) StopAllBotJobs(botID string) error {
 	botID = strings.TrimSpace(botID)
 	if botID == "" {
@@ -339,11 +340,13 @@ func (a *App) StopAllBotJobs(botID string) error {
 			_ = a.CancelBotJob(j.ID)
 		}
 	}
+	a.stopBotRuns(botID)
 	return nil
 }
 
 // TakeOverBotJob ends the job's hold on its worker's session, which carries on
-// as an ordinary one of the user's.
+// as an ordinary one of the user's: listed in the project the job is about, in
+// the folder it was working in.
 func (a *App) TakeOverBotJob(jobID string) (string, error) {
 	jobID = strings.TrimSpace(jobID)
 	job, ok := bots.FindJob(a.store.Get(), jobID)
@@ -363,6 +366,9 @@ func (a *App) TakeOverBotJob(jobID string) (string, error) {
 			}
 		}
 	})
+	if meta, ok := a.sessionMeta(job.SessionID); ok {
+		a.rehomeSession(meta.ID, spawnPlace{projectID: normProjectID(job.ProjectID), cwd: meta.Cwd})
+	}
 	// The agent's instructions were the worker's; the next message starts it
 	// without them.
 	a.closeACP(job.SessionID)
@@ -443,13 +449,12 @@ func (a *App) restoreBotJob(jobID string) (config.BotJobMeta, error) {
 		return config.BotJobMeta{}, errors.New("That job is no longer in the archive.")
 	}
 	cwd := ""
-	if s := archived.Session; s != nil && s.Cwd != "" && !isDir(s.Cwd) {
-		// Its worktree is gone: it goes on in the project that belonged to.
-		p, ok := a.projects.Get(s.ProjectID)
-		if !ok || (p.ID != project.HomeID && !isDir(p.Path)) {
-			return config.BotJobMeta{}, errors.New("Its project is no longer in the app.")
+	if s := archived.Session; s != nil && !isDir(s.Cwd) {
+		dir, err := a.botWorkDir(archived.BotID)
+		if err != nil {
+			return config.BotJobMeta{}, err
 		}
-		cwd = p.Path
+		cwd = dir
 	}
 	var job config.BotJobMeta
 	var session *config.SessionMeta

@@ -10,7 +10,6 @@ import (
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/config"
-	"qterm/internal/managed"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
 )
@@ -720,7 +719,7 @@ func (h *sideChatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan
 	if req.ReadOnly {
 		return core.ChatApprovalResponse{Decision: "allow"}, nil
 	}
-	if managed.IsReadOnly(h.app.harnessState(), h.side.parentID) {
+	if h.app.owners().IsReadOnly(h.side.parentID) {
 		return core.ChatApprovalResponse{
 			Decision: "deny",
 			Message:  "This side chat can only look things up; changes aren’t allowed for this session.",

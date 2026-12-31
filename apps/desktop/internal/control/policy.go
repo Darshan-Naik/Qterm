@@ -55,7 +55,6 @@ const (
 // botOnlyTools are bot tools without the bot_ prefix.
 var botOnlyTools = map[string]bool{
 	"list_bot_jobs":  true,
-	"attach_bot_job": true,
 	"update_bot_job": true,
 }
 

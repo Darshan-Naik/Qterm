@@ -67,10 +67,7 @@ func unsharedRecords(records []agentRecord, left []config.SessionMeta) []agentRe
 // never in it; a root that is one is refused.
 func (a *App) sessionDeleteSet(ids []string) ([]config.SessionMeta, error) {
 	cfg := a.store.Get()
-	st := a.harnessState()
-	locked := func(id string) bool {
-		return managed.IsManaged(st, id) || managed.IsBotSession(st, id)
-	}
+	locked := a.owners().Locked
 	byID := make(map[string]config.SessionMeta, len(cfg.Sessions))
 	children := map[string][]string{}
 	for _, s := range cfg.Sessions {

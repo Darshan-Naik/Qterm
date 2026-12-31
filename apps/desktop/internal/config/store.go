@@ -411,6 +411,10 @@ func cloneSessionMeta(s SessionMeta) SessionMeta {
 		c := *s.Chat
 		s.Chat = &c
 	}
+	if s.BotRun != nil {
+		r := *s.BotRun
+		s.BotRun = &r
+	}
 	if s.Delegated != nil {
 		d := *s.Delegated
 		s.Delegated = &d

@@ -15,7 +15,8 @@ import (
 )
 
 // Every file in a bot's own folder: MEMORY.md, its notes, and anything else it
-// wrote in its working directory. Shown to the user, so none of what a bot goes
+// wrote there. Not the folder its workers run in, which can hold whole
+// repositories. Shown to the user, so none of what a bot goes
 // by stays hidden on disk.
 
 // BotFileKind is what a file in a bot's folder is to the bot.
@@ -69,7 +70,7 @@ func ListBotFiles(dataDir, botID string) BotFolder {
 			return nil
 		}
 		rel, _ := filepath.Rel(dir, path)
-		if strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules" ||
+		if strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules" || rel == botWorkFolder ||
 			strings.Count(rel, string(filepath.Separator)) > botFileMaxDepth {
 			if d.IsDir() {
 				return fs.SkipDir

@@ -308,6 +308,9 @@ type SessionMeta struct {
 	CreatedBy string `json:"createdBy,omitempty"`
 	// BotID marks a bot's own conversation session.
 	BotID string `json:"botId,omitempty"`
+	// BotRun is set on what a bot started in a project: the session itself, or
+	// the lead of the team.
+	BotRun *BotRun `json:"botRun,omitempty"`
 	// ExtraArgs are optional CLI flags kept verbatim for relaunch.
 	ExtraArgs string `json:"extraArgs,omitempty"`
 	// Archived hides the session from the live rail until unarchived.
@@ -335,6 +338,14 @@ type SessionMeta struct {
 	Boosts *ChatBoosts `json:"boosts,omitempty"`
 	// NextAgent was picked to take the chat over with the next message.
 	NextAgent *NextAgent `json:"nextAgent,omitempty"`
+}
+
+// BotRun says which bot started a session in a project, and who holds it.
+type BotRun struct {
+	BotID string `json:"botId"`
+	// ReadOnly: the bot's to manage, and the user watches. Off once it was handed
+	// to the user.
+	ReadOnly bool `json:"readOnly"`
 }
 
 // NextAgent is an agent a chat goes to next, and what it was set up with.
@@ -395,9 +406,10 @@ type BotMeta struct {
 	BubblePlaces       map[string]BubblePlace `json:"bubblePlaces,omitempty"`
 	WorktreeIDs        []string               `json:"worktreeIds,omitempty"`
 	FollowedSessionIDs []string               `json:"followedSessionIds,omitempty"`
-	LastPromptAt       int64                  `json:"lastPromptAt,omitempty"`
 	Expression         *BotExpression         `json:"expression,omitempty"`
-	CreatedAt          time.Time              `json:"createdAt"`
+	// Unread is how many of its latest replies haven't been on screen yet.
+	Unread    int       `json:"unread,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // BubblePlace is where a bot's face was left on a display.
@@ -412,12 +424,14 @@ type BotExpression struct {
 	Until int64  `json:"until"`
 }
 
-// BotJobMeta is one unit of work a bot dispatched to a worker session.
+// BotJobMeta is one unit of work a bot dispatched to a worker session. The
+// worker runs in the bot's work folder whatever the job is about.
 type BotJobMeta struct {
-	ID        string    `json:"id"`
-	BotID     string    `json:"botId"`
-	Title     string    `json:"title"`
-	Brief     string    `json:"brief"`
+	ID    string `json:"id"`
+	BotID string `json:"botId"`
+	Title string `json:"title"`
+	Brief string `json:"brief"`
+	// ProjectID is the project it is about, Home for none.
 	ProjectID string    `json:"projectId"`
 	SessionID string    `json:"sessionId,omitempty"`
 	Status    string    `json:"status"`
@@ -426,8 +440,11 @@ type BotJobMeta struct {
 	CreatedAt time.Time `json:"createdAt"`
 	StartedAt int64     `json:"startedAt,omitempty"`
 	EndedAt   int64     `json:"endedAt,omitempty"`
-	// Cwd is the worktree the worker runs in; empty is the project itself.
+	// Cwd is the worktree of the project it is about; empty is the project itself.
 	Cwd string `json:"cwd,omitempty"`
+	// Batch is the bot's turn that sent it out. Jobs of one turn are reported
+	// together.
+	Batch string `json:"batch,omitempty"`
 	// RestoredAt is when it was last brought back from the archive.
 	RestoredAt int64 `json:"restoredAt,omitempty"`
 }

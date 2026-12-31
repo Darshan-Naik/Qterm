@@ -8,6 +8,7 @@ import (
 	"qterm/internal/appwin"
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/orchestrators"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -57,8 +58,8 @@ type BotOverlaySnapshot struct {
 	NeedsYouJobs int `json:"needsYouJobs"`
 	// Icon is the bot's face; empty picks one by name.
 	Icon string `json:"icon,omitempty"`
-	// LastPromptAt (ms) lets the face doze off after a quiet spell.
-	LastPromptAt int64 `json:"lastPromptAt,omitempty"`
+	// Unread is how many of its replies haven't been on screen yet.
+	Unread int `json:"unread,omitempty"`
 	// MoodUntil (ms) is when Mood wears off.
 	MoodUntil int64 `json:"moodUntil,omitempty"`
 	// Note is what the bot wants to say beside its face, if anything.
@@ -113,7 +114,12 @@ func (a *App) botMood(b config.BotMeta) string {
 	return strings.TrimSpace(b.Expression.Mood)
 }
 
-func (a *App) botJobStats(botID string) (live, needsYou int, waiting *config.BotJobMeta) {
+// botWait is what a bot has going that is stopped on the user.
+type botWait struct{ key, title string }
+
+// botJobStats counts what a bot has going, its jobs and what it runs in projects,
+// and says which of it waits on the user, the first one named.
+func (a *App) botJobStats(botID string) (live, needsYou int, waiting *botWait) {
 	for _, j := range a.ListBotJobs() {
 		if j.BotID != botID || !bots.LiveJob(j.Status) {
 			continue
@@ -122,9 +128,30 @@ func (a *App) botJobStats(botID string) (live, needsYou int, waiting *config.Bot
 		if bots.WaitingOnUser(j.Status, j.Question) {
 			needsYou++
 			if waiting == nil {
-				job := j
-				waiting = &job
+				waiting = &botWait{key: j.ID, title: j.Title}
 			}
+		}
+	}
+	if a.store == nil {
+		return live, needsYou, waiting
+	}
+	for _, s := range a.store.Get().Sessions {
+		if s.Archived || s.BotRun == nil || s.BotRun.BotID != botID || !s.BotRun.ReadOnly {
+			continue
+		}
+		o, team := a.teamLedBy(s.ID)
+		state := a.activity.State(s.ID)
+		stopped := state.Blocked || (team && o.Status == orchestrators.StatusAwaitingApproval)
+		if !stopped && !state.Busy() && !(team && o.Status == orchestrators.StatusActive) {
+			continue
+		}
+		live++
+		if !stopped {
+			continue
+		}
+		needsYou++
+		if waiting == nil {
+			waiting = &botWait{key: s.ID, title: s.Name}
 		}
 	}
 	return live, needsYou, waiting
@@ -188,18 +215,18 @@ func (a *App) snapshotBot(b config.BotMeta, index int) BotOverlaySnapshot {
 		SessionID: b.SessionID, ShowBubble: botWantsBubble(b),
 		Mood: a.botMood(b), BubbleX: x, BubbleY: y,
 		LiveJobs: live, NeedsYou: needs > 0, NeedsYouJobs: needs,
-		Icon: b.Icon, LastPromptAt: b.LastPromptAt,
+		Icon: b.Icon, Unread: b.Unread,
 	}
 	if snap.Mood != "" && b.Expression != nil {
 		snap.MoodUntil = b.Expression.Until
 	}
 	if waiting != nil {
-		title := strings.TrimSpace(waiting.Title)
+		title := strings.TrimSpace(waiting.title)
 		if title == "" {
 			title = "A job is waiting on you"
 		}
 		snap.Note = &BotOverlayNote{
-			Key:   waiting.ID,
+			Key:   waiting.key,
 			Kind:  "needs-you",
 			Title: "Needs your approval",
 			Text:  title,

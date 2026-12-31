@@ -13,7 +13,7 @@ export interface Manager {
     "ownerName": string;
 
     /**
-     * ReadOnly: bot workers and dismissed team members. Live team members may
+     * ReadOnly: a bot's sessions and dismissed team members. Live team members may
      * still be messaged or stopped, but not closed, renamed, or re-homed.
      */
     "readOnly": boolean;

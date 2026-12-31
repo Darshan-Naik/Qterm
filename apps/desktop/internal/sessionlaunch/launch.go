@@ -41,6 +41,8 @@ type Spec struct {
 	Background  bool   // an extension's background run
 	// Delegated is the work another session gives it, if one does.
 	Delegated *config.DelegatedTask
+	// BotRun is set on what a bot starts in a project.
+	BotRun *config.BotRun
 }
 
 // NormalizeView returns cli or chat.

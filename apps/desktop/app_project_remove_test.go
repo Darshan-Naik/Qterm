@@ -25,8 +25,12 @@ func TestRemoveProjectTakesItsWorkWithIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := a.store.Get()
-	if len(cfg.Projects) != 1 || len(cfg.Sessions) != 1 || len(cfg.Orchestrators) != 0 || len(cfg.OrchestratorMembers) != 0 || len(cfg.BotJobs) != 1 || len(cfg.ArchivedBotJobs) != 0 {
+	if len(cfg.Projects) != 1 || len(cfg.Sessions) != 1 || len(cfg.Orchestrators) != 0 || len(cfg.OrchestratorMembers) != 0 {
 		t.Fatalf("left behind: %#v", cfg)
+	}
+	// A bot's jobs are the bot's, whatever they were about.
+	if len(cfg.BotJobs) != 2 || cfg.BotJobs[0].ProjectID != "home" || cfg.ArchivedBotJobs[0].ProjectID != "home" {
+		t.Fatalf("jobs %+v %+v", cfg.BotJobs, cfg.ArchivedBotJobs)
 	}
 	if _, ok := a.browser.Get(mine.ID); ok {
 		t.Fatal("its browser tab stayed")

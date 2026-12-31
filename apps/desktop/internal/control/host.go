@@ -58,7 +58,6 @@ type Host interface {
 	// Bot helpers
 	ListBots(callerSessionID string, args map[string]any) (any, error)
 	BotFollowSession(callerSessionID string, args map[string]any) (any, error)
-	AttachBotJob(callerSessionID string, args map[string]any) (any, error)
 	UpdateBotJob(callerSessionID string, args map[string]any) (any, error)
 
 	// Orchestrator helpers
@@ -81,6 +80,9 @@ type Host interface {
 	BotArchiveJobs(callerSessionID string, args map[string]any) (any, error)
 	BotRestoreJob(callerSessionID string, args map[string]any) (any, error)
 	BotSessions(callerSessionID string, args map[string]any) (any, error)
+	BotStartSession(callerSessionID string, args map[string]any) (any, error)
+	BotSetAccess(callerSessionID string, args map[string]any) (any, error)
+	BotEndSessions(callerSessionID string, args map[string]any) (any, error)
 	BotRoster(callerSessionID string, args map[string]any) (any, error)
 	BotTell(callerSessionID string, args map[string]any) (any, error)
 	BotRemember(callerSessionID string, args map[string]any) (any, error)

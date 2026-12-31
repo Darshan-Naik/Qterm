@@ -129,6 +129,9 @@ func (a *App) onActivityChange(c activity.Change) {
 	if c.Before.Background() && !c.After.Background() {
 		a.taskMaybeOver(c.After.SessionID)
 	}
+	if c.Before.Busy() != c.After.Busy() || c.Before.Blocked != c.After.Blocked {
+		a.botRunMoved(c.After.SessionID, c.After.Blocked)
+	}
 	if c.Before.Blocked != c.After.Blocked {
 		a.noteBlockedChange(c.After.SessionID, c.After.Blocked)
 	}

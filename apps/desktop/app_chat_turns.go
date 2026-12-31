@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"qterm/internal/activity"
@@ -35,6 +34,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 			a.activity.Apply(ev.SessionID, activity.Event{Kind: activity.Prompt})
 		}
 		a.clearBotChatNote(ev.SessionID, "")
+		a.clearBotAlert(ev.SessionID)
 		a.botTurn(ev.SessionID, bots.TurnWorking)
 		a.noteMemberTurn(ev.SessionID, true, false)
 		return
@@ -62,15 +62,18 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 		}
 		a.activity.Apply(ev.SessionID, activity.Event{Kind: kind, Quiet: !news})
 	}
+	if !ev.Gone {
+		a.noteBotReply(ev.SessionID)
+	}
 	a.botTurn(ev.SessionID, bots.TurnIdle)
 	if ev.Gone {
 		return
 	}
 	a.shareSessionName(ev.SessionID)
 	a.noteMemberTurn(ev.SessionID, false, ev.Failed != "")
-	if !a.shuttingDown && !stopped && news && strings.TrimSpace(ev.Reply) != "" {
+	if says := a.botSays(ev.SessionID, ev.Reply); !a.shuttingDown && !stopped && news && says != "" {
 		a.wakeBotBubbleForSession(ev.SessionID)
-		a.noteBotTurnEnd(ev.SessionID, ev.Reply)
+		a.noteBotTurnEnd(ev.SessionID, says)
 	}
 	// Asked now: what the user queued goes out as soon as this returns.
 	more := a.chat != nil && a.chat.HasQueued(ev.SessionID) || a.hasOpenTasks(ev.SessionID)
@@ -97,8 +100,8 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 func (a *App) announceTurnEnd(sessionID, reply string) {
 	suffix, body := "finished", summarizeChatReply(reply)
 	if _, isBot := a.botForOwnSession(sessionID); isBot {
-		line := mdtext.Preview(reply, botNoteMaxRunes)
-		if bots.IsSilentReply(reply) || line == "" {
+		line := mdtext.Preview(a.botSays(sessionID, reply), botNoteMaxRunes)
+		if line == "" {
 			return
 		}
 		suffix, body = "", line

@@ -349,13 +349,13 @@ const (
 	notifyNothing
 )
 
-// notifyRuleFor holds back the sessions somebody else answers for. A bot's
-// worker reports to its bot and a hired member to its lead, so a banner each
+// notifyRuleFor holds back the sessions somebody else answers for. What a bot
+// has to itself reports to the bot and a hired member to its lead, so a banner each
 // is noise nobody can act on. The lead has nobody above it: its questions
 // reach the user, its routine turn ends don't, and the orchestrator says when it is
 // done. A scheduled run is announced by its schedule.
 func (a *App) notifyRuleFor(sessionID string) notifyRule {
-	if _, _, worker := a.jobForSession(sessionID); worker {
+	if _, kept := a.owners().Keeper(sessionID); kept {
 		return notifyNothing
 	}
 	if a.store == nil {

@@ -247,6 +247,11 @@ func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool
 	if strings.TrimSpace(body) == "" {
 		body = "An agent needs you in Qterm."
 	}
+	// A bot's reply is announced as its turn ends: with this line, once, rather
+	// than here and then again.
+	if h.app.owners().IsBotSession(callerSessionID) && h.app.noteBotAlert(callerSessionID, body) {
+		return control.Delivery{OK: true, Reason: "it is said with your reply, when this turn ends"}, nil
+	}
 	h.app.noteAttention(callerSessionID, title, body)
 	if focus {
 		h.app.revealWindow()

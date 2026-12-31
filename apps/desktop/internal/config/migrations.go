@@ -34,6 +34,69 @@ type migration struct {
 var migrations = []migration{
 	{name: "automations are schedules", run: automationsAreSchedules},
 	{name: "an extension's activity art is picked", run: extensionActivityIsPicked},
+	{name: "bots' workers run in their bot's folder", run: workersRunInBotFolder},
+	{name: "bots sleep whenever idle", run: botsSleepWhenIdle},
+}
+
+// CarryConversation files an agent's conversation under another folder, false
+// when it can't be. Set by the app: the agents build on this package.
+var CarryConversation func(adapterID, from, to, conversationID string) bool
+
+// workersRunInBotFolder moves the sessions of the jobs on record, and of the ones
+// put away, with what was said in them. The job still says what it is about.
+func workersRunInBotFolder(doc map[string]any, dir string) error {
+	bots := map[string]bool{}
+	for _, b := range objects(doc["bots"]) {
+		if id, _ := b["id"].(string); id != "" {
+			bots[id] = true
+		}
+	}
+	sessions := map[any]map[string]any{}
+	for _, s := range objects(doc["sessions"]) {
+		sessions[s["id"]] = s
+	}
+	move := func(job, session map[string]any) error {
+		botID, _ := job["botId"].(string)
+		if session == nil || !bots[botID] {
+			return nil
+		}
+		work := filepath.Join(dir, "bots", botID, "work")
+		if err := os.MkdirAll(work, 0o755); err != nil {
+			return err
+		}
+		from, _ := session["cwd"].(string)
+		adapter, _ := session["adapterId"].(string)
+		if adapter == "" {
+			adapter, _ = session["agentCli"].(string)
+		}
+		conversation, _ := session["agentSessionId"].(string)
+		// Left where it was if its agent can't find it elsewhere: better there than
+		// without what was said in it.
+		if conversation == "" || CarryConversation != nil && CarryConversation(adapter, from, work, conversation) {
+			session["cwd"] = work
+		}
+		session["projectId"] = ""
+		return nil
+	}
+	for _, job := range objects(doc["botJobs"]) {
+		if err := move(job, sessions[job["sessionId"]]); err != nil {
+			return err
+		}
+	}
+	for _, job := range objects(doc["archivedBotJobs"]) {
+		session, _ := job["session"].(map[string]any)
+		if err := move(job, session); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func botsSleepWhenIdle(doc map[string]any, _ string) error {
+	for _, b := range objects(doc["bots"]) {
+		delete(b, "lastPromptAt")
+	}
+	return nil
 }
 
 func automationsAreSchedules(doc map[string]any, dir string) error {

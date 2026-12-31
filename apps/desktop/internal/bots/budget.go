@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -21,7 +22,7 @@ const (
 	minStepsBeforeRefusing = 3
 )
 
-const overBudget = "You have done as much as a bot does itself in one turn. Hand the rest to a worker: call bot_dispatch with a brief that includes what you have found so far, tell the user in one line, and end your turn."
+const overBudget = "You have done as much as a bot does itself in one turn. Hand the rest to a worker: call bot_dispatch with a brief that includes what you have found so far, tell the user in one line if they asked for this, and end your turn."
 
 // handOverTools hand work out or say where it stands, so they never count.
 // Every bot_ tool is one of them too.
@@ -36,6 +37,18 @@ var handOverTools = map[string]bool{
 	"spawn_session":       true,
 	"send_prompt":         true,
 	"interrupt_session":   true,
+	"rename_session":      true,
+	"move_session":        true,
+	"reopen_session":      true,
+	"pin_session":         true,
+	"archive_session":     true,
+	"add_project":         true,
+	"update_project":      true,
+	"remove_project":      true,
+	"list_orchestrators":  true,
+	"manage_orchestrator": true,
+	"read_settings":       true,
+	"update_settings":     true,
 	"notify_user":         true,
 	"create_schedule":     true,
 	"list_schedules":      true,
@@ -76,6 +89,8 @@ const (
 )
 
 type turnBudget struct {
+	// id is what the jobs sent out in the turn go together by.
+	id        string
 	startedAt time.Time
 	pausedAt  time.Time
 	steps     int
@@ -95,6 +110,7 @@ type Budgets struct {
 	mu    sync.Mutex
 	now   func() time.Time
 	turns map[string]*turnBudget
+	last  int
 }
 
 // NewBudgets returns an empty set. now is the clock (nil: the real one).
@@ -103,6 +119,22 @@ func NewBudgets(now func() time.Time) *Budgets {
 		now = time.Now
 	}
 	return &Budgets{now: now, turns: map[string]*turnBudget{}}
+}
+
+func (b *Budgets) freshLocked() *turnBudget {
+	b.last++
+	now := b.now()
+	return &turnBudget{id: fmt.Sprintf("%d-%d", now.UnixMilli(), b.last), startedAt: now}
+}
+
+// Turn names the turn a bot is on, "" when it is on none.
+func (b *Budgets) Turn(sessionID string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if t := b.turns[sessionID]; t != nil {
+		return t.id
+	}
+	return ""
 }
 
 // Follow moves a bot's conversation to state. A turn starts its budget, waiting
@@ -114,7 +146,7 @@ func (b *Budgets) Follow(sessionID string, state TurnState) {
 	switch state {
 	case TurnWorking:
 		if t == nil {
-			b.turns[sessionID] = &turnBudget{startedAt: b.now()}
+			b.turns[sessionID] = b.freshLocked()
 		} else if !t.pausedAt.IsZero() {
 			t.startedAt = t.startedAt.Add(b.now().Sub(t.pausedAt))
 			t.pausedAt = time.Time{}
@@ -134,7 +166,7 @@ func (b *Budgets) Renew(sessionID string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.turns[sessionID] != nil {
-		b.turns[sessionID] = &turnBudget{startedAt: b.now()}
+		b.turns[sessionID] = b.freshLocked()
 	}
 }
 

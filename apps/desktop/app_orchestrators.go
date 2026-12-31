@@ -67,6 +67,8 @@ type OrchestratorDTO struct {
 	ArchivedAt    int64                           `json:"archivedAt,omitempty"`
 	Members       []config.OrchestratorMemberMeta `json:"members"`
 	OpenGate      *config.OrchestratorGateMeta    `json:"openGate,omitempty"`
+	// KeptBy is the bot that has the team to itself (see SessionDTO.KeptBy).
+	KeptBy string `json:"keptBy,omitempty"`
 	// MissingSkills lists members still owing a skill their role requires.
 	MissingSkills []OrchestratorMissingSkills `json:"missingSkills,omitempty"`
 }
@@ -86,6 +88,9 @@ func (a *App) orchestratorDTO(t config.OrchestratorMeta, cfg config.AppConfig) O
 		AdapterID: t.AdapterID, Model: t.Model, Effort: t.Effort,
 		EndedAt: t.EndedAt, EndedReason: t.EndedReason, ArchivedAt: t.ArchivedAt,
 		Members: []config.OrchestratorMemberMeta{},
+	}
+	if bot, ok := a.owners().KeeperOfTeam(t.ID); ok {
+		dto.KeptBy = bot.ID
 	}
 	if !t.CreatedAt.IsZero() {
 		dto.CreatedAt = t.CreatedAt.UnixMilli()
@@ -133,6 +138,12 @@ func (a *App) ListOrchestrators() []OrchestratorDTO {
 // roster. The lead's first turn says the work out loud, so it starts working
 // rather than waiting at a prompt.
 func (a *App) CreateOrchestrator(input CreateOrchestratorInput) (OrchestratorDTO, error) {
+	return a.createOrchestrator(input, nil)
+}
+
+// createOrchestrator is CreateOrchestrator, for a bot as well: run says which
+// one starts it and who holds it.
+func (a *App) createOrchestrator(input CreateOrchestratorInput, run *config.BotRun) (OrchestratorDTO, error) {
 	brief := strings.TrimSpace(input.Brief)
 	title := strings.TrimSpace(input.Title)
 	if title == "" {
@@ -182,6 +193,7 @@ func (a *App) CreateOrchestrator(input CreateOrchestratorInput) (OrchestratorDTO
 		NameFixed: true,
 		AdapterID: pick.AdapterID,
 		View:      sessionlaunch.ViewChat,
+		BotRun:    run,
 	}, false)
 	if err != nil {
 		return OrchestratorDTO{}, err
@@ -367,6 +379,13 @@ func (a *App) orchestratorAllowedRoles(t config.OrchestratorMeta) []orchestrator
 
 // PauseOrchestrator holds delivery: interrupts members and marks the orchestrator paused.
 func (a *App) PauseOrchestrator(orchestratorID string) error {
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
+	}
+	return a.pauseOrchestrator(orchestratorID)
+}
+
+func (a *App) pauseOrchestrator(orchestratorID string) error {
 	orchestratorID = strings.TrimSpace(orchestratorID)
 	if orchestratorID == "" {
 		return fmt.Errorf("orchestrator not found")
@@ -412,6 +431,13 @@ func (a *App) PauseOrchestrator(orchestratorID string) error {
 
 // ResumeOrchestrator continues a paused orchestrator and nudges the lead.
 func (a *App) ResumeOrchestrator(orchestratorID string) error {
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
+	}
+	return a.resumeOrchestrator(orchestratorID)
+}
+
+func (a *App) resumeOrchestrator(orchestratorID string) error {
 	orchestratorID = strings.TrimSpace(orchestratorID)
 	if orchestratorID == "" {
 		return fmt.Errorf("orchestrator not found")
@@ -606,6 +632,9 @@ func (a *App) decideOrchestratorGate(gateID, decision, note string) error {
 // SetOrchestratorApprovalMode switches autonomous vs gated for a live orchestrator.
 func (a *App) SetOrchestratorApprovalMode(orchestratorID, mode string) error {
 	orchestratorID = strings.TrimSpace(orchestratorID)
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
+	}
 	mode = strings.TrimSpace(mode)
 	if mode != orchestrators.ApprovalGated {
 		mode = orchestrators.ApprovalAutonomous
@@ -632,6 +661,13 @@ func (a *App) SetOrchestratorApprovalMode(orchestratorID, mode string) error {
 
 // DeleteOrchestrator removes an orchestrator and closes its sessions.
 func (a *App) DeleteOrchestrator(orchestratorID string) error {
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
+	}
+	return a.deleteOrchestrator(orchestratorID)
+}
+
+func (a *App) deleteOrchestrator(orchestratorID string) error {
 	orchestratorID = strings.TrimSpace(orchestratorID)
 	if orchestratorID == "" {
 		return fmt.Errorf("orchestrator not found")
@@ -725,6 +761,9 @@ func (a *App) SendOrchestratorMessage(orchestratorID, toSessionID, body, relayTo
 	relayToSessionID = strings.TrimSpace(relayToSessionID)
 	if orchestratorID == "" || toSessionID == "" || body == "" {
 		return fmt.Errorf("orchestrator, recipient, and message body are required")
+	}
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
 	}
 	var orchestrator *OrchestratorDTO
 	for _, t := range a.ListOrchestrators() {

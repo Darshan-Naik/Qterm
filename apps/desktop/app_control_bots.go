@@ -9,6 +9,7 @@ import (
 	"qterm/internal/bots"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/managed"
 	"qterm/internal/memory"
 	"qterm/internal/project"
 )
@@ -89,7 +90,7 @@ func jobView(j config.BotJobMeta) map[string]any {
 
 func (h *controlHost) jobViewWithProject(j config.BotJobMeta) map[string]any {
 	v := jobView(j)
-	v["projectName"] = "Home"
+	v["projectName"] = "none"
 	if name := h.app.projectName(j.ProjectID); name != "" {
 		v["projectName"] = name
 	}
@@ -120,7 +121,7 @@ func (h *controlHost) BotDispatch(caller string, args map[string]any) (any, erro
 	}
 	out := h.jobViewWithProject(job)
 	out["ok"] = true
-	out["next"] = "Dispatch any other jobs now, then tell the user in one line and end your turn. The result arrives as a message; do not wait for it or check on it."
+	out["next"] = "Dispatch any other jobs now, then end your turn: with one line for the user if they just asked for this, otherwise with only " + bots.NothingToSay + ". The result arrives as a message; do not wait for it or check on it."
 	// Nothing wakes a bot to tidy up, so what is left to put away is mentioned
 	// while it is at work anyway.
 	var ended []map[string]any
@@ -136,8 +137,8 @@ func (h *controlHost) BotDispatch(caller string, args map[string]any) (any, erro
 	return out, nil
 }
 
-// dispatchPlace is the project and checkout a job runs in. A worktree says
-// which project it belongs to; with neither, the job runs in Home.
+// dispatchPlace is the project and checkout a job is about. A worktree says which
+// project it belongs to; with neither, the job is about none.
 func (h *controlHost) dispatchPlace(projectID, worktree string) (string, string, error) {
 	if worktree != "" {
 		p, ok := h.app.projectOfWorktree(worktree)
@@ -185,25 +186,6 @@ func (h *controlHost) BotJobs(caller string, args map[string]any) (any, error) {
 		out = append(out, h.jobViewWithProject(j))
 	}
 	return map[string]any{"jobs": out}, nil
-}
-
-// AttachBotJob makes a session the bot started into a job of its own.
-func (h *controlHost) AttachBotJob(caller string, args map[string]any) (any, error) {
-	cfg := h.app.store.Get()
-	bot, err := callerBot(cfg, h.caller(caller), argString(args, "botId"))
-	if err != nil {
-		return nil, err
-	}
-	sid := argString(args, "sessionId")
-	if err := botMayAttach(cfg, bot, sid); err != nil {
-		return nil, err
-	}
-	meta, _ := sessionByID(cfg, sid)
-	job := h.app.attachBotJob(bot, meta, argString(args, "title"), argString(args, "brief"))
-	if h.app.follows != nil {
-		h.app.follows.Unfollow(caller, sid)
-	}
-	return h.jobViewWithProject(job), nil
 }
 
 // UpdateBotJob corrects the record of one of the bot's jobs.
@@ -308,8 +290,8 @@ func (h *controlHost) BotSessions(caller string, args map[string]any) (any, erro
 	return map[string]any{"following": h.followedSessions(bot.ID)}, nil
 }
 
-// followedSessions are the sessions a bot follows that are still the user's
-// own; the rest are dropped from its list.
+// followedSessions are the sessions a bot follows that can still be, with who
+// holds each; the rest are dropped from its list.
 func (h *controlHost) followedSessions(botID string) []map[string]any {
 	cfg := h.app.store.Get()
 	out := []map[string]any{}
@@ -317,21 +299,29 @@ func (h *controlHost) followedSessions(botID string) []map[string]any {
 	if !ok {
 		return out
 	}
+	owners := managed.Resolve(ownershipOf(cfg))
 	live := make([]string, 0, len(bot.FollowedSessionIDs))
 	for _, sid := range bot.FollowedSessionIDs {
-		meta, ok := followableSession(cfg, sid)
-		if !ok {
+		meta, ok := sessionByID(cfg, sid)
+		if !ok || !followable(owners, meta) {
 			continue
 		}
 		live = append(live, sid)
+		run := meta.BotRun
 		name := h.app.projectName(meta.ProjectID)
 		if name == "" {
 			name = "Home"
 		}
-		out = append(out, map[string]any{
+		view := map[string]any{
 			"sessionId": sid, "name": meta.Name, "projectId": meta.ProjectID, "projectName": name,
-			"status": h.SessionStatus(sid),
-		})
+			"status":          h.SessionStatus(sid),
+			"startedByYou":    run != nil && run.BotID == botID,
+			"readOnlyForUser": run != nil && run.BotID == botID && run.ReadOnly,
+		}
+		if o, leads := h.app.teamLedBy(sid); leads {
+			view["name"], view["orchestrator"] = o.Title, o.Status
+		}
+		out = append(out, view)
 	}
 	if len(live) != len(bot.FollowedSessionIDs) {
 		_, _ = h.app.updateBotMeta(botID, func(b *config.BotMeta) { b.FollowedSessionIDs = live })
@@ -430,22 +420,24 @@ func (h *controlHost) BotRemember(caller string, args map[string]any) (any, erro
 	if note == "" {
 		return nil, control.Fail("Need a note.")
 	}
-	note = strings.Join(strings.Fields(note), " ")
-	line := fmt.Sprintf("- %s: %s", time.Now().Format("2006-01-02"), note)
 	was, err := h.app.BotMemoryRead(bot.ID)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	cur := strings.TrimSpace(was.Text)
-	next := line
-	if cur != "" {
-		next = cur + "\n" + line
+	next, err := memory.Remember(was.Text, note, argStrings(args, "replaces"), time.Now())
+	if err != nil {
+		return nil, control.Fail(err.Error())
 	}
-	res := h.app.BotMemoryWrite(bot.ID, next, was.Version)
-	if !res.OK {
+	if res := h.app.BotMemoryWrite(bot.ID, next+"\n", was.Version); !res.OK {
 		return nil, control.Fail(res.Error)
 	}
-	return map[string]any{"ok": true}, nil
+	out := map[string]any{"ok": true}
+	// Past its room the oldest lines are no longer read back, and nothing else
+	// would tell the bot so.
+	if len(next)*5 > bots.MaxMemoryChars*4 {
+		out["room"] = fmt.Sprintf("Your memory is at %d of %d characters; past that the oldest lines are lost. Merge lines that belong together, with replaces.", len(next), bots.MaxMemoryChars)
+	}
+	return out, nil
 }
 
 func (h *controlHost) BotReadMemory(caller string, args map[string]any) (any, error) {

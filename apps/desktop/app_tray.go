@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"qterm/internal/activity"
-	"qterm/internal/bots"
 	"qterm/internal/config"
 	"qterm/internal/notch"
 	"qterm/internal/project"
@@ -146,17 +145,11 @@ func (a *App) resolvedTrayActivity() AgentActivity {
 
 // userActivity is resolvedTrayActivity without what is a bot's own business.
 func (a *App) userActivity() AgentActivity {
-	botSessions, workers := map[string]bool{}, map[string]bool{}
-	for _, b := range a.ListBots() {
-		botSessions[b.SessionID] = true
-	}
-	for _, j := range a.ListBotJobs() {
-		workers[j.SessionID] = true
-	}
+	owners := a.owners()
 	all := a.resolvedTrayActivity()
 	mine := notch.Activity{Waiting: all.Input, Running: all.Running, Done: all.Done}.ForUser(
-		func(id string) bool { return botSessions[id] },
-		func(id string) bool { return workers[id] },
+		owners.IsBotSession,
+		func(id string) bool { _, kept := owners.Keeper(id); return kept },
 		a.waitsOnApproval,
 	)
 	return AgentActivity{Input: mine.Waiting, Done: mine.Done, Running: mine.Running}
@@ -255,19 +248,8 @@ func (a *App) buildTrayMenu(act AgentActivity) *application.Menu {
 			}
 			addedSection = true
 			menu.AddSectionHeader("Bots")
-			jobs := a.ListBotJobs()
 			for _, b := range botList {
-				live := 0
-				waiting := 0
-				for _, j := range jobs {
-					if j.BotID != b.ID || !bots.LiveJob(j.Status) {
-						continue
-					}
-					live++
-					if bots.WaitingOnUser(j.Status, j.Question) {
-						waiting++
-					}
-				}
+				live, waiting, _ := a.botJobStats(b.ID)
 				label := b.Name
 				switch {
 				case waiting > 0:

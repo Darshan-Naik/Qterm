@@ -48,8 +48,8 @@ func TestArchiveAndRestoreJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if session.Cwd != "/repo" || job.Cwd != "" || job.RestoredAt != 5_000 {
-		t.Fatalf("its worktree is gone, so it goes on in the project: %+v %+v", job, session)
+	if session.Cwd != "/repo" || job.Cwd != "/wt/a" || job.RestoredAt != 5_000 {
+		t.Fatalf("its folder is gone, so it goes on in another: %+v %+v", job, session)
 	}
 	if len(cfg.ArchivedBotJobs) != 0 || len(cfg.BotJobs) != 2 || len(cfg.Sessions) != 2 {
 		t.Fatalf("config %+v", cfg)
@@ -118,17 +118,43 @@ func TestSettleAtLaunch(t *testing.T) {
 func TestHiddenWorktrees(t *testing.T) {
 	cfg := jobsFixture()
 	cfg.Bots[0].WorktreeIDs = []string{"/wt/a", "/wt/b"}
-	if h := HiddenWorktrees(cfg); !h["/wt/a"] || !h["/wt/b"] {
-		t.Fatalf("a worker's session doesn't bring one into view: %v", h)
+	kept := func(id string) bool { return id == "w1" }
+	if h := HiddenWorktrees(cfg, kept); !h["/wt/a"] || !h["/wt/b"] {
+		t.Fatalf("what a bot runs doesn't bring one into view: %v", h)
 	}
 	cfg.Sessions = append(cfg.Sessions, config.SessionMeta{ID: "u", Kind: "terminal", Cwd: "/wt/b"})
-	if !HiddenWorktrees(cfg)["/wt/b"] {
+	if !HiddenWorktrees(cfg, kept)["/wt/b"] {
 		t.Fatal("nor does a terminal")
 	}
-	// Taken over: the job is gone and the session is the user's.
-	RemoveJob(&cfg, "j1")
-	if h := HiddenWorktrees(cfg); h["/wt/a"] || !h["/wt/b"] {
+	// Handed over: the session is the user's.
+	if h := HiddenWorktrees(cfg, func(string) bool { return false }); h["/wt/a"] || !h["/wt/b"] {
 		t.Fatalf("hidden %v", h)
+	}
+}
+
+func TestAJobOutlivesTheProjectItWasAbout(t *testing.T) {
+	cfg := jobsFixture()
+	cfg.BotJobs[0].ProjectID = "p1"
+	cfg.ArchivedBotJobs = []config.ArchivedBotJobMeta{{BotJobMeta: config.BotJobMeta{ID: "old", BotID: "b1", ProjectID: "p1", Cwd: "/wt/a"}}}
+	RemoveProject(&cfg, "p1")
+	if j := cfg.BotJobs[0]; len(cfg.BotJobs) != 2 || j.ProjectID != "home" || j.Cwd != "" {
+		t.Fatalf("jobs %+v", cfg.BotJobs)
+	}
+	if j := cfg.ArchivedBotJobs[0]; j.ProjectID != "home" || j.Cwd != "" {
+		t.Fatalf("archived %+v", j)
+	}
+}
+
+func TestWhatABotRanIsTheUsersOnceItIsGone(t *testing.T) {
+	cfg := jobsFixture()
+	cfg.Sessions = append(cfg.Sessions, config.SessionMeta{ID: "run", BotRun: &config.BotRun{BotID: "b1", ReadOnly: true}},
+		config.SessionMeta{ID: "stray", BotRun: &config.BotRun{BotID: "gone", ReadOnly: true}})
+	SettleAtLaunch(&cfg, time.UnixMilli(9))
+	if cfg.Sessions[2].BotRun == nil || cfg.Sessions[3].BotRun != nil {
+		t.Fatalf("sessions %+v", cfg.Sessions)
+	}
+	if _, workers, err := RemoveBot(&cfg, "b1"); err != nil || len(workers) != 1 || cfg.Sessions[2].BotRun != nil {
+		t.Fatalf("workers %v, sessions %+v", workers, cfg.Sessions)
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,9 +30,17 @@ func (a *App) mailroom() *bots.Mailroom {
 		if delay == 0 {
 			delay = bots.MailDelay
 		}
-		a.botMail = bots.NewMailroom(delay, a.deliverBotMail)
+		a.botMail = bots.NewMailroom(delay, a.deliverBotMail, a.batchAtWork)
 	})
 	return a.botMail
+}
+
+// batchAtWork reports whether a job a bot sent out in one turn is still going.
+// One stopped on a question isn't: it may stay so for long.
+func (a *App) batchAtWork(botID, batch string) bool {
+	return slices.ContainsFunc(a.ListBotJobs(), func(j config.BotJobMeta) bool {
+		return j.BotID == botID && j.Batch == batch && (j.Status == bots.JobQueued || j.Status == bots.JobRunning)
+	})
 }
 
 func (a *App) budgets() *bots.Budgets {
@@ -92,11 +101,12 @@ func (a *App) botStepGate(sessionID string) func(tool string) string {
 
 // sessionPart is what a session is to a bot.
 func (a *App) sessionPart(sessionID string) bots.SessionPart {
-	if _, ok := a.botForOwnSession(sessionID); ok {
+	owners := a.owners()
+	if owners.IsBotSession(sessionID) {
 		return bots.PartBot
 	}
-	if _, _, ok := a.jobForSession(sessionID); ok {
-		return bots.PartWorker
+	if _, kept := owners.Keeper(sessionID); kept {
+		return bots.PartKept
 	}
 	return bots.PartNone
 }
@@ -107,6 +117,10 @@ func (a *App) tellBotOfJob(job config.BotJobMeta, kind bots.JobMessageKind, body
 	if ended {
 		mail.JobID = job.ID
 	}
+	// What went wrong is told at once.
+	if kind == bots.JobMessageDone {
+		mail.Batch = job.Batch
+	}
 	a.tellBot(job.BotID, mail)
 }
 
@@ -115,7 +129,7 @@ func (a *App) tellBotOfJob(job config.BotJobMeta, kind bots.JobMessageKind, body
 // session is left to the user: a bot that answers every turn with another
 // prompt would otherwise go round for ever.
 func (a *App) reportToFollowers(sessionID string, kind bots.FollowKind, body string) {
-	if a.store == nil || sessionID == "" || a.sessionPart(sessionID) != bots.PartNone {
+	if a.store == nil || sessionID == "" {
 		return
 	}
 	followers := a.botFollowers(sessionID)
@@ -123,13 +137,29 @@ func (a *App) reportToFollowers(sessionID string, kind bots.FollowKind, body str
 		return
 	}
 	meta, ok := a.sessionMeta(sessionID)
-	if !ok || meta.Archived || a.SessionManager(sessionID) != nil || !a.allowFollowUpdate(sessionID, time.Now()) {
+	if !ok || !followable(a.owners(), meta) {
 		return
 	}
-	text := bots.FormatFollowMessage(kind, meta.Name, a.projectName(meta.ProjectID), sessionID, followBody(kind, body))
-	for _, b := range followers {
-		a.tellBot(b.ID, bots.Mail{Text: text})
+	// A lead stops after every step to wait for its team. That is news only once
+	// nobody is left at work.
+	if o, leads := a.teamLedBy(sessionID); leads && kind == bots.FollowFinished && !orchestratorEnded(o.Status) && a.teamAtWork(o.ID) {
+		return
 	}
+	if !a.allowFollowUpdate(sessionID, time.Now()) {
+		return
+	}
+	for _, b := range followers {
+		a.tellBotOfSession(b, meta, kind, followBody(kind, body))
+	}
+}
+
+// tellBotOfSession is news of a session, to a bot that follows it.
+func (a *App) tellBotOfSession(bot config.BotMeta, meta config.SessionMeta, kind bots.FollowKind, body string) {
+	name := meta.Name
+	if o, leads := a.teamLedBy(meta.ID); leads {
+		name = o.Title
+	}
+	a.tellBot(bot.ID, bots.Mail{Text: bots.FormatFollowMessage(kind, name, a.projectName(meta.ProjectID), meta.ID, body)})
 }
 
 // followBody is what a bot reads of a session it follows.

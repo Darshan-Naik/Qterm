@@ -235,3 +235,52 @@ func TestActivityArtThatWasOnStaysPicked(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkersMoveToTheirBotsFolder(t *testing.T) {
+	dir := t.TempDir()
+	work := filepath.Join(dir, "bots", "b1", "work")
+	var carried []string
+	CarryConversation = func(adapterID, from, to, id string) bool {
+		carried = append(carried, strings.Join([]string{adapterID, from, id}, " "))
+		return id != "stuck" && to == work
+	}
+	t.Cleanup(func() { CarryConversation = nil })
+	raw := `{
+		"bots": [{"id": "b1", "lastPromptAt": 7, "name": "Scout"}],
+		"sessions": [
+			{"id": "w1", "projectId": "p1", "cwd": "/repo", "agentCli": "claude", "agentSessionId": "c1"},
+			{"id": "w2", "projectId": "p1", "cwd": "/repo"},
+			{"id": "w3", "projectId": "p1", "cwd": "/repo", "adapterId": "codex", "agentSessionId": "stuck"},
+			{"id": "mine", "projectId": "p1", "cwd": "/repo"}],
+		"botJobs": [
+			{"id": "j1", "botId": "b1", "projectId": "p1", "cwd": "/wt", "sessionId": "w1"},
+			{"id": "j2", "botId": "b1", "sessionId": "w2"}, {"id": "j3", "botId": "b1", "sessionId": "w3"},
+			{"id": "j4", "botId": "gone", "sessionId": "mine"}],
+		"archivedBotJobs": [{"id": "j5", "botId": "b1", "session": {"id": "w5", "projectId": "p1", "cwd": "/repo"}}]
+	}`
+	path := filepath.Join(dir, "config.json")
+	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := open(t, path).Get()
+	for i, want := range []string{work, work, "/repo", "/repo"} {
+		if got := cfg.Sessions[i].Cwd; got != want {
+			t.Errorf("%s works in %s, want %s", cfg.Sessions[i].ID, got, want)
+		}
+	}
+	if cfg.Sessions[0].ProjectID != "" || cfg.Sessions[3].ProjectID != "p1" {
+		t.Errorf("sessions %+v", cfg.Sessions)
+	}
+	if j := cfg.BotJobs[0]; j.ProjectID != "p1" || j.Cwd != "/wt" {
+		t.Errorf("a job still says what it is about: %+v", j)
+	}
+	if got := cfg.ArchivedBotJobs[0].Session.Cwd; got != work {
+		t.Errorf("put away in %s", got)
+	}
+	if len(carried) != 2 || carried[0] != "claude /repo c1" {
+		t.Errorf("carried %q", carried)
+	}
+	if st, err := os.Stat(work); err != nil || !st.IsDir() {
+		t.Error("the folder isn't there")
+	}
+}

@@ -26,6 +26,8 @@ func (a *App) metaDTO(meta config.SessionMeta) SessionDTO {
 		ParentSessionID: meta.ParentSessionID,
 		CreatedBy:       meta.CreatedBy,
 		BotID:           meta.BotID,
+		BotRun:          meta.BotRun,
+		KeptBy:          a.keptBy(meta.ID),
 		Archived:        meta.Archived,
 		ArchivedAt:      meta.ArchivedAt,
 		SortOrder:       meta.SortOrder,

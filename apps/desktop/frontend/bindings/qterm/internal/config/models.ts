@@ -420,6 +420,10 @@ export interface ArchivedBotJobMeta {
     "botId": string;
     "title": string;
     "brief": string;
+
+    /**
+     * ProjectID is the project it is about, Home for none.
+     */
     "projectId": string;
     "sessionId"?: string;
     "status": string;
@@ -430,9 +434,15 @@ export interface ArchivedBotJobMeta {
     "endedAt"?: number;
 
     /**
-     * Cwd is the worktree the worker runs in; empty is the project itself.
+     * Cwd is the worktree of the project it is about; empty is the project itself.
      */
     "cwd"?: string;
+
+    /**
+     * Batch is the bot's turn that sent it out. Jobs of one turn are reported
+     * together.
+     */
+    "batch"?: string;
 
     /**
      * RestoredAt is when it was last brought back from the archive.
@@ -468,13 +478,18 @@ export interface BotExpression {
 }
 
 /**
- * BotJobMeta is one unit of work a bot dispatched to a worker session.
+ * BotJobMeta is one unit of work a bot dispatched to a worker session. The
+ * worker runs in the bot's work folder whatever the job is about.
  */
 export interface BotJobMeta {
     "id": string;
     "botId": string;
     "title": string;
     "brief": string;
+
+    /**
+     * ProjectID is the project it is about, Home for none.
+     */
     "projectId": string;
     "sessionId"?: string;
     "status": string;
@@ -485,9 +500,15 @@ export interface BotJobMeta {
     "endedAt"?: number;
 
     /**
-     * Cwd is the worktree the worker runs in; empty is the project itself.
+     * Cwd is the worktree of the project it is about; empty is the project itself.
      */
     "cwd"?: string;
+
+    /**
+     * Batch is the bot's turn that sent it out. Jobs of one turn are reported
+     * together.
+     */
+    "batch"?: string;
 
     /**
      * RestoredAt is when it was last brought back from the archive.
@@ -519,9 +540,26 @@ export interface BotMeta {
     "bubblePlaces"?: { [_ in string]?: BubblePlace } | null;
     "worktreeIds"?: string[] | null;
     "followedSessionIds"?: string[] | null;
-    "lastPromptAt"?: number;
     "expression"?: BotExpression | null;
+
+    /**
+     * Unread is how many of its latest replies haven't been on screen yet.
+     */
+    "unread"?: number;
     "createdAt": string;
+}
+
+/**
+ * BotRun says which bot started a session in a project, and who holds it.
+ */
+export interface BotRun {
+    "botId": string;
+
+    /**
+     * ReadOnly: the bot's to manage, and the user watches. Off once it was handed
+     * to the user.
+     */
+    "readOnly": boolean;
 }
 
 /**
@@ -979,6 +1017,12 @@ export interface SessionMeta {
      * BotID marks a bot's own conversation session.
      */
     "botId"?: string;
+
+    /**
+     * BotRun is set on what a bot started in a project: the session itself, or
+     * the lead of the team.
+     */
+    "botRun"?: BotRun | null;
 
     /**
      * ExtraArgs are optional CLI flags kept verbatim for relaunch.

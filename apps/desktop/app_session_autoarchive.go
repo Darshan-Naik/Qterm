@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"qterm/internal/config"
-	"qterm/internal/managed"
 )
 
 const (
@@ -98,7 +97,7 @@ func (a *App) sweepIdleSessions(now time.Time) {
 	}
 	a.seedActivityStamps(now)
 	cfg := a.store.Get()
-	st := a.harnessState()
+	owners := a.owners()
 	open := layoutSessionIDs(cfg)
 	list := make([]idleCandidate, 0, len(cfg.Sessions))
 	for _, meta := range cfg.Sessions {
@@ -107,7 +106,7 @@ func (a *App) sweepIdleSessions(now time.Time) {
 		}
 		list = append(list, idleCandidate{
 			meta:   meta,
-			locked: managed.IsManaged(st, meta.ID) || managed.IsBotSession(st, meta.ID),
+			locked: owners.Locked(meta.ID),
 			inUse:  open[meta.ID] || a.activity.Unfinished(meta.ID) || meta.ID == a.focusedSession(),
 		})
 	}

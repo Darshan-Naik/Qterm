@@ -8,8 +8,8 @@ import (
 )
 
 // removeProjectWork takes a project off the app with everything that only
-// means something in it: its orchestrators, bot jobs, schedules, browser tabs and
-// the agents and shells running there. remove drops the project itself.
+// means something in it: its orchestrators, schedules, browser tabs and the agents
+// and shells running there. A bot's jobs about it are the bot's, and stay. remove drops the project itself.
 func (a *App) removeProjectWork(id string, remove func() error) error {
 	if a.store == nil {
 		return remove()
@@ -17,7 +17,7 @@ func (a *App) removeProjectWork(id string, remove func() error) error {
 	cfg := a.store.Get()
 	for _, t := range cfg.Orchestrators {
 		if t.ProjectID == id {
-			_ = a.DeleteOrchestrator(t.ID)
+			_ = a.deleteOrchestrator(t.ID)
 		}
 	}
 	if err := remove(); err != nil {

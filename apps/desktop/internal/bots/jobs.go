@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"qterm/internal/config"
+	"qterm/internal/project"
 )
 
 // What happens to a job on record. Every function here changes only the config
@@ -87,8 +88,8 @@ func ArchiveJob(cfg *config.AppConfig, jobID string, now time.Time) (config.BotJ
 }
 
 // RestoreJob puts an archived job back among its bot's, its worker's session
-// with it. cwd is where the worker carries on, for a job whose worktree is gone;
-// "" is where it was.
+// with it. cwd is where the worker carries on when its folder is gone; "" is
+// where it was.
 func RestoreJob(cfg *config.AppConfig, jobID, cwd string, now time.Time) (config.BotJobMeta, *config.SessionMeta, error) {
 	archived, ok := FindArchivedJob(*cfg, jobID)
 	if !ok {
@@ -108,7 +109,6 @@ func RestoreJob(cfg *config.AppConfig, jobID, cwd string, now time.Time) (config
 		back := *session
 		if cwd != "" && cwd != back.Cwd {
 			back.Cwd = cwd
-			job.Cwd = ""
 		}
 		session = &back
 	} else {
@@ -169,6 +169,13 @@ func SettleAtLaunch(cfg *config.AppConfig, now time.Time) bool {
 		cfg.BotJobs = withoutJobs(cfg.BotJobs, func(j config.BotJobMeta) bool { return !hasBot[j.BotID] })
 		changed = true
 	}
+	for i := range cfg.Sessions {
+		// What a bot ran in a project is the user's once the bot is gone.
+		if r := cfg.Sessions[i].BotRun; r != nil && !hasBot[r.BotID] {
+			cfg.Sessions[i].BotRun = nil
+			changed = true
+		}
+	}
 	for i := range cfg.BotJobs {
 		j := &cfg.BotJobs[i]
 		if !LiveJob(j.Status) {
@@ -194,7 +201,8 @@ func SettleAtLaunch(cfg *config.AppConfig, now time.Time) bool {
 }
 
 // RemoveBot takes a bot and its whole record off the config. It returns the bot
-// and the sessions of its workers, for the caller to close.
+// and the sessions of its workers, for the caller to close. What it ran in
+// projects is the user's from here on.
 func RemoveBot(cfg *config.AppConfig, botID string) (config.BotMeta, []string, error) {
 	i := slices.IndexFunc(cfg.Bots, func(b config.BotMeta) bool { return b.ID == botID })
 	if i < 0 {
@@ -209,13 +217,28 @@ func RemoveBot(cfg *config.AppConfig, botID string) (config.BotMeta, []string, e
 		}
 	}
 	dropJobs(cfg, func(j config.BotJobMeta) bool { return j.BotID == botID })
+	for i := range cfg.Sessions {
+		if r := cfg.Sessions[i].BotRun; r != nil && r.BotID == botID {
+			cfg.Sessions[i].BotRun = nil
+		}
+	}
 	return bot, workers, nil
 }
 
-// RemoveProject drops the jobs done in a project, archived ones too: the
-// sessions they point at go with it.
+// RemoveProject keeps the jobs that were about a project, archived ones too:
+// they are the bot's, whatever they were about.
 func RemoveProject(cfg *config.AppConfig, projectID string) {
-	dropJobs(cfg, func(j config.BotJobMeta) bool { return j.ProjectID == projectID })
+	aboutNone := func(j *config.BotJobMeta) {
+		if j.ProjectID == projectID {
+			j.ProjectID, j.Cwd = project.HomeID, ""
+		}
+	}
+	for i := range cfg.BotJobs {
+		aboutNone(&cfg.BotJobs[i])
+	}
+	for i := range cfg.ArchivedBotJobs {
+		aboutNone(&cfg.ArchivedBotJobs[i].BotJobMeta)
+	}
 }
 
 // dropJobs takes the jobs drop picks off the record, archived or not.
@@ -241,14 +264,13 @@ func withoutJobs(jobs []config.BotJobMeta, drop func(config.BotJobMeta) bool) []
 	return out
 }
 
-// HiddenWorktrees are the checkouts bots made for their jobs that hold nothing
-// of the user's: scratch space the app takes away again, so lists of worktrees
-// leave them out.
+// HiddenWorktrees are the checkouts bots made that hold nothing of the user's:
+// scratch space the app takes away again, so lists of worktrees leave them out.
 //
 // One comes into view as soon as the user has a session in it, theirs from the
-// start or taken over. So does one the clean-up gave up on, with uncommitted
+// start or taken over: one that isn't kept by a bot. So does one the clean-up gave up on, with uncommitted
 // work in it: it leaves its bot's list and is the user's to deal with.
-func HiddenWorktrees(cfg config.AppConfig) map[string]bool {
+func HiddenWorktrees(cfg config.AppConfig, kept func(sessionID string) bool) map[string]bool {
 	hidden := map[string]bool{}
 	for _, b := range cfg.Bots {
 		for _, path := range b.WorktreeIDs {
@@ -258,14 +280,8 @@ func HiddenWorktrees(cfg config.AppConfig) map[string]bool {
 	if len(hidden) == 0 {
 		return hidden
 	}
-	workers := map[string]bool{}
-	for _, j := range cfg.BotJobs {
-		if j.SessionID != "" {
-			workers[j.SessionID] = true
-		}
-	}
 	for _, s := range cfg.Sessions {
-		if !s.Archived && s.Kind == "agent" && !workers[s.ID] {
+		if !s.Archived && s.Kind == "agent" && !kept(s.ID) {
 			delete(hidden, s.Cwd)
 		}
 	}

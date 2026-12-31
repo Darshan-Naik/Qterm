@@ -13,6 +13,9 @@ func (a *App) turnIsNews(sessionID, reply string) bool {
 	if _, open := a.openTask(sessionID); open {
 		return false
 	}
+	if a.botAlert(sessionID) != "" {
+		return true // the bot asked for the user, whatever its turn was for
+	}
 	return !bots.QuietTurnEnd(a.sessionPart(sessionID), reply) &&
 		(a.schedules == nil || !a.schedules.QuietRunIn(sessionID))
 }

@@ -154,9 +154,9 @@ export interface BotOverlaySnapshot {
     "icon"?: string;
 
     /**
-     * LastPromptAt (ms) lets the face doze off after a quiet spell.
+     * Unread is how many of its replies haven't been on screen yet.
      */
-    "lastPromptAt"?: number;
+    "unread"?: number;
 
     /**
      * MoodUntil (ms) is when Mood wears off.
@@ -400,6 +400,11 @@ export interface OrchestratorDTO {
     "openGate"?: config$0.OrchestratorGateMeta | null;
 
     /**
+     * KeptBy is the bot that has the team to itself (see SessionDTO.KeptBy).
+     */
+    "keptBy"?: string;
+
+    /**
      * MissingSkills lists members still owing a skill their role requires.
      */
     "missingSkills"?: OrchestratorMissingSkills[] | null;
@@ -552,6 +557,17 @@ export interface SessionDTO {
     "parentSessionId"?: string;
     "createdBy"?: string;
     "botId"?: string;
+
+    /**
+     * BotRun is set on what a bot started in a project, and says who holds it.
+     */
+    "botRun"?: config$0.BotRun | null;
+
+    /**
+     * KeptBy is the bot that has the session to itself: a worker, or what it runs
+     * in a project. It is listed, named and coloured by the bot.
+     */
+    "keptBy"?: string;
     "archived"?: boolean;
     "archivedAt"?: string;
     "sortOrder"?: number;

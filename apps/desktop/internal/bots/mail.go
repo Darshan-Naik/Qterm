@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,11 +25,21 @@ type Mail struct {
 	Kind MailKind
 	// JobID is the job this is the end of, if it is one.
 	JobID string
+	// Batch is the turn that sent the job out: its result waits a while for the
+	// other jobs of that turn. Empty for what is told at once.
+	Batch string
+
+	until time.Time
 }
 
 // MailDelay is long enough for jobs that finish together to be told together,
 // and for a message the user has queued to go first.
 const MailDelay = 2 * time.Second
+
+// BatchHold is the longest a result waits for the jobs that were sent out with
+// it, so one ask gets one reply without a slow job keeping back a quick one's
+// news.
+const BatchHold = 2 * time.Minute
 
 // Mailroom holds what workers, followed sessions, other bots and sessions have
 // for each bot until it is free. Held here rather than in the bot's chat queue,
@@ -38,19 +49,28 @@ type Mailroom struct {
 	// it now: the end of its turn calls Schedule again.
 	deliver func(botID, text string) bool
 	delay   time.Duration
+	// atWork reports whether a job of a batch hasn't come to an end or a stop.
+	atWork func(botID, batch string) bool
+	hold   time.Duration
 
 	mu      sync.Mutex
 	waiting map[string][]Mail
 	timers  map[string]*time.Timer
+	// holds come back for what is held once it has waited long enough.
+	holds map[string]*time.Timer
 	// sending marks bots a delivery is under way for, so two never race. The
 	// value says whether to try again after it: something changed meanwhile.
 	sending map[string]bool
 	closed  bool
 }
 
-// NewMailroom returns a mailroom that hands mail over with deliver.
-func NewMailroom(delay time.Duration, deliver func(botID, text string) bool) *Mailroom {
+// NewMailroom returns a mailroom that hands mail over with deliver. atWork says
+// which batches still have a job at work; it is called with the room locked.
+func NewMailroom(delay time.Duration, deliver func(botID, text string) bool, atWork func(botID, batch string) bool) *Mailroom {
 	return &Mailroom{
+		atWork:  atWork,
+		hold:    BatchHold,
+		holds:   map[string]*time.Timer{},
 		deliver: deliver,
 		delay:   delay,
 		waiting: map[string][]Mail{},
@@ -65,12 +85,23 @@ func (m *Mailroom) Tell(botID string, mail Mail) {
 		return
 	}
 	m.mu.Lock()
+	if mail.Batch != "" {
+		// Timed from the first of the batch to come in, not from each.
+		mail.until = time.Now().Add(m.hold)
+		for _, other := range m.waiting[botID] {
+			if other.Batch == mail.Batch {
+				mail.until = other.until
+				break
+			}
+		}
+	}
 	m.waiting[botID] = append(m.waiting[botID], mail)
 	m.scheduleLocked(botID)
 	m.mu.Unlock()
 }
 
-// Schedule tries again for a bot whose turn has ended.
+// Schedule tries again for a bot whose turn has ended, or when something it was
+// waiting for has changed.
 func (m *Mailroom) Schedule(botID string) {
 	m.mu.Lock()
 	m.scheduleLocked(botID)
@@ -96,7 +127,7 @@ func (m *Mailroom) flush(botID string) {
 		m.mu.Unlock()
 		return
 	}
-	now, left := nextMail(m.waiting[botID])
+	now, left := m.nextLocked(botID)
 	if len(now) == 0 {
 		m.mu.Unlock()
 		return
@@ -132,6 +163,28 @@ func (m *Mailroom) setLocked(botID string, mail []Mail) {
 	m.waiting[botID] = mail
 }
 
+// nextLocked is what goes to a bot now, and what stays, held back or not.
+func (m *Mailroom) nextLocked(botID string) (now, left []Mail) {
+	var ready, held []Mail
+	for _, mail := range m.waiting[botID] {
+		if mail.Batch != "" && time.Now().Before(mail.until) && m.atWork != nil && m.atWork(botID, mail.Batch) {
+			held = append(held, mail)
+		} else {
+			ready = append(ready, mail)
+		}
+	}
+	if t := m.holds[botID]; t != nil {
+		t.Stop()
+		delete(m.holds, botID)
+	}
+	if len(held) > 0 {
+		until := slices.MinFunc(held, func(a, b Mail) int { return a.until.Compare(b.until) }).until
+		m.holds[botID] = time.AfterFunc(time.Until(until), func() { m.Schedule(botID) })
+	}
+	now, left = nextMail(ready)
+	return now, append(left, held...)
+}
+
 func nextMail(waiting []Mail) (now, left []Mail) {
 	for _, mail := range waiting {
 		if mail.Kind == MailNews {
@@ -151,9 +204,11 @@ func (m *Mailroom) Forget(botID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.waiting, botID)
-	if t := m.timers[botID]; t != nil {
-		t.Stop()
-		delete(m.timers, botID)
+	for _, timers := range []map[string]*time.Timer{m.timers, m.holds} {
+		if t := timers[botID]; t != nil {
+			t.Stop()
+			delete(timers, botID)
+		}
 	}
 }
 
@@ -183,8 +238,10 @@ func (m *Mailroom) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.closed = true
-	for id, t := range m.timers {
-		t.Stop()
-		delete(m.timers, id)
+	for _, timers := range []map[string]*time.Timer{m.timers, m.holds} {
+		for id, t := range timers {
+			t.Stop()
+			delete(timers, id)
+		}
 	}
 }

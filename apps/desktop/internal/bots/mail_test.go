@@ -50,7 +50,7 @@ func (s *mailSink) messages() []string {
 
 func TestMailroomJoinsNewsAndKeepsMessagesApart(t *testing.T) {
 	sink := newMailSink()
-	m := NewMailroom(20*time.Millisecond, sink.deliver)
+	m := NewMailroom(20*time.Millisecond, sink.deliver, nil)
 	defer m.Close()
 	m.Tell("b", Mail{Text: "job one", JobID: "1"})
 	m.Tell("b", Mail{Text: "question", Kind: MailMessage})
@@ -80,7 +80,7 @@ func TestMailroomJoinsNewsAndKeepsMessagesApart(t *testing.T) {
 func TestMailroomHoldsUntilFree(t *testing.T) {
 	sink := newMailSink()
 	sink.setBusy(true)
-	m := NewMailroom(5*time.Millisecond, sink.deliver)
+	m := NewMailroom(5*time.Millisecond, sink.deliver, nil)
 	defer m.Close()
 	m.Tell("b", Mail{Text: "one"})
 	sink.wait(t)
@@ -112,7 +112,7 @@ func TestMailroomTriesAgainWhenTheTurnEndsMidDelivery(t *testing.T) {
 			return false
 		}
 		return true
-	})
+	}, nil)
 	defer m.Close()
 	m.Tell("b", Mail{Text: "x"})
 	for want := 1; want <= 2; want++ {
@@ -126,7 +126,7 @@ func TestMailroomTriesAgainWhenTheTurnEndsMidDelivery(t *testing.T) {
 
 func TestMailroomForget(t *testing.T) {
 	sink := newMailSink()
-	m := NewMailroom(5*time.Millisecond, sink.deliver)
+	m := NewMailroom(5*time.Millisecond, sink.deliver, nil)
 	defer m.Close()
 	m.Tell("b", Mail{Text: "x"})
 	m.Forget("b")
@@ -144,7 +144,7 @@ func TestQuietTurnEnd(t *testing.T) {
 	}{
 		{PartNone, "", false},
 		{PartNone, "—", false},
-		{PartWorker, "Everything passed.", true},
+		{PartKept, "Everything passed.", true},
 		{PartBot, "—", true},
 		{PartBot, "", true},
 		{PartBot, "PR 12 is ready to merge.", false},
@@ -168,5 +168,48 @@ func TestIsJobNews(t *testing.T) {
 		if IsJobNews(text) {
 			t.Errorf("should not be news: %q", text)
 		}
+	}
+}
+
+func TestResultsOfOneTurnWaitForEachOther(t *testing.T) {
+	sink := newMailSink()
+	var mu sync.Mutex
+	going := true
+	m := NewMailroom(time.Millisecond, sink.deliver, func(_, batch string) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return going && batch == "t1"
+	})
+	defer m.Close()
+	m.Tell("b", Mail{Text: "one", JobID: "1", Batch: "t1"})
+	time.Sleep(15 * time.Millisecond)
+	if len(sink.messages()) != 0 || !m.Untold("b")["1"] {
+		t.Fatalf("held for the others: %q", sink.messages())
+	}
+	// What went wrong isn't held, and goes without what is.
+	m.Tell("b", Mail{Text: "failed", JobID: "2"})
+	sink.wait(t)
+	if got := sink.messages(); len(got) != 1 || got[0] != "failed" {
+		t.Fatalf("got %q", got)
+	}
+	mu.Lock()
+	going = false
+	mu.Unlock()
+	m.Tell("b", Mail{Text: "two", JobID: "3", Batch: "t1"})
+	sink.wait(t)
+	if got := sink.messages(); len(got) != 2 || got[1] != "one\n\ntwo" {
+		t.Fatalf("one reply for one ask: %q", got)
+	}
+}
+
+func TestAResultIsHeldOnlySoLong(t *testing.T) {
+	sink := newMailSink()
+	m := NewMailroom(time.Millisecond, sink.deliver, func(string, string) bool { return true })
+	m.hold = 20 * time.Millisecond
+	defer m.Close()
+	m.Tell("b", Mail{Text: "quick", Batch: "t1"})
+	sink.wait(t)
+	if got := sink.messages(); len(got) != 1 {
+		t.Fatalf("a slow job kept it back: %q", got)
 	}
 }
