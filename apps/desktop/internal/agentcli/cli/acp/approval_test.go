@@ -4,6 +4,9 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"qterm/internal/agentcli/core"
+	"qterm/internal/chat"
 )
 
 var once = []jsonValue{{"kind": "allow_once"}, {"kind": "reject_once"}}
@@ -97,5 +100,37 @@ func TestAnApprovalSaysWhoseItIs(t *testing.T) {
 	got := approvalFor(call("execute", map[string]any{"command": "ls"}), append(slices.Clone(once), jsonValue{"kind": "allow_always"}), "Explorer", []string{"Wait"})
 	if got.Title != "Explorer: Run: ls" || !got.CanAlwaysAllow || got.ItemID != "call-1" || !slices.Equal(got.Harmless, []string{"Wait"}) {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLeavingTheSandboxAsksInAuto(t *testing.T) {
+	ask := func(c *connection, flags map[string]any) string {
+		input := map[string]any{"CommandLine": "ls"}
+		for k, v := range flags {
+			input[k] = v
+		}
+		return c.autoDecision(call("execute", input))
+	}
+	auto := &connection{permissionMode: chat.ModeAuto}
+	full := &connection{permissionMode: chat.ModeFullAccess}
+	readOnly := &connection{permissionMode: chat.ModeAuto, opts: core.ChatStartOptions{ReadOnly: true}}
+	for _, flags := range []map[string]any{
+		{"BypassSandbox": true}, {"bypass_sandbox": "true"}, {"dangerouslyDisableSandbox": true},
+		{"with_escalated_permissions": true}, {"sandbox_permissions": "require_escalated"},
+	} {
+		if ask(auto, flags) != "" || ask(readOnly, flags) != "" {
+			t.Errorf("%v went ahead in auto", flags)
+		}
+		if ask(full, flags) != "allow" {
+			t.Errorf("%v asked in full access", flags)
+		}
+	}
+	for _, flags := range []map[string]any{nil, {"BypassSandbox": false}, {"sandbox_permissions": "use_default"}} {
+		if ask(auto, flags) != "allow" {
+			t.Errorf("%v stays inside and asked", flags)
+		}
+	}
+	if got := auto.autoDecision(call("execute", map[string]any{})); got != "" {
+		t.Errorf("a command that doesn't say what it runs: %q", got)
 	}
 }

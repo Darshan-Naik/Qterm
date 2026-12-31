@@ -634,6 +634,9 @@ func (c *connection) autoDecision(raw jsonValue) string {
 			return "allow"
 		}
 	case chat.ModeAuto:
+		if leavesSandbox(raw) {
+			return ""
+		}
 		// Its own auto mode has already reviewed what it asks about.
 		if ownAuto {
 			return ""
