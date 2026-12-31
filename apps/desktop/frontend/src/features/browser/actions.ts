@@ -16,18 +16,20 @@ import type { BrowserTab } from "./types";
 
 // Panel actions shared by the toolbar, the menu, shortcuts and links.
 
-export async function openInBrowserTab(projectId: string, input: string) {
+export async function openInBrowserTab(projectId: string, input: string): Promise<BrowserTab | null> {
   try {
-    await BrowserOpen(projectId, input, true);
+    return ((await BrowserOpen(projectId, input, true)) as BrowserTab | null) ?? null;
   } catch (e) {
     toast.error(errorText(e, "Couldn't open that page"));
+    return null;
   }
 }
 
 /** A tab with nothing in it, ready to type an address. */
-export async function openBlankTab(projectId: string) {
-  await openInBrowserTab(projectId, "about:blank");
-  focusAddress();
+export async function openBlankTab(projectId: string): Promise<BrowserTab | null> {
+  const tab = await openInBrowserTab(projectId, "about:blank");
+  if (tab) focusAddress();
+  return tab;
 }
 
 export async function navigateTab(tabId: string, input: string) {

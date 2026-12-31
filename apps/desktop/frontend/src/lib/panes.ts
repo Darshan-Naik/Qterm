@@ -21,7 +21,7 @@ import {
   uiStore,
   type SplitNode,
 } from "@/store/ui";
-import { KillSession, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
+import { BrowserClose, KillSession, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
 
 function pinnedTabs(): Set<string> {
   const { sessions, tabStates } = uiStore.get();
@@ -42,13 +42,17 @@ async function closeTabs(change: TreeChange, preferredPaneId?: string | null): P
   const { splitTree } = uiStore.get();
   if (!splitTree) return true;
   const kept = new Set(collectSessionIds(change(splitTree)));
-  const files = collectSessionIds(splitTree)
-    .filter((id) => !kept.has(id))
+  const closing = collectSessionIds(splitTree).filter((id) => !kept.has(id));
+  const files = closing
     .flatMap((id) => parseFileTab(id) ?? [])
     .map(resolveFileTabAbsPath);
   // Only waited for when there is something to ask, so a plain close is immediate.
   if (files.some(isUnsaved) && !(await settleFiles(files))) return false;
   for (const file of files) documents.closed(file);
+  for (const id of closing) {
+    const tab = parsePanelTab(id);
+    if (tab?.kind === "browser" && tab.tabId) void BrowserClose(tab.tabId).catch(() => {});
+  }
   // The panes may have changed while it was asked.
   const tree = uiStore.get().splitTree;
   if (!tree) return true;

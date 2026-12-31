@@ -1,16 +1,18 @@
 import { closeWorkspaceTab, openWorkspaceTab } from "@/lib/openWorkspaceTab";
-import { panelTabId } from "@/lib/panelTabs";
+import { panelTabId, parsePanelTab } from "@/lib/panelTabs";
 import { isUnbound } from "@/lib/sessions";
-import { findLeafBySession } from "@/store/ui";
+import { collectSessionIds, findLeafBySession } from "@/store/ui";
 import { uiStore } from "@/store/store";
 import { BrowserFocus } from "../../../wailsjs/go/main/App";
+import { openInBrowserTab } from "./actions";
+import { focusAddress } from "./addressFocus";
 
-export function browserTabId(projectId: string): string {
-  return panelTabId({ kind: "browser", projectId });
+export function browserTabId(projectId: string, tabId?: string): string {
+  return panelTabId({ kind: "browser", projectId, tabId });
 }
 
-/** Open the browser as a workspace tab (users can split it whenever they want). */
-export function openBrowserPanel(projectId: string) {
+/** Focus or open a specific browser page as its own workspace tab. */
+export function openBrowserTab(projectId: string, tabId?: string) {
   uiStore.set({
     browserPanel: null,
     paletteOpen: false,
@@ -19,7 +21,24 @@ export function openBrowserPanel(projectId: string) {
     sessionSearchOpen: false,
     terminalFindOpen: false,
   });
-  openWorkspaceTab(browserTabId(projectId), isUnbound(projectId) ? null : projectId);
+  openWorkspaceTab(browserTabId(projectId, tabId), isUnbound(projectId) ? null : projectId);
+}
+
+/** Create a new browser page and open it as its own workspace tab. */
+export async function openNewBrowserTab(projectId: string, input = "about:blank") {
+  const tab = await openInBrowserTab(projectId, input);
+  if (!tab?.id) return;
+  openBrowserTab(projectId, tab.id);
+  if (input === "about:blank") focusAddress();
+}
+
+/** Open the browser as a workspace tab (specific tabId if given, else a new browser tab). */
+export function openBrowserPanel(projectId: string, tabId?: string) {
+  if (tabId) {
+    openBrowserTab(projectId, tabId);
+    return;
+  }
+  void openNewBrowserTab(projectId);
 }
 
 /**
@@ -30,8 +49,13 @@ export function openBrowserPanel(projectId: string) {
 export async function showAgentPage(projectId: string, tabId: string) {
   const s = uiStore.get();
   if (s.browserPanel) return;
-  const leaf = findLeafBySession(s.splitTree, browserTabId(projectId));
-  if (leaf && leaf.sessionId === browserTabId(projectId)) return;
+  const visibleBrowser = collectSessionIds(s.splitTree).some((id) => {
+    const parsed = parsePanelTab(id);
+    if (parsed?.kind !== "browser" || parsed.projectId !== projectId) return false;
+    const leaf = findLeafBySession(s.splitTree, id);
+    return leaf?.sessionId === id;
+  });
+  if (visibleBrowser) return;
   await BrowserFocus(tabId).catch(() => undefined);
   uiStore.set({ browserPanel: { projectId } });
 }
@@ -47,9 +71,9 @@ export function toggleBrowserPanel(projectId: string) {
     closeBrowserPanel();
     return;
   }
-  const tabId = browserTabId(projectId);
-  if (s.focusedSessionId === tabId) {
-    closeWorkspaceTab(tabId);
+  const focused = parsePanelTab(s.focusedSessionId);
+  if (focused?.kind === "browser" && focused.projectId === projectId && s.focusedSessionId) {
+    closeWorkspaceTab(s.focusedSessionId);
     return;
   }
   openBrowserPanel(projectId);

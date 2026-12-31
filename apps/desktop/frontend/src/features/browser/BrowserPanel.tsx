@@ -38,7 +38,7 @@ import {
 import { errorText } from "./address";
 import { closeTab, navigateTab, openBlankTab, openInBrowserTab, selectTab } from "./actions";
 import { focusAddress } from "./addressFocus";
-import { closeBrowserPanel } from "./open";
+import { closeBrowserPanel, openNewBrowserTab } from "./open";
 import { captureTabSnapshot, getCachedTabSnapshot } from "./snapshot";
 import { activeTabOf, useBrowserTabs } from "./tabsStore";
 import type { BrowserNote, BrowserNoteElement } from "./types";
@@ -46,16 +46,20 @@ import type { BrowserNote, BrowserNoteElement } from "./types";
 type BrowserPanelProps = {
   embedded?: boolean;
   undocked?: boolean;
+  inTab?: boolean;
   projectId?: string;
+  tabId?: string;
   shown?: boolean;
   onClose?: () => void;
 };
 
-/** The built-in browser: tabs, toolbar, annotation studio, and the page laid over its body. */
+/** The built-in browser: toolbar, annotation studio, and the page laid over its body. */
 export function BrowserPanel({
   embedded = false,
   undocked = false,
+  inTab = false,
   projectId: propProjectId,
+  tabId: propTabId,
   shown = true,
   onClose,
 }: BrowserPanelProps) {
@@ -63,8 +67,15 @@ export function BrowserPanel({
   const projectId = propProjectId ?? storeProjectId;
   const projects = useUI((s) => s.projects);
   const tabs = useBrowserTabs(projectId);
-  const active = activeTabOf(tabs);
+  const active = propTabId ? (tabs.find((t) => t.id === propTabId) ?? null) : activeTabOf(tabs);
   const activeId = active?.id ?? null;
+
+  const currentActiveId = activeTabOf(tabs)?.id ?? null;
+  useEffect(() => {
+    if (inTab && shown && propTabId && active && currentActiveId !== propTabId) {
+      selectTab(propTabId);
+    }
+  }, [inTab, shown, propTabId, active, currentActiveId]);
   const project =
     projectId && !isUnbound(projectId) ? projects.find((p) => p.id === projectId) : undefined;
   const accentColor = project?.color ? projectAccent(project.color) : null;
@@ -339,22 +350,24 @@ export function BrowserPanel({
         }
       }}
     >
-      <BrowserTabStrip
-        tabs={tabs}
-        activeId={activeId}
-        accentColor={accentColor}
-        undocked={undocked}
-        onSelect={selectTab}
-        onClose={handleCloseTab}
-        onCloseEmpty={closeBrowser}
-      />
+      {!inTab ? (
+        <BrowserTabStrip
+          tabs={tabs}
+          activeId={activeId}
+          accentColor={accentColor}
+          undocked={undocked}
+          onSelect={selectTab}
+          onClose={handleCloseTab}
+          onCloseEmpty={closeBrowser}
+        />
+      ) : null}
       <BrowserToolbar
         tab={active}
         annotating={annotating}
         inspecting={inspecting}
         undocked={undocked}
         onSubmit={submitAddress}
-        onNewTab={() => void openBlankTab(projectId)}
+        onNewTab={() => void (inTab ? openNewBrowserTab(projectId) : openBlankTab(projectId))}
         onFind={() => {
           setFindOpen(true);
           setFindFocusToken((n) => n + 1);

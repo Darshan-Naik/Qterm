@@ -231,7 +231,8 @@ export function subscribeAppEvents(): () => void {
     on("browser:open-panel", (payload?: { projectId?: string; tabId?: string }) => {
       const projectId = String(payload?.projectId || "").trim();
       if (!projectId) return;
-      void import("@/features/browser").then(({ openBrowserPanel }) => openBrowserPanel(projectId));
+      const tabId = String(payload?.tabId || "").trim() || undefined;
+      void import("@/features/browser").then(({ openBrowserPanel }) => openBrowserPanel(projectId, tabId));
     }),
 
     on("browser:agent-opened", (payload?: { projectId?: string; tabId?: string }) => {

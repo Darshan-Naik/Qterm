@@ -2,22 +2,24 @@ import { Globe } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { withKeys } from "@/components/ui/hint";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { parsePanelTab } from "@/lib/panelTabs";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
-import { openBlankTab } from "./actions";
-import { browserTabId, openBrowserPanel } from "./open";
+import { openNewBrowserTab } from "./open";
 import { browserProjectOf } from "./project";
 import { useBrowserTabs } from "./tabsStore";
 
 /**
- * Top-bar browser button: opens the browser as a workspace tab when closed,
- * and creates a new browser tab each time it is clicked while active. A dot
+ * Top-bar browser button: opens a new browser tab in the workspace. A dot
  * says the agent is at work in a page that isn't on show.
  */
 export function BrowserTopChrome() {
   const projectId = useUI(browserProjectOf);
-  const tabId = browserTabId(projectId);
-  const open = useUI((s) => s.focusedSessionId === tabId || s.browserPanel?.projectId === projectId);
+  const open = useUI((s) => {
+    if (s.browserPanel?.projectId === projectId) return true;
+    const tab = parsePanelTab(s.focusedSessionId);
+    return tab?.kind === "browser" && tab.projectId === projectId;
+  });
   const tabs = useBrowserTabs(projectId);
   const agent = !open && tabs.some((t) => t.agent);
   const shortcut = useShortcutLabel("browserPanel");
@@ -29,10 +31,7 @@ export function BrowserTopChrome() {
       size="md"
       active={open}
       className={cn("relative titlebar-no-drag", !open && "text-foreground/80")}
-      onClick={() => {
-        if (open || tabs.length === 0) void openBlankTab(projectId);
-        if (!open) openBrowserPanel(projectId);
-      }}
+      onClick={() => void openNewBrowserTab(projectId)}
     >
       <Globe />
       {agent ? <span className="absolute right-1 top-1 size-1.5 rounded-full bg-status-running" /> : null}

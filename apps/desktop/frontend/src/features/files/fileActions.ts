@@ -1,6 +1,5 @@
 import { toast } from "sonner";
-import { browserProjectOf, openBrowserPanel } from "@/features/browser";
-import { openInBrowserTab } from "@/features/browser/actions";
+import { browserProjectOf, openNewBrowserTab } from "@/features/browser";
 import { uiStore } from "@/store/store";
 import { FsReveal } from "../../../wailsjs/go/main/App";
 
@@ -25,6 +24,5 @@ export function copyFilePath(path: string, relative = false) {
 /** Opens a page of the project as it looks, in the built-in browser. */
 export function openPageInBrowser(projectId: string | null, absPath: string) {
   const target = projectId || browserProjectOf(uiStore.get());
-  openBrowserPanel(target);
-  void openInBrowserTab(target, `file://${absPath.split("/").map(encodeURIComponent).join("/")}`);
+  void openNewBrowserTab(target, `file://${absPath.split("/").map(encodeURIComponent).join("/")}`);
 }

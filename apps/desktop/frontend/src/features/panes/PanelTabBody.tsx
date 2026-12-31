@@ -87,7 +87,9 @@ function Panel({ tabId, tab, shown, undocked }: { tabId: string; tab: PanelTab; 
       return (
         <BrowserPanel
           embedded
+          inTab={!undocked}
           projectId={tab.projectId}
+          tabId={tab.tabId}
           shown={shown}
           undocked={undocked}
           onClose={() => closeWorkspaceTab(tabId)}

@@ -39,6 +39,7 @@ export type PullRequestTab = {
 export type BrowserTab = {
   kind: "browser";
   projectId: string;
+  tabId?: string;
   repoPath?: undefined;
 };
 
@@ -64,6 +65,7 @@ export function panelTabId(tab: PanelTab): string {
     put("base", tab.base);
   }
   if (tab.kind === "pull-request") put("number", tab.number);
+  if (tab.kind === "browser") put("tabId", tab.tabId);
   return prefixOf(tab.kind) + q.toString();
 }
 
@@ -98,7 +100,7 @@ function parse(tabId: string): PanelTab | null {
       return { kind, projectId, repoPath, number: number > 0 ? number : undefined };
     }
     case "browser":
-      return projectId ? { kind, projectId } : null;
+      return projectId ? { kind, projectId, tabId: text("tabId") } : null;
   }
 }
 
