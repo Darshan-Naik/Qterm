@@ -40,5 +40,6 @@ func isClosedPTYErrno(err error) bool {
 	return errors.Is(err, syscall.EBADF) ||
 		errors.Is(err, syscall.EIO) ||
 		errors.Is(err, syscall.ENOTTY) ||
-		errors.Is(err, syscall.ENXIO)
+		errors.Is(err, syscall.ENXIO) ||
+		errors.Is(err, syscall.EPIPE)
 }

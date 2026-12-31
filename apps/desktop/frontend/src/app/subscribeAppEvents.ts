@@ -12,6 +12,7 @@ import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { openPullRequest } from "@/features/pull-request/openPullRequest";
 import { openTabFromWindow } from "@/features/panels/moveTab";
+import { disposeSession } from "@/features/terminal/terminalEntries";
 import { forgetProject } from "@/lib/panes";
 import { pruneTabStates } from "@/lib/panelTabs";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
@@ -107,7 +108,12 @@ export function subscribeAppEvents(): () => void {
       const raw = sessions || [];
       const live = mapLiveSessions(raw, uiStore.get().sessions);
       const alive = new Set(live.map((s) => s.id));
-      for (const s of uiStore.get().sessions) if (!alive.has(s.id)) releaseDraft(s.id);
+      for (const s of uiStore.get().sessions) {
+        if (!alive.has(s.id)) {
+          releaseDraft(s.id);
+          disposeSession(s.id);
+        }
+      }
       const agents = agentsFromLiveSessions(raw);
       for (const [id, v] of Object.entries(uiStore.get().sessionAgents)) {
         // Keep hook-detected CLI only when backend session metadata doesn't already name one.

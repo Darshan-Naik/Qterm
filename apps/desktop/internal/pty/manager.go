@@ -297,10 +297,34 @@ func (m *Manager) Write(id string, data []byte) error {
 	sess, ok := m.sessions[id]
 	m.mu.RUnlock()
 	if !ok {
-		return io.ErrClosedPipe
+		return nil
 	}
-	_, err := sess.ptmx.Write(data)
-	return err
+	return sess.writeQuiet(data)
+}
+
+func (s *Session) openFile() *os.File {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
+	return s.ptmx
+}
+
+// writeQuiet writes to the PTY if it is still open, treating a closed or
+// tearing-down PTY pipe as a clean no-op.
+func (s *Session) writeQuiet(data []byte) error {
+	ptmx := s.openFile()
+	if ptmx == nil {
+		return nil
+	}
+	if _, err := ptmx.Write(data); err != nil {
+		if isClosedPTYErr(err) {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 func (m *Manager) Resize(id string, cols, rows uint16) error {

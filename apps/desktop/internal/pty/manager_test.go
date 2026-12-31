@@ -146,3 +146,59 @@ func TestResizeClosedOrMissingSessionIsNoop(t *testing.T) {
 		t.Fatalf("Resize after self-exit: %v", err)
 	}
 }
+
+func TestWriteClosedOrMissingSessionIsNoop(t *testing.T) {
+	m := NewManager("/bin/sh", nil, nil)
+	defer m.CloseAll()
+
+	// Unknown session id is a clean no-op for both Write and WriteInput.
+	if err := m.Write("does-not-exist", []byte("\x1b")); err != nil {
+		t.Fatalf("Write unknown session: %v", err)
+	}
+	if err := m.WriteInput("does-not-exist", []byte("\x1b")); err != nil {
+		t.Fatalf("WriteInput unknown session: %v", err)
+	}
+
+	// Killed session: writing immediately after Kill and after Done must not error.
+	killed, err := m.Create(CreateOpts{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if err := m.Kill(killed.ID); err != nil {
+		t.Fatalf("Kill: %v", err)
+	}
+	if err := m.Write(killed.ID, []byte("\x1b")); err != nil {
+		t.Fatalf("Write right after Kill: %v", err)
+	}
+	if err := m.WriteInput(killed.ID, []byte("\x1b")); err != nil {
+		t.Fatalf("WriteInput right after Kill: %v", err)
+	}
+	select {
+	case <-killed.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("killed session did not finish")
+	}
+	if err := m.Write(killed.ID, []byte("x")); err != nil {
+		t.Fatalf("Write after Done: %v", err)
+	}
+	if err := m.WriteInput(killed.ID, []byte("x")); err != nil {
+		t.Fatalf("WriteInput after Done: %v", err)
+	}
+
+	// Self-exited session: writing after exit must not error.
+	exited, err := m.Create(CreateOpts{Cwd: t.TempDir(), Argv: []string{"/bin/sh", "-c", "exit 0"}})
+	if err != nil {
+		t.Fatalf("Create exited: %v", err)
+	}
+	select {
+	case <-exited.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("exited session did not finish")
+	}
+	if err := m.Write(exited.ID, []byte("\x1b")); err != nil {
+		t.Fatalf("Write after self-exit: %v", err)
+	}
+	if err := m.WriteInput(exited.ID, []byte("\x1b")); err != nil {
+		t.Fatalf("WriteInput after self-exit: %v", err)
+	}
+}

@@ -235,7 +235,9 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
       const absPath = treeMovePath(treeMove, uiStore.get().projects);
       ensureFocus();
       focusTerminal(sessionId);
-      void WriteSession(sessionId, formatDroppedPaths([absPath]));
+      if (!isTerminalExited(sessionId)) {
+        void WriteSession(sessionId, formatDroppedPaths([absPath])).catch(() => {});
+      }
       return;
     }
 
@@ -252,7 +254,9 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
       } catch {
         // keep raw path if malformed escape
       }
-      void WriteSession(sessionId, formatDroppedPaths([decoded]));
+      if (!isTerminalExited(sessionId)) {
+        void WriteSession(sessionId, formatDroppedPaths([decoded])).catch(() => {});
+      }
       return;
     }
     pasteIntoTerminal(sessionId, plain);

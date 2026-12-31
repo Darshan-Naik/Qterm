@@ -140,7 +140,8 @@ function tryExpandSnippetKeyword(term: Terminal, sessionId: string): boolean {
   }
   const payload = keywordExpandPayload(line, snippetsFor(snippets, projectId), cwd);
   if (!payload) return false;
-  void WriteSession(sessionId, payload);
+  if (entries.get(sessionId)?.exited) return false;
+  void WriteSession(sessionId, payload).catch(() => {});
   return true;
 }
 
@@ -159,7 +160,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
     // During seed, don't forward anything to PTY. An exited shell has none.
     if (entry.seeding || entry.exited) return;
     const bytes = textEncoder.encode(data);
-    void WriteSessionBytes(sessionId, b64encode(bytes));
+    void WriteSessionBytes(sessionId, b64encode(bytes)).catch(() => {});
   });
 
   entry.binaryDisposable = entry.term.onBinary((data) => {
@@ -167,7 +168,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
     if (entry.seeding || entry.exited) return;
     const bytes = new Uint8Array(data.length);
     for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i) & 0xff;
-    void WriteSessionBytes(sessionId, b64encode(bytes));
+    void WriteSessionBytes(sessionId, b64encode(bytes)).catch(() => {});
   });
 }
 

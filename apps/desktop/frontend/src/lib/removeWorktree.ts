@@ -7,9 +7,16 @@ import { invalidateGit } from "@/queries";
 import { collectSessionIds, uiStore } from "@/store/ui";
 import { RemoveWorktree } from "../../wailsjs/go/main/App";
 
-/** Open files, diffs, reviews and pull requests of a worktree. */
-function tabsIn(worktree: string): string[] {
-  return collectSessionIds(uiStore.get().splitTree).filter((id) => parsePanelTab(id)?.repoPath === worktree);
+/** Open sessions, files, diffs, reviews and pull requests of a worktree. */
+function tabsIn(worktree: string, knownSessionIds: Set<string>): string[] {
+  const { splitTree, sessions } = uiStore.get();
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  return collectSessionIds(splitTree).filter(
+    (id) =>
+      parsePanelTab(id)?.repoPath === worktree ||
+      byId.get(id)?.worktree === worktree ||
+      knownSessionIds.has(id)
+  );
 }
 
 /**
@@ -24,6 +31,10 @@ export async function removeWorktree(repoPath: string, worktreePath: string, lab
   if (!(await settleFolders([worktreePath]))) return null;
   const choice = { force: false, skipCleanup: false };
   for (;;) {
+    // Capture before RemoveWorktree, since Go may remove these sessions from store before returning.
+    const worktreeSessions = new Set(
+      uiStore.get().sessions.filter((s) => s.worktree === worktreePath).map((s) => s.id)
+    );
     let res: Awaited<ReturnType<typeof RemoveWorktree>>;
     try {
       res = await RemoveWorktree(repoPath, worktreePath, choice);
@@ -35,7 +46,7 @@ export async function removeWorktree(repoPath: string, worktreePath: string, lab
       invalidateGit(worktreePath);
       const picked = uiStore.get().activeCheckout;
       if (picked && splitCheckoutId(picked).worktree === worktreePath) uiStore.set({ activeCheckout: null });
-      void detachTab(...tabsIn(worktreePath));
+      void detachTab(...tabsIn(worktreePath, worktreeSessions));
       return "";
     }
     if (res.dirty && !choice.force) {

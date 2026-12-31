@@ -148,9 +148,9 @@ func (m *Manager) WriteInput(id string, data []byte) error {
 	sess, ok := m.sessions[id]
 	m.mu.RUnlock()
 	if !ok {
-		return io.ErrClosedPipe
+		return nil
 	}
-	return sess.gate.userInput(data, sess.write)
+	return sess.gate.userInput(data, sess.writeQuiet)
 }
 
 // SubmitPrompt types a prompt into the session's agent and sends it without
@@ -180,7 +180,11 @@ func (m *Manager) HasDraft(id string) bool {
 }
 
 func (s *Session) write(data []byte) error {
-	_, err := s.ptmx.Write(data)
+	ptmx := s.openFile()
+	if ptmx == nil {
+		return io.ErrClosedPipe
+	}
+	_, err := ptmx.Write(data)
 	return err
 }
 
