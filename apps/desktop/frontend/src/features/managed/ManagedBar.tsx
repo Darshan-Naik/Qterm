@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
-import { BotJobForSession, SetBotRunAccess, TakeOverBotJob } from "../../../wailsjs/go/main/App";
+import { BotJobForSession, SetBotRunAccess } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { Button } from "@/components/ui/button";
+import { botActions } from "@/features/bots/botActions";
+import type { BotJobData } from "@/features/bots/jobs";
 import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
 import { invalidateBots } from "@/queries";
@@ -21,27 +23,33 @@ export function ManagedBar({
   note?: string;
   className?: string;
 }) {
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [job, setJob] = useState<BotJobData | null>(null);
   const [busy, setBusy] = useState(false);
   const isBotRun = useUI(
     (s) => !!sessionId && !!s.sessions.find((x) => x.id === sessionId)?.botRun?.readOnly
   );
+  const showOpenOwner = useUI(
+    (s) =>
+      !!manager.ownerSessionId &&
+      s.focusedSessionId !== manager.ownerSessionId &&
+      s.sessions.some((x) => x.id === manager.ownerSessionId)
+  );
 
   useEffect(() => {
     if (!sessionId || manager.kind !== "bot") {
-      setJobId(null);
+      setJob(null);
       return;
     }
     let cancelled = false;
     const refresh = () => {
       void BotJobForSession(sessionId)
-        .then((job) => {
+        .then((next) => {
           if (cancelled) return;
-          const id = (job as { id?: string } | null)?.id;
-          setJobId(id || null);
+          const found = next as BotJobData | null;
+          setJob(found?.id ? found : null);
         })
         .catch(() => {
-          if (!cancelled) setJobId(null);
+          if (!cancelled) setJob(null);
         });
     };
     refresh();
@@ -56,7 +64,7 @@ export function ManagedBar({
   }, [sessionId, manager.kind]);
 
   const takeOver = useCallback(async () => {
-    if (busy || (!jobId && !isBotRun)) return;
+    if (busy || (!job && !isBotRun)) return;
     setBusy(true);
     try {
       if (isBotRun && sessionId) {
@@ -64,14 +72,13 @@ export function ManagedBar({
         invalidateBots();
         return;
       }
-      const sid = await TakeOverBotJob(jobId!);
-      if (sid) focusSession(sid);
+      await botActions.takeOverJob(job!, manager.ownerName);
     } catch (e) {
       toast.error(String((e as { message?: string })?.message || e || "Could not take over"));
     } finally {
       setBusy(false);
     }
-  }, [jobId, isBotRun, sessionId, busy]);
+  }, [job, isBotRun, sessionId, manager.ownerName, busy]);
 
   return (
     <div
@@ -86,7 +93,7 @@ export function ManagedBar({
         to change this.
         {note ? ` ${note}` : ""}
       </span>
-      {jobId || isBotRun ? (
+      {job || isBotRun ? (
         <Button
           variant="outline"
           size="sm"
@@ -97,7 +104,7 @@ export function ManagedBar({
           {busy ? "Taking over…" : "Take over"}
         </Button>
       ) : null}
-      {manager.ownerSessionId ? (
+      {showOpenOwner ? (
         <Button
           variant="outline"
           size="sm"

@@ -37,7 +37,7 @@ export default function BotFacePicker({ name, value, onChange }: BotFacePickerPr
                 on && "bg-accent ring-1 ring-foreground/30 shadow-xs"
               )}
             >
-              <BotFace bot={{ name: name || "Bot", icon: o.icon }} size={30} />
+              <BotFace bot={{ name: name || "Bot", icon: o.icon, color: o.color }} size={30} />
             </button>
           </WithTooltip>
         );

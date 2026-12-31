@@ -74,12 +74,24 @@ export function BotRow({
               type="button"
               data-nav-row=""
               onClick={openBot}
+              onKeyDown={(e) => {
+                if (!children) return;
+                if (e.key === "ArrowRight" && !open) {
+                  e.preventDefault();
+                  toggle();
+                } else if (e.key === "ArrowLeft" && open && !forceOpen) {
+                  e.preventDefault();
+                  toggle();
+                }
+              }}
               title={[bot.name, bot.purpose, botPoseLabel(pose, { live, needsYou })].filter(Boolean).join(" · ")}
               className={cn(
                 "flex min-h-8 w-full items-center gap-2 rounded-md px-3 py-1 text-left text-xs transition-colors",
                 "outline-none focus-ring-inset",
                 children && "pr-8",
-                isActive ? "bg-primary/10 font-medium text-foreground" : "text-foreground/85 hover:text-foreground"
+                isActive
+                  ? "bg-primary/10 font-medium text-foreground"
+                  : "text-foreground/85 hover:bg-hover hover:text-foreground"
               )}
             >
               <BotFace bot={bot} pose={pose} size={22} />

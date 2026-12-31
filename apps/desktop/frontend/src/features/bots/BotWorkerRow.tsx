@@ -40,7 +40,9 @@ export function BotWorkerRow({ botName, job, className }: { botName: string; job
           className={cn(
             "flex min-h-7 w-full items-center gap-2 rounded-md py-1 pr-3 text-left text-xs transition-colors",
             "outline-none focus-ring-inset",
-            isActive ? "bg-primary/10 font-medium text-foreground" : "text-foreground/75 hover:text-foreground",
+            isActive
+              ? "bg-primary/10 font-medium text-foreground"
+              : "text-foreground/75 hover:bg-hover hover:text-foreground",
             !live && !isActive && "opacity-65",
             className
           )}

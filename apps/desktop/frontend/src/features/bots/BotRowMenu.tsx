@@ -4,6 +4,7 @@ import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/com
 import { openSessionSchedule } from "@/features/schedules/SchedulesHost";
 import { PutAwayBotBubble, SetBotShowBubble, ShowBotBubbleNow } from "@/features/bot-overlay";
 import { errorMessage } from "@/lib/errorMessage";
+import { useUI } from "@/store/ui";
 import { botActions } from "./botActions";
 import type { BotRowData } from "./types";
 
@@ -24,6 +25,7 @@ export function BotRowMenu({
   onEdit: () => void;
   onBubbleChange: () => void;
 }) {
+  const bubblesEnabled = useUI((s) => s.botBubbles);
   const setBubble = (run: () => Promise<unknown>) =>
     void run()
       .then(onBubbleChange)
@@ -43,30 +45,32 @@ export function BotRowMenu({
         <CalendarClock className="size-3.5 opacity-70" />
         New schedule
       </ContextMenuItem>
-      {bot.showBubble === true ? (
-        <>
-          {putAway ? (
-            <ContextMenuItem onClick={() => setBubble(() => ShowBotBubbleNow(bot.id))}>
-              <Eye className="size-3.5 opacity-70" />
-              Show bubble now
+      {bubblesEnabled ? (
+        bot.showBubble === true ? (
+          <>
+            {putAway ? (
+              <ContextMenuItem onClick={() => setBubble(() => ShowBotBubbleNow(bot.id))}>
+                <Eye className="size-3.5 opacity-70" />
+                Show bubble now
+              </ContextMenuItem>
+            ) : (
+              <ContextMenuItem onClick={() => setBubble(() => PutAwayBotBubble(bot.id, true))}>
+                <BellOff className="size-3.5 opacity-70" />
+                Hide until needed
+              </ContextMenuItem>
+            )}
+            <ContextMenuItem onClick={() => setBubble(() => SetBotShowBubble(bot.id, false))}>
+              <EyeOff className="size-3.5 opacity-70" />
+              Hide bubble
             </ContextMenuItem>
-          ) : (
-            <ContextMenuItem onClick={() => setBubble(() => PutAwayBotBubble(bot.id, true))}>
-              <BellOff className="size-3.5 opacity-70" />
-              Hide until needed
-            </ContextMenuItem>
-          )}
-          <ContextMenuItem onClick={() => setBubble(() => SetBotShowBubble(bot.id, false))}>
-            <EyeOff className="size-3.5 opacity-70" />
-            Hide bubble
+          </>
+        ) : (
+          <ContextMenuItem onClick={() => setBubble(() => SetBotShowBubble(bot.id, true))}>
+            <Eye className="size-3.5 opacity-70" />
+            Show bubble
           </ContextMenuItem>
-        </>
-      ) : (
-        <ContextMenuItem onClick={() => setBubble(() => SetBotShowBubble(bot.id, true))}>
-          <Eye className="size-3.5 opacity-70" />
-          Show bubble
-        </ContextMenuItem>
-      )}
+        )
+      ) : null}
       {liveJobs > 0 ? (
         <ContextMenuItem onClick={() => void botActions.stopAll(bot)}>
           <CircleStop className="size-3.5 opacity-70" />

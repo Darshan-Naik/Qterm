@@ -30,6 +30,7 @@ import { errorMessage } from "@/lib/errorMessage";
 import { focusSession } from "@/lib/sessions";
 import { clearUnsavedText, setUnsavedText } from "@/lib/unsavedWork";
 import { BOT_TEMPLATES } from "./botTemplates";
+import { botActions } from "./botActions";
 import { resolveBotFace } from "./resolveBotFace";
 
 // Loads with the face renderer, when the dialog first opens.
@@ -380,6 +381,22 @@ export function BotEditorDialog({
           </DialogBody>
 
           <DialogFooter>
+            {editing ? (
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                className="mr-auto text-destructive hover:text-destructive"
+                disabled={busy}
+                onClick={() => {
+                  void botActions.deleteBot(editing).then((deleted) => {
+                    if (deleted) onClose();
+                  });
+                }}
+              >
+                Delete bot
+              </Button>
+            ) : null}
             <Button size="sm" type="button" variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
             </Button>

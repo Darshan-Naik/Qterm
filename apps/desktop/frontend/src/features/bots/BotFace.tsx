@@ -22,6 +22,18 @@ export type BotFaceBot = {
 /** How long a bot that has nothing to do moves before it holds still. */
 const NOD_OFF_MS = 3_000;
 
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(
+    () => typeof document === "undefined" || document.visibilityState !== "hidden"
+  );
+  useEffect(() => {
+    const onChange = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+  return visible;
+}
+
 export type BotFaceProps = {
   bot: BotFaceBot;
   /** px. */
@@ -44,6 +56,7 @@ export type BotFaceProps = {
  */
 export function BotFace({ bot, size = 20, tone, pose, followPointer, className }: BotFaceProps) {
   const motion = useMotionLevel();
+  const pageVisible = usePageVisible();
   const { faces, looks } = useExtensionBotFaces();
   const extRef = parseExtensionFaceIcon(bot.icon);
   const extFace = extRef
@@ -93,7 +106,7 @@ export function BotFace({ bot, size = 20, tone, pose, followPointer, className }
       <span aria-hidden data-bot-state={showing ?? "portrait"} className={shell} style={frame}>
         <img
           // At rest the resting image, so an animated one holds still.
-          src={resolveBotFaceImage(extFace, still ? undefined : (showing ?? undefined))}
+          src={resolveBotFaceImage(extFace, still || !pageVisible ? undefined : (showing ?? undefined))}
           alt=""
           draggable={false}
           className="size-full rounded-full object-contain"
@@ -119,7 +132,7 @@ export function BotFace({ bot, size = 20, tone, pose, followPointer, className }
           mood={mood}
           override={override}
           still={still}
-          paused={still || (dozes && asleep)}
+          paused={still || !pageVisible || (dozes && asleep)}
           speed={motion === "reduced" ? 0.5 : 1}
           followPointer={followPointer}
         />

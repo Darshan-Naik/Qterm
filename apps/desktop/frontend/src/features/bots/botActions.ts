@@ -87,7 +87,7 @@ export const botActions = {
     if (ok) await attempt(() => StopAllBotJobs(bot.id), "Could not stop everything");
   },
 
-  async deleteBot(bot: BotRef) {
+  async deleteBot(bot: BotRef): Promise<boolean> {
     const ok = await confirm({
       title: `Delete “${bot.name}”?`,
       description:
@@ -95,6 +95,12 @@ export const botActions = {
       confirmLabel: "Delete bot",
       destructive: true,
     });
-    if (ok) await attempt(() => DeleteBot(bot.id), "Could not delete bot");
+    if (!ok) return false;
+    let deleted = false;
+    await attempt(async () => {
+      await DeleteBot(bot.id);
+      deleted = true;
+    }, "Could not delete bot");
+    return deleted;
   },
 };
