@@ -144,11 +144,22 @@ export async function focusScope(scope: string) {
   await loadScopeLayout(scope);
 }
 
+type ShowSession = {
+  /** The tab whose place it takes. */
+  replaceTabId?: string;
+  /** Runs the change of tabs, for one that is to be seen moving. */
+  within?: (show: () => void, sessionId: string) => unknown;
+};
+
 /**
  * Open a just-created session as a new permanent tab in the focused pane (or a
  * new leaf). With `replaceTabId`, it takes that tab's place instead.
  */
-async function showCreatedSession(info: SessionInfo, replaceTabId?: string) {
+async function showCreatedSession(info: SessionInfo, { replaceTabId, within }: ShowSession = {}) {
+  if (within && !IN_PANEL_WINDOW) {
+    void within(() => void showCreatedSession(info, { replaceTabId }), info.id);
+    return info;
+  }
   // Backend sorts by start time; append until sessions:changed refreshes.
   const state = uiStore.get();
   const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
@@ -227,7 +238,7 @@ export async function createDefaultTerminal() {
  */
 export async function createAgentChat(
   projectId: string,
-  opts?: { adapterId?: string; view?: "chat" | "cli"; cwd?: string; replaceTabId?: string }
+  opts?: ShowSession & { adapterId?: string; view?: "chat" | "cli"; cwd?: string }
 ) {
   const pid = isUnbound(projectId) ? "" : projectId;
   let adapterID = opts?.adapterId?.trim() || "";
@@ -256,7 +267,7 @@ export async function createAgentChat(
     view: sess.view === "cli" || sess.view === "chat" ? sess.view : view || "chat",
     adapterId: sess.adapterId || adapterID || undefined,
     agentCli: sess.agentCli,
-  }, opts?.replaceTabId);
+  }, opts);
 }
 
 /** Agent chat on the default (user home) path. */

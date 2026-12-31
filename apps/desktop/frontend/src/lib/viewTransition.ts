@@ -81,17 +81,19 @@ function nameFor(key: string): string {
 
 // Names the keyed rows inside the scope's visible box. A row named in the
 // old state keeps its name into the new one, which is what pairs them up.
-function nameRows(scope: HTMLElement): void {
-  const box = scope.getBoundingClientRect();
+function nameRows(scopes: readonly HTMLElement[]): void {
   const seen = new Set<string>();
-  for (const row of scope.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
-    if (seen.size >= MAX_NAMED) break;
-    const key = rowKey(row);
-    if (!key || seen.has(key)) continue;
-    const rect = row.getBoundingClientRect();
-    if (rect.height === 0 || rect.bottom < box.top || rect.top > box.bottom) continue;
-    seen.add(key);
-    row.style.viewTransitionName = nameFor(key);
+  for (const scope of scopes) {
+    const box = scope.getBoundingClientRect();
+    for (const row of scope.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
+      if (seen.size >= MAX_NAMED) break;
+      const key = rowKey(row);
+      if (!key || seen.has(key)) continue;
+      const rect = row.getBoundingClientRect();
+      if (rect.height === 0 || rect.bottom < box.top || rect.top > box.bottom) continue;
+      seen.add(key);
+      row.style.viewTransitionName = nameFor(key);
+    }
   }
   for (const cover of covers()) {
     cover.style.viewTransitionName = nameFor(`cover-${cover.getAttribute(COVER_ATTR)}`);
@@ -102,8 +104,9 @@ function covers(): Iterable<HTMLElement> {
   return ELEMENT_TRANSITIONS ? [] : document.querySelectorAll<HTMLElement>(`[${COVER_ATTR}]`);
 }
 
-function unnameRows(scope: HTMLElement): void {
-  for (const row of [...scope.querySelectorAll<HTMLElement>(ROW_SELECTOR), ...covers()]) {
+function unnameRows(scopes: readonly HTMLElement[]): void {
+  const rows = scopes.flatMap((scope) => [...scope.querySelectorAll<HTMLElement>(ROW_SELECTOR)]);
+  for (const row of [...rows, ...covers()]) {
     if (row.style.viewTransitionName) row.style.viewTransitionName = "";
   }
 }
@@ -114,11 +117,19 @@ type ScopeQueue = {
   // effect reacting to the change) belongs to this transition, not the next.
   applying: boolean;
   scheduled: boolean;
+  // Where the changes waiting are: each is looked over for rows to name.
+  scopes: Set<HTMLElement>;
+  // Where the one being applied is.
+  within: HTMLElement[];
   updates: Array<() => void>;
   // Checks that the new state is fully on the page (see `ready`).
   readies: Array<() => boolean>;
   settled: Array<() => void>;
 };
+
+let applyingNow = false;
+/** Whether what is happening is part of a transition, which moves it already. */
+export const inTransition = (): boolean => applyingNow;
 
 // The longest the list may sit on its old picture waiting for `ready`.
 const READY_TIMEOUT_MS = 250;
@@ -142,6 +153,8 @@ function queueFor(scope: HTMLElement): ScopeQueue {
       running: false,
       applying: false,
       scheduled: false,
+      scopes: new Set(),
+      within: [],
       updates: [],
       readies: [],
       settled: [],
@@ -151,10 +164,10 @@ function queueFor(scope: HTMLElement): ScopeQueue {
   return queue;
 }
 
-function schedule(scope: HTMLElement, queue: ScopeQueue): void {
+function schedule(queue: ScopeQueue): void {
   if (queue.scheduled) return;
   queue.scheduled = true;
-  queueMicrotask(() => flush(scope, queue));
+  queueMicrotask(() => flush(queue));
 }
 
 function startTransition(scope: HTMLElement, update: () => Promise<void>): ViewTransitionLike {
@@ -170,42 +183,48 @@ function startTransition(scope: HTMLElement, update: () => Promise<void>): ViewT
 
 // One transition per scope at a time. Updates asked for in the same tick
 // share one; any asked for while one runs wait for it and go together next.
-function flush(scope: HTMLElement, queue: ScopeQueue): void {
+function flush(queue: ScopeQueue): void {
   queue.scheduled = false;
   if (queue.running || queue.updates.length === 0) return;
+  const scopes = [...queue.scopes].filter(canAnimate);
+  queue.scopes.clear();
   const updates = queue.updates.splice(0);
   const readies = queue.readies.splice(0);
   const settled = queue.settled.splice(0);
   const apply = () => {
     queue.applying = true;
+    applyingNow = true;
+    queue.within = scopes;
     try {
       flushSync(() => updates.forEach((update) => update()));
     } finally {
       queue.applying = false;
+      applyingNow = false;
+      queue.within = [];
     }
   };
   const done = () => settled.forEach((resolve) => resolve());
 
-  if (!canAnimate(scope)) {
+  if (scopes.length === 0) {
     apply();
     done();
     return;
   }
 
   queue.running = true;
-  nameRows(scope);
+  nameRows(scopes);
   let transition: ViewTransitionLike;
   try {
-    transition = startTransition(scope, async () => {
+    transition = startTransition(scopes[0], async () => {
       apply();
       if (readies.length > 0) {
         await until(() => readies.every((ready) => ready()), READY_TIMEOUT_MS);
       }
-      nameRows(scope);
+      nameRows(scopes);
     });
   } catch {
     queue.running = false;
-    unnameRows(scope);
+    unnameRows(scopes);
     document.documentElement.classList.remove(DOC_CLASS);
     apply();
     done();
@@ -218,9 +237,9 @@ function flush(scope: HTMLElement, queue: ScopeQueue): void {
     .catch(() => undefined)
     .finally(() => {
       queue.running = false;
-      unnameRows(scope);
+      unnameRows(scopes);
       done();
-      if (queue.updates.length > 0) schedule(scope, queue);
+      if (queue.updates.length > 0) schedule(queue);
     });
 }
 
@@ -241,14 +260,17 @@ export function transitionIn(
     return Promise.resolve();
   }
   const queue = queueFor(scope);
-  if (queue.applying) {
+  // What follows from the change being applied belongs with it. Another list's rows
+  // weren't in the old picture, so that one has its turn next.
+  if (queue.applying && (queue.within.length === 0 || queue.within.some((el) => el.contains(scope)))) {
     update();
     return Promise.resolve();
   }
   const settled = new Promise<void>((resolve) => queue.settled.push(resolve));
   queue.updates.push(update);
   if (ready) queue.readies.push(ready);
-  schedule(scope, queue);
+  queue.scopes.add(scope);
+  schedule(queue);
   return settled;
 }
 

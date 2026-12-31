@@ -13,6 +13,7 @@ import { revealSessionInSidebar } from "@/lib/revealSession";
 import { createAgentChat, HOME_PROJECT_ID } from "@/lib/sessions";
 import { scheduleTabId, orchestratorTabId } from "@/lib/workspaceTabs";
 import { invalidateSchedules, invalidateBots } from "@/queries";
+import { handOver } from "./handOver";
 import { titleFromText } from "./newChatMemory";
 import { closeNewChat, NEW_CHAT_TAB_ID, replaceNewChatTab } from "./newChatTab";
 import type { BotSetupState, OrchestratorSetupState, ScheduleSetupState } from "./setupDefaults";
@@ -40,11 +41,13 @@ export async function startSession(opts: {
   startedWith: ChatChoices;
   boosts?: ChatBoosts;
 }): Promise<boolean> {
+  let shown: Promise<void> | undefined;
   const info = await createAgentChat(opts.projectId, {
     adapterId: opts.adapterId,
     view: opts.inChat ? "chat" : "cli",
     cwd: opts.worktree,
     replaceTabId: NEW_CHAT_TAB_ID,
+    within: (show, sessionId) => (shown = handOver(show, sessionId)),
   });
   const failed = (e: unknown) => toast.error(errorMessage(e, "Couldn't send the message"));
   if (opts.inChat) {
@@ -57,6 +60,8 @@ export async function startSession(opts: {
   } else {
     void SendFirstPrompt(info.id, opts.text).catch(failed);
   }
+  // The message doesn't wait for it, but the New tab keeps its text until it has gone.
+  await shown;
   void revealSessionInSidebar(info.id);
   return true;
 }
@@ -91,7 +96,8 @@ export async function startOrchestrator(opts: {
   })) as { id?: string; leadSessionId?: string } | null;
   void refreshOrchestrators();
   if (orchestrator?.id) {
-    openWorkspaceTab(orchestratorTabId(orchestrator.id), opts.projectId, { replaceTabId: NEW_CHAT_TAB_ID });
+    const tabId = orchestratorTabId(orchestrator.id);
+    await handOver(() => openWorkspaceTab(tabId, opts.projectId, { replaceTabId: NEW_CHAT_TAB_ID }));
   } else {
     await closeNewChat();
   }
@@ -123,7 +129,8 @@ export async function createSchedule(opts: {
   invalidateSchedules();
   if (schedule?.id) {
     toast.success(`Scheduled "${name}"`);
-    openWorkspaceTab(scheduleTabId(schedule.id), projectId, { replaceTabId: NEW_CHAT_TAB_ID });
+    const tabId = scheduleTabId(schedule.id);
+    await handOver(() => openWorkspaceTab(tabId, projectId, { replaceTabId: NEW_CHAT_TAB_ID }));
     return true;
   }
   toast.success(`Scheduled "${name}"`, {

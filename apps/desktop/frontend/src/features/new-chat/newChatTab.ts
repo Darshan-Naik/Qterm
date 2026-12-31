@@ -11,6 +11,7 @@ import {
   removeTabFromPane,
   uiStore,
 } from "@/store/ui";
+import { handOver } from "./handOver";
 
 /**
  * The New tab lives in the pane tree like a session tab, under an id no
@@ -91,12 +92,17 @@ export async function replaceNewChatTab(sessionId: string) {
     await closeNewChat();
     return;
   }
-  const state = uiStore.get();
-  const pane = findLeafBySession(state.splitTree, NEW_CHAT_TAB_ID);
-  if (!state.splitTree || !pane) {
-    await focusSession(sessionId);
+  if (!findLeafBySession(uiStore.get().splitTree, NEW_CHAT_TAB_ID)) {
+    await handOver(() => void focusSession(sessionId), sessionId);
     return;
   }
+  await handOver(() => takeNewChatPlace(sessionId), sessionId);
+}
+
+function takeNewChatPlace(sessionId: string) {
+  const state = uiStore.get();
+  const pane = findLeafBySession(state.splitTree, NEW_CHAT_TAB_ID);
+  if (!state.splitTree || !pane) return;
   let tree = openTabInPane(state.splitTree, pane.id, sessionId, NEW_CHAT_TAB_ID);
   // Already open in that pane: the tab only had to go.
   if (findLeafBySession(tree, NEW_CHAT_TAB_ID)) tree = removeTabFromPane(tree, pane.id, NEW_CHAT_TAB_ID) ?? tree;

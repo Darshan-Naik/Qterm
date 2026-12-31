@@ -3,6 +3,7 @@ import { useAnimate } from "motion/react";
 import { SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { quick } from "@/lib/motion";
 import { viewportRect } from "@/lib/viewportRect";
+import { inTransition } from "@/lib/viewTransition";
 import { cn } from "@/lib/utils";
 import {
   dropEdgeFromPoint,
@@ -60,7 +61,7 @@ export function PaneLeaf({
     const prev = prevKeyRef.current;
     prevKeyRef.current = key;
     if (!prev || prev === key || !bodyScope.current) return;
-    if (document.documentElement.dataset.motion === "off") return;
+    if (document.documentElement.dataset.motion === "off" || inTransition()) return;
     animateBody(
       bodyScope.current,
       { opacity: [0.35, 1], y: [4, 0] },
@@ -135,7 +136,7 @@ export function PaneLeaf({
       {!undocked ? (
         <PaneChrome paneId={paneId} sessionId={sessionId} tabs={tabs || [sessionId]} />
       ) : null}
-      <div ref={bodyScope} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div ref={bodyScope} data-pane-body="" className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {/* Not display:none, which would measure every row of theirs as empty and lose the scroll. */}
         {keptTabs.map((id) => (
           <div

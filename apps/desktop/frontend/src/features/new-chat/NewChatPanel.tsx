@@ -7,7 +7,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Download, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { IconButton } from "@/components/ui/icon-button";
@@ -30,7 +30,7 @@ import { createBranchWorktree, runWorktreeSetup } from "@/lib/createWorktree";
 import { errorMessage } from "@/lib/errorMessage";
 import { TAKES_FILES } from "@/lib/fileDrop";
 import { addProjectFolder } from "@/lib/menuActions";
-import { quick } from "@/lib/motion";
+import { fade } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { ScheduleSetup } from "./ScheduleSetup";
 import { BotSetup } from "./BotSetup";
@@ -296,7 +296,8 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   };
 
   return (
-    <div
+    <motion.div
+      {...fade}
       className="@container/new-chat flex h-full w-full min-w-0 flex-col bg-panel"
       data-new-chat=""
       data-session-id={NEW_CHAT_TAB_ID}
@@ -311,52 +312,55 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
 
       {/* Room for the scrollbar is kept either way, so switching kinds never shifts the page. */}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [mask-image:linear-gradient(to_top,transparent,#000_20px)] [scrollbar-gutter:stable_both-edges]">
-        <motion.div
-          key={kind}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={quick}
-          className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-6"
-        >
-          {kind === "session" ? (
-            <div className="flex flex-col items-center gap-5">
-              <NewChatGreeting />
-              {firstRun ? <NewChatFirstRun onAdd={() => void addProject()} /> : null}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <h1 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                  <look.Icon className="size-4 shrink-0 text-muted-foreground" />
-                  New {look.label.toLowerCase()}
-                </h1>
-                <p className="text-xs text-muted-foreground">{look.blurb}</p>
+        {/* Fades from one kind to the next; the first comes with the tab. */}
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={kind}
+            initial={fade.initial}
+            animate={fade.animate}
+            transition={fade.transition}
+            className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-6"
+          >
+            {kind === "session" ? (
+              <div className="flex flex-col items-center gap-5">
+                <NewChatGreeting />
+                {firstRun ? <NewChatFirstRun onAdd={() => void addProject()} /> : null}
               </div>
-              {kind === "orchestrator" ? (
-                <OrchestratorSetup
-                  roles={hireable}
-                  roleIds={roleIds}
-                  value={draft.orchestrator}
-                  onChange={(patch) => setDraft({ orchestrator: { ...draft.orchestrator, ...patch } })}
-                />
-              ) : kind === "schedule" ? (
-                <ScheduleSetup
-                  value={draft.schedule}
-                  onChange={(patch) => setDraft({ schedule: { ...draft.schedule, ...patch } })}
-                  namePlaceholder={titleFromText(text)}
-                  preview={preview}
-                  execution={execution}
-                />
-              ) : (
-                <BotSetup
-                  value={draft.bot}
-                  onChange={(patch) => setDraft({ bot: { ...draft.bot, ...patch } })}
-                  onTemplate={applyTemplate}
-                />
-              )}
-            </div>
-          )}
-        </motion.div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h1 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                    <look.Icon className="size-4 shrink-0 text-muted-foreground" />
+                    New {look.label.toLowerCase()}
+                  </h1>
+                  <p className="text-xs text-muted-foreground">{look.blurb}</p>
+                </div>
+                {kind === "orchestrator" ? (
+                  <OrchestratorSetup
+                    roles={hireable}
+                    roleIds={roleIds}
+                    value={draft.orchestrator}
+                    onChange={(patch) => setDraft({ orchestrator: { ...draft.orchestrator, ...patch } })}
+                  />
+                ) : kind === "schedule" ? (
+                  <ScheduleSetup
+                    value={draft.schedule}
+                    onChange={(patch) => setDraft({ schedule: { ...draft.schedule, ...patch } })}
+                    namePlaceholder={titleFromText(text)}
+                    preview={preview}
+                    execution={execution}
+                  />
+                ) : (
+                  <BotSetup
+                    value={draft.bot}
+                    onChange={(patch) => setDraft({ bot: { ...draft.bot, ...patch } })}
+                    onTemplate={applyTemplate}
+                  />
+                )}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Sized like the chat's own box, so the first message lands without it moving. */}
@@ -509,6 +513,6 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           <p className="px-2 text-xs text-muted-foreground">{missing.name} isn't installed on this Mac.</p>
         ) : null}
       </div>
-    </div>
+    </motion.div>
   );
 }
