@@ -10,6 +10,7 @@ import {
   SaveLayout,
   SetFocusedSession,
 } from "../../wailsjs/go/main/App";
+import { setOpenExtensionPanel } from "@/features/extensions/runtimeStore";
 import {
   DEFAULT_SCOPE,
   activateTabInPane,
@@ -280,6 +281,9 @@ export async function focusSession(
   const session = state.sessions.find((s) => s.id === sessionId);
   if (!session) return;
   dismissSessionComplete(sessionId);
+  // An extension's panel lies over the panes. It leaves when the focus moves,
+  // which going to the session already in focus doesn't do.
+  setOpenExtensionPanel(null);
 
   const layoutScope = currentScope();
   const nextAppMode = state.appMode === "settings" ? "workspace" : state.appMode;
