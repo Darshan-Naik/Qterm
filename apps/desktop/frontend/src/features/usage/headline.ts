@@ -71,6 +71,11 @@ export function primaryReport(reports: readonly AgentUsageReport[], currentId: s
   return orderReports(reports, currentId).find(hasLimits) ?? null;
 }
 
+/** A part of a whole, in whole percents. */
+export function shareOf(part: number, whole: number): number {
+  return whole > 0 ? Math.round((part / whole) * 100) : 0;
+}
+
 export type UsageTone = "ok" | "warn" | "danger";
 
 export function usageTone(percent: number): UsageTone {

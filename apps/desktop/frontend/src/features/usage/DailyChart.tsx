@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { exactTokens, formatCompact, shortDate } from "./format";
+import { exactTokens, shortDate } from "./format";
 import type { UsageDayStat } from "./types";
 
 /**
@@ -28,7 +28,7 @@ export function DailyChart({ daily }: { daily: UsageDayStat[] }) {
           >
             <span className="font-medium">{shortDate(active.date)}</span>
             <span className="ml-1.5 tabular-nums text-muted-foreground">
-              {formatCompact(active.totalTokens)} tokens
+              {exactTokens(active.totalTokens)}
             </span>
           </div>
         ) : null}
@@ -46,7 +46,6 @@ export function DailyChart({ daily }: { daily: UsageDayStat[] }) {
                   isHover ? "bg-primary" : "bg-primary/40 hover:bg-primary/70"
                 )}
                 style={{ height: `${pct}%` }}
-                title={`${shortDate(d.date)} · ${exactTokens(d.totalTokens)}`}
               />
             );
           })}

@@ -15,13 +15,16 @@ import { errorMessage } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { AgentUsageCard } from "./AgentUsageCard";
-import { hasLimits, hasUsage, reportPercent, usageTone } from "./headline";
+import { hasUsage } from "./headline";
 import { refreshUsage, useLiveUsage } from "./liveUsage";
 import { setLiveUsageShown } from "./liveUsagePref";
-import { USAGE_TEXT } from "./UsageWindowRow";
+import { UsageAgentTabs } from "./UsageAgentTabs";
+import { UsagePercent } from "./UsagePercent";
 
 /** Older than this when the dialog opens, usage is read again behind it. */
 const STALE_MS = 2 * 60_000;
+/** More agents than this are picked from a list instead of a row. */
+const TABS_UP_TO = 5;
 
 /** Token use, estimated spend and plan limits, one agent at a time. */
 export function UsageModal() {
@@ -63,25 +66,6 @@ export function UsageModal() {
           <div className="flex items-center gap-2 pr-8">
             <BarChart3 className="size-4 text-muted-foreground" />
             <DialogTitle>Usage</DialogTitle>
-            {offered.length > 0 && report ? (
-              <ProviderPicker
-                className="ml-2 w-52"
-                providers={offered}
-                value={report.adapterId}
-                defaultId={defaultAdapterId}
-                onChange={setPicked}
-                renderExtra={(p) => {
-                  const r = reports.find((x) => x.adapterId === p.id);
-                  if (!r || !hasLimits(r)) return null;
-                  const percent = reportPercent(r);
-                  return (
-                    <span className={cn("text-meta tabular-nums", USAGE_TEXT[usageTone(percent)])}>
-                      {percent}%
-                    </span>
-                  );
-                }}
-              />
-            ) : null}
             <Button
               type="button"
               size="icon"
@@ -96,7 +80,7 @@ export function UsageModal() {
             </Button>
           </div>
           <DialogDescription className="mt-1">
-            Token usage, estimated spend, and live limits per agent.
+            Token usage and live limits per agent.
           </DialogDescription>
         </DialogHeader>
 
@@ -105,6 +89,20 @@ export function UsageModal() {
             <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-3 text-xs text-destructive">
               {error}
             </div>
+          ) : null}
+          {report && offered.length > 1 ? (
+            offered.length <= TABS_UP_TO ? (
+              <UsageAgentTabs agents={offered} reports={reports} value={report.adapterId} onChange={setPicked} />
+            ) : (
+              <ProviderPicker
+                className="w-56"
+                providers={offered}
+                value={report.adapterId}
+                defaultId={defaultAdapterId}
+                onChange={setPicked}
+                renderExtra={(p) => <UsagePercent report={reports.find((r) => r.adapterId === p.id)} />}
+              />
+            )
           ) : null}
           {report && hasUsage(report) ? (
             <AgentUsageCard

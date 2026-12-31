@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline.ts";
+import { shareOf, hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline.ts";
 import type { AgentUsageReport, UsageWindow } from "./types.ts";
 
 const w = (label: string, usedPercent: number, kind?: UsageWindow["kind"], scoped = false): UsageWindow => ({
@@ -72,5 +72,12 @@ describe("title bar order", () => {
   });
   it("warns as a plan runs out", () => {
     assert.deepEqual([79, 80, 90].map(usageTone), ["ok", "warn", "danger"]);
+  });
+});
+
+describe("shareOf", () => {
+  it("is whole percents, and nothing of nothing", () => {
+    assert.equal(shareOf(1, 3), 33);
+    assert.equal(shareOf(0, 0), 0);
   });
 });

@@ -10,16 +10,16 @@ export const USAGE_TEXT: Record<UsageTone, string> = {
 };
 
 /** One limit window: its name, how much is used, and when it starts over. */
-export function UsageWindowRow({ window: w, roomy = false }: { window: UsageWindow; roomy?: boolean }) {
+export function UsageWindowRow({ window: w }: { window: UsageWindow }) {
   const percent = Math.min(100, Math.max(0, Math.round(w.usedPercent)));
   const note = [w.detail, w.resetsAt ? `Resets ${w.resetsAt}` : null].filter(Boolean).join(" · ");
   return (
-    <div className={roomy ? "space-y-1.5" : "space-y-1"}>
-      <div className={cn("flex items-center justify-between gap-3", roomy ? "text-sm" : "text-xs")}>
-        <span className="min-w-0 truncate text-foreground/90">{w.label}</span>
-        <span className={cn("shrink-0 tabular-nums", USAGE_TEXT[usageTone(percent)])}>{percent}% used</span>
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between gap-3 text-xs">
+        <span className="min-w-0 truncate font-medium text-foreground/90" title={w.label}>{w.label}</span>
+        <span className={cn("shrink-0 text-meta font-medium tabular-nums", USAGE_TEXT[usageTone(percent)])}>{percent}% used</span>
       </div>
-      <UsageBar percent={percent} className={roomy ? "h-2" : undefined} />
+      <UsageBar percent={percent} />
       {note ? <div className="truncate text-meta text-muted-foreground">{note}</div> : null}
     </div>
   );
