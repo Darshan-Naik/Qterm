@@ -37,11 +37,11 @@ export function BotRowMenu({
       </ContextMenuItem>
       <ContextMenuItem onClick={onEdit}>
         <Pencil className="size-3.5 opacity-70" />
-        Edit…
+        Edit
       </ContextMenuItem>
       <ContextMenuItem onClick={() => openSessionSchedule({ sessionId: bot.sessionId, fresh: true })}>
         <CalendarClock className="size-3.5 opacity-70" />
-        New schedule…
+        New schedule
       </ContextMenuItem>
       {bot.showBubble === true ? (
         <>
@@ -68,9 +68,9 @@ export function BotRowMenu({
         </ContextMenuItem>
       )}
       {liveJobs > 0 ? (
-        <ContextMenuItem onClick={() => void botActions.stopAll(bot, liveJobs)}>
+        <ContextMenuItem onClick={() => void botActions.stopAll(bot)}>
           <CircleStop className="size-3.5 opacity-70" />
-          Stop all jobs…
+          Stop everything
         </ContextMenuItem>
       ) : null}
       <ContextMenuSeparator />
@@ -79,7 +79,7 @@ export function BotRowMenu({
         onClick={() => void botActions.deleteBot(bot)}
       >
         <Trash2 className="size-3.5 opacity-70" />
-        Delete…
+        Delete
       </ContextMenuItem>
     </ContextMenuContent>
   );

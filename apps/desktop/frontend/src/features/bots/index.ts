@@ -2,6 +2,9 @@ export { BotsSection } from "./BotsSection";
 export { BotJobsPanel } from "./BotJobsPanel";
 export { botActions } from "./botActions";
 export { LiveBotFace } from "./LiveBotFace";
+export { BotRunItem } from "./BotRunItem";
+export { GiveBackMenuItem } from "./GiveBackMenuItem";
+export { useBotLive } from "./useBotLive";
 export {
   botJobLook,
   botJobsOf,
@@ -16,6 +19,5 @@ export type { BotRowData } from "./types";
 export { BotWorkerPane } from "./BotWorkerPane";
 export { BotEditorDialog } from "./BotEditorDialog";
 export { BotFace, type BotFaceBot, type BotFaceProps } from "./BotFace";
-export { BotListFace } from "./BotListFace";
-export { deriveBotPose, botPoseTone, type BotPose } from "./botPose";
+export { type BotPose } from "./botPose";
 export { BOT_TEMPLATES } from "./botTemplates";

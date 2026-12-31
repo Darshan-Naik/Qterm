@@ -1,3 +1,4 @@
+import { inBotSpace } from "@/lib/botSpace";
 import { currentScope, DEFAULT_SCOPE, isUnbound, scopeKey, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { settleFiles } from "@/lib/askUnsaved";
@@ -160,7 +161,7 @@ export async function requestDeleteProjectSessions(
 ) {
   const home = isUnbound(projectId);
   const sessions = uiStore.get().sessions.filter((s) => {
-    if (excludeIds?.has(s.id) || isPanelTerminal(s)) return false;
+    if (excludeIds?.has(s.id) || isPanelTerminal(s) || inBotSpace(s)) return false;
     return home ? isUnbound(s.projectId) : s.projectId === projectId;
   });
   if (!sessions.length) return;

@@ -3,6 +3,7 @@ import { MessageSquareText } from "lucide-react";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { inBotSpace } from "@/lib/botSpace";
 import { projectAccent } from "@/lib/projectColors";
 import { isSessionWorktree } from "@/features/git";
 import { ScheduleRow, useSidebarSchedules, type Schedule } from "@/features/schedules";
@@ -38,7 +39,6 @@ import {
 } from "./inboxPlacement";
 import { useOpenTabs } from "./openTabs";
 import { InboxSectionHeader } from "./InboxSectionHeader";
-import { useBotOwnSessionIds } from "./SessionLocks";
 import { SessionProjectLine, type ProjectLineInfo } from "./SessionProjectLine";
 import { SessionRow } from "./SessionRow";
 import {
@@ -79,7 +79,6 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
   const activityAt = useUI((s) => s.sessionActivityAt);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const { orchestrators, roles, clis } = useOrchestratorsData();
-  const botOwnSessionIds = useBotOwnSessionIds();
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
   const now = useSidebarNow();
@@ -96,18 +95,18 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
   );
 
   // The same sessions the project tree lists: no team members, panel
-  // terminals or bots' own chats.
+  // terminals or what is in a bot's space.
   const scopedOrchestrators = useMemo(
-    () => orchestrators.filter((t) => inScope(t.projectId || "")),
+    () => orchestrators.filter((t) => !t.keptBy && inScope(t.projectId || "")),
     [orchestrators, inScope]
   );
   const listed = useMemo(() => {
     const orchestratorIds = collectOrchestratorSessionIds(orchestrators);
     return sessions.filter(
       (s) =>
-        !isPanelTerminal(s) && !orchestratorIds.has(s.id) && !botOwnSessionIds.has(s.id) && inScope(s.projectId)
+        !isPanelTerminal(s) && !orchestratorIds.has(s.id) && !inBotSpace(s) && inScope(s.projectId)
     );
-  }, [sessions, orchestrators, botOwnSessionIds, inScope]);
+  }, [sessions, orchestrators, inScope]);
   const startedAt = useMemo(
     () => new Map(listed.map((s) => [s.id, s.createdAt ? Date.parse(s.createdAt) || 0 : 0])),
     [listed]

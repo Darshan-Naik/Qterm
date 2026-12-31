@@ -8,7 +8,8 @@ export type BotRowData = {
   sessionId: string;
   color?: string;
   icon?: string;
-  lastPromptAt?: number;
+  /** How many of its latest replies haven't been on screen yet. */
+  unread?: number;
   showBubble?: boolean | null;
   expression?: { mood?: string; until?: number } | null;
 };

@@ -1,5 +1,5 @@
 import { BotFace } from "@/features/bots/BotFace";
-import { deriveBotPose } from "@/features/bots/botPose";
+import { botPose } from "@/features/bots/botPose";
 import { cn } from "@/lib/utils";
 import { snapshotFaceBot } from "./snapshotFaceBot";
 import type { BotOverlaySnapshot } from "./types";
@@ -19,7 +19,7 @@ export function BotPickerRow({
   onHover: () => void;
   onPick: () => void;
 }) {
-  const anim = useBotSessionAnim(bot.sessionId || "");
+  const { status: anim, failed } = useBotSessionAnim(bot.sessionId || "");
   const status =
     bot.needsYouJobs > 0
       ? `${bot.needsYouJobs} ${bot.needsYouJobs === 1 ? "needs" : "need"} you`
@@ -40,7 +40,7 @@ export function BotPickerRow({
     >
       <BotFace
         bot={snapshotFaceBot(bot)}
-        pose={deriveBotPose({ session: anim, liveJobs: bot.liveJobs, needsYou: bot.needsYou })}
+        pose={botPose({ session: anim, failed, live: bot.liveJobs, needsYou: bot.needsYouJobs })}
         size={26}
       />
       <span className="flex min-w-0 flex-1 flex-col">

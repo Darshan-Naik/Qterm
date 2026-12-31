@@ -25,7 +25,8 @@ export type BotOverlaySnapshot = {
   mood?: string;
   moodUntil?: number;
   icon?: string;
-  lastPromptAt?: number;
+  /** How many of its replies haven't been on screen yet. */
+  unread?: number;
   bubbleX: number;
   bubbleY: number;
   liveJobs: number;

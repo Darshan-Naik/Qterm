@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useMotionLevel } from "@/lib/motion";
 import { resolveBotFaceImage } from "@/features/extensions/bots";
-import { BOT_SLEEPS_AFTER_MS, type BotPose } from "./botPose";
+import { poseNeedsUser, type BotPose } from "./botPose";
 import { parseExtensionFaceIcon } from "./botFaceIcon";
 import { useExtensionBotFaces } from "./useExtensionBotFaces";
 
@@ -15,11 +15,12 @@ export type BotFaceBot = {
   icon?: string | null;
   /** Saved colour, used while the character loads. */
   color?: string | null;
-  /** ms epoch of the user's last prompt; idle faces sleep a while after it. */
-  lastPromptAt?: number | null;
   /** A mood the bot put on itself, until `until` (ms epoch). */
   expression?: { mood?: string; until?: number } | null;
 };
+
+/** How long a bot that has nothing to do moves before it holds still. */
+const NOD_OFF_MS = 3_000;
 
 export type BotFaceProps = {
   bot: BotFaceBot;
@@ -36,8 +37,10 @@ export type BotFaceProps = {
 
 /**
  * A bot's face, the same wherever the bot is listed. A mood the bot put on
- * itself shows instead of its pose while it lasts, except needs-you. Motion
- * set to reduced slows it, off holds it still; off screen it stops drawing.
+ * itself shows instead of its pose while it lasts, except over what the user has
+ * to deal with. Asleep, it holds the pose: most bots sleep most of the day, and
+ * a face that breathes is drawn thirty times a second for nobody. Motion set to
+ * reduced slows it, off holds it still; off screen it stops drawing.
  */
 export function BotFace({ bot, size = 20, tone, pose, followPointer, className }: BotFaceProps) {
   const motion = useMotionLevel();
@@ -47,29 +50,36 @@ export function BotFace({ bot, size = 20, tone, pose, followPointer, className }
     ? faces.find((f) => f.extensionId === extRef.extensionId && f.id === extRef.faceId)
     : undefined;
 
-  const sleepsAt = bot.lastPromptAt ? bot.lastPromptAt + BOT_SLEEPS_AFTER_MS : null;
   const moodUntil = pose === undefined ? null : (bot.expression?.until ?? null);
   const [, setTick] = useState(0);
-  // Redraw at each moment the face changes by the clock alone: a mood
-  // wearing off, an idle bot dozing off.
+  // Drawn again as a mood wears off: nothing else changes then.
   useEffect(() => {
-    const now = Date.now();
-    const next = [moodUntil, pose === "idle" ? sleepsAt : null]
-      .filter((at): at is number => at !== null && at > now)
-      .sort((a, b) => a - b)[0];
-    if (next === undefined) return;
-    const timer = window.setTimeout(() => setTick((n) => n + 1), Math.min(next - now + 50, 2_147_483_647));
+    const left = (moodUntil ?? 0) - Date.now();
+    if (left <= 0) return;
+    const timer = window.setTimeout(() => setTick((n) => n + 1), left + 50);
     return () => window.clearTimeout(timer);
-  }, [pose, sleepsAt, moodUntil]);
+  }, [moodUntil]);
 
-  const now = Date.now();
   const mood =
-    pose !== "needs-you" && moodUntil !== null && now < moodUntil ? (bot.expression?.mood ?? null) : null;
-  const asleep = pose === "idle" && sleepsAt !== null && now >= sleepsAt;
-  const still = motion === "off" || pose === undefined;
+    pose !== undefined && !poseNeedsUser(pose) && moodUntil !== null && Date.now() < moodUntil
+      ? (bot.expression?.mood ?? null)
+      : null;
   // What the face shows, by name: what extension images and looks key on.
-  const showing = mood ?? (asleep ? "sleeping" : (pose ?? null));
-  const override = showing ? (mood ? looks.moods[showing] : looks.poses[showing]) : undefined;
+  const showing = mood ?? pose ?? null;
+  // An extension may still call the pose of a bot at rest "sleeping".
+  const override = mood ? looks.moods[mood] : pose ? (looks.poses[pose] ?? (pose === "idle" ? looks.poses.sleeping : undefined)) : undefined;
+  // An extension that gives sleep a look of its own keeps it moving.
+  const dozes = showing === "idle" && !override && !followPointer;
+  const [asleep, setAsleep] = useState(dozes);
+  useEffect(() => {
+    if (!dozes) {
+      setAsleep(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setAsleep(true), NOD_OFF_MS);
+    return () => window.clearTimeout(timer);
+  }, [dozes]);
+  const still = motion === "off" || pose === undefined;
 
   const frame = {
     width: size,
@@ -107,9 +117,9 @@ export function BotFace({ bot, size = 20, tone, pose, followPointer, className }
           size={size}
           pose={pose}
           mood={mood}
-          asleep={asleep}
           override={override}
           still={still}
+          paused={still || (dozes && asleep)}
           speed={motion === "reduced" ? 0.5 : 1}
           followPointer={followPointer}
         />

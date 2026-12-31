@@ -75,14 +75,14 @@ export function BotWorkerRow({ botName, job, className }: { botName: string; job
         {job.sessionId ? (
           <ContextMenuItem onClick={() => void botActions.takeOverJob(job, botName)}>
             <UserRoundCheck className="size-3.5 opacity-70" />
-            Take over…
+            Take over
           </ContextMenuItem>
         ) : null}
         <ContextMenuSeparator />
         {live ? (
           <ContextMenuItem onClick={() => void botActions.cancelJob(job)}>
             <CircleStop className="size-3.5 opacity-70" />
-            Cancel job…
+            Cancel job
           </ContextMenuItem>
         ) : (
           <ContextMenuItem onClick={() => void botActions.archiveJob(job)}>

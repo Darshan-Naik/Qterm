@@ -4,11 +4,14 @@ import type { Schedule } from "@/features/schedules";
 import { ListPutAwayBots } from "@/features/bot-overlay";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
+import { useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { cn } from "@/lib/utils";
 import { invalidateBots, useSchedules, useBotJobs, useBots } from "@/queries";
+import { useUI } from "@/store/ui";
 import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
 import { BotRow } from "./BotRow";
-import { botJobsOf, type BotJobData } from "./jobs";
+import type { BotJobData } from "./jobs";
+import { botRunsOf } from "./runs";
 import { botSchedulesOf } from "./schedules";
 import type { BotRowData } from "./types";
 
@@ -17,6 +20,8 @@ export function BotsSection() {
   const { data: botsData } = useBots();
   const { data: jobsData } = useBotJobs();
   const { data: schedulesData } = useSchedules();
+  const sessions = useUI((s) => s.sessions);
+  const { orchestrators } = useOrchestratorsData();
   const [editor, setEditor] = useState<BotEditorTarget | null>(null);
   const [putAwayIds, setPutAwayIds] = useState<Set<string>>(() => new Set());
 
@@ -42,10 +47,13 @@ export function BotsSection() {
     const schedules = (schedulesData as Schedule[] | undefined) ?? [];
     return ((botsData as BotRowData[] | undefined) ?? []).map((bot) => ({
       bot,
-      jobs: botJobsOf(jobs, bot.id),
+      titles: [
+        ...jobs.filter((j) => j.botId === bot.id).map((j) => j.title),
+        ...botRunsOf(sessions, orchestrators, bot.id).map((run) => run.name),
+      ],
       schedules: botSchedulesOf(schedules, bot.sessionId),
     }));
-  }, [botsData, jobsData, schedulesData]);
+  }, [botsData, jobsData, schedulesData, sessions, orchestrators]);
 
   const query = useSidebarQuery();
   const shown = useMemo(() => {
@@ -55,7 +63,7 @@ export function BotsSection() {
         ...row,
         childMatch:
           row.schedules.some((a) => textMatchesQuery(a.name, query)) ||
-          row.jobs.some((j) => textMatchesQuery(j.title, query)),
+          row.titles.some((title) => textMatchesQuery(title, query)),
       }))
       .filter(
         ({ bot, childMatch }) =>
@@ -72,11 +80,10 @@ export function BotsSection() {
             Bots
           </div>
           <div className="flex max-h-[32vh] min-w-0 flex-col gap-0.5 overflow-y-auto">
-            {shown.map(({ bot, jobs, schedules, childMatch }) => (
+            {shown.map(({ bot, schedules, childMatch }) => (
               <BotRow
                 key={bot.id}
                 bot={bot}
-                jobs={jobs}
                 schedules={schedules}
                 putAway={putAwayIds.has(bot.id)}
                 forceOpen={childMatch}

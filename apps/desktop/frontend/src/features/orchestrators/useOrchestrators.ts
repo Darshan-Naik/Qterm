@@ -48,6 +48,8 @@ export type OrchestratorItem = {
   endedAt?: number;
   endedReason?: string;
   archivedAt?: number;
+  /** The bot that has the team to itself. */
+  keptBy?: string;
   members: OrchestratorMember[];
   openGate?: OpenGate | null;
   missingSkills?: OrchestratorMissingSkills[] | null;

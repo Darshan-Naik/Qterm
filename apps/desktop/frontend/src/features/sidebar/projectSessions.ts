@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { collectOrchestratorSessionIds, useOrchestratorsData } from "@/features/orchestrators";
+import { inBotSpace } from "@/lib/botSpace";
 import { isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useUI, type SessionInfo } from "@/store/ui";
@@ -21,6 +22,7 @@ export function useProjectSessions(projectId: string): SessionInfo[] {
         !inTeams.has(s.id) &&
         !isPanelTerminal(s) &&
         !botChats.has(s.id) &&
+        !inBotSpace(s) &&
         (home ? isUnbound(s.projectId) : s.projectId === projectId)
     );
   }, [all, orchestrators, botChats, projectId]);

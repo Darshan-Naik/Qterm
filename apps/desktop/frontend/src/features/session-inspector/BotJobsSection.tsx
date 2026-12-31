@@ -1,34 +1,34 @@
-import { useMemo } from "react";
 import { Archive, CircleStop } from "lucide-react";
 import {
   botActions,
   botJobLook,
-  botJobsOf,
+  BotRunItem,
   isLiveJob,
   jobDetail,
-  type BotJobData,
+  useBotLive,
 } from "@/features/bots";
 import { useSessionBeside } from "@/features/chat/useSessionBeside";
 import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { inkOf } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
-import { useBotJobs } from "@/queries";
 import { ArchivedBotJobs } from "./ArchivedBotJobs";
 import { rowIconButton } from "./styles";
 
-/** The jobs a bot has out; a job opens its worker beside the bot's chat. */
+/** The jobs and project runs a bot has out; a job opens its worker beside the bot's chat. */
 export function BotJobsSection({ botId, botSessionId }: { botId: string; botSessionId: string }) {
-  const { data } = useBotJobs();
+  const { jobs, runs } = useBotLive({ id: botId, sessionId: botSessionId });
   const [, openWorker] = useSessionBeside(botSessionId);
-  const jobs = useMemo(() => botJobsOf((data as BotJobData[] | undefined) ?? [], botId), [data, botId]);
 
   return (
     <div className="flex flex-col">
-      {jobs.length === 0 ? (
+      {jobs.length === 0 && runs.length === 0 ? (
         <p className="py-1 text-xs text-muted-foreground">No jobs right now.</p>
       ) : (
         <ul className="-mx-1.5 flex max-h-64 flex-col overflow-y-auto">
+          {runs.map((run) => (
+            <BotRunItem key={run.sessionId} run={run} />
+          ))}
           {jobs.map((job) => {
             const look = botJobLook(job);
             const detail = jobDetail(job);

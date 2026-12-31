@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useOrchestratorsData } from "@/features/orchestrators";
-import { sessionsThatNeedYou, type NeedsInput } from "@/lib/nextNeedsYou";
+import { sessionsThatNeedYou } from "@/lib/nextNeedsYou";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { useBotSpace } from "@/hooks/useBotSpace";
@@ -11,17 +11,17 @@ import { useBotSpace } from "@/hooks/useBotSpace";
  * title bar follows no session while the sidebar shows them itself.
  */
 export function SidebarAttentionDot() {
-  const { sessions, bots, jobs } = useBotSpace();
+  const { sessions, bots } = useBotSpace();
   const { orchestrators } = useOrchestratorsData();
   const states = useUI((s) => s.sessionStates);
   const activityAt = useUI((s) => s.sessionActivityAt);
   const focusedId = useUI((s) => s.focusedSessionId);
   const needs = useMemo(
     () =>
-      sessionsThatNeedYou({ sessions, states, activityAt, orchestrators, bots, jobs: jobs as NeedsInput["jobs"] }).filter(
+      sessionsThatNeedYou({ sessions, states, activityAt, orchestrators, bots }).filter(
         (need) => need.sessionId !== focusedId
       ),
-    [sessions, states, activityAt, orchestrators, bots, jobs, focusedId]
+    [sessions, states, activityAt, orchestrators, bots, focusedId]
   );
   if (needs.length === 0) return null;
 

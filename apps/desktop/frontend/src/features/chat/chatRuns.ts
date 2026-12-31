@@ -214,5 +214,6 @@ export async function showChatRun(key: string): Promise<void> {
     createdAt: String(dto.createdAt),
     delegated: undefined,
     limitResume: undefined,
+    botRun: undefined,
   });
 }

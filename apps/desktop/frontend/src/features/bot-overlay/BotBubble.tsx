@@ -8,7 +8,8 @@ import {
 } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { BotFace } from "@/features/bots/BotFace";
-import { deriveBotPose } from "@/features/bots/botPose";
+import { botPose, botPoseLabel, poseNeedsUser } from "@/features/bots/botPose";
+import { BotUnread } from "@/features/bots/BotUnread";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import {
   EndBotBubbleDrag,
@@ -44,8 +45,6 @@ export function BotBubble() {
   const [snap, setSnap] = useState<BotOverlaySnapshot | null>(null);
   const [hovered, setHovered] = useState(false);
   const [chatShown, setChatShown] = useState(false);
-  // A reply finished that the chat popover hasn't shown yet.
-  const [unread, setUnread] = useState(false);
   const dismissedNote = useRef<string | null>(null);
   const shownNote = useRef<string | null>(null);
   const [noteTick, setNoteTick] = useState(0);
@@ -84,7 +83,6 @@ export function BotBubble() {
         if (id !== botID) return;
         chatOpen.current = true;
         setChatShown(true);
-        setUnread(false);
       }),
       EventsOn("bot-overlay:chat-hidden", (id: string) => {
         if (id && id !== botID) return;
@@ -120,9 +118,7 @@ export function BotBubble() {
     return () => window.removeEventListener("keydown", onKey);
   }, [botID]);
 
-  const anim = useBotSessionAnim(snap?.sessionId || "", () => {
-    if (!chatOpen.current) setUnread(true);
-  });
+  const { status: anim, failed } = useBotSessionAnim(snap?.sessionId || "");
 
   // The note beside the face: shown while a job waits on the user, unless
   // dismissed or the chat is already open.
@@ -143,12 +139,13 @@ export function BotBubble() {
     return <div className="size-full bg-transparent" />;
   }
 
-  const pose = deriveBotPose({
-    session: anim,
-    liveJobs: snap?.liveJobs ?? 0,
-    needsYou: !!snap?.needsYou,
-  });
   const needsYouJobs = snap?.needsYouJobs ?? 0;
+  const pose = botPose({
+    session: anim,
+    failed,
+    live: snap?.liveJobs ?? 0,
+    needsYou: needsYouJobs,
+  });
 
   const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || e.ctrlKey) return;
@@ -228,7 +225,11 @@ export function BotBubble() {
       <button
         type="button"
         className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent outline-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] transition-transform duration-150 hover:scale-110 active:scale-100"
-        aria-label={snap?.name ? `${snap.name} bot` : "Bot"}
+        aria-label={
+          snap?.name
+            ? `${snap.name}, ${botPoseLabel(pose, { live: snap.liveJobs, needsYou: needsYouJobs })}`
+            : "Bot"
+        }
         title={snap?.name || "Bot"}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -239,13 +240,13 @@ export function BotBubble() {
         onPointerLeave={() => setHovered(false)}
       >
         <BotFace bot={snapshotFaceBot(snap)} pose={pose} followPointer={hovered} size={44} />
-        {pose === "needs-you" ? (
+        {poseNeedsUser(pose) ? (
           <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-waiting px-1 text-micro font-semibold leading-none text-background">
             {needsYouJobs > 0 ? (needsYouJobs > 9 ? "9+" : needsYouJobs) : "!"}
           </span>
-        ) : unread ? (
-          <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full bg-primary" />
-        ) : null}
+        ) : (
+          <BotUnread count={snap?.unread} className="absolute right-0 top-0" />
+        )}
       </button>
     </div>
   );

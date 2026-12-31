@@ -31,6 +31,7 @@ import {
   listLeaves,
   leaf,
 } from "@/store/ui";
+import { inBotSpace } from "@/lib/botSpace";
 import { sessionCheckout, tabCheckout } from "@/lib/checkout";
 import { ListSchedules, ListProjects, ListSessions, OpenPanelWindows, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
@@ -48,7 +49,7 @@ export function subscribeAppEvents(): () => void {
   const offFocusScope = uiStore.subscribe((s, prev) => {
     if (!s.uiReady || !s.focusedSessionId || s.focusedSessionId === prev.focusedSessionId) return;
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-    if (session && (isPanelTerminal(session) || session.botId)) return;
+    if (session && (isPanelTerminal(session) || inBotSpace(session))) return;
     const projectId = tabProjectId(s.focusedSessionId, s.sessions, s.workspaceTabProjects);
     if (projectId === undefined) return;
     // The New tab opens on, and the panels stay on, the worktree just worked in.
@@ -185,7 +186,7 @@ export function subscribeAppEvents(): () => void {
       void Promise.all([ListSchedules(), import("@/features/schedules/openScheduleDetail")]).then(
         ([list, { openScheduleDetail }]) => {
           const schedule = (list || []).find((a) => a.id === id);
-          if (schedule && scheduleHasTab(schedule)) openScheduleDetail(schedule.id, schedule.projectId || "");
+          if (schedule && scheduleHasTab(schedule)) openScheduleDetail(schedule);
         }
       );
     }),

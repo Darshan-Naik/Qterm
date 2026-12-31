@@ -48,7 +48,7 @@ export function ScheduleRow({
   const state = scheduleState(schedule, now);
   const inRun = state === "running" || state === "waiting";
   const Icon = ICONS[state];
-  const open = () => openScheduleDetail(schedule.id, schedule.projectId);
+  const open = () => openScheduleDetail(schedule);
 
   return (
     <ContextMenu>

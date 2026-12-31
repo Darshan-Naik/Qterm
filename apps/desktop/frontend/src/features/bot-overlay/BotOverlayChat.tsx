@@ -41,7 +41,7 @@ import {
 import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { BotFace } from "@/features/bots/BotFace";
-import { deriveBotPose } from "@/features/bots/botPose";
+import { botPose } from "@/features/bots/botPose";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import { GetBotOverlay, HideBotOverlayChat, PickBotBubbleMenu } from "./botOverlayApi";
 import { snapshotFaceBot } from "./snapshotFaceBot";
@@ -172,7 +172,7 @@ export function BotOverlayChat() {
     });
     return () => off?.();
   }, [botID]);
-  const anim = useBotSessionAnim(sessionId);
+  const { status: anim, failed } = useBotSessionAnim(sessionId);
   const { state, approvals, commands, modelsSnap, dismissApproval } = useChatSession(sessionId);
   const menu = usePromptMenu({
     value: draft,
@@ -228,10 +228,11 @@ export function BotOverlayChat() {
         <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2">
         <BotFace
           bot={snapshotFaceBot(snap)}
-          pose={deriveBotPose({
+          pose={botPose({
             session: anim,
-            liveJobs: snap?.liveJobs ?? 0,
-            needsYou: !!snap?.needsYou,
+            failed,
+            live: snap?.liveJobs ?? 0,
+            needsYou: snap?.needsYouJobs ?? 0,
           })}
           size={28}
         />

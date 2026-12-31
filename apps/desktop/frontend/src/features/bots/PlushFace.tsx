@@ -9,13 +9,15 @@ type PlushProps = Partial<ComponentProps<typeof BotAvatar>>;
 const CALM: PlushProps = { state: "default", jumpEvery: 0 };
 const ASLEEP: PlushProps = { state: "sleeping", jumpEvery: 0 };
 
-const POSES: Record<Exclude<BotPose, "idle">, PlushProps> = {
-  "needs-you": { state: "working", whirl: 1 },
-  thinking: { state: "working" },
+const POSES: Record<BotPose, PlushProps> = {
+  idle: ASLEEP,
+  thinking: CALM,
   searching: { ...CALM, glasses: "round" },
-  command: { state: "default", jumpEvery: 2, jumpSpin: 0, glasses: "shades" },
-  using: { state: "working", speed: 1.6, headphones: true },
-  working: {
+  command: { ...CALM, glasses: "shades" },
+  using: { ...CALM, headphones: true },
+  working: CALM,
+  "needs-you": { state: "default", jumpEvery: 2, jumpSpin: 0 },
+  error: {
     state: "default",
     jumpEvery: 2,
     jumpHeight: 40,
@@ -84,10 +86,12 @@ export type PlushFaceProps = {
   size: number;
   pose?: BotPose;
   mood?: string | null;
-  asleep?: boolean;
   /** Extension override merged over the built-in look. */
   override?: Record<string, unknown>;
+  /** A portrait, or Motion is off: drawn at rest. */
   still: boolean;
+  /** Not drawn again for now: still, or nodded off. */
+  paused: boolean;
   speed: number;
   followPointer?: boolean;
 };
@@ -98,19 +102,14 @@ export default function PlushFace({
   size,
   pose,
   mood,
-  asleep,
   override,
   still,
+  paused,
   speed,
   followPointer,
 }: PlushFaceProps) {
-  const builtIn: PlushProps = mood
-    ? (MOODS[mood as BotMood] ?? CALM)
-    : pose === undefined || pose === "idle"
-      ? asleep
-        ? ASLEEP
-        : CALM
-      : POSES[pose];
+  // A mood this build doesn't know leaves the face as it was.
+  const builtIn: PlushProps = mood ? (MOODS[mood as BotMood] ?? CALM) : pose ? POSES[pose] : CALM;
   const look: PlushProps = override ? { ...builtIn, ...(override as PlushProps) } : builtIn;
   return (
     <BotAvatar
@@ -121,7 +120,7 @@ export default function PlushFace({
       size={size}
       {...look}
       speed={(look.speed ?? 1) * speed}
-      paused={still}
+      paused={paused}
       // A click belongs to the row or bubble the face sits in.
       interactive={!!followPointer && !still}
       aria-hidden

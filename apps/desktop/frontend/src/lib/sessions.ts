@@ -27,6 +27,7 @@ import {
   type SplitNode,
 } from "@/store/ui";
 import { requestPanelFocus } from "@/lib/panelFocus";
+import { inBotSpace } from "@/lib/botSpace";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
@@ -290,7 +291,8 @@ export async function focusSession(
 
   const layoutScope = currentScope();
   const nextAppMode = state.appMode === "settings" ? "workspace" : state.appMode;
-  const shouldSyncScope = !isPanelTerminal(session) && !session.botId;
+  // Opening what is a bot's leaves the active project as it was.
+  const shouldSyncScope = !isPanelTerminal(session) && !inBotSpace(session);
   const nextScope = shouldSyncScope ? scopeKey(session.projectId) : state.activeScope;
   const scopeChanged = shouldSyncScope && nextScope !== state.activeScope;
   const scopePatch = scopeChanged

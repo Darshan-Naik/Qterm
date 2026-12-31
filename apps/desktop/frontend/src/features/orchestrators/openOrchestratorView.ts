@@ -6,6 +6,7 @@ import { orchestratorsSnapshot } from "./useOrchestrators";
 export function openOrchestratorView(orchestratorId: string, projectId?: string) {
   const id = orchestratorId.trim();
   if (!id) return;
-  const project = projectId ?? orchestratorsSnapshot().orchestrators.find((t) => t.id === id)?.projectId ?? "";
-  openWorkspaceTab(orchestratorTabId(id), project);
+  const known = orchestratorsSnapshot().orchestrators.find((t) => t.id === id);
+  // One a bot keeps to itself leaves the active project as it was.
+  openWorkspaceTab(orchestratorTabId(id), known?.keptBy ? null : (projectId ?? known?.projectId ?? ""));
 }

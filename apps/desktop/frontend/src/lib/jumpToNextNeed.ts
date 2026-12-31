@@ -6,7 +6,7 @@ import { requestPanelFocus } from "@/lib/panelFocus";
 import { focusSession } from "@/lib/sessions";
 import { orchestratorTabId } from "@/lib/workspaceTabs";
 import { uiStore } from "@/store/ui";
-import { ListBotJobs, ListBots } from "../../wailsjs/go/main/App";
+import { ListBots } from "../../wailsjs/go/main/App";
 
 /** Where the last press went: the tab it opened tells whether the user is still there. */
 let last: { need: Need; tabId: string } | null = null;
@@ -16,8 +16,8 @@ let last: { need: Need; tabId: string } | null = null;
  * caret in its message box and never on an Allow button.
  */
 export async function jumpToNextNeed(): Promise<void> {
-  // Without them the jump still works; it only can't leave out a bot's own workers.
-  const [bots, jobs] = await Promise.all([ListBots().catch(() => null), ListBotJobs().catch(() => null)]);
+  // Without them the jump still works; it only can't tell a bot's unread replies.
+  const bots = await ListBots().catch(() => null);
   const s = uiStore.get();
   const needs = sessionsThatNeedYou({
     sessions: s.sessions,
@@ -25,7 +25,6 @@ export async function jumpToNextNeed(): Promise<void> {
     activityAt: s.sessionActivityAt,
     orchestrators: orchestratorsSnapshot().orchestrators,
     bots: (bots ?? []) as NeedsInput["bots"],
-    jobs: (jobs ?? []) as NeedsInput["jobs"],
   });
   const current = last && last.tabId === s.focusedSessionId ? last.need.sessionId : s.focusedSessionId;
   const need = nextNeed(needs, current, last?.need ?? null);

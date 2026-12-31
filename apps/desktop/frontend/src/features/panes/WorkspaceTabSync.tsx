@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { botOfSchedule } from "@/features/bots/schedules";
 import type { Schedule } from "@/features/schedules/types";
 import { useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { closeWorkspaceTab } from "@/lib/openWorkspaceTab";
@@ -9,10 +10,14 @@ import {
   withTabProjects,
   type WorkspaceTabKind,
 } from "@/lib/workspaceTabs";
-import { useSchedules } from "@/queries";
+import { useBots, useSchedules } from "@/queries";
 import { collectSessionIds, uiStore } from "@/store/ui";
 
-/** Keeps each tab's project (for its scope and colour) in step with its list. Null items: not loaded yet. */
+/**
+ * Keeps each tab's project (for its scope and colour) in step with its list. One
+ * without is a bot's, and leaves the active project alone. Null items: not
+ * loaded yet.
+ */
 function useTabProjects<T extends { id: string; projectId?: string }>(
   kind: WorkspaceTabKind,
   items: readonly T[] | null,
@@ -25,6 +30,8 @@ function useTabProjects<T extends { id: string; projectId?: string }>(
     if (next !== prev) uiStore.set({ workspaceTabProjects: next });
   }, [kind, items, hasTab]);
 }
+
+const teamInProject = (t: Parameters<typeof orchestratorHasTab>[0] & { keptBy?: string }) => orchestratorHasTab(t) && !t.keptBy;
 
 /** Closes the open tabs of one kind whose orchestrator or schedule went away. Null items: not loaded yet. */
 function useCloseStaleTabs<T extends { id: string }>(
@@ -56,8 +63,13 @@ export function WorkspaceTabSync() {
     () => (data === undefined ? null : ((data as Schedule[] | null) ?? [])),
     [data]
   );
-  useTabProjects("orchestrator", loaded ? orchestrators : null, orchestratorHasTab);
-  useTabProjects("schedule", schedules, scheduleHasTab);
+  const { data: bots } = useBots();
+  const inProject = useCallback(
+    (s: Schedule) => scheduleHasTab(s) && !botOfSchedule((bots as { sessionId?: string }[] | undefined) ?? [], s),
+    [bots]
+  );
+  useTabProjects("orchestrator", loaded ? orchestrators : null, teamInProject);
+  useTabProjects("schedule", schedules, inProject);
   useCloseStaleTabs("orchestrator", loaded ? orchestrators : null, orchestratorHasTab);
   useCloseStaleTabs("schedule", schedules, scheduleHasTab);
   return null;

@@ -78,9 +78,9 @@ export function openWorkspaceTab(tabId: string, projectId: string | null, opts: 
     ...(scopeChanged ? { activeScope: nextScope, ...panelUpdatesForScope(state, nextScope) } : {}),
     ...(panel
       ? { tabStates: openedStates(state.tabStates, tabId, !!existing, previewed, opts) }
-      : tabId in tabProjects
+      : tabId in tabProjects || projectId === null
         ? {}
-        : { workspaceTabProjects: { ...tabProjects, [tabId]: projectId ?? "" } }),
+        : { workspaceTabProjects: { ...tabProjects, [tabId]: projectId } }),
     appMode: state.appMode === "settings" ? "workspace" : state.appMode,
     splitTree: next,
     focusedPaneId: paneId,

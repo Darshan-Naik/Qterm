@@ -1,5 +1,5 @@
 import { randomTerminalName } from "@/lib/terminalNames";
-import type { DelegatedTask, LimitResume, SessionInfo } from "@/store/types";
+import type { BotRun, DelegatedTask, LimitResume, SessionInfo } from "@/store/types";
 import { SetSessionName } from "../../wailsjs/go/main/App";
 
 /** Shell OSC titles: user@host or user@host:path — not Qterm session labels. */
@@ -22,6 +22,8 @@ type SessionInput = {
   parentSessionId?: string;
   createdBy?: string;
   botId?: string;
+  botRun?: BotRun | null;
+  keptBy?: string;
   sortOrder?: number;
   extensionId?: string;
   background?: boolean;
@@ -57,6 +59,8 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
       parentSessionId: s.parentSessionId || prior?.parentSessionId,
       createdBy: s.createdBy || prior?.createdBy,
       botId: s.botId || prior?.botId,
+      botRun: s.botRun || undefined,
+      keptBy: s.keptBy || undefined,
       agentCli: s.agentCli || prior?.agentCli,
       sortOrder: s.sortOrder || undefined,
       extensionId: s.extensionId || undefined,

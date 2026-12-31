@@ -1,3 +1,4 @@
+import { inBotSpace } from "@/lib/botSpace";
 import { useEffect, useMemo, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, Send, X } from "lucide-react";
@@ -45,7 +46,7 @@ type AnnotationTrayProps = {
 
 function isEligibleAgentSession(s: SessionInfo, projectId: string): boolean {
   if (s.createdBy === "terminal-panel") return false;
-  if (s.botId) return false;
+  if (inBotSpace(s)) return false;
   if (s.kind !== "agent") return false;
   const sessionUnbound = isUnbound(s.projectId);
   const targetUnbound = isUnbound(projectId);

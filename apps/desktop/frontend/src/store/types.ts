@@ -108,7 +108,12 @@ export type SessionInfo = {
   adapterId?: string;
   parentSessionId?: string;
   createdBy?: string;
+  /** Set on a bot's own conversation. */
   botId?: string;
+  /** What a bot started in a project, and whether the bot still holds it. */
+  botRun?: BotRun;
+  /** The bot that has it to itself: a worker, or what it runs in a project. */
+  keptBy?: string;
   agentCli?: string;
   /** The user's place for it in its project (1 first); unset follows the placed ones. */
   sortOrder?: number;
@@ -121,6 +126,8 @@ export type SessionInfo = {
   /** Set while its agent waits for a usage limit to reset; the app carries it on then. */
   limitResume?: LimitResume;
 };
+
+export type BotRun = { botId: string; readOnly: boolean };
 
 export type DelegatedTask = {
   /** The session that gave it, and is told what comes of it. */

@@ -7,7 +7,6 @@ export function snapshotFaceBot(snap: BotOverlaySnapshot | null | undefined): Bo
     name: snap?.name || "Bot",
     icon: snap?.icon,
     color: snap?.color,
-    lastPromptAt: snap?.lastPromptAt,
     expression: snap?.mood ? { mood: snap.mood, until: snap.moodUntil } : null,
   };
 }

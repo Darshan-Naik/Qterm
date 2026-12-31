@@ -6,12 +6,16 @@ import { ScheduleRow, type Schedule } from "@/features/schedules";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
-import { BotListFace } from "./BotListFace";
+import { BotFace } from "./BotFace";
+import { botPoseLabel, poseNeedsUser } from "./botPose";
 import { BotRowMenu } from "./BotRowMenu";
+import { BotRunRow } from "./BotRunRow";
+import { BotUnread } from "./BotUnread";
 import { BotWorkerRow } from "./BotWorkerRow";
 import { useBotUnfolded } from "./foldedBots";
-import { countBotJobs, isLiveJob, type BotJobData } from "./jobs";
+import { isLiveJob } from "./jobs";
 import type { BotRowData } from "./types";
+import { useBotLive } from "./useBotLive";
 
 // Ended jobs kept in view under a bot, beside every live one. The rest are in
 // its jobs strip.
@@ -20,10 +24,9 @@ const CHILD_INDENT = "pl-[42px]";
 
 const count = (n: number, word: string) => (n > 0 ? `${n} ${n === 1 ? word : `${word}s`}` : "");
 
-/** One bot: its row opens its chat, and its schedules and workers fold underneath. */
+/** One bot: its row opens its chat, and its schedules, what it runs in projects and its workers fold underneath. */
 export function BotRow({
   bot,
-  jobs,
   schedules,
   putAway,
   forceOpen,
@@ -31,7 +34,6 @@ export function BotRow({
   onBubbleChange,
 }: {
   bot: BotRowData;
-  jobs: BotJobData[];
   schedules: Schedule[];
   putAway: boolean;
   /** The search matched something under it. */
@@ -40,7 +42,7 @@ export function BotRow({
   onBubbleChange: () => void;
 }) {
   const isActive = useUI((s) => !!bot.sessionId && s.focusedSessionId === bot.sessionId);
-  const counts = useMemo(() => countBotJobs(jobs), [jobs]);
+  const { jobs, runs, live, needsYou, pose } = useBotLive(bot);
   const workers = useMemo(() => {
     const withSession = jobs.filter((j) => !!j.sessionId);
     return [
@@ -51,8 +53,14 @@ export function BotRow({
   // One with schedules starts unfolded, so what runs by itself stays in sight.
   const [unfolded, toggle] = useBotUnfolded(bot.id, schedules.length > 0);
   const open = unfolded || forceOpen;
-  const children = [count(schedules.length, "schedule"), count(workers.length, "worker")].filter(Boolean).join(", ");
-  const needsYou = counts.needsYou > 0;
+  const children = [
+    count(schedules.length, "schedule"),
+    runs.length > 0 ? `${runs.length} in projects` : "",
+    count(workers.length, "worker"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const wantsUser = poseNeedsUser(pose);
   const openBot = () => {
     if (bot.sessionId) void focusSession(bot.sessionId, { mode: "preview" });
   };
@@ -66,7 +74,7 @@ export function BotRow({
               type="button"
               data-nav-row=""
               onClick={openBot}
-              title={bot.purpose ? `${bot.name}: ${bot.purpose}` : bot.name}
+              title={[bot.name, bot.purpose, botPoseLabel(pose, { live, needsYou })].filter(Boolean).join(" · ")}
               className={cn(
                 "flex min-h-8 w-full items-center gap-2 rounded-md px-3 py-1 text-left text-xs transition-colors",
                 "outline-none focus-ring-inset",
@@ -74,25 +82,26 @@ export function BotRow({
                 isActive ? "bg-primary/10 font-medium text-foreground" : "text-foreground/85 hover:text-foreground"
               )}
             >
-              <BotListFace bot={bot} sessionId={bot.sessionId} liveJobs={counts.live} needsYou={needsYou} />
+              <BotFace bot={bot} pose={pose} size={22} />
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate leading-tight",
-                  needsYou && "text-status-waiting"
+                  wantsUser && "text-status-waiting"
                 )}
               >
                 {bot.name}
               </span>
-              {needsYou ? (
+              {wantsUser ? (
                 <span className="shrink-0 text-meta font-normal text-status-waiting">
                   needs you
                 </span>
               ) : null}
+              <BotUnread count={bot.unread} />
             </button>
           </ContextMenuTrigger>
           <BotRowMenu
             bot={bot}
-            liveJobs={counts.live}
+            liveJobs={live}
             putAway={putAway}
             onOpen={openBot}
             onEdit={() => onEdit(bot)}
@@ -120,6 +129,9 @@ export function BotRow({
           <CollapsibleContent>
             {schedules.map((schedule) => (
               <ScheduleRow key={schedule.id} schedule={schedule} color={bot.color} className={CHILD_INDENT} />
+            ))}
+            {runs.map((run) => (
+              <BotRunRow key={run.sessionId} run={run} className={CHILD_INDENT} />
             ))}
             {workers.map((job) => (
               <BotWorkerRow key={job.id} botName={bot.name} job={job} className={CHILD_INDENT} />

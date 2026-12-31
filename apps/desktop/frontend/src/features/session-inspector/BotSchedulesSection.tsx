@@ -35,7 +35,7 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
                 <button
                   type="button"
                   className={cn("flex min-w-0 flex-1 flex-col text-left text-xs", !a.enabled && "opacity-65")}
-                  onClick={() => openScheduleDetail(a.id, a.projectId)}
+                  onClick={() => openScheduleDetail(a)}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className="min-w-0 flex-1 truncate">{a.name}</span>

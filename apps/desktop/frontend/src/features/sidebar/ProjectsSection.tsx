@@ -1,3 +1,4 @@
+import { inBotSpace } from "@/lib/botSpace";
 import { useEffect, useMemo, useState } from "react";
 import { FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,7 +20,6 @@ import { useOrchestratorsData } from "@/features/orchestrators";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { projectBuckets } from "./projectBuckets";
 import { ProjectRow } from "./ProjectRow";
-import { useBotOwnSessionIds } from "./SessionLocks";
 import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
 import { projectMatchesSidebarQuery, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import {
@@ -45,7 +45,6 @@ export function ProjectsSection() {
     | null
   >(null);
 
-  const botOwnSessionIds = useBotOwnSessionIds();
   const homeMatchesQuery = useMemo(() => {
     if (!query) return true;
     if (textMatchesQuery("Home", query)) return true;
@@ -53,7 +52,7 @@ export function ProjectsSection() {
       sidebarSessions.some(
         (s) =>
           isUnbound(s.projectId) &&
-          !botOwnSessionIds.has(s.id) &&
+          !inBotSpace(s) &&
           sessionMatchesQuery(s, query, contentIds)
       )
     ) {
@@ -66,7 +65,7 @@ export function ProjectsSection() {
         (textMatchesQuery(t.title, query) ||
           t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
     );
-  }, [query, sidebarSessions, orchestrators, schedules, botOwnSessionIds, contentIds]);
+  }, [query, sidebarSessions, orchestrators, schedules, contentIds]);
 
   const buckets = useMemo(() => projectBuckets(projects, groups), [projects, groups]);
 

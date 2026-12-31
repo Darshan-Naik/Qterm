@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Archive, ChevronRight, CircleStop, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { projectAccent } from "@/lib/projectColors";
@@ -6,10 +6,11 @@ import { focusSession, isUnbound } from "@/lib/sessions";
 import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
-import { useBotJobs } from "@/queries";
 import { useUI } from "@/store/ui";
 import { botActions } from "./botActions";
-import { botJobLook, botJobsOf, countBotJobs, isLiveJob, jobDetail, type BotJobData } from "./jobs";
+import { BotRunItem } from "./BotRunItem";
+import { botJobLook, isLiveJob, jobDetail } from "./jobs";
+import { useBotLive } from "./useBotLive";
 
 /**
  * Job strip docked above a bot's composer when the bot has active or recent
@@ -25,19 +26,16 @@ export function BotJobsPanel({
   botName: string;
   onOpenWorker?: (sessionId: string) => void;
 }) {
-  const { data: jobsData } = useBotJobs();
   const projects = useUI((s) => s.projects);
 
-  const jobs = useMemo(
-    () => botJobsOf((jobsData as BotJobData[] | undefined) ?? [], botId),
-    [jobsData, botId]
-  );
-  const { live, running, needsYou } = useMemo(() => countBotJobs(jobs), [jobs]);
+  const { jobs, runs, live, needsYou } = useBotLive({ id: botId });
+  const running = Math.max(0, live - needsYou);
   // What the user chose, and for which bot: another bot's strip starts afresh.
   const [chosen, setChosen] = useState<{ botId: string; open: boolean } | null>(null);
   const open = chosen?.botId === botId ? chosen.open : needsYou > 0;
+  const total = jobs.length + runs.length;
 
-  if (jobs.length === 0) return null;
+  if (total === 0) return null;
 
   return (
     <div className="mx-auto w-full max-w-5xl shrink-0 px-6 pt-1">
@@ -68,7 +66,7 @@ export function BotJobsPanel({
             ) : null}
             {live === 0 ? (
               <span className="text-meta text-muted-foreground">
-                {jobs.length === 1 ? "1 recent" : `${jobs.length} recent`}
+                {total === 1 ? "1 recent" : `${total} recent`}
               </span>
             ) : null}
           </div>
@@ -80,7 +78,7 @@ export function BotJobsPanel({
             size="sm"
             variant="ghost"
             className="h-6 gap-1 px-2 text-meta text-muted-foreground hover:text-destructive"
-            onClick={() => void botActions.stopAll({ id: botId, name: botName }, live)}
+            onClick={() => void botActions.stopAll({ id: botId, name: botName })}
           >
             <CircleStop className="size-3" />
             Stop all
@@ -90,6 +88,14 @@ export function BotJobsPanel({
 
       {open ? (
         <div className="max-h-44 w-full overflow-y-auto px-2 pb-2">
+          {runs.length > 0 ? (
+            <ul className="mb-1.5 flex flex-col gap-0.5 rounded-md border border-border/50 bg-background/70 p-1">
+              {runs.map((run) => (
+                <BotRunItem key={run.sessionId} run={run} />
+              ))}
+            </ul>
+          ) : null}
+          {jobs.length > 0 ? (
           <div className="divide-y divide-border/40 overflow-hidden rounded-md border border-border/50 bg-background/70">
             {jobs.map((job) => {
               const going = isLiveJob(job);
@@ -191,6 +197,7 @@ export function BotJobsPanel({
               );
             })}
           </div>
+          ) : null}
         </div>
       ) : null}
       </div>

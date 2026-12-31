@@ -63,7 +63,7 @@ export function ScheduleManagerRow({ schedule, now, onLeave }: ScheduleManagerRo
         type="button"
         className="min-w-0 flex-1 rounded-md text-left focus-ring"
         onClick={() => {
-          openScheduleDetail(schedule.id, schedule.projectId);
+          openScheduleDetail(schedule);
           onLeave();
         }}
       >

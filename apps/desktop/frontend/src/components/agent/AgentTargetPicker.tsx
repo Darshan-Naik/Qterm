@@ -1,3 +1,4 @@
+import { inBotSpace } from "@/lib/botSpace";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import {
@@ -21,7 +22,7 @@ export type AgentTarget = "new" | string;
 
 export function isEligibleAgentSession(session: SessionInfo, projectId?: string): boolean {
   if (session.createdBy === "terminal-panel") return false;
-  if (session.botId) return false;
+  if (inBotSpace(session)) return false;
   const isAgent = session.kind === "agent" || Boolean(session.adapterId) || Boolean(session.agentCli);
   if (!isAgent) return false;
   if (projectId === undefined) return true;

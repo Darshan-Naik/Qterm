@@ -1,19 +1,26 @@
 import type { AnimateState } from "@/store/types";
 
 /**
- * What a bot's face is doing:
- *   idle       awake and looking around; asleep after a while unasked
- *   thinking   mid-turn, nothing more specific: hopping
+ * What a bot's face is doing. Work is calm, looking around, with something on
+ * for the tool in hand; only what the user has to deal with jumps:
+ *   idle       asleep, and still once it has nodded off
+ *   thinking   mid-turn, nothing more specific
  *   searching  a lookup: glasses on
- *   command    a shell command: straight jumps in shades
- *   using      some other tool: quick hops with headphones
- *   working    workers out on jobs: big bouncy jumps
- *   needs-you  hopping with a whirl round its spins
+ *   command    a shell command: shades
+ *   using      some other tool: headphones
+ *   working    workers out on jobs
+ *   needs-you  straight jumps
+ *   error      its turn failed: big bouncy jumps with a double spin
  */
-export type BotPose = "idle" | "thinking" | "searching" | "command" | "using" | "working" | "needs-you";
-
-/** A bot nobody has asked anything for this long is shown asleep. */
-export const BOT_SLEEPS_AFTER_MS = 4 * 60 * 60 * 1000;
+export type BotPose =
+  | "idle"
+  | "thinking"
+  | "searching"
+  | "command"
+  | "using"
+  | "working"
+  | "needs-you"
+  | "error";
 
 /** The moods a bot can put on itself (bot_express). */
 export const BOT_MOODS = [
@@ -49,25 +56,34 @@ const SESSION_POSE: Partial<Record<AnimateState, BotPose>> = {
 };
 
 /**
- * One pose from what the bot's own session is doing and its jobs.
- * A question waiting on the user outranks everything else.
+ * One pose from what the bot's own chat is doing and what it has going. What the
+ * user has to deal with outranks everything else.
  */
-export function deriveBotPose({
+export function botPose({
   session,
-  liveJobs,
+  failed,
+  live,
   needsYou,
 }: {
   session?: AnimateState;
-  liveJobs: number;
-  needsYou: boolean;
+  /** Its last turn ended in an error. */
+  failed?: boolean;
+  live: number;
+  needsYou: number;
 }): BotPose {
-  if (needsYou || session === "action_required") return "needs-you";
   const busy = session ? SESSION_POSE[session] : undefined;
-  if (busy) return busy;
-  return liveJobs > 0 ? "working" : "idle";
+  if (failed && !busy) return "error";
+  if (needsYou > 0 || session === "action_required") return "needs-you";
+  return busy ?? (live > 0 ? "working" : "idle");
 }
 
-/** A status colour for the face's ring when its state needs attention. */
-export function botPoseTone(pose: BotPose): string | null {
-  return pose === "needs-you" ? "var(--color-status-waiting)" : null;
+/** Whether a pose is one the user has to deal with. */
+export const poseNeedsUser = (pose: BotPose): boolean => pose === "needs-you" || pose === "error";
+
+/** What it is up to, in a few words, for a tooltip or a row's tail. */
+export function botPoseLabel(pose: BotPose, { live, needsYou }: { live: number; needsYou: number }): string {
+  if (pose === "error") return "Stopped on an error";
+  if (pose === "needs-you") return needsYou > 0 ? `${needsYou} ${needsYou === 1 ? "job needs" : "jobs need"} you` : "Waiting on you";
+  if (pose === "idle") return "Idle";
+  return live > 0 ? `Working · ${live} ${live === 1 ? "job" : "jobs"}` : "Working";
 }

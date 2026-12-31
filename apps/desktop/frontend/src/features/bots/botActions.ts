@@ -4,14 +4,18 @@ import {
   CancelBotJob,
   DeleteBot,
   RestoreBotJob,
+  SetBotRunAccess,
   StopAllBotJobs,
+  StopBotRun,
   TakeOverBotJob,
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
 import { focusSession } from "@/lib/sessions";
 import { invalidateBots } from "@/queries";
+import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
 import type { BotJobData } from "./jobs";
+import type { BotRun } from "./runs";
 
 type BotRef = { id: string; name: string };
 
@@ -27,12 +31,12 @@ async function attempt<T>(run: () => Promise<T>, fallback: string): Promise<T | 
   }
 }
 
-/** What can be done to a bot and its jobs, the same from every list of them. */
+/** What can be done to a bot, its jobs and what it runs, the same from every list of them. */
 export const botActions = {
   async cancelJob(job: BotJobData) {
     const ok = await confirm({
       title: `Cancel “${job.title || "this job"}”?`,
-      description: "The worker will stop.",
+      description: "Its worker stops where it is, and the bot is told.",
       confirmLabel: "Cancel job",
       destructive: true,
     });
@@ -58,21 +62,36 @@ export const botActions = {
   /** Back among the bot's jobs; resolves to its worker's session. */
   restoreJob: (jobId: string) => attempt(() => RestoreBotJob(jobId), "Could not restore job"),
 
-  async stopAll(bot: BotRef, running: number) {
+  /** What a bot runs in a project. A team opens on its own tab. */
+  openRun(run: BotRun) {
+    if (run.team) openOrchestratorView(run.team.id);
+    else void focusSession(run.sessionId, { mode: "preview" });
+  },
+
+  /** Take one over, or give it back. Either way it stays where it is and goes on. */
+  async setRunAccess(sessionId: string, readOnly: boolean) {
+    await attempt(() => SetBotRunAccess(sessionId, readOnly), "Could not change that");
+  },
+
+  async stopRun(sessionId: string) {
+    await attempt(() => StopBotRun(sessionId), "Could not stop it");
+  },
+
+  async stopAll(bot: BotRef) {
     const ok = await confirm({
-      title: `Stop all jobs for “${bot.name}”?`,
-      description: `${running} running ${running === 1 ? "job" : "jobs"} will be cancelled.`,
+      title: `Stop everything “${bot.name}” is running?`,
+      description: "Its jobs are cancelled, and what it runs in projects stops where it is.",
       confirmLabel: "Stop all",
       destructive: true,
     });
-    if (ok) await attempt(() => StopAllBotJobs(bot.id), "Could not stop jobs");
+    if (ok) await attempt(() => StopAllBotJobs(bot.id), "Could not stop everything");
   },
 
   async deleteBot(bot: BotRef) {
     const ok = await confirm({
       title: `Delete “${bot.name}”?`,
       description:
-        "Its running jobs stop, and its chat, schedules and jobs go with their sessions. Its memory stays on disk.",
+        "Its jobs stop, and its chat, schedules and jobs go with their sessions. What it runs in projects becomes yours. Its memory stays on disk.",
       confirmLabel: "Delete bot",
       destructive: true,
     });

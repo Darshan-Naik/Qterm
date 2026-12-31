@@ -26,7 +26,6 @@ const input = (over: Partial<NeedsInput>): NeedsInput => ({
   activityAt: {},
   orchestrators: [],
   bots: [],
-  jobs: [],
   ...over,
 });
 const ids = (over: Partial<NeedsInput>) => sessionsThatNeedYou(input(over)).map((n) => n.sessionId);
@@ -44,13 +43,9 @@ test("waiting and failed come first, then unread, the longest waiting first", ()
 });
 
 test("a bot's worker only counts when it waits on the user", () => {
-  const states = { done: state({ unread: true }), asks: state({}), stuck: state({ blocked: true }) };
-  const jobs = [
-    { botId: "b", sessionId: "done", status: "done" },
-    { botId: "b", sessionId: "asks", status: "needs-you", question: "Which one?" },
-    { botId: "b", sessionId: "stuck", status: "needs-you" },
-  ];
-  assert.deepEqual(ids({ states, jobs }), ["stuck"]);
+  const states = { done: state({ unread: true }), failed: state({ failed: true }), stuck: state({ blocked: true }) };
+  const sessions = Object.keys(states).map((id) => ({ id, keptBy: "b" }));
+  assert.deepEqual(ids({ states, sessions }), ["stuck"]);
 });
 
 test("a bot's unread replies count though its session is idle", () => {

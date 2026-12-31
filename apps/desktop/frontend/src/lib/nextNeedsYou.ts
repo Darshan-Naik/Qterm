@@ -1,9 +1,8 @@
-import { isJobWaitingOnUser } from "../features/bots/jobs.ts";
 import type { SessionInfo, SessionState } from "../store/types.ts";
 
 // Which sessions want the user, anywhere in the app, and which comes after the
-// one on screen. By the same rules as the status list and the bots: what a bot's
-// worker finishes is the bot's news, and an ended team asks for nothing. Pure.
+// one on screen. By the same rules as the status list and the bots: what a bot
+// has to itself is the bot's news, and an ended team asks for nothing. Pure.
 
 /** `needs-you`: stopped on the user, or failed. `unread`: finished, not looked at yet. */
 export type NeedTier = "needs-you" | "unread";
@@ -26,12 +25,11 @@ type Orchestrator = {
 };
 
 export type NeedsInput = {
-  sessions: readonly Pick<SessionInfo, "id" | "botId" | "createdAt" | "background">[];
+  sessions: readonly Pick<SessionInfo, "id" | "botId" | "keptBy" | "createdAt" | "background">[];
   states: Readonly<Record<string, SessionState | undefined>>;
   activityAt: Readonly<Record<string, number | undefined>>;
   orchestrators: readonly Orchestrator[];
   bots: readonly { id: string; sessionId?: string; unread?: number }[];
-  jobs: readonly { botId: string; sessionId?: string; status: string; question?: string }[];
 };
 
 const RANK: Record<NeedTier, number> = { "needs-you": 0, unread: 1 };
@@ -50,22 +48,20 @@ export function sessionsThatNeedYou(input: NeedsInput): Need[] {
     }
     if (team.leadSessionId) teams.set(team.leadSessionId, { team, lead: true, gone: false });
   }
-  const jobs = new Map(input.jobs.flatMap((job) => (job.sessionId ? [[job.sessionId, job] as const] : [])));
   const bots = new Map(input.bots.flatMap((bot) => (bot.sessionId ? [[bot.sessionId, bot] as const] : [])));
 
   const needs: Need[] = [];
-  for (const { id, createdAt, background } of input.sessions) {
+  for (const { id, createdAt, background, keptBy } of input.sessions) {
     const state = input.states[id];
     const member = teams.get(id);
     if (member && (member.gone || isOver(member.team))) continue;
 
-    const job = jobs.get(id);
     const waiting = !!state?.blocked || state?.status === "action_required";
     let tier: NeedTier | null = null;
-    if (job || background) {
-      if (waiting || (job && isJobWaitingOnUser(job))) tier = "needs-you";
+    const gate = member?.lead && (!!member.team.openGate || member.team.status === "awaiting-approval");
+    if (keptBy || background) {
+      if (waiting || gate) tier = "needs-you";
     } else {
-      const gate = member?.lead && (!!member.team.openGate || member.team.status === "awaiting-approval");
       if (waiting || state?.failed || gate) tier = "needs-you";
       else if (!state?.working && (state?.unread || (bots.get(id)?.unread ?? 0) > 0)) tier = "unread";
     }

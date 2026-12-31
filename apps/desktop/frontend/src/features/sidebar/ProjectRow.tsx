@@ -64,7 +64,7 @@ export const ProjectRow = memo(function ProjectRow({
   const { orchestrators, roles, clis: orchestratorClis } = useOrchestratorsData();
   const botOwnSessionIds = useBotOwnSessionIds();
   const projectOrchestrators = useMemo(
-    () => orchestrators.filter((t) => (isHome ? isUnbound(t.projectId || "") : t.projectId === id)),
+    () => orchestrators.filter((t) => !t.keptBy && (isHome ? isUnbound(t.projectId || "") : t.projectId === id)),
     [orchestrators, id, isHome]
   );
   const projectSessions = useProjectSessions(id);
