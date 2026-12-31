@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
 import {
@@ -19,7 +19,6 @@ function ExtensionDialog({ open }: { open: OpenExtensionDialog }) {
   return (
     <Dialog open onOpenChange={(next) => !next && closeExtensionDialog(null)}>
       <DialogContent
-        className="flex max-h-[calc(100vh-4rem)] flex-col gap-3 p-4"
         style={{ width: dialog.width ?? DEFAULT_WIDTH, maxWidth: "calc(100% - 2rem)" }}
         data-extension-dialog={`${open.extensionId}:${dialog.id}`}
         aria-describedby={undefined}
@@ -27,18 +26,20 @@ function ExtensionDialog({ open }: { open: OpenExtensionDialog }) {
         <DialogHeader>
           <DialogTitle className="text-sm">{open.title}</DialogTitle>
         </DialogHeader>
-        <div className="min-h-0 shrink overflow-hidden" style={{ height }}>
-          <ExtensionFrame
-            extensionId={open.extensionId}
-            entry={dialog.entry}
-            kind="dialog"
-            viewId={dialog.id}
-            title={open.title}
-            params={open.params}
-            // Only a dialog that didn't fix its height follows its page.
-            onHeight={dialog.height ? undefined : (next) => setHeight(Math.min(720, Math.max(80, next)))}
-          />
-        </div>
+        <DialogBody>
+          <div className="min-h-0 shrink overflow-hidden" style={{ height }}>
+            <ExtensionFrame
+              extensionId={open.extensionId}
+              entry={dialog.entry}
+              kind="dialog"
+              viewId={dialog.id}
+              title={open.title}
+              params={open.params}
+              // Only a dialog that didn't fix its height follows its page.
+              onHeight={dialog.height ? undefined : (next) => setHeight(Math.min(720, Math.max(80, next)))}
+            />
+          </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

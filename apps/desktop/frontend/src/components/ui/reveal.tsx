@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { MOTION_FOLD, motionTransition } from "@/lib/motion";
+import { fold } from "@/lib/motion";
+
+const AT_ONCE = { duration: 0 };
 
 export type RevealProps = {
   open: boolean;
@@ -18,10 +20,10 @@ export type RevealProps = {
  * Content that folds open and shut with a height and fade reveal on the app's
  * curve. Closed, its children aren't mounted. It clips only while it moves, so
  * focus rings and shadows inside aren't cut once open, and what starts open
- * simply is. Reduced or off motion opens and shuts at once.
+ * simply is.
  */
 export function Reveal({ open, children, className, animate = true }: RevealProps) {
-  const transition = motionTransition(animate ? undefined : 0);
+  const transition = animate ? fold.transition : AT_ONCE;
   // Clipped from the first frame of a change until it settles.
   const [clip, setClip] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
@@ -34,9 +36,9 @@ export function Reveal({ open, children, className, animate = true }: RevealProp
       {open ? (
         <motion.div
           key="reveal"
-          initial={MOTION_FOLD.initial}
-          animate={MOTION_FOLD.animate}
-          exit={MOTION_FOLD.exit}
+          initial={fold.initial}
+          animate={fold.animate}
+          exit={fold.exit}
           transition={transition}
           style={clip ? { overflow: "hidden" } : undefined}
           onAnimationComplete={() => setClip(false)}

@@ -379,7 +379,7 @@ export function OrchestratorRow({
             Archive orchestrator
           </ContextMenuItem>
           <ContextMenuItem
-            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+            tone="danger"
             onClick={() => void onRemove()}
           >
             <Trash2 className="size-3.5 opacity-75" />

@@ -200,7 +200,7 @@ export function WorktreeGroup({
               <>
                 <ContextMenuSeparator />
                 <ContextMenuItem
-                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  tone="danger"
                   onClick={() => void removeWorktree()}
                 >
                   <Trash2 className="size-3.5 opacity-70" />

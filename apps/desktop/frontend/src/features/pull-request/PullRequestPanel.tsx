@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { AppWindow, Bot, ExternalLink, GitPullRequest, Loader2, RefreshCw } from "lucide-react";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { follow } from "@/lib/motion";
 import { toast } from "sonner";
 import { AgentTargetPicker, findProjectIdForPath, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
@@ -396,7 +396,7 @@ export function PullRequestPanel({
               {tab === id ? (
                 <motion.span
                   layoutId={`pr-tab-${indicatorId}`}
-                  transition={MOTION_SPRING_PILL}
+                  transition={follow}
                   className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-primary"
                   aria-hidden
                 />

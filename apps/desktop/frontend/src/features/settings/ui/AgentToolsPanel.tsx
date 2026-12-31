@@ -405,7 +405,7 @@ export function AgentToolsPanel({
         <p className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">{body}</p>
       </div>
       {action ? (
-        <Button size="md" variant="secondary" onClick={action.onClick}>
+        <Button variant="secondary" onClick={action.onClick}>
           {action.label}
         </Button>
       ) : null}
@@ -415,10 +415,10 @@ export function AgentToolsPanel({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="p-0" showClose size="xl" aria-describedby={undefined}>
-          <div className="flex max-h-[min(40rem,calc(100vh-3rem))] flex-col overflow-hidden">
+        <DialogContent showClose size="xl" aria-describedby={undefined}>
+          <div className="flex min-h-0 flex-1 flex-col">
             <div className="shrink-0 space-y-4 border-b border-border/50 px-5 pb-4 pt-5">
-              <DialogHeader>
+              <DialogHeader className="border-0 p-0 pr-8">
                 <DialogTitle className="flex items-center gap-3">
                   Tools
                   <ProviderPicker

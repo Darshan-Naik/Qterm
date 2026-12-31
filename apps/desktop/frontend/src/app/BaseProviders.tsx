@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { HintLayer } from "@/components/ui/HintLayer";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useExtensionRuntime } from "@/features/extensions";
 import { markThemeRead, useThemeFollow, useThemeSync } from "@/features/themes";
@@ -43,6 +44,7 @@ export function BaseProviders({ children }: { children: ReactNode }) {
         <PromptHost />
         <ExclusiveMenuDismiss />
         <ThemedToaster />
+        <HintLayer />
       </TooltipProvider>
     </MotionProvider>
   );

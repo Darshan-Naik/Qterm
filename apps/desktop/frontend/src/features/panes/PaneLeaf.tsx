@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { motion, useAnimate } from "motion/react";
 import { SetFocusedSession } from "../../../wailsjs/go/main/App";
-import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
+import { quick, follow } from "@/lib/motion";
 import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import {
@@ -65,7 +65,7 @@ export function PaneLeaf({
     animateBody(
       bodyScope.current,
       { opacity: [0.35, 1], y: [4, 0] },
-      { duration: 0.17, ease: MOTION_EASE }
+      quick
     );
   }, [sessionId, chatView, animateBody, bodyScope]);
 
@@ -208,7 +208,7 @@ function DropIndicator({ edge, merge }: { edge: DropEdge; merge: boolean }) {
         layout
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ ...MOTION_SPRING_PILL, opacity: { duration: 0.12 } }}
+        transition={{ ...follow, opacity: { duration: 0.12 } }}
         className={cn(
           "absolute bg-primary/25 ring-1 ring-inset ring-primary/50",
           edge === "center" && "inset-1 rounded-md",

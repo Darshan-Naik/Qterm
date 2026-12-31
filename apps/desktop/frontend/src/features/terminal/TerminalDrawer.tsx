@@ -18,7 +18,7 @@ import { useDragResize } from "@/hooks/useDragResize";
 import { useLayoutSlide } from "@/hooks/useLayoutSlide";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
-import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
+import { move, follow } from "@/lib/motion";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -282,7 +282,7 @@ export function TerminalDrawer() {
           initial={{ height: 0, opacity: 0 }}
           animate={{ height, opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={resizing ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }}
+          transition={resizing ? { duration: 0 } : move}
           onAnimationStart={resizing ? undefined : slide.start}
           onAnimationComplete={slide.end}
           className="shrink-0 overflow-hidden"
@@ -450,7 +450,7 @@ export function TerminalDrawer() {
                       </ContextMenuItem>
                       <ContextMenuSeparator />
                       <ContextMenuItem
-                        className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                        tone="danger"
                         onClick={() => handleDelete(tabId)}
                       >
                         <Trash2 className="size-3.5 opacity-70" />
@@ -671,7 +671,7 @@ export function TerminalDrawer() {
                         <motion.span
                           layoutId="terminal-drawer-rail-active"
                           aria-hidden
-                          transition={MOTION_SPRING_PILL}
+                          transition={follow}
                           className="pointer-events-none absolute inset-0 rounded bg-accent"
                         />
                       ) : null}

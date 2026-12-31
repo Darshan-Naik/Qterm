@@ -9,6 +9,7 @@ import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -173,7 +174,7 @@ export function BotEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent size="lg" className="max-h-[min(90vh,760px)] overflow-y-auto">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>{editing ? `Edit ${editing.name}` : "New bot"}</DialogTitle>
           <DialogDescription>
@@ -181,13 +182,14 @@ export function BotEditorDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form
+        <form className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <div className="mt-5 space-y-4">
+
+          <DialogBody className="space-y-4">
             {!editing ? (
               <label className="flex items-start gap-4">
                 <span className={ROW_LABEL}>Start</span>
@@ -304,13 +306,14 @@ export function BotEditorDialog({
             </label>
 
             {error ? <p className="pl-24 text-sm text-destructive">{error}</p> : null}
-          </div>
 
-          <DialogFooter className="mt-6">
-            <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          </DialogBody>
+
+          <DialogFooter>
+            <Button size="sm" type="button" variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!name.trim() || busy}>
+            <Button size="sm" type="submit" disabled={!name.trim() || busy}>
               {editing ? "Save" : "Create"}
             </Button>
           </DialogFooter>

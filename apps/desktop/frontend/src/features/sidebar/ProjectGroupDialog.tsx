@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -62,16 +63,19 @@ export function ProjectGroupDialog({
             <DialogDescription>{description}</DialogDescription>
           ) : null}
         </DialogHeader>
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
-          <Input
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Group name"
-            aria-label="Group name"
-          />
+        <form className="contents" onSubmit={(e) => void handleSubmit(e)}>
+          <DialogBody className="space-y-4">
+            <Input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Group name"
+              aria-label="Group name"
+            />
+          </DialogBody>
           <DialogFooter>
             <Button
+              size="sm"
               type="button"
               variant="ghost"
               disabled={busy}
@@ -79,7 +83,7 @@ export function ProjectGroupDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={busy || !name.trim()}>
+            <Button size="sm" type="submit" disabled={busy || !name.trim()}>
               {busy ? "Saving…" : submitLabel}
             </Button>
           </DialogFooter>

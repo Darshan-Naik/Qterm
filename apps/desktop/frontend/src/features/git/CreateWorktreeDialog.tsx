@@ -3,6 +3,7 @@ import { Check, ChevronRight, GitBranch, Loader2, Plus, Search } from "lucide-re
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -225,7 +226,7 @@ export function CreateWorktreeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(88vh,680px)] max-w-[28rem] overflow-y-auto" showClose>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>New worktree</DialogTitle>
           <DialogDescription>
@@ -233,245 +234,247 @@ export function CreateWorktreeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 flex gap-1 rounded-lg bg-muted/50 p-1">
-          {(
-            [
-              ["new-branch", "New branch"],
-              ["existing", "Existing branch"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setMode(value)}
-              className={cn(
-                "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                mode === value
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <DialogBody>
+          <div className="flex gap-1 rounded-lg bg-muted/50 p-1">
+            {(
+              [
+                ["new-branch", "New branch"],
+                ["existing", "Existing branch"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setMode(value)}
+                className={cn(
+                  "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  mode === value
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
 
-        {mode === "new-branch" ? (
-          <div className="mt-4 flex flex-col gap-3.5">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Branch name</span>
-              <Input
-                value={branch}
-                onChange={(e) => {
-                  setBranch(sanitizeBranchInput(e.target.value));
-                  setError("");
-                }}
-                placeholder="e.g. feat/worktrees"
-                disabled={saving || loading}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void create();
-                  }
-                }}
-              />
-            </label>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Start from</span>
-              <DropdownMenu open={baseOpen} onOpenChange={setBaseOpen}>
-                <DropdownMenuTrigger
-                  disabled={loading || saving}
-                  className="inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input/90 bg-background/60 px-3 text-sm shadow-xs transition-[border-color,background-color] duration-150 hover:border-foreground/20 hover:bg-background/80 disabled:opacity-50"
-                >
-                  {loading ? (
-                    <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                  ) : (
-                    <GitBranch className="size-3.5 text-muted-foreground" />
-                  )}
-                  <span className="truncate font-medium">{base ?? DETACHED_LABEL}</span>
-                  {base && base === currentBranch ? (
-                    <span className="ml-auto text-micro text-muted-foreground">current</span>
-                  ) : null}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-72 w-[22rem] overflow-auto">
-                  <div
-                    className="flex items-center gap-1.5 px-2 py-1.5"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onKeyDown={keepKeysInField}
+          {mode === "new-branch" ? (
+            <div className="mt-4 flex flex-col gap-3.5">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">Branch name</span>
+                <Input
+                  value={branch}
+                  onChange={(e) => {
+                    setBranch(sanitizeBranchInput(e.target.value));
+                    setError("");
+                  }}
+                  placeholder="e.g. feat/worktrees"
+                  disabled={saving || loading}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void create();
+                    }
+                  }}
+                />
+              </label>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">Start from</span>
+                <DropdownMenu open={baseOpen} onOpenChange={setBaseOpen}>
+                  <DropdownMenuTrigger
+                    disabled={loading || saving}
+                    className="inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input/90 bg-background/60 px-3 text-sm shadow-xs transition-[border-color,background-color] duration-150 hover:border-foreground/20 hover:bg-background/80 disabled:opacity-50"
                   >
-                    <Search className="size-3.5 text-muted-foreground" />
-                    <input
-                      autoFocus
-                      value={baseQuery}
-                      onChange={(e) => setBaseQuery(e.target.value)}
-                      placeholder="Search branches…"
-                      className="min-w-0 flex-1 bg-transparent text-xs outline-none"
-                    />
-                  </div>
-                  <DropdownMenuSeparator />
-                  {baseOptions.local.length + baseOptions.remote.length === 0 ? (
-                    <p className="px-2 py-3 text-center text-xs text-muted-foreground">No branches match</p>
-                  ) : null}
-                  {baseOptions.local.length > 0 ? (
-                    <>
-                      <DropdownMenuLabel className="text-meta uppercase tracking-wider">
-                        Local
-                      </DropdownMenuLabel>
-                      {baseOptions.local.map((b) => (
-                        <DropdownMenuItem key={`l-${b}`} onClick={() => setBase(b)} className="text-xs">
-                          {b === base ? <Check className="size-3" /> : <span className="w-3" />}
-                          <span className="truncate">{b}</span>
-                        </DropdownMenuItem>
-                      ))}
-                    </>
-                  ) : null}
-                  {baseOptions.remote.length > 0 ? (
-                    <>
-                      {baseOptions.local.length > 0 ? <DropdownMenuSeparator /> : null}
-                      <DropdownMenuLabel className="text-meta uppercase tracking-wider">
-                        Remote
-                      </DropdownMenuLabel>
-                      {baseOptions.remote.map((b) => (
-                        <DropdownMenuItem key={`r-${b}`} onClick={() => setBase(b)} className="text-xs">
-                          {b === base ? <Check className="size-3" /> : <span className="w-3" />}
-                          <span className="truncate">{b}</span>
-                        </DropdownMenuItem>
-                      ))}
-                    </>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-3 flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Check out branch</span>
-            {loading ? (
-              <span className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3 animate-spin" /> Reading branches…
-              </span>
-            ) : checkoutable.length === 0 ? (
-              <span className="py-2 text-xs text-muted-foreground">
-                No branches available. Every local branch is already checked out in a worktree.
-              </span>
-            ) : (
-              <>
-                {checkoutable.length > 7 ? (
-                  <div className="flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1.5">
-                    <Search className="size-3.5 text-muted-foreground" />
-                    <input
-                      value={existingQuery}
-                      onChange={(e) => setExistingQuery(e.target.value)}
-                      placeholder="Search branches…"
-                      className="min-w-0 flex-1 bg-transparent text-xs outline-none"
-                    />
-                  </div>
-                ) : null}
-                <div className="max-h-44 overflow-y-auto rounded-md border border-border/60">
-                  {filteredCheckoutable.length === 0 ? (
-                    <p className="px-2.5 py-2 text-xs text-muted-foreground">No branches match</p>
-                  ) : null}
-                  {filteredCheckoutable.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => setExistingBranch(b)}
-                      className={cn(
-                        "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs",
-                        existingBranch === b ? "bg-accent text-accent-foreground" : "hover:bg-hover"
-                      )}
+                    {loading ? (
+                      <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                    ) : (
+                      <GitBranch className="size-3.5 text-muted-foreground" />
+                    )}
+                    <span className="truncate font-medium">{base ?? DETACHED_LABEL}</span>
+                    {base && base === currentBranch ? (
+                      <span className="ml-auto text-micro text-muted-foreground">current</span>
+                    ) : null}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-72 w-[22rem] overflow-auto">
+                    <div
+                      className="flex items-center gap-1.5 px-2 py-1.5"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onKeyDown={keepKeysInField}
                     >
-                      <GitBranch className="size-3 text-muted-foreground" />
-                      <span className="truncate">{b}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {inUse.length > 0 ? (
-              <span className="text-meta text-muted-foreground">
-                Already checked out: {inUse.join(", ")}
-              </span>
-            ) : null}
-          </div>
-        )}
+                      <Search className="size-3.5 text-muted-foreground" />
+                      <input
+                        autoFocus
+                        value={baseQuery}
+                        onChange={(e) => setBaseQuery(e.target.value)}
+                        placeholder="Search branches…"
+                        className="min-w-0 flex-1 bg-transparent text-xs outline-none"
+                      />
+                    </div>
+                    <DropdownMenuSeparator />
+                    {baseOptions.local.length + baseOptions.remote.length === 0 ? (
+                      <p className="px-2 py-3 text-center text-xs text-muted-foreground">No branches match</p>
+                    ) : null}
+                    {baseOptions.local.length > 0 ? (
+                      <>
+                        <DropdownMenuLabel className="text-meta uppercase tracking-wider">
+                          Local
+                        </DropdownMenuLabel>
+                        {baseOptions.local.map((b) => (
+                          <DropdownMenuItem key={`l-${b}`} onClick={() => setBase(b)} className="text-xs">
+                            {b === base ? <Check className="size-3" /> : <span className="w-3" />}
+                            <span className="truncate">{b}</span>
+                          </DropdownMenuItem>
+                        ))}
+                      </>
+                    ) : null}
+                    {baseOptions.remote.length > 0 ? (
+                      <>
+                        {baseOptions.local.length > 0 ? <DropdownMenuSeparator /> : null}
+                        <DropdownMenuLabel className="text-meta uppercase tracking-wider">
+                          Remote
+                        </DropdownMenuLabel>
+                        {baseOptions.remote.map((b) => (
+                          <DropdownMenuItem key={`r-${b}`} onClick={() => setBase(b)} className="text-xs">
+                            {b === base ? <Check className="size-3" /> : <span className="w-3" />}
+                            <span className="truncate">{b}</span>
+                          </DropdownMenuItem>
+                        ))}
+                      </>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Check out branch</span>
+              {loading ? (
+                <span className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" /> Reading branches…
+                </span>
+              ) : checkoutable.length === 0 ? (
+                <span className="py-2 text-xs text-muted-foreground">
+                  No branches available. Every local branch is already checked out in a worktree.
+                </span>
+              ) : (
+                <>
+                  {checkoutable.length > 7 ? (
+                    <div className="flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1.5">
+                      <Search className="size-3.5 text-muted-foreground" />
+                      <input
+                        value={existingQuery}
+                        onChange={(e) => setExistingQuery(e.target.value)}
+                        placeholder="Search branches…"
+                        className="min-w-0 flex-1 bg-transparent text-xs outline-none"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="max-h-44 overflow-y-auto rounded-md border border-border/60">
+                    {filteredCheckoutable.length === 0 ? (
+                      <p className="px-2.5 py-2 text-xs text-muted-foreground">No branches match</p>
+                    ) : null}
+                    {filteredCheckoutable.map((b) => (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => setExistingBranch(b)}
+                        className={cn(
+                          "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs",
+                          existingBranch === b ? "bg-accent text-accent-foreground" : "hover:bg-hover"
+                        )}
+                      >
+                        <GitBranch className="size-3 text-muted-foreground" />
+                        <span className="truncate">{b}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {inUse.length > 0 ? (
+                <span className="text-meta text-muted-foreground">
+                  Already checked out: {inUse.join(", ")}
+                </span>
+              ) : null}
+            </div>
+          )}
 
-        {dirName ? (
-          <p className="mt-3 text-meta leading-relaxed text-muted-foreground">
-            Creates under <span className="font-mono text-foreground/80">.worktree/{dirName}</span>
-            {mode === "new-branch" && base ? (
-              <>
-                {" "}
-                from <span className="font-mono text-foreground/80">{base}</span>
-              </>
-            ) : null}
-            .
-          </p>
-        ) : null}
+          {dirName ? (
+            <p className="mt-3 text-meta leading-relaxed text-muted-foreground">
+              Creates under <span className="font-mono text-foreground/80">.worktree/{dirName}</span>
+              {mode === "new-branch" && base ? (
+                <>
+                  {" "}
+                  from <span className="font-mono text-foreground/80">{base}</span>
+                </>
+              ) : null}
+              .
+            </p>
+          ) : null}
 
-        <button
-          type="button"
-          className="mt-3 flex w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
-          onClick={() => setScriptsOpen((v) => !v)}
-        >
-          <ChevronRight className={cn("size-3.5 transition-transform", scriptsOpen && "rotate-90")} />
-          Setup, cleanup, and shared paths
-        </button>
-        {scriptsOpen ? (
-          <div className="mt-2.5 flex flex-col gap-2.5">
-            <Textarea
-              value={setupScript}
-              onChange={(e) => setSetupScript(e.target.value)}
-              placeholder="Setup script (runs in the new worktree)"
-              rows={3}
-              className="min-h-[72px] font-mono text-xs"
-            />
-            <Textarea
-              value={cleanupScript}
-              onChange={(e) => setCleanupScript(e.target.value)}
-              placeholder="Cleanup script (before remove)"
-              rows={2}
-              className="min-h-[60px] font-mono text-xs"
-            />
-            <Textarea
-              value={sharedPaths}
-              onChange={(e) => setSharedPaths(e.target.value)}
-              placeholder={"Shared paths (one per line)\ne.g. node_modules"}
-              rows={2}
-              className="min-h-[60px] font-mono text-xs"
-            />
-          </div>
-        ) : null}
+          <button
+            type="button"
+            className="mt-3 flex w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => setScriptsOpen((v) => !v)}
+          >
+            <ChevronRight className={cn("size-3.5 transition-transform", scriptsOpen && "rotate-90")} />
+            Setup, cleanup, and shared paths
+          </button>
+          {scriptsOpen ? (
+            <div className="mt-2.5 flex flex-col gap-2.5">
+              <Textarea
+                value={setupScript}
+                onChange={(e) => setSetupScript(e.target.value)}
+                placeholder="Setup script (runs in the new worktree)"
+                rows={3}
+                className="min-h-[72px] font-mono text-xs"
+              />
+              <Textarea
+                value={cleanupScript}
+                onChange={(e) => setCleanupScript(e.target.value)}
+                placeholder="Cleanup script (before remove)"
+                rows={2}
+                className="min-h-[60px] font-mono text-xs"
+              />
+              <Textarea
+                value={sharedPaths}
+                onChange={(e) => setSharedPaths(e.target.value)}
+                placeholder={"Shared paths (one per line)\ne.g. node_modules"}
+                rows={2}
+                className="min-h-[60px] font-mono text-xs"
+              />
+            </div>
+          ) : null}
 
-        {error ? <p className="mt-3 text-xs text-destructive">{error}</p> : null}
+          {error ? <p className="mt-3 text-xs text-destructive">{error}</p> : null}
 
-        <DialogFooter className="mt-4">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+          {extras.length > 0 ? (
+            <div className="mt-3 max-h-36 overflow-auto border-t border-border/60 pt-2">
+              <p className="mb-1 text-meta text-muted-foreground">Existing worktrees</p>
+              {extras.map((w) => (
+                <button
+                  key={w.path}
+                  type="button"
+                  title={w.path}
+                  disabled={saving}
+                  className="flex w-full min-w-0 cursor-pointer items-center rounded-md px-2 py-1.5 text-left hover:bg-hover disabled:opacity-50"
+                  onClick={() => void openExisting(w.path)}
+                >
+                  <span className="min-w-0 truncate text-sm">{w.branch || "HEAD"}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </DialogBody>
+
+        <DialogFooter>
+          <Button size="sm" type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" disabled={!canSave} onClick={() => void create()}>
+          <Button size="sm" type="button" disabled={!canSave} onClick={() => void create()}>
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
             Create
           </Button>
         </DialogFooter>
-
-        {extras.length > 0 ? (
-          <div className="mt-3 max-h-36 overflow-auto border-t border-border/60 pt-2">
-            <p className="mb-1 text-meta text-muted-foreground">Existing worktrees</p>
-            {extras.map((w) => (
-              <button
-                key={w.path}
-                type="button"
-                title={w.path}
-                disabled={saving}
-                className="flex w-full min-w-0 cursor-pointer items-center rounded-md px-2 py-1.5 text-left hover:bg-hover disabled:opacity-50"
-                onClick={() => void openExisting(w.path)}
-              >
-                <span className="min-w-0 truncate text-sm">{w.branch || "HEAD"}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
       </DialogContent>
     </Dialog>
   );

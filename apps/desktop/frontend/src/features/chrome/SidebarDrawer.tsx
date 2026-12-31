@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
-import { MOTION_DURATION_FAST, MOTION_EASE } from "@/lib/motion";
+import { quick } from "@/lib/motion";
 import type { Side } from "@/lib/sidebarRoom";
 import { toggleLeftSidebar } from "@/lib/sidebars";
 import { useUI } from "@/store/ui";
@@ -55,7 +55,7 @@ export function SidebarDrawer() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: MOTION_DURATION_FAST, ease: MOTION_EASE }}
+          transition={quick}
           className="absolute inset-0 z-30 bg-scrim"
           onClick={() => putAway(side)}
         />

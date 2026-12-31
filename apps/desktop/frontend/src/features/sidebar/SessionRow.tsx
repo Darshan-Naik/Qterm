@@ -716,7 +716,7 @@ export function SessionRow({
             </ContextMenuItem>
             <ContextMenuItem
               shortcut={TerminalShortcuts.delete.label}
-              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+              tone="danger"
               onClick={() => requestDeleteSession(session.id)}
             >
               <Trash2 className="size-3.5 opacity-70" />
@@ -724,7 +724,7 @@ export function SessionRow({
             </ContextMenuItem>
             {hasHistory ? (
               <ContextMenuItem
-                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                tone="danger"
                 onClick={() => void requestDeleteWithHistory(session)}
               >
                 <Trash2 className="size-3.5 opacity-70" />
@@ -739,14 +739,14 @@ export function SessionRow({
                   Remove {bulkCount} from sidebar
                 </ContextMenuItem>
                 <ContextMenuItem
-                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  tone="danger"
                   onClick={() => void requestDeleteSelectedSessions()}
                 >
                   <Trash2 className="size-3.5 opacity-70" />
                   Delete {bulkCount} permanently
                 </ContextMenuItem>
                 <ContextMenuItem
-                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  tone="danger"
                   onClick={() => {
                     const ids = new Set(uiStore.get().selectedSessionIds);
                     void requestBulkDelete(

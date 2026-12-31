@@ -4,7 +4,7 @@ import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogContent,
+  DialogBody, DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -61,9 +61,9 @@ export function UsageModal() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => uiStore.set({ usageModalOpen: next })}>
-      <DialogContent size="xl" className="gap-0 p-0" showClose>
-        <DialogHeader className="border-b border-border/50 px-6 py-4">
-          <div className="flex items-center gap-2 pr-8">
+      <DialogContent size="xl">
+        <DialogHeader>
+          <div className="flex items-center gap-2">
             <BarChart3 className="size-4 text-muted-foreground" />
             <DialogTitle>Usage</DialogTitle>
             <Button
@@ -84,7 +84,7 @@ export function UsageModal() {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[65vh] min-h-[420px] space-y-4 overflow-y-auto px-6 py-5">
+        <DialogBody className="min-h-[420px] space-y-4">
           {error ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-3 text-xs text-destructive">
               {error}
@@ -121,9 +121,9 @@ export function UsageModal() {
               No usage recorded yet. Run an agent session and it will show up here.
             </div>
           )}
-        </div>
+        </DialogBody>
 
-        <label className="flex items-center justify-between gap-4 border-t border-border/50 px-6 py-3 text-sm">
+        <label className="flex shrink-0 items-center justify-between gap-4 border-t border-border/60 px-5 py-3 text-sm">
           <span className="text-muted-foreground">Show live usage in the title bar</span>
           <Switch
             checked={showLiveUsage}

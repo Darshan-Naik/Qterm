@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { FolderOpen, Link2, RefreshCw, ScrollText, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -133,9 +133,9 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
 
   return (
     <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="xl" className="max-h-[calc(100vh-4rem)] overflow-y-auto">
+      <DialogContent size="xl">
         {item ? (
-          <div className="flex flex-col gap-4">
+          <>
             <DialogHeader>
               <div className="flex min-w-0 items-baseline gap-2">
                 <DialogTitle className="truncate">{item.name}</DialogTitle>
@@ -145,7 +145,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
               </div>
               <DialogDescription>{[manifest?.author, source].filter(Boolean).join(" · ")}</DialogDescription>
             </DialogHeader>
-
+            <DialogBody className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               {installed ? (
                 <>
@@ -275,7 +275,8 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
                 <MarkdownView source={String(readme.data)} className="py-2 text-sm" />
               </div>
             ) : null}
-          </div>
+            </DialogBody>
+          </>
         ) : null}
       </DialogContent>
     </Dialog>

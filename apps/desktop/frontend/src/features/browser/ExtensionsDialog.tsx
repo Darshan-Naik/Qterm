@@ -254,9 +254,9 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[82vh] flex-col p-0" size="lg">
+      <DialogContent size="lg">
         <div className="shrink-0 border-b border-border/60 px-5 py-4">
-          <DialogHeader>
+          <DialogHeader className="border-0 p-0 pr-8">
             <DialogTitle>Browser extensions</DialogTitle>
             <DialogDescription>
               WebExtensions for the built-in browser. Installed extensions run across all browser tabs.

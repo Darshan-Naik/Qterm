@@ -576,7 +576,7 @@ export function ProjectRow({
                   </ContextMenuItem>
                 ) : null}
                 <ContextMenuItem
-                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  tone="danger"
                   onClick={() =>
                     void requestDeleteProjectSessions(id, isHome ? botOwnSessionIds : undefined)
                   }
@@ -591,7 +591,7 @@ export function ProjectRow({
                 <ContextMenuSeparator />
                 <ContextMenuItem
                   shortcut={ProjectShortcuts.remove.label}
-                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  tone="danger"
                   onClick={() => void removeProjectById(id)}
                 >
                   <FolderMinus className="size-3.5 opacity-70" />

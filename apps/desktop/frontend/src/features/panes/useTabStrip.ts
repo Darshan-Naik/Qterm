@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
-import { MOTION_DURATION_FAST, MOTION_DURATION_NORMAL, MOTION_EASE, readMotionLevel } from "@/lib/motion";
+import { move, quick, readMotionLevel } from "@/lib/motion";
 
 const TAB = "[data-pane-tab],[data-file-tab]";
 const idOf = (tab: HTMLElement) => tab.dataset.paneTab ?? tab.dataset.fileTab ?? "";
@@ -35,12 +35,12 @@ export function useTabStrip(strip: RefObject<HTMLElement | null>, order: string,
     lefts.current = new Map(tabs.map((tab) => [idOf(tab), tab.offsetLeft]));
     if (!before || readMotionLevel() !== "full") return;
     const closing = tabs.length < before.size;
-    const easing = `cubic-bezier(${MOTION_EASE.join(",")})`;
+    const easing = `cubic-bezier(${quick.ease.join(",")})`;
     for (const tab of tabs) {
       const was = before.get(idOf(tab));
       if (was === undefined) {
         tab.animate([{ opacity: 0, transform: "translateX(-8px)" }, {}], {
-          duration: MOTION_DURATION_FAST * 1000,
+          duration: quick.duration * 1000,
           easing,
         });
         continue;
@@ -50,7 +50,7 @@ export function useTabStrip(strip: RefObject<HTMLElement | null>, order: string,
       const from = was + seen - tab.offsetLeft;
       if (Math.abs(from) < 1) continue;
       tab.animate([{ transform: `translateX(${from}px)` }, { transform: "none" }], {
-        duration: (closing ? MOTION_DURATION_FAST : MOTION_DURATION_NORMAL) * 1000,
+        duration: (closing ? quick.duration : move.duration) * 1000,
         easing,
       });
     }

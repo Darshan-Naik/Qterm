@@ -130,7 +130,7 @@ export function ScheduleRow({
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+          tone="danger"
           onClick={() => void scheduleActions.remove(schedule)}
         >
           <Trash2 className="size-3.5 opacity-70" />

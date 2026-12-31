@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft, Loader2 } from "lucide-react";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -130,7 +132,7 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
         if (!next) closeHandoffTray();
       }}
     >
-      <DialogContent className="max-w-[28rem] p-4" showClose>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="size-4 opacity-70" />
@@ -143,7 +145,7 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 pt-1">
+        <DialogBody className="space-y-3">
           <div className="rounded-md border border-border/60 bg-muted/20">
             <div className="flex items-center justify-between border-b border-border/50 px-3 py-1.5 text-meta uppercase tracking-wide text-muted-foreground">
               <span>Brief preview</span>
@@ -219,21 +221,22 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
               </p>
             )}
           </div>
+        </DialogBody>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" disabled={busy} onClick={closeHandoffTray}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={busy || empty}
-              onClick={() => void (targetId ? onExisting() : onNew())}
-            >
-              {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-              {targetId ? "Hand off" : "Hand off to new"}
-            </Button>
-          </div>
-        </div>
+        <DialogFooter>
+          <Button size="sm" type="button" variant="ghost" disabled={busy} onClick={closeHandoffTray}>
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            type="button"
+            disabled={busy || empty}
+            onClick={() => void (targetId ? onExisting() : onNew())}
+          >
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            {targetId ? "Hand off" : "Hand off to new"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -21,8 +21,13 @@ export function formatTime(ts: number | Date, now = Date.now()): string {
     date.getDate() === new Date(now).getDate();
   const time = formatClock(date);
   if (sameDay) return time;
-  const day = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  return `${day}, ${time}`;
+  return formatDateTime(date);
+}
+
+/** When exactly, for a tooltip: "Aug 5, 3:07 PM". */
+export function formatDateTime(ts: number | Date): string {
+  const day = new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `${day}, ${formatClock(ts)}`;
 }
 
 /** A running clock: "42s", "3m", "3m 5s". */

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useDragResize } from "@/hooks/useDragResize";
 import { useLayoutSlide } from "@/hooks/useLayoutSlide";
 import { writeDevice } from "@/lib/deviceStore";
-import { MOTION_DURATION_FAST, MOTION_DURATION_NORMAL, MOTION_EASE, useMotionLevel } from "@/lib/motion";
+import { move, quick, useMotionLevel } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { TOOLS_WIDTH_KEY, TOOLS_WIDTH_MAX, TOOLS_WIDTH_MIN } from "@/store/defaults";
 import { uiStore, useUI } from "@/store/ui";
@@ -42,8 +42,8 @@ export function ToolSidebar() {
           key="tool-sidebar"
           initial={away}
           animate={slides ? { width: "auto", opacity: 1 } : { opacity: 1 }}
-          exit={{ ...away, transition: { duration: MOTION_DURATION_FAST, ease: MOTION_EASE } }}
-          transition={{ duration: MOTION_DURATION_NORMAL, ease: MOTION_EASE }}
+          exit={{ ...away, transition: quick }}
+          transition={move}
           // Over the workspace nothing is resized, so nothing waits for it.
           onAnimationStart={drawer ? undefined : slide.start}
           onAnimationComplete={slide.end}

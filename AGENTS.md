@@ -37,7 +37,7 @@ apps/desktop/frontend/src/
                  # Files, diffs, reviews and pull requests are tabs of the pane tree:
                  # panelTabs.ts (the tab's id says all it shows), openWorkspaceTab.ts.
                  # With one in front, the session being worked with is workingSession.ts.
-  components/ui/ # shadcn primitives
+  components/ui/ # shadcn primitives. How it looks and moves is in apps/desktop/DESIGN.md: read it before any UI work
   hooks/         # shared React hooks
 
 apps/desktop/internal/agentcli/

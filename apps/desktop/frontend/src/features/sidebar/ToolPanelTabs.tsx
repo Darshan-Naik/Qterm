@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "reac
 import { motion } from "motion/react";
 import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { follow } from "@/lib/motion";
 import { gitFolder } from "@/lib/checkout";
 import { cn } from "@/lib/utils";
 import { workingSessionId } from "@/lib/workingSession";
@@ -163,7 +163,7 @@ export function ToolPanelTabs() {
             {item.active ? (
               <motion.span
                 layoutId="tool-panel-tab-indicator"
-                transition={MOTION_SPRING_PILL}
+                transition={follow}
                 className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-primary"
                 aria-hidden
               />

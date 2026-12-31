@@ -69,7 +69,6 @@ export function SessionSearch() {
         position="top"
         size="lg"
         showClose={false}
-        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
         <DialogTitle className="sr-only">Search in sessions</DialogTitle>

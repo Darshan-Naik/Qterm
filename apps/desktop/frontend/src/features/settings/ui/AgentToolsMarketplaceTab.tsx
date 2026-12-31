@@ -71,14 +71,12 @@ export function AgentToolsMarketplaceTab({
           {caps.install ? (
             <>
               <Button
-                size="md"
                 variant="secondary"
                 onClick={onToggleAddMarketplace}
               >
                 {showAddMarketplace ? "Cancel" : "Add marketplace"}
               </Button>
               <Button
-                size="md"
                 variant="ghost"
                 className="text-muted-foreground"
                 onClick={onToggleQuickInstall}
@@ -89,7 +87,6 @@ export function AgentToolsMarketplaceTab({
           ) : null}
           {canUpdateAll ? (
             <Button
-              size="md"
               variant="ghost"
               className="ml-auto text-muted-foreground"
               disabled={busy || updatingAll}
@@ -207,7 +204,7 @@ export function AgentToolsMarketplaceTab({
                         {caps.uninstall ? (
                           <DropdownMenuItem
                             disabled={busy}
-                            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                            tone="danger"
                             onSelect={() => onUninstall(section.meta!)}
                           >
                             Remove

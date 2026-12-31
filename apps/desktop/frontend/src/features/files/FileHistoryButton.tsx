@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { History, Loader2 } from "lucide-react";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -70,9 +71,9 @@ export function FileHistoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="md" className="gap-0 p-0" showClose>
-        <DialogHeader className="border-b border-border/60 px-5 py-4">
-          <div className="flex items-center gap-2 pr-8">
+      <DialogContent>
+        <DialogHeader>
+          <div className="flex items-center gap-2">
             <History className="size-4 text-muted-foreground" />
             <DialogTitle className="truncate">{fileName}</DialogTitle>
             {loading && entries !== null ? (
@@ -83,7 +84,7 @@ export function FileHistoryDialog({
             {path}
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto p-2">
+        <DialogBody className="p-2">
           {entries === null ? (
             <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
@@ -128,7 +129,7 @@ export function FileHistoryDialog({
               ))}
             </ul>
           )}
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { uiStore, useUI, type HookIntent } from "@/store/ui";
 import { dismissSessionComplete, dismissSessionFeedback } from "@/lib/sessionAnim";
 import { ResolveHookIntent } from "../../../wailsjs/go/main/App";
@@ -85,11 +85,15 @@ export function HookIntentListener() {
           <DialogTitle>{String(pending.payload?.title || "Approve hook action")}</DialogTitle>
           <DialogDescription>{String(pending.payload?.message || "")}</DialogDescription>
         </DialogHeader>
-        {pending.payload?.command ? (
-          <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">{String(pending.payload.command)}</pre>
-        ) : null}
-        <div className="flex justify-end gap-2">
+        <DialogBody>
+          {pending.payload?.command ? (
+            <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">{String(pending.payload.command)}</pre>
+          ) : null}
+        </DialogBody>
+
+        <DialogFooter>
           <Button
+            size="sm"
             variant="ghost"
             onClick={async () => {
               await ResolveHookIntent(pending.id, false);
@@ -99,6 +103,7 @@ export function HookIntentListener() {
             Dismiss
           </Button>
           <Button
+            size="sm"
             onClick={async () => {
               await ResolveHookIntent(pending.id, true);
               uiStore.set({ pendingIntent: null });
@@ -106,7 +111,7 @@ export function HookIntentListener() {
           >
             Approve
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

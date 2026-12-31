@@ -85,10 +85,10 @@ export function McpDirectoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-0" showClose size="lg" aria-describedby={undefined}>
-        <div className="flex max-h-[min(36rem,calc(100vh-3rem))] flex-col overflow-hidden">
+      <DialogContent showClose size="lg" aria-describedby={undefined}>
+        <div className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 space-y-3 border-b border-border/50 px-5 pb-4 pt-5">
-            <DialogHeader>
+            <DialogHeader className="border-0 p-0 pr-8">
               <DialogTitle>MCP directory</DialogTitle>
               <DialogDescription>
                 Search the public registry, then review the server config before saving.

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -131,18 +132,16 @@ export function ImportBrowserDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-0" size="md">
-        <div className="border-b border-border/60 px-5 py-4">
-          <DialogHeader>
-            <DialogTitle>Import from browser</DialogTitle>
-            <DialogDescription>
-              Copy sign-ins, passwords or history from Chrome, Arc, Brave, or Edge. Your external
-              browser isn’t modified.
-            </DialogDescription>
-          </DialogHeader>
-        </div>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>Import from browser</DialogTitle>
+          <DialogDescription>
+            Copy sign-ins, passwords or history from Chrome, Arc, Brave, or Edge. Your external
+            browser isn’t modified.
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="max-h-[60vh] overflow-y-auto px-5 py-4 text-sm">
+        <DialogBody className="text-sm">
           {data === null ? (
             <div className="flex items-center gap-2 py-2 text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />
@@ -244,7 +243,7 @@ export function ImportBrowserDialog({
               No Chrome, Arc, Brave, or Edge profiles were found on this Mac.
             </p>
           )}
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

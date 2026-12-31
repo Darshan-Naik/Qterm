@@ -2,8 +2,10 @@ import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -34,30 +36,38 @@ function PromptDialog({ options: state }: { options: PromptOptions }) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && questions.settle(null)}>
-      <DialogContent showClose={false}>
-        <DialogHeader>
-          <DialogTitle>{state.title}</DialogTitle>
-          {state.description ? <DialogDescription className="whitespace-pre-line">{state.description}</DialogDescription> : null}
-        </DialogHeader>
+      {/* One line is quick to type again, and asking would wait behind this very question. */}
+      <DialogContent size="sm" showClose={false} guarded={false}>
         <form
-          className="mt-4 flex flex-col gap-4"
+          className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             questions.settle(value);
           }}
         >
-          <Input
-            autoFocus
-            value={value}
-            placeholder={state.placeholder}
-            onChange={(e) => setValue(e.target.value)}
-          />
-          <div className="flex justify-end gap-2.5">
-            <Button type="button" variant="ghost" onClick={() => questions.settle(null)}>
+          <DialogHeader className="border-b-0 pb-2 pr-5">
+            <DialogTitle>{state.title}</DialogTitle>
+            {state.description ? (
+              <DialogDescription className="whitespace-pre-line">{state.description}</DialogDescription>
+            ) : null}
+          </DialogHeader>
+          <DialogBody className="pb-4 pt-1">
+            <Input
+              autoFocus
+              aria-label={state.title}
+              value={value}
+              placeholder={state.placeholder}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" size="sm" variant="ghost" onClick={() => questions.settle(null)}>
               Cancel
             </Button>
-            <Button type="submit">{state.confirmLabel ?? "OK"}</Button>
-          </div>
+            <Button type="submit" size="sm">
+              {state.confirmLabel ?? "Save"}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

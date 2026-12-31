@@ -194,7 +194,6 @@ export function RunScriptPaletteModal({
         position="top"
         size="md"
         showClose={false}
-        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
         <DialogTitle className="sr-only">Run script</DialogTitle>

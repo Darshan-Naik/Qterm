@@ -2,14 +2,15 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { ChevronsUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { FIELD } from "./surfaces"
 
 const nativeSelectVariants = cva(
-  "w-full cursor-pointer appearance-none rounded-lg border border-input/90 bg-background/60 font-normal text-foreground shadow-xs transition-[border-color,box-shadow,background-color] duration-150 hover:border-foreground/20 hover:bg-background/80 focus-visible:border-ring/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50",
+  `w-full cursor-pointer appearance-none ${FIELD}`,
   {
     variants: {
       controlSize: {
-        sm: "h-8 pl-2.5 pr-8 text-sm",
-        default: "h-9 pl-3 pr-9 text-sm",
+        sm: "h-7 pl-2 pr-7 text-xs",
+        default: "h-8 pl-2.5 pr-8 text-sm",
         lg: "h-10 pl-3.5 pr-9 text-sm",
       },
     },

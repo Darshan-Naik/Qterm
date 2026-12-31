@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -163,7 +164,7 @@ export function ScheduleEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent size="lg" className="max-h-[min(88vh,680px)] overflow-y-auto" showClose>
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
             {boundBot
@@ -177,13 +178,14 @@ export function ScheduleEditorDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form
+        <form className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          <div className="mt-5 space-y-4">
+
+          <DialogBody className="space-y-4">
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">Name</span>
               <Input
@@ -303,13 +305,15 @@ export function ScheduleEditorDialog({
             ) : null}
 
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          </div>
 
-          <DialogFooter className="mt-5">
-            <Button type="button" variant="ghost" onClick={onClose}>
+          </DialogBody>
+
+          <DialogFooter>
+            <Button size="sm" type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
             <Button
+              size="sm"
               type="submit"
               disabled={busy || !name.trim() || !prompt.trim() || timingInvalid}
             >

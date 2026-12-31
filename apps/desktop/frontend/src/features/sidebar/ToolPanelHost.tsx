@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { MOTION_EASE } from "@/lib/motion";
+import { quick } from "@/lib/motion";
 import { gitFolder, projectCheckout, splitCheckoutId } from "@/lib/checkout";
 import { workingSessionId } from "@/lib/workingSession";
 import { useUI } from "@/store/ui";
@@ -106,7 +106,7 @@ export function ToolPanelHost() {
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.15, ease: MOTION_EASE }}
+        transition={quick}
         className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
       >
         <Suspense fallback={null}>{content}</Suspense>

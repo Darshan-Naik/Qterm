@@ -5,45 +5,60 @@ import { subscribeRootAttrs } from "./rootAttrs";
 
 export type { MotionChoice, MotionLevel };
 
-/** Native macOS-like curve: crisp launch, gentle settle. */
-export const MOTION_EASE = [0.2, 0.8, 0.2, 1] as const;
+// The app's timings, in seconds, on one curve; globals.css has the same as
+// --motion-quick and --motion-move. A transition a component passes itself
+// overrides MotionConfig's, so these read the Motion setting as they start:
+// off, and they are done at once.
+const SCALE: Record<MotionLevel, number> = { full: 1, reduced: 0.5, off: 0 };
+const timed = (seconds: number) => ({
+  get duration(): number {
+    return seconds * SCALE[readMotionLevel()];
+  },
+  ease: [0.2, 0.8, 0.2, 1] as const,
+});
 
-/** Snappy spring for gliding menu pills, tab underlines, and active indicators. */
-export const MOTION_SPRING_PILL = {
-  type: "spring" as const,
-  stiffness: 520,
-  damping: 38,
+/** Something appearing where you are looking: a menu, a fade. */
+export const quick = timed(0.14);
+
+/** Something travelling to a new place: a row, a pane, a page. */
+export const move = timed(0.22);
+
+/**
+ * What chases a moving target, like a highlight under the pointer: a spring
+ * carries its speed into the next one instead of starting over.
+ */
+export const follow = { type: "spring", stiffness: 520, damping: 38 } as const;
+
+const OPEN = { height: "auto", opacity: 1 } as const;
+const SHUT = { height: 0, opacity: 0 } as const;
+const HIDDEN = { opacity: 0 } as const;
+const SHOWN = { opacity: 1 } as const;
+const inFull = () => readMotionLevel() === "full";
+
+/**
+ * Content folding open and shut in place, so what is below moves with it; with
+ * less motion it only fades. Put on a wrapper that clips while it moves (see Reveal).
+ */
+export const fold = {
+  get initial() {
+    return inFull() ? SHUT : HIDDEN;
+  },
+  get animate() {
+    return inFull() ? OPEN : SHOWN;
+  },
+  get exit() {
+    return inFull() ? SHUT : HIDDEN;
+  },
+  get transition() {
+    return inFull() ? move : quick;
+  },
 };
 
-/** Fast panel/overlay fade-lift durations (in seconds). */
-export const MOTION_DURATION_FAST = 0.14;
-export const MOTION_DURATION_NORMAL = 0.2;
-
-/**
- * Content folding open and shut in place: height and opacity, so what is
- * below moves with it. Put on a wrapper that clips while it moves (see Reveal).
- */
-export const MOTION_FOLD = {
-  initial: { height: 0, opacity: 0 },
-  animate: { height: "auto", opacity: 1 },
-  exit: { height: 0, opacity: 0 },
-} as const;
-
 /** Something arriving or leaving where it can't be clipped. */
-export const MOTION_FADE = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1 },
-  exit: { opacity: 0 },
-} as const;
+export const fade = { initial: HIDDEN, animate: SHOWN, exit: HIDDEN, transition: quick };
 
-/**
- * A transition on the app's curve that follows the Motion setting: full
- * moves for `seconds`, reduced and off land at once. Read when the change
- * starts, so callers needn't subscribe to the setting.
- */
-export function motionTransition(seconds: number = MOTION_DURATION_NORMAL, level: MotionLevel = readMotionLevel()) {
-  return level === "full" && seconds > 0 ? { duration: seconds, ease: MOTION_EASE } : { duration: 0 };
-}
+/** A chevron turning as its content folds. */
+export const CHEVRON_TURN = "transition-transform duration-(--motion-quick) ease-snappy";
 
 const reduceMotion = typeof window === "undefined" ? null : window.matchMedia?.("(prefers-reduced-motion: reduce)");
 let choice: MotionChoice = DEFAULT_MOTION_CHOICE;

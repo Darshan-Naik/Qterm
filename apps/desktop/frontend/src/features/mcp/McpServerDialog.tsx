@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -126,7 +127,6 @@ export function McpServerDialog({
       <DialogContent
         showClose
         size="lg"
-        className="max-h-[min(88vh,680px)] overflow-y-auto"
         aria-describedby={undefined}
       >
         <DialogHeader>
@@ -138,13 +138,14 @@ export function McpServerDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form
+        <form className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             if (!needsProject) void save();
           }}
         >
-          <div className="mt-5 space-y-4">
+
+          <DialogBody className="space-y-4">
             <label className="block space-y-1.5">
               <span className="block text-xs font-medium text-muted-foreground">Name</span>
               <Input
@@ -248,10 +249,12 @@ export function McpServerDialog({
                 Open a project to save with {scope} scope.
               </p>
             ) : null}
-          </div>
 
-          <DialogFooter className="mt-5">
+          </DialogBody>
+
+          <DialogFooter>
             <Button
+              size="sm"
               type="button"
               variant="ghost"
               disabled={saving}
@@ -260,6 +263,7 @@ export function McpServerDialog({
               Cancel
             </Button>
             <Button
+              size="sm"
               type="submit"
               disabled={saving || !canSave || needsProject}
             >

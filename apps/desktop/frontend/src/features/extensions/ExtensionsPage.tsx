@@ -169,7 +169,7 @@ export function ExtensionsPage() {
           </WithTooltip>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="md" variant="outline" disabled={busy} className="gap-1.5">
+              <Button variant="outline" disabled={busy} className="gap-1.5">
                 <Plus className="size-3.5" />
                 Add
               </Button>

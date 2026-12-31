@@ -4,8 +4,10 @@ import { ChatSwitchBrief } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -98,7 +100,7 @@ export function ChatProviderHandoffDialog({
         if (!open && !submitting) onClose();
       }}
     >
-      <DialogContent className="max-w-[30rem] p-4" showClose>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-0.5 text-xs font-medium">
@@ -121,7 +123,7 @@ export function ChatProviderHandoffDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2 pt-1">
+        <DialogBody className="space-y-2">
           <div className="flex items-center justify-between text-meta font-medium uppercase tracking-wide text-muted-foreground">
             <span>Hand-off</span>
             <span className="normal-case font-normal text-muted-foreground/80">Editable</span>
@@ -143,22 +145,22 @@ export function ChatProviderHandoffDialog({
           )}
 
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        </DialogBody>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" size="sm" disabled={submitting} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={loading || submitting}
-              onClick={() => void handleConfirm()}
-            >
-              {submitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-              Save
-            </Button>
-          </div>
-        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" size="sm" disabled={submitting} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={loading || submitting}
+            onClick={() => void handleConfirm()}
+          >
+            {submitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+            Save
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

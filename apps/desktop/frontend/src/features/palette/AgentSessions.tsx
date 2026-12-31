@@ -310,12 +310,11 @@ export function AgentSessions() {
         position="top"
         size="lg"
         showClose={false}
-        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
         {pending ? (
           <div className="flex flex-col gap-4 p-5">
-            <DialogHeader>
+            <DialogHeader className="border-0 p-0">
               <DialogTitle>Open where?</DialogTitle>
               <DialogDescription>
                 This session lived in{" "}

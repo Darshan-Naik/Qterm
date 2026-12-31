@@ -36,8 +36,9 @@ export function AboutDialog() {
       }}
     >
       <DialogContent
+        size="xs"
         showClose={false}
-        className="max-w-sm gap-0 p-0 text-center"
+        className="text-center"
         aria-describedby={undefined}
       >
         <div className="flex flex-col items-center gap-4 px-6 pb-6 pt-8">
@@ -68,10 +69,10 @@ export function AboutDialog() {
               className="min-w-[88px] text-muted-foreground"
               onClick={() => void checkForUpdates()}
             >
-              Check for Updates
+              Check for updates
             </Button>
             <DialogClose asChild>
-              <Button className="min-w-[88px]" size="default">
+              <Button className="min-w-[88px]">
                 OK
               </Button>
             </DialogClose>

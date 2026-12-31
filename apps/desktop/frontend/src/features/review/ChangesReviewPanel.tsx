@@ -16,7 +16,7 @@ import type { DiffFile } from "@/features/diff";
 import { openDiffViewer, openFileViewer } from "@/features/files/open";
 import { readDeviceFlag, writeDevice } from "@/lib/deviceStore";
 import { registerFindHandler } from "@/lib/findController";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { follow } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { GitReviewScopeInput } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -261,7 +261,7 @@ export function ChangesReviewPanel({
                 <motion.span
                   layoutId={`review-scope-${pillId}`}
                   aria-hidden
-                  transition={MOTION_SPRING_PILL}
+                  transition={follow}
                   className="pointer-events-none absolute inset-0 rounded bg-accent"
                 />
               ) : null}

@@ -4,6 +4,7 @@ import { CreateOrchestrator } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -121,115 +122,118 @@ export function OrchestratorEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent size="lg" className="max-h-[min(88vh,680px)] overflow-y-auto" showClose>
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>New orchestrator</DialogTitle>
           <DialogDescription>The lead reads the brief and hires the team it needs.</DialogDescription>
         </DialogHeader>
 
-        <form
-          className="mt-5 space-y-4"
+        <form className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <div className="space-y-1.5">
-            <span className={fieldLabel}>Brief</span>
-            <PromptField
-              autoFocus
-              ariaLabel="Brief"
-              value={brief}
-              onChange={setBrief}
-              onSubmit={() => void submit()}
-              projectId={isUnbound(projectId) ? undefined : projectId}
-              adapterId={adapterId || defaultAdapterId}
-              onPickModel={modelPicker.show}
-              placeholder="What should the team get done?"
-            />
-          </div>
 
-          <div className="grid grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
-              <span className={fieldLabel}>Project</span>
-              <PillSelect
-                className="w-full"
-                value={projectId}
-                options={projectOptions}
-                onChange={(id) => {
-                  setProjectId(id);
-                  setWorktree("");
-                }}
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className={fieldLabel}>Name</span>
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="From the brief"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
+          <DialogBody className="space-y-4">
             <div className="space-y-1.5">
-              <span className={fieldLabel}>Agent</span>
-              <AgentModelPicker
-                control={modelPicker.control}
-                look="field"
-                align="start"
-                className="w-full"
-                agents={adapters}
-                value={picked}
-                withDefault
-                onClear={() => setPicked(null)}
-                onChange={setPicked}
+              <span className={fieldLabel}>Brief</span>
+              <PromptField
+                autoFocus
+                ariaLabel="Brief"
+                value={brief}
+                onChange={setBrief}
+                onSubmit={() => void submit()}
+                projectId={isUnbound(projectId) ? undefined : projectId}
+                adapterId={adapterId || defaultAdapterId}
+                onPickModel={modelPicker.show}
+                placeholder="What should the team get done?"
               />
             </div>
-            <label className="block space-y-1.5">
-              <span className={fieldLabel}>Approval</span>
-              <PillSelect
-                className="w-full"
-                value={approvalMode}
-                options={[
-                  { value: "autonomous", label: "Autonomous" },
-                  { value: "gated", label: "Gated checkpoints" },
-                ]}
-                onChange={(v) => setApprovalMode(v as "autonomous" | "gated")}
-              />
-            </label>
-          </div>
 
-          {linked.length > 0 ? (
-            <label className="block space-y-1.5">
-              <span className={fieldLabel}>Where</span>
-              <PillSelect
-                className="w-full"
-                value={worktree}
-                options={[
-                  { value: "", label: "Project folder" },
-                  ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
-                ]}
-                onChange={setWorktree}
-              />
-            </label>
-          ) : null}
+            <div className="grid grid-cols-2 gap-3.5">
+              <label className="block space-y-1.5">
+                <span className={fieldLabel}>Project</span>
+                <PillSelect
+                  className="w-full"
+                  value={projectId}
+                  options={projectOptions}
+                  onChange={(id) => {
+                    setProjectId(id);
+                    setWorktree("");
+                  }}
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className={fieldLabel}>Name</span>
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="From the brief"
+                />
+              </label>
+            </div>
 
-          <div className="space-y-2">
-            <span className={fieldLabel}>Roster</span>
-            {hireRoles.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Turn on a role in Settings first.</p>
-            ) : (
-              <OrchestratorRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
-            )}
-          </div>
+            <div className="grid grid-cols-2 gap-3.5">
+              <div className="space-y-1.5">
+                <span className={fieldLabel}>Agent</span>
+                <AgentModelPicker
+                  control={modelPicker.control}
+                  look="field"
+                  align="start"
+                  className="w-full"
+                  agents={adapters}
+                  value={picked}
+                  withDefault
+                  onClear={() => setPicked(null)}
+                  onChange={setPicked}
+                />
+              </div>
+              <label className="block space-y-1.5">
+                <span className={fieldLabel}>Approval</span>
+                <PillSelect
+                  className="w-full"
+                  value={approvalMode}
+                  options={[
+                    { value: "autonomous", label: "Autonomous" },
+                    { value: "gated", label: "Gated checkpoints" },
+                  ]}
+                  onChange={(v) => setApprovalMode(v as "autonomous" | "gated")}
+                />
+              </label>
+            </div>
 
-          <DialogFooter className="pt-3">
-            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+            {linked.length > 0 ? (
+              <label className="block space-y-1.5">
+                <span className={fieldLabel}>Where</span>
+                <PillSelect
+                  className="w-full"
+                  value={worktree}
+                  options={[
+                    { value: "", label: "Project folder" },
+                    ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
+                  ]}
+                  onChange={setWorktree}
+                />
+              </label>
+            ) : null}
+
+            <div className="space-y-2">
+              <span className={fieldLabel}>Roster</span>
+              {hireRoles.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Turn on a role in Settings first.</p>
+              ) : (
+                <OrchestratorRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
+              )}
+            </div>
+
+          </DialogBody>
+
+          <DialogFooter>
+            <Button size="sm" type="button" variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!ready}>
+            <Button size="sm" type="submit" disabled={!ready}>
               {busy ? "Starting…" : "Start orchestrator"}
             </Button>
           </DialogFooter>

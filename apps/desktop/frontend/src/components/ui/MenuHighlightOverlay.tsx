@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { follow, quick } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 type HighlightRect = {
@@ -35,8 +35,7 @@ export function MenuHighlightOverlay() {
       const cRect = container.getBoundingClientRect();
       const iRect = highlighted.getBoundingClientRect();
       const destructive =
-        highlighted.classList.contains("text-destructive") ||
-        highlighted.hasAttribute("data-destructive");
+        highlighted.hasAttribute("data-destructive") || highlighted.classList.contains("text-destructive");
       setRect({
         top: iRect.top - cRect.top - container.clientTop + container.scrollTop,
         left: iRect.left - cRect.left - container.clientLeft + container.scrollLeft,
@@ -78,11 +77,11 @@ export function MenuHighlightOverlay() {
           : { opacity: 0 }
       }
       transition={{
-        ...MOTION_SPRING_PILL,
-        opacity: { duration: 0.1 },
+        ...follow,
+        opacity: quick,
       }}
       className={cn(
-        "pointer-events-none absolute left-0 top-0 rounded-sm",
+        "pointer-events-none absolute left-0 top-0 rounded-md",
         rect?.destructive ? "bg-destructive/12" : "bg-accent"
       )}
     />

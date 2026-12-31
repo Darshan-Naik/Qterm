@@ -178,7 +178,7 @@ export function ProviderCard({
                     </DropdownMenuItem>
                     {cli.installed ? (
                       <DropdownMenuItem
-                        className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                        tone="danger"
                         onSelect={() => void actions.disconnect(cli)}
                       >
                         <Unplug className="size-3.5 opacity-70" />

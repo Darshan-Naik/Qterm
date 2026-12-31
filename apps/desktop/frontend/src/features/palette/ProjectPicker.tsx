@@ -176,7 +176,6 @@ export function ProjectPicker() {
         position="top"
         size="lg"
         showClose={false}
-        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
         <DialogTitle className="sr-only">

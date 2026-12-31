@@ -806,12 +806,8 @@ html.vt-list::view-transition-old(root) {
   to { opacity: 1; transform: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-collapsible-down,
-  .animate-collapsible-up,
-  .sidebar-row-in {
-    animation: none !important;
-  }
+/* What goes round and round holds still. */
+html:is([data-motion="reduced"], [data-motion="off"]) {
   .setup-welcome-orb,
   .setup-welcome-wave-line,
   .setup-welcome-mark-glow,
@@ -887,7 +883,7 @@ html.vt-list::view-transition-old(root) {
   animation: motion-dialog-overlay-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
 }
 .motion-dialog-content[data-state="open"] {
-  animation: motion-dialog-content-in var(--motion-move) var(--ease-snappy) both;
+  animation: motion-dialog-content-in var(--motion-quick) var(--ease-snappy) both;
 }
 .motion-dialog-content[data-state="closed"] {
   animation: motion-dialog-content-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
@@ -914,7 +910,7 @@ html.vt-list::view-transition-old(root) {
   }
 }
 .motion-popover[data-state="open"] {
-  animation: motion-popover-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: motion-popover-in var(--motion-quick) var(--ease-snappy) both;
 }
 .motion-popover[data-state="closed"] {
   animation: motion-popover-out 100ms cubic-bezier(0.4, 0, 1, 1) both;
@@ -958,7 +954,7 @@ html.vt-list::view-transition-old(root) {
   --menu-shift-y: 0px;
 }
 .motion-menu[data-state="open"] {
-  animation: motion-menu-in 135ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: motion-menu-in var(--motion-quick) var(--ease-snappy) both;
 }
 .motion-menu[data-state="closed"] {
   animation: motion-menu-out 95ms cubic-bezier(0.4, 0, 1, 1) both;
@@ -986,10 +982,28 @@ html.vt-list::view-transition-old(root) {
 }
 .motion-tooltip[data-state="delayed-open"],
 .motion-tooltip[data-state="instant-open"] {
-  animation: motion-tooltip-in 110ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: motion-tooltip-in var(--motion-quick) var(--ease-snappy) both;
 }
 .motion-tooltip[data-state="closed"] {
   animation: motion-tooltip-out 80ms ease-in both;
+}
+
+/* The window's one tooltip (components/ui/HintLayer). */
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+.hint:not([data-instant]) {
+  animation: hint-in var(--motion-quick) var(--ease-snappy);
+}
+
+/* A toast floats like a menu does. Its colours are set in app/ThemedToaster. */
+[data-sonner-toast] {
+  box-shadow: var(--elevation-menu) !important;
+  transition-duration: var(--motion-move) !important;
+  transition-timing-function: var(--ease-snappy) !important;
 }
 
 /* Breadcrumb text slides up into place when a segment changes. */
@@ -1007,23 +1021,16 @@ html.vt-list::view-transition-old(root) {
   animation: motion-crumb-in 180ms var(--ease-snappy) both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .motion-sidebar,
-  .motion-dialog-overlay,
-  .motion-dialog-content,
-  .motion-popover,
-  .motion-menu,
-  .motion-tooltip,
-  .motion-crumb {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
 /* Motion setting (Settings > Appearance), set as html[data-motion].
    reduced: transitions run short, status animations slow down.
    off: state changes are instant. Orbs and bot faces read the same
    attribute: reduced slows them, off holds them still. */
+html[data-motion="reduced"] {
+  --motion-scale: 0.5;
+}
+html[data-motion="off"] {
+  --motion-scale: 0;
+}
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
@@ -1039,6 +1046,7 @@ html[data-motion="reduced"]
     .motion-menu,
     .motion-tooltip,
     .motion-crumb,
+    .hint,
     .animate-collapsible-down,
     .animate-collapsible-up,
     .sidebar-row-in
@@ -1308,7 +1316,7 @@ html[data-transparent] #root {
   animation: orchestrator-status-dot-live 1.6s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
+html:is([data-motion="reduced"], [data-motion="off"]) {
   .orchestrator-node-enter,
   .orchestrator-node-waiting,
   .orchestrator-edge-flow,

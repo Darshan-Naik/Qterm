@@ -1,40 +1,35 @@
-import * as React from "react"
+import { cloneElement, type ComponentProps, type ReactElement, type ReactNode } from "react"
 import * as TooltipPrimitive from "@radix-ui/react-tooltip"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
-import { Kbd } from "./kbd"
+import { withKeys } from "./hint"
+import { HINT_LOOK } from "./surfaces"
 
 export const TooltipProvider = TooltipPrimitive.Provider
 export const Tooltip = TooltipPrimitive.Root
 export const TooltipTrigger = TooltipPrimitive.Trigger
 
+/** For a tooltip that holds more than words. Words are a `title`, which HintLayer draws. */
 export function TooltipContent({
   className,
-  sideOffset = 4,
+  sideOffset = 6,
   children,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: ComponentProps<typeof TooltipPrimitive.Content>) {
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
-        className="motion-tooltip z-50 bg-transparent p-0 shadow-none outline-none"
+        className="motion-tooltip z-[60] bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
-        <PortalZoom
-          className={cn(
-            "overflow-hidden rounded-md border border-border bg-popover px-2 py-1 text-meta text-popover-foreground shadow-md",
-            className
-          )}
-        >
-          {children}
-        </PortalZoom>
+        <PortalZoom className={cn("max-w-80 overflow-hidden", HINT_LOOK, className)}>{children}</PortalZoom>
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   )
 }
 
-/** Wrap an interactive control with a Radix tooltip (replaces native `title`). */
+/** Names a control: words become its `title`, anything more a tooltip of its own. */
 export function WithTooltip({
   label,
   shortcut,
@@ -43,28 +38,22 @@ export function WithTooltip({
   disabled,
   sideOffset,
 }: {
-  label: React.ReactNode
-  /** Formatted shortcut ("⌘⇧K"), drawn as a keycap after the label. */
+  label: ReactNode
+  /** Formatted shortcut ("⌘⇧K"), drawn after the label. */
   shortcut?: string
-  side?: React.ComponentProps<typeof TooltipPrimitive.Content>["side"]
-  children: React.ReactElement
-  /** Force closed without unmounting (keeps DropdownMenuTrigger anchor stable). */
+  side?: ComponentProps<typeof TooltipPrimitive.Content>["side"]
+  children: ReactElement<{ title?: string }>
+  /** Say nothing for now. */
   disabled?: boolean
   sideOffset?: number
 }) {
   if (label == null || label === "") return children
+  if (typeof label === "string") return cloneElement(children, { title: disabled ? undefined : withKeys(label, shortcut) })
   return (
     <Tooltip open={disabled ? false : undefined}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent side={side} sideOffset={sideOffset}>
-        {shortcut ? (
-          <span className="flex items-center gap-2">
-            {label}
-            <Kbd>{shortcut}</Kbd>
-          </span>
-        ) : (
-          label
-        )}
+        {label}
       </TooltipContent>
     </Tooltip>
   )

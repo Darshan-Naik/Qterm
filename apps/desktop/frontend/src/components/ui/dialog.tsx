@@ -1,79 +1,125 @@
+import { useContext, useEffect, useRef, useState, type ComponentProps } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
+import { DialogGuardContext, useDialogGuard } from "./dialogGuard"
+import { IconButton } from "./icon-button"
 
-export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
 export const DialogClose = DialogPrimitive.Close
 
-export function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+export function Dialog({
+  open,
+  defaultOpen = false,
+  onOpenChange,
+  dirty = false,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Root> & {
+  /** There is something to lose that isn't in a text field. */
+  dirty?: boolean
+}) {
+  const [own, setOwn] = useState(defaultOpen)
+  const isOpen = open ?? own
+  const setOpen = (next: boolean) => {
+    if (open === undefined) setOwn(next)
+    onOpenChange?.(next)
+  }
+  const guard = useDialogGuard({ dirty, close: () => setOpen(false) })
+  useEffect(() => {
+    if (!isOpen) guard.reset()
+  }, [isOpen, guard])
+
   return (
-    <DialogPrimitive.Overlay
-      className={cn("motion-dialog-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]", className)}
-      {...props}
-    />
-  );
+    <DialogGuardContext.Provider value={guard}>
+      <DialogPrimitive.Root open={isOpen} onOpenChange={setOpen} {...props} />
+    </DialogGuardContext.Provider>
+  )
 }
 
+export function DialogOverlay({ className, ...props }: ComponentProps<typeof DialogPrimitive.Overlay>) {
+  return (
+    <DialogPrimitive.Overlay
+      className={cn("motion-dialog-overlay fixed inset-0 z-50 bg-scrim backdrop-blur-sm", className)}
+      {...props}
+    />
+  )
+}
+
+/**
+ * A dialog's box: DialogHeader, DialogBody and DialogFooter, one under the
+ * other, and only the body scrolls. With a form, give the form `contents`.
+ * Escape and a click outside ask first when something was typed.
+ */
 export function DialogContent({
   className,
   children,
   position = "center",
   showClose = true,
+  guarded = position === "center",
   size = "md",
   onEscapeKeyDown,
+  onPointerDownOutside,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  /** `top` = Spotlight-style (command / quick open). */
-  position?: "center" | "top";
-  /** Hide the default top-right close control. */
-  showClose?: boolean;
-  /** Content max width. */
-  size?: "md" | "lg" | "xl";
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+  /** `top` is where a palette opens. */
+  position?: "center" | "top"
+  /** The close button at the top right. */
+  showClose?: boolean
+  /** Ask before typed text goes. */
+  guarded?: boolean
+  /** How wide it may get: 24, 28, 32, 42 or 48rem. */
+  size?: "xs" | "sm" | "md" | "lg" | "xl"
 }) {
+  const guard = useContext(DialogGuardContext)
+  const box = useRef<HTMLDivElement>(null)
+  const holds = () => guarded && !!guard?.holds(box.current)
+
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay
-        className={cn(
-          position === "center" && "motion-dialog-overlay",
-          position === "top"
-            ? "bg-background/40 backdrop-blur-md supports-[backdrop-filter]:bg-background/25"
-            : undefined
-        )}
-      />
+      <DialogOverlay />
       <DialogPrimitive.Content
+        ref={box}
         className={cn(
-          "fixed z-50 w-[calc(100%-2rem)] bg-transparent p-0 shadow-none outline-none",
+          "motion-dialog-content fixed z-50 flex w-[calc(100%-2rem)] flex-col bg-transparent p-0 shadow-none outline-none",
+          size === "xs" && "max-w-sm",
+          size === "sm" && "max-w-md",
           size === "md" && "max-w-lg",
           size === "lg" && "max-w-2xl",
           size === "xl" && "max-w-3xl",
-          position === "center" &&
-            "motion-dialog-content inset-0 m-auto h-fit max-h-[calc(100%-2rem)]",
+          position === "center" && "inset-0 m-auto h-fit max-h-[min(85vh,calc(100%-2rem))]",
           position === "top" &&
-            "left-1/2 top-[max(5.5rem,20vh)] flex max-h-[calc(100vh-max(5.5rem,20vh)-20vh)] -translate-x-1/2 flex-col overflow-hidden",
+            "inset-x-0 top-[max(5.5rem,20vh)] mx-auto max-h-[calc(100vh-max(5.5rem,20vh)-20vh)]"
         )}
         onEscapeKeyDown={(e) => {
-          onEscapeKeyDown?.(e);
+          onEscapeKeyDown?.(e)
+          if (e.defaultPrevented) return
           // A menu open in a field closes first; it sees the key after this does.
-          if ((e.target as Element | null)?.closest?.("[data-keep-escape]")) e.preventDefault();
+          const inMenu = (e.target as Element | null)?.closest?.("[data-keep-escape]")
+          if (inMenu || holds()) e.preventDefault()
         }}
+        onPointerDownOutside={(e) => {
+          onPointerDownOutside?.(e)
+          if (e.defaultPrevented) return
+          // A toast over the dialog isn't outside of it.
+          const onToast = (e.target as Element | null)?.closest?.("[data-sonner-toaster]")
+          if (onToast || holds()) e.preventDefault()
+        }}
+        {...(guarded ? guard?.watch : undefined)}
         {...props}
       >
         <PortalZoom
           className={cn(
-            "relative rounded-xl border border-border/80 bg-popover p-6 text-popover-foreground shadow-[0_24px_64px_rgba(0,0,0,0.48)]",
-            position === "top" && "flex min-h-0 flex-1 flex-col overflow-hidden p-0",
+            "relative mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-dialog",
             className
           )}
         >
           {children}
           {showClose ? (
-            <DialogPrimitive.Close
-              aria-label="Close"
-              className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring"
-            >
-              <X className="h-4 w-4" />
+            <DialogPrimitive.Close asChild>
+              <IconButton label="Close (Esc)" size="md" className="absolute right-3 top-3">
+                <X />
+              </IconButton>
             </DialogPrimitive.Close>
           ) : null}
         </PortalZoom>
@@ -82,15 +128,36 @@ export function DialogContent({
   )
 }
 
-export function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex flex-col gap-1.5 pr-7 text-left", className)} {...props} />
+export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("flex shrink-0 flex-col gap-1 border-b border-border/60 px-5 py-4 pr-12 text-left", className)}
+      {...props}
+    />
+  )
 }
-export function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex items-center justify-end gap-2.5 pt-3", className)} {...props} />
+
+export function DialogBody({ className, ...props }: ComponentProps<"div">) {
+  return <div className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", className)} {...props} />
 }
-export function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("text-base font-semibold tracking-tight", className)} {...props} />
+
+/**
+ * Under the body, never scrolled away with it: Cancel as `ghost` `sm`, then the
+ * one filled `sm` action on the right. Anything else leads, with `mr-auto`.
+ */
+export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("flex shrink-0 items-center justify-end gap-2 border-t border-border/60 px-5 py-3", className)}
+      {...props}
+    />
+  )
 }
-export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return <DialogPrimitive.Description className={cn("text-sm leading-relaxed text-muted-foreground", className)} {...props} />
+
+export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
+  return <DialogPrimitive.Title className={cn("text-base font-semibold text-foreground", className)} {...props} />
+}
+
+export function DialogDescription({ className, ...props }: ComponentProps<typeof DialogPrimitive.Description>) {
+  return <DialogPrimitive.Description className={cn("text-xs text-muted-foreground", className)} {...props} />
 }

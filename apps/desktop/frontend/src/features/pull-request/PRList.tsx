@@ -3,7 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion } from "motion/react";
 import { Loader2 } from "lucide-react";
 import { formatTime } from "@/lib/formatTime";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { follow } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { usePullRequestList } from "./queries";
 import { PRStateIcon } from "./PRStateIcon";
@@ -69,7 +69,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
                 <motion.span
                   layoutId={`pr-state-${pillId}`}
                   aria-hidden
-                  transition={MOTION_SPRING_PILL}
+                  transition={follow}
                   className="pointer-events-none absolute inset-0 rounded-sm bg-accent"
                 />
               ) : null}

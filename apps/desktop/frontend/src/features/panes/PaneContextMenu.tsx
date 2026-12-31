@@ -204,7 +204,7 @@ export function PaneContextMenu({
         </ContextMenuItem>
         <ContextMenuItem
           shortcut={TerminalShortcuts.delete.label}
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+          tone="danger"
           onClick={() => requestDeleteSession(sessionId)}
         >
           <Trash2 className="size-3.5" />

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { MOTION_DURATION_FAST, MOTION_EASE } from "@/lib/motion";
+import { quick } from "@/lib/motion";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { ZenTitleBar } from "./ZenTitleBar";
 
@@ -13,7 +13,7 @@ export function TitleBarSlot({ zen }: { zen: boolean }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: MOTION_DURATION_FAST, ease: MOTION_EASE }}
+          transition={quick}
           className="absolute inset-0"
         >
           {zen ? <ZenTitleBar /> : <WorkspaceTopBar />}

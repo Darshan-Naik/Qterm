@@ -221,7 +221,7 @@ export const FileTreeNode = memo(function FileTreeNode({
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+          tone="danger"
           onSelect={act("delete")}
           shortcut="⌘⌫"
         >

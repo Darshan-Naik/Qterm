@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { HintLayer } from "@/components/ui/HintLayer";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateListener } from "@/features/updates";
 import { HandoffTray } from "@/features/handoff";
@@ -124,6 +125,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <PromptHost />
         <ExclusiveMenuDismiss />
         <ThemedToaster />
+        <HintLayer />
       </TooltipProvider>
     </MotionProvider>
   );

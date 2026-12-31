@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -391,7 +392,7 @@ export function OrchestratorsPage() {
           if (!next) closeEditor();
         }}
       >
-        <DialogContent size="lg" className="max-h-[min(90vh,760px)] overflow-y-auto">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>
               {isCreating ? "Add custom role" : draft?.label || "Role"}
@@ -400,139 +401,142 @@ export function OrchestratorsPage() {
               Prompt text, skills, and resources are delivered when a member is hired under this role.
             </DialogDescription>
           </DialogHeader>
-          {draft ? (
-            <div className="mt-3 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block space-y-1">
-                  <span className="text-meta text-muted-foreground">Label</span>
-                  <input
-                    className={FIELD}
-                    placeholder="Security Auditor"
-                    value={draft.label}
-                    onChange={(e) => {
-                      const nextLabel = e.target.value;
-                      setDraft((cur) => {
-                        if (!cur) return cur;
-                        return {
-                          ...cur,
-                          label: nextLabel,
-                          name:
-                            !cur.builtIn && isCreating && !hireIdTouched
-                              ? slugifyHireId(nextLabel)
-                              : cur.name,
-                        };
-                      });
-                    }}
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-meta text-muted-foreground">Hire ID</span>
-                  <input
-                    className={`${FIELD} font-mono disabled:opacity-60`}
-                    placeholder="security-auditor"
-                    value={draft.name}
-                    disabled={Boolean(draft.builtIn)}
-                    onChange={(e) => {
-                      setHireIdTouched(true);
-                      setDraft({ ...draft, name: e.target.value });
-                    }}
-                  />
-                </label>
-              </div>
+          <DialogBody>
+            {draft ? (
+              <div className="mt-3 space-y-3.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block space-y-1">
+                    <span className="text-meta text-muted-foreground">Label</span>
+                    <input
+                      className={FIELD}
+                      placeholder="Security Auditor"
+                      value={draft.label}
+                      onChange={(e) => {
+                        const nextLabel = e.target.value;
+                        setDraft((cur) => {
+                          if (!cur) return cur;
+                          return {
+                            ...cur,
+                            label: nextLabel,
+                            name:
+                              !cur.builtIn && isCreating && !hireIdTouched
+                                ? slugifyHireId(nextLabel)
+                                : cur.name,
+                          };
+                        });
+                      }}
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-meta text-muted-foreground">Hire ID</span>
+                    <input
+                      className={`${FIELD} font-mono disabled:opacity-60`}
+                      placeholder="security-auditor"
+                      value={draft.name}
+                      disabled={Boolean(draft.builtIn)}
+                      onChange={(e) => {
+                        setHireIdTouched(true);
+                        setDraft({ ...draft, name: e.target.value });
+                      }}
+                    />
+                  </label>
+                </div>
 
-              <div className="space-y-1.5">
-                <span className="block text-meta text-muted-foreground">Icon</span>
-                <div className="grid grid-cols-10 gap-1 rounded-md border border-input bg-background p-1.5">
-                  {ROLE_ICON_KEYS.map((key) => {
-                    const Icon = ROLE_ICONS[key];
-                    const active = resolveRoleIconKey(draft) === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-label={key}
-                        aria-pressed={active}
-                        title={key}
-                        onClick={() => setDraft({ ...draft, icon: key })}
-                        className={cn(
-                          "flex size-7 cursor-pointer items-center justify-center rounded-md border transition-colors",
-                          active
-                            ? "border-primary/60 bg-primary/15 text-foreground"
-                            : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
-                        )}
-                      >
-                        <Icon className="size-3.5" />
-                      </button>
-                    );
-                  })}
+                <div className="space-y-1.5">
+                  <span className="block text-meta text-muted-foreground">Icon</span>
+                  <div className="grid grid-cols-10 gap-1 rounded-md border border-input bg-background p-1.5">
+                    {ROLE_ICON_KEYS.map((key) => {
+                      const Icon = ROLE_ICONS[key];
+                      const active = resolveRoleIconKey(draft) === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-label={key}
+                          aria-pressed={active}
+                          title={key}
+                          onClick={() => setDraft({ ...draft, icon: key })}
+                          className={cn(
+                            "flex size-7 cursor-pointer items-center justify-center rounded-md border transition-colors",
+                            active
+                              ? "border-primary/60 bg-primary/15 text-foreground"
+                              : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
+                          )}
+                        >
+                          <Icon className="size-3.5" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <RoleAgentsField
+                  value={draft.agents ?? []}
+                  agents={agents}
+                  isLead={draft.name === "lead"}
+                  onChange={(next) => setDraft({ ...draft, agents: next })}
+                />
+
+                <label className="block space-y-1">
+                  <span className="text-meta text-muted-foreground">When to hire</span>
+                  <textarea
+                    className={`${FIELD} min-h-[60px] resize-y`}
+                    value={draft.description}
+                    onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                    rows={2}
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-meta text-muted-foreground">System prompt</span>
+                  <textarea
+                    className={`${FIELD} min-h-[140px] resize-y font-mono text-xs leading-relaxed`}
+                    value={draft.systemPrompt}
+                    onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
+                    rows={8}
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1">
+                    <span className="text-meta text-muted-foreground">Skills it must invoke</span>
+                    <input
+                      className={`${FIELD} font-mono text-xs`}
+                      placeholder="typescript, testing"
+                      value={skillsText}
+                      onChange={(e) => setSkillsText(e.target.value)}
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-meta text-muted-foreground">Resources to read first</span>
+                    <input
+                      className={`${FIELD} font-mono text-xs`}
+                      placeholder="docs/architecture.md, README.md"
+                      value={resourcesText}
+                      onChange={(e) => setResourcesText(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
+                  <span className="text-xs text-foreground">May edit files</span>
+                  <Switch
+                    checked={draft.writes}
+                    aria-label="May edit files"
+                    onCheckedChange={(on) => setDraft({ ...draft, writes: on })}
+                  />
                 </div>
               </div>
-
-              <RoleAgentsField
-                value={draft.agents ?? []}
-                agents={agents}
-                isLead={draft.name === "lead"}
-                onChange={(next) => setDraft({ ...draft, agents: next })}
-              />
-
-              <label className="block space-y-1">
-                <span className="text-meta text-muted-foreground">When to hire</span>
-                <textarea
-                  className={`${FIELD} min-h-[60px] resize-y`}
-                  value={draft.description}
-                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                  rows={2}
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-meta text-muted-foreground">System prompt</span>
-                <textarea
-                  className={`${FIELD} min-h-[140px] resize-y font-mono text-xs leading-relaxed`}
-                  value={draft.systemPrompt}
-                  onChange={(e) => setDraft({ ...draft, systemPrompt: e.target.value })}
-                  rows={8}
-                />
-              </label>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block space-y-1">
-                  <span className="text-meta text-muted-foreground">Skills it must invoke</span>
-                  <input
-                    className={`${FIELD} font-mono text-xs`}
-                    placeholder="typescript, testing"
-                    value={skillsText}
-                    onChange={(e) => setSkillsText(e.target.value)}
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-meta text-muted-foreground">Resources to read first</span>
-                  <input
-                    className={`${FIELD} font-mono text-xs`}
-                    placeholder="docs/architecture.md, README.md"
-                    value={resourcesText}
-                    onChange={(e) => setResourcesText(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
-                <span className="text-xs text-foreground">May edit files</span>
-                <Switch
-                  checked={draft.writes}
-                  aria-label="May edit files"
-                  onCheckedChange={(on) => setDraft({ ...draft, writes: on })}
-                />
-              </div>
-            </div>
-          ) : null}
-          <DialogFooter className="mt-4">
+            ) : null}
+          </DialogBody>
+          <DialogFooter>
             {editing?.builtIn ? (
-              <Button variant="ghost" className="mr-auto" disabled={busy} onClick={() => void reset()}>
+              <Button size="sm" variant="ghost" className="mr-auto" disabled={busy} onClick={() => void reset()}>
                 Reset
               </Button>
             ) : !isCreating && editing?.id ? (
               <Button
+                size="sm"
                 variant="ghost"
                 className="mr-auto gap-1.5 text-destructive hover:text-destructive"
                 disabled={busy}
@@ -544,10 +548,10 @@ export function OrchestratorsPage() {
             ) : (
               <span className="mr-auto" />
             )}
-            <Button variant="ghost" onClick={closeEditor} disabled={busy}>
+            <Button size="sm" variant="ghost" onClick={closeEditor} disabled={busy}>
               Cancel
             </Button>
-            <Button onClick={() => void save()} disabled={busy || !canSave}>
+            <Button size="sm" onClick={() => void save()} disabled={busy || !canSave}>
               {isCreating ? "Create" : "Save"}
             </Button>
           </DialogFooter>

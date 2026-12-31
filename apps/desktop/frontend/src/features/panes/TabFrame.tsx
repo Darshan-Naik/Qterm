@@ -1,6 +1,6 @@
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { motion } from "motion/react";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { follow } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 const faded = (color: string, percent: number) => `color-mix(in oklab, ${color} ${percent}%, transparent)`;
@@ -80,7 +80,7 @@ export function TabFrame({
         <motion.span
           layoutId={accentId}
           aria-hidden
-          transition={MOTION_SPRING_PILL}
+          transition={follow}
           className={line}
           style={{ backgroundColor: color && !lit ? faded(color, 45) : color }}
         />

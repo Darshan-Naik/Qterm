@@ -29,7 +29,7 @@ import { createBranchWorktree, runWorktreeSetup } from "@/lib/createWorktree";
 import { errorMessage } from "@/lib/errorMessage";
 import { TAKES_FILES } from "@/lib/fileDrop";
 import { addProjectFolder } from "@/lib/menuActions";
-import { MOTION_EASE } from "@/lib/motion";
+import { quick } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { ScheduleSetup } from "./ScheduleSetup";
 import { BotSetup } from "./BotSetup";
@@ -313,7 +313,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           key={kind}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.14, ease: MOTION_EASE }}
+          transition={quick}
           className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-6"
         >
           {kind === "session" ? (
@@ -405,6 +405,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           <Doodle place={kind === "session" ? "full" : "strip"} />
         </div>
         <div
+          data-composer=""
           className={cn(
             "relative flex cursor-text flex-col gap-2 rounded-2xl border border-border/70 bg-composer px-4 pb-2.5 pt-3.5 transition-colors focus-within:border-border",
             dictating && "border-status-waiting"

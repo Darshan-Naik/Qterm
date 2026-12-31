@@ -9,7 +9,6 @@ import {
 import { cn } from "@/lib/utils";
 import { requestEmptyArchive, type ArchiveContents } from "./requestEmptyArchive";
 
-const DESTRUCTIVE = "text-destructive focus:bg-destructive/10 focus:text-destructive";
 
 /**
  * The bin on an archive heading: empties that archive (one project's, or the
@@ -45,7 +44,7 @@ export function ArchiveDeleteAllMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
         <DropdownMenuItem
-          className={DESTRUCTIVE}
+          tone="danger"
           onClick={() => void requestEmptyArchive(items, { withHistory: false, scope })}
         >
           <Trash2 className="size-3.5 opacity-70" />
@@ -54,7 +53,7 @@ export function ArchiveDeleteAllMenu({
         {/* History is the sessions' own: nothing to clear without them. */}
         {items.sessions.length > 0 ? (
           <DropdownMenuItem
-            className={DESTRUCTIVE}
+            tone="danger"
             onClick={() => void requestEmptyArchive(items, { withHistory: true, scope })}
           >
             <Trash2 className="size-3.5 opacity-70" />

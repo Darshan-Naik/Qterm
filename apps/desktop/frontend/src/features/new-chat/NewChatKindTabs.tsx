@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from "react";
 import { Bot, CalendarClock, MessageSquare, Network, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { follow } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { NewChatKind } from "./newChatMemory";
 
@@ -78,7 +78,7 @@ export function NewChatKindTabs({ kind, onPick }: NewChatKindTabsProps) {
             {on ? (
               <motion.span
                 layoutId="new-chat-kind"
-                transition={MOTION_SPRING_PILL}
+                transition={follow}
                 className="absolute inset-0 -z-10 rounded-full bg-accent"
               />
             ) : null}

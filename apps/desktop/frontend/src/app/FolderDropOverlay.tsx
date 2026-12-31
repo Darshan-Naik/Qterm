@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FolderPlus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { MOTION_FADE, motionTransition, MOTION_DURATION_FAST } from "@/lib/motion";
+import { fade, quick } from "@/lib/motion";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 /**
@@ -16,8 +16,8 @@ export function FolderDropOverlay() {
     <AnimatePresence>
       {over ? (
         <motion.div
-          {...MOTION_FADE}
-          transition={motionTransition(MOTION_DURATION_FAST)}
+          {...fade}
+          transition={quick}
           aria-hidden
           className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary/55 bg-background/85 [html:not(.file-drop-target-active)_&]:invisible"
         >

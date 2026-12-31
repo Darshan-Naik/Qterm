@@ -139,15 +139,15 @@ export function SchedulesManagerDialog({
           if (!next) onClose();
         }}
       >
-        <DialogContent size="lg" className="gap-0 p-0" showClose>
-          <DialogHeader className="border-b border-border/50 px-4 py-3 pr-10">
-            <DialogTitle className="text-sm">Schedules</DialogTitle>
-            <DialogDescription className="text-xs">
+        <DialogContent size="lg">
+          <DialogHeader>
+            <DialogTitle>Schedules</DialogTitle>
+            <DialogDescription>
               Prompts sent to the agent at set times, or once.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex items-center justify-between gap-2 px-4 py-2">
+          <div className="flex shrink-0 items-center justify-between gap-2 px-5 py-2">
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               {current ? <ProjectDot color={current.color} /> : null}
               <span className="truncate">{current?.name || "No project"}</span>
@@ -164,7 +164,7 @@ export function SchedulesManagerDialog({
             </Button>
           </div>
 
-          <div className="max-h-[min(60vh,28rem)] overflow-y-auto px-2 pb-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
             {visible.length === 0 ? (
               <button
                 type="button"

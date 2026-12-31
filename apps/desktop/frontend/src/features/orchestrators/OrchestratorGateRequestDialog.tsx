@@ -4,6 +4,7 @@ import { RequestOrchestratorGate } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -46,34 +47,35 @@ export function OrchestratorGateRequestDialog({
 
   return (
     <Dialog open={target !== null} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent className="max-w-md" showClose>
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Hold approval gate</DialogTitle>
           <DialogDescription>
             Pause {target?.orchestratorTitle || "this orchestrator"} at a checkpoint until you approve or reject.
           </DialogDescription>
         </DialogHeader>
-        <form
-          className="mt-4 space-y-4"
+        <form className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground">What needs approval?</span>
-            <Input
-              autoFocus
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder="Ready to proceed?"
-            />
-          </label>
+          <DialogBody className="space-y-4">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">What needs approval?</span>
+              <Input
+                autoFocus
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                placeholder="Ready to proceed?"
+              />
+            </label>
+          </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+            <Button size="sm" type="button" variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!summary.trim() || busy}>
+            <Button size="sm" type="submit" disabled={!summary.trim() || busy}>
               {busy ? "Holding…" : "Hold gate"}
             </Button>
           </DialogFooter>

@@ -1,8 +1,22 @@
+import type { ComponentProps } from "react"
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
 import { ChevronRight } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
 import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
+import {
+  MENU_CHEVRON,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  MENU_LABEL,
+  MENU_PLACED,
+  MENU_POPUP,
+  MENU_SEPARATOR,
+  MENU_SHORTCUT,
+  type MenuTone,
+} from "./surfaces"
+
+const PLACED = `${MENU_PLACED} max-h-[var(--radix-context-menu-content-available-height)]`
 
 export const ContextMenu = ContextMenuPrimitive.Root
 export const ContextMenuTrigger = ContextMenuPrimitive.Trigger
@@ -13,20 +27,11 @@ export function ContextMenuContent({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+}: ComponentProps<typeof ContextMenuPrimitive.Content>) {
   return (
     <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Content
-        collisionPadding={8}
-        className="motion-menu z-50 flex max-h-[var(--radix-context-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
-        {...props}
-      >
-        <PortalZoom
-          className={cn(
-            "relative min-h-0 min-w-[11rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
-            className
-          )}
-        >
+      <ContextMenuPrimitive.Content collisionPadding={8} className={PLACED} {...props}>
+        <PortalZoom className={cn(MENU_POPUP, className)}>
           <MenuHighlightOverlay />
           {children}
         </PortalZoom>
@@ -39,17 +44,14 @@ export function ContextMenuSubTrigger({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
+}: ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
   return (
     <ContextMenuPrimitive.SubTrigger
-      className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[state=open]:bg-accent/70 data-[state=open]:text-accent-foreground",
-        className
-      )}
+      className={cn(MENU_ITEM, "data-[state=open]:bg-accent/70", className)}
       {...props}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
-      <ChevronRight className="ml-auto size-3.5 shrink-0 opacity-60" />
+      <ChevronRight className={MENU_CHEVRON} />
     </ContextMenuPrimitive.SubTrigger>
   )
 }
@@ -59,21 +61,11 @@ export function ContextMenuSubContent({
   sideOffset = 4,
   children,
   ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+}: ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
   return (
     <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.SubContent
-        sideOffset={sideOffset}
-        collisionPadding={8}
-        className="motion-menu z-50 flex max-h-[var(--radix-context-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
-        {...props}
-      >
-        <PortalZoom
-          className={cn(
-            "relative min-h-0 min-w-[11rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
-            className
-          )}
-        >
+      <ContextMenuPrimitive.SubContent sideOffset={sideOffset} collisionPadding={8} className={PLACED} {...props}>
+        <PortalZoom className={cn(MENU_POPUP, className)}>
           <MenuHighlightOverlay />
           {children}
         </PortalZoom>
@@ -82,34 +74,29 @@ export function ContextMenuSubContent({
   )
 }
 
-export function ContextMenuLabel({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Label>) {
-  return <ContextMenuPrimitive.Label className={cn("px-2 py-1 text-xs text-muted-foreground", className)} {...props} />
-}
-
 export function ContextMenuItem({
   className,
   shortcut,
+  tone = "default",
   children,
   ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Item> & { shortcut?: string }) {
+}: ComponentProps<typeof ContextMenuPrimitive.Item> & { shortcut?: string; tone?: MenuTone }) {
   return (
     <ContextMenuPrimitive.Item
-      className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
-        className
-      )}
+      data-destructive={tone === "danger" || undefined}
+      className={cn(MENU_ITEM, tone === "danger" && MENU_ITEM_DANGER, className)}
       {...props}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
-      {shortcut ? (
-        <span className="ml-auto shrink-0 pl-3 text-meta tabular-nums tracking-widest text-muted-foreground">
-          {shortcut}
-        </span>
-      ) : null}
+      {shortcut ? <span className={MENU_SHORTCUT}>{shortcut}</span> : null}
     </ContextMenuPrimitive.Item>
   )
 }
 
-export function ContextMenuSeparator({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>) {
-  return <ContextMenuPrimitive.Separator className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />
+export function ContextMenuSeparator({ className, ...props }: ComponentProps<typeof ContextMenuPrimitive.Separator>) {
+  return <ContextMenuPrimitive.Separator className={cn(MENU_SEPARATOR, className)} {...props} />
+}
+
+export function ContextMenuLabel({ className, ...props }: ComponentProps<typeof ContextMenuPrimitive.Label>) {
+  return <ContextMenuPrimitive.Label className={cn(MENU_LABEL, className)} {...props} />
 }

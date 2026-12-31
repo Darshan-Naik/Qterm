@@ -26,3 +26,9 @@ export function projectAccent(color?: string): string {
   if (color && /^#[0-9a-fA-F]{6}$/.test(color)) return color;
   return "#94a3b8";
 }
+
+/**
+ * A project's, bot's or person's own colour, as text: as it is on a dark theme,
+ * deepened on a light one until it can be read. Dots and fills keep the colour.
+ */
+export const inkOf = (color: string): string => `color-mix(in oklab, ${color}, var(--foreground) var(--ink-mix))`;

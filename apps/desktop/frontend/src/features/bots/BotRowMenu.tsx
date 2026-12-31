@@ -75,7 +75,7 @@ export function BotRowMenu({
       ) : null}
       <ContextMenuSeparator />
       <ContextMenuItem
-        className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+        tone="danger"
         onClick={() => void botActions.deleteBot(bot)}
       >
         <Trash2 className="size-3.5 opacity-70" />

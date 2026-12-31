@@ -53,7 +53,7 @@ function ExtensionMenu({ menu }: { menu: OpenExtensionMenu }) {
             <DropdownMenuItem
               key={item.id}
               disabled={item.disabled}
-              className={cn(item.destructive && "text-destructive focus:text-destructive")}
+              tone={item.destructive ? "danger" : "default"}
               onSelect={() => closeExtensionMenu(item.id)}
             >
               {item.icon ? (

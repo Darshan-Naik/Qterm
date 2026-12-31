@@ -97,7 +97,7 @@ export function ArchivedSessionRow({ session }: { session: SessionInfo }) {
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+          tone="danger"
           onClick={() => void deleteArchivedSession(session.id)}
         >
           <Trash2 className="size-3.5 opacity-70" />
@@ -105,7 +105,7 @@ export function ArchivedSessionRow({ session }: { session: SessionInfo }) {
         </ContextMenuItem>
         {hasHistory ? (
           <ContextMenuItem
-            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+            tone="danger"
             onClick={() => void requestDeleteWithHistory(session)}
           >
             <Trash2 className="size-3.5 opacity-70" />

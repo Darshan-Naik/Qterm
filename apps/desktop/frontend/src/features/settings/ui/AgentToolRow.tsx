@@ -258,7 +258,7 @@ export function AgentToolRow({
                 {changeable && canUninstall && onUninstall ? (
                   <DropdownMenuItem
                     disabled={busy}
-                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    tone="danger"
                     onSelect={() => onUninstall()}
                   >
                     {tool.kind === "plugin" || tool.kind === "extension" ? "Uninstall" : "Remove"}

@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -233,25 +234,27 @@ export function MemoryPage() {
           }
         }}
       >
-        <DialogContent size="xl" showClose>
+        <DialogContent size="xl">
           <DialogHeader>
             <DialogTitle>{editorTitle}</DialogTitle>
             <DialogDescription className="select-text break-all font-mono text-meta">
               {editorDesc}
             </DialogDescription>
           </DialogHeader>
-          {text === null ? (
-            <p className="py-6 text-xs text-muted-foreground">Reading…</p>
-          ) : (
-            <textarea
-              autoFocus
-              value={text}
-              spellCheck={false}
-              onChange={(e) => setText(e.target.value)}
-              aria-label={editorTitle}
-              className="min-h-[50vh] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs leading-relaxed focus-ring"
-            />
-          )}
+          <DialogBody>
+            {text === null ? (
+              <p className="py-6 text-xs text-muted-foreground">Reading…</p>
+            ) : (
+              <textarea
+                autoFocus
+                value={text}
+                spellCheck={false}
+                onChange={(e) => setText(e.target.value)}
+                aria-label={editorTitle}
+                className="min-h-[50vh] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs leading-relaxed focus-ring"
+              />
+            )}
+          </DialogBody>
           <DialogFooter>
             <Button
               variant="ghost"

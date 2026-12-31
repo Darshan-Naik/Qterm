@@ -35,15 +35,14 @@ export function AgentToolsMcpTab({
     <div>
       {canAdd ? (
         <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-5 py-3">
-          <Button size="md" variant="secondary" disabled={busy} onClick={onAdd}>
+          <Button variant="secondary" disabled={busy} onClick={onAdd}>
             <Plus className="size-3.5" />
             Add custom server
           </Button>
-          <Button size="md" variant="secondary" disabled={busy} onClick={onBrowse}>
+          <Button variant="secondary" disabled={busy} onClick={onBrowse}>
             Browse directory
           </Button>
           <Button
-            size="md"
             variant="ghost"
             className="text-muted-foreground"
             disabled={busy}

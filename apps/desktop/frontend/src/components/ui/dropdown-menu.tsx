@@ -1,13 +1,27 @@
+import type { ComponentProps } from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { ChevronRight } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
 import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
+import {
+  MENU_CHEVRON,
+  MENU_ITEM,
+  MENU_ITEM_DANGER,
+  MENU_LABEL,
+  MENU_PLACED,
+  MENU_POPUP,
+  MENU_SEPARATOR,
+  MENU_SHORTCUT,
+  type MenuTone,
+} from "./surfaces"
 
 // A menu keeps to the room there is on its side and scrolls inside it: one that
 // grows while open (a list that loads) would reach past the window, and
 // focusing a field in it would scroll the whole app.
+const PLACED = `${MENU_PLACED} max-h-[var(--radix-dropdown-menu-content-available-height)]`
 
+export { DropdownMenuSearch } from "./menu-search"
 export const DropdownMenu = DropdownMenuPrimitive.Root
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group
@@ -18,21 +32,11 @@ export function DropdownMenuContent({
   sideOffset = 6,
   children,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+}: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.Content
-        sideOffset={sideOffset}
-        collisionPadding={8}
-        className="motion-menu z-50 flex max-h-[var(--radix-dropdown-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
-        {...props}
-      >
-        <PortalZoom
-          className={cn(
-            "relative min-h-0 min-w-[10rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
-            className
-          )}
-        >
+      <DropdownMenuPrimitive.Content sideOffset={sideOffset} collisionPadding={8} className={PLACED} {...props}>
+        <PortalZoom className={cn(MENU_POPUP, className)}>
           <MenuHighlightOverlay />
           {children}
         </PortalZoom>
@@ -45,17 +49,14 @@ export function DropdownMenuSubTrigger({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
+}: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
   return (
     <DropdownMenuPrimitive.SubTrigger
-      className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[state=open]:bg-accent/70 data-[state=open]:text-accent-foreground",
-        className
-      )}
+      className={cn(MENU_ITEM, "data-[state=open]:bg-accent/70", className)}
       {...props}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
-      <ChevronRight className="ml-auto size-3.5 shrink-0 opacity-60" />
+      <ChevronRight className={MENU_CHEVRON} />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }
@@ -65,21 +66,11 @@ export function DropdownMenuSubContent({
   sideOffset = 4,
   children,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+}: ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   return (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.SubContent
-        sideOffset={sideOffset}
-        collisionPadding={8}
-        className="motion-menu z-50 flex max-h-[var(--radix-dropdown-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
-        {...props}
-      >
-        <PortalZoom
-          className={cn(
-            "relative min-h-0 min-w-[10rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
-            className
-          )}
-        >
+      <DropdownMenuPrimitive.SubContent sideOffset={sideOffset} collisionPadding={8} className={PLACED} {...props}>
+        <PortalZoom className={cn(MENU_POPUP, className)}>
           <MenuHighlightOverlay />
           {children}
         </PortalZoom>
@@ -91,31 +82,26 @@ export function DropdownMenuSubContent({
 export function DropdownMenuItem({
   className,
   shortcut,
+  tone = "default",
   children,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & { shortcut?: string }) {
+}: ComponentProps<typeof DropdownMenuPrimitive.Item> & { shortcut?: string; tone?: MenuTone }) {
   return (
     <DropdownMenuPrimitive.Item
-      className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
-        className
-      )}
+      data-destructive={tone === "danger" || undefined}
+      className={cn(MENU_ITEM, tone === "danger" && MENU_ITEM_DANGER, className)}
       {...props}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
-      {shortcut ? (
-        <span className="ml-auto shrink-0 pl-3 text-meta tabular-nums tracking-widest text-muted-foreground">
-          {shortcut}
-        </span>
-      ) : null}
+      {shortcut ? <span className={MENU_SHORTCUT}>{shortcut}</span> : null}
     </DropdownMenuPrimitive.Item>
   )
 }
 
-export function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) {
-  return <DropdownMenuPrimitive.Separator className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />
+export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Separator>) {
+  return <DropdownMenuPrimitive.Separator className={cn(MENU_SEPARATOR, className)} {...props} />
 }
 
-export function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Label>) {
-  return <DropdownMenuPrimitive.Label className={cn("px-2 py-1 text-xs text-muted-foreground", className)} {...props} />
+export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof DropdownMenuPrimitive.Label>) {
+  return <DropdownMenuPrimitive.Label className={cn(MENU_LABEL, className)} {...props} />
 }
