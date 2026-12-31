@@ -240,9 +240,21 @@ func (m *Manager) AgentLeft(agent string) { m.presence.left(agent) }
 
 func (m *Manager) drawAgent(tabID string, view *AgentView) {
 	m.mu.Lock()
-	surface := m.surface
+	surface, news := m.surface, m.agentNews
+	if t := m.tabs[tabID]; t == nil || t.Agent == (view != nil) {
+		news = nil
+	} else {
+		t.Agent = view != nil
+	}
 	m.mu.Unlock()
 	if surface != nil {
 		surface.ShowAgent(tabID, view)
 	}
+	if news != nil {
+		news(tabID)
+	}
 }
+
+// OnAgent has fn told as an agent comes to a tab or leaves it. fn must not
+// block. Call it before any agent uses a tab.
+func (m *Manager) OnAgent(fn func(tabID string)) { m.agentNews = fn }

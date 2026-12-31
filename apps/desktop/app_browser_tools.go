@@ -141,7 +141,13 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 		}
 		tab, _ = m.WaitLoad(tab.ID, agentLoadTimeout)
 	}
-	return agentTabView(tab), nil
+	view := agentTabView(tab)
+	if tab.InApp {
+		if v, ok := m.Visible(tab.ID); ok {
+			view["visible"] = v
+		}
+	}
+	return view, nil
 }
 
 func (h *controlHost) BrowserListTabs(_ string, args map[string]any) (any, error) {

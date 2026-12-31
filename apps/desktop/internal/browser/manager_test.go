@@ -410,3 +410,47 @@ func TestOpenWithoutSurfaceGoesExternal(t *testing.T) {
 		t.Fatalf("tab %#v opened %q err %v", tab, opened, err)
 	}
 }
+
+func TestAFailedLoadIsForgottenAsTheNextBegins(t *testing.T) {
+	m := NewManager(nil, nil)
+	m.SetSurface(&stubSurface{})
+	tab, _ := m.Open("p", "https://example.com", true)
+	fail := func() {
+		m.ApplyState(tab.ID, PageState{URL: "https://example.com/"})
+		m.LoadFailed(tab.ID, "https://example.com/gone", "No server")
+		if got, _ := m.Get(tab.ID); got.Error != "No server" || got.FailedURL != "https://example.com/gone" {
+			t.Fatalf("%#v", got)
+		}
+	}
+	forgotten := func(what string) {
+		t.Helper()
+		if got, _ := m.Get(tab.ID); got.Error != "" || got.FailedURL != "" {
+			t.Fatalf("%s: %#v", what, got)
+		}
+	}
+	fail()
+	if _, changed := m.ApplyState(tab.ID, PageState{URL: "https://example.com/", Loading: true}); !changed {
+		t.Fatal("the panel has to hear of it")
+	}
+	forgotten("a link that was followed")
+	fail()
+	_, _ = m.Navigate(tab.ID, "https://example.com/two")
+	forgotten("an address that was typed")
+	fail()
+	_, _ = m.Command(tab.ID, NavReload)
+	forgotten("a reload")
+}
+
+func TestATabSaysAnAgentIsInIt(t *testing.T) {
+	m := NewManager(nil, nil)
+	m.SetSurface(&stubSurface{})
+	var news []bool
+	m.OnAgent(func(id string) { tab, _ := m.Get(id); news = append(news, tab.Agent) })
+	tab, _ := m.Open("p", "https://example.com", true)
+	m.AgentUsing(tab.ID, Visitor{Agent: "a"})
+	m.AgentUsing(tab.ID, Visitor{Agent: "a", Color: "#ffffff"})
+	m.AgentLeft("a")
+	if len(news) != 2 || !news[0] || news[1] {
+		t.Fatalf("told once as it came and once as it left: %v", news)
+	}
+}

@@ -37,8 +37,12 @@ type Tab struct {
 	Zoom float64 `json:"zoom"`
 	// PoppedOut means the page lives in its own window.
 	PoppedOut bool `json:"poppedOut"`
-	// Error is the last failed load, cleared by the next navigation.
-	Error string `json:"error,omitempty"`
+	// Error is why the last load failed, and FailedURL what it was of. Both go
+	// as the next one begins.
+	Error     string `json:"error,omitempty"`
+	FailedURL string `json:"failedUrl,omitempty"`
+	// Agent means one is at work in the tab.
+	Agent bool `json:"agent,omitempty"`
 }
 
 // PageState is a tab's live page state as reported by its view.
@@ -76,6 +80,8 @@ type Manager struct {
 	hist     *History
 	presence *presence
 	holds    *holds
+	// agentNews is told as an agent comes to a tab or leaves it.
+	agentNews func(tabID string)
 	// told is what each agent was last told of a tab's visibility, by tab.
 	told map[string]map[string]pageVisibility
 }
@@ -188,7 +194,7 @@ func (m *Manager) Navigate(tabID, input string) (Tab, error) {
 	}
 	tab.URL = u
 	tab.UpdatedAt = time.Now().UnixMilli()
-	tab.Error = ""
+	tab.Error, tab.FailedURL = "", ""
 	surface := m.surface
 	if surface != nil {
 		tab.Loading = true
@@ -235,7 +241,7 @@ func (m *Manager) Command(tabID string, cmd NavCommand) (Tab, error) {
 		}
 	}
 	if cmd != NavStop {
-		tab.Error = ""
+		tab.Error, tab.FailedURL = "", ""
 		m.resetLoadLocked(tabID)
 	}
 	out := *tab
@@ -300,6 +306,9 @@ func (m *Manager) ApplyState(tabID string, st PageState) (Tab, bool) {
 		// A page that went somewhere by itself: a link, a submitted form.
 		m.loads[tabID] = make(chan struct{})
 	}
+	if tab.Loading && !before.Loading {
+		tab.Error, tab.FailedURL = "", ""
+	}
 	if st.Finished {
 		if ch := m.loads[tabID]; ch != nil {
 			close(ch)
@@ -309,7 +318,7 @@ func (m *Manager) ApplyState(tabID string, st PageState) (Tab, bool) {
 			m.hist.RecordVisit(tab.URL, tab.Title)
 		}
 	}
-	changed := before.URL != tab.URL || before.Title != tab.Title || before.Loading != tab.Loading ||
+	changed := before.URL != tab.URL || before.Error != tab.Error || before.Title != tab.Title || before.Loading != tab.Loading ||
 		before.CanGoBack != tab.CanGoBack || before.CanGoForward != tab.CanGoForward ||
 		math.Abs(before.Progress-tab.Progress) >= 0.1
 	if changed {
@@ -322,7 +331,7 @@ func (m *Manager) ApplyState(tabID string, st PageState) (Tab, bool) {
 func (m *Manager) LoadFailed(tabID, url, errText string) {
 	m.mu.Lock()
 	if t, ok := m.tabs[tabID]; ok {
-		t.Error = errText
+		t.Error, t.FailedURL = errText, url
 	}
 	m.mu.Unlock()
 	m.AddConsole(tabID, "error", "Failed to load "+url+": "+errText, "")

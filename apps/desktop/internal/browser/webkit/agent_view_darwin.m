@@ -131,7 +131,7 @@ static CAAnimation *passing(void) {
 	_frame = [CALayer layer];
 	_frame.borderWidth = kFrameWidth;
 	_pill = [QBWChip layer];
-	[_pill setWords:@"Agent is working here" size:11.5 dot:YES];
+	[_pill setWords:@"Agent is working here" size:12 dot:YES];
 
 	_target = [CALayer layer];
 	_target.borderWidth = 2;

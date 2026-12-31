@@ -302,7 +302,14 @@ export interface Tab {
     "poppedOut": boolean;
 
     /**
-     * Error is the last failed load, cleared by the next navigation.
+     * Error is why the last load failed, and FailedURL what it was of. Both go
+     * as the next one begins.
      */
     "error"?: string;
+    "failedUrl"?: string;
+
+    /**
+     * Agent means one is at work in the tab.
+     */
+    "agent"?: boolean;
 }

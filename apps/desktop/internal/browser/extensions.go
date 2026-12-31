@@ -945,7 +945,7 @@ func (em *ExtensionManager) OpenPage(key, kind string) error {
 	title := ext.Name
 	if kind == "options" {
 		pageURL = ext.OptionsURL
-		title = ext.Name + " — Options"
+		title = ext.Name + " · Options"
 	}
 	if pageURL == "" {
 		return fmt.Errorf("%s doesn't have a %s page.", ext.Name, kind)

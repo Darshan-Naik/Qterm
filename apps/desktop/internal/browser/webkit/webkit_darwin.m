@@ -18,6 +18,8 @@ static NSString *const kPasswordsHandler = @"qtermPasswords";
 static NSString *const kPasswordsWorld = @"qterm-passwords";
 static NSString *gPasswordScript;
 static const int64_t kSlowPage = 2500 * NSEC_PER_MSEC;
+// WebKitErrorFrameLoadInterruptedByPolicyChange, which has no public name.
+static const NSInteger kFrameLoadInterrupted = 102;
 static const int64_t kLongestPose = 10 * NSEC_PER_SEC;
 
 static WKContentWorld *passwordsWorld(void) {
@@ -355,9 +357,12 @@ static void reportState(QBWEntry *e, int finished) {
 }
 
 - (void)failed:(NSError *)error {
-	// A cancelled load (a new navigation replaced it) is not a failure.
-	if ([error.domain isEqualToString:NSURLErrorDomain] && error.code == NSURLErrorCancelled) {
-		reportState(self, 0);
+	// A cancelled load (a new navigation replaced it) is not a failure, nor one
+	// the app turned away or that became a download.
+	BOOL replaced = [error.domain isEqualToString:NSURLErrorDomain] && error.code == NSURLErrorCancelled;
+	BOOL turnedAway = [error.domain isEqualToString:@"WebKitErrorDomain"] && error.code == kFrameLoadInterrupted;
+	if (replaced || turnedAway) {
+		reportState(self, turnedAway ? 1 : 0);
 		return;
 	}
 	NSURL *failingURL = error.userInfo[NSURLErrorFailingURLErrorKey];
