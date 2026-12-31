@@ -57,6 +57,9 @@ export function AgentSessions() {
   const [refreshing, setRefreshing] = useState(false);
   const [installedCLIs, setInstalledCLIs] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  // What the rows on screen were found by.
+  const [shownFor, setShownFor] = useState("");
   const [pending, setPending] = useState<AgentHit | null>(null);
   const [resuming, setResuming] = useState(false);
   /** agent conversation id → live Qterm terminal id */
@@ -74,6 +77,8 @@ export function AgentSessions() {
   useEffect(() => {
     if (!open) {
       setQ("");
+      setShownFor("");
+      setError("");
       setCliFilter("");
       setHits(lastHits);
       setPending(null);
@@ -109,9 +114,14 @@ export function AgentSessions() {
           ]);
           if (cancelled) return;
           setHits(list || []);
+          setShownFor(query);
+          setError("");
           if (!query && !cliFilter) lastHits = list || [];
-        } catch {
-          if (!cancelled) setHits([]);
+        } catch (e) {
+          if (!cancelled) {
+            setHits([]);
+            setError(errorMessage(e, "Try again."));
+          }
         } finally {
           if (!cancelled) {
             setLoading(false);
@@ -311,6 +321,13 @@ export function AgentSessions() {
         size="lg"
         showClose={false}
         aria-describedby={undefined}
+        // Set, or the box grows and shrinks as results land.
+        className={pending ? undefined : "h-[min(60vh,560px)]"}
+        onEscapeKeyDown={(e) => {
+          if (!q || pending) return;
+          e.preventDefault();
+          setQ("");
+        }}
       >
         {pending ? (
           <div className="flex flex-col gap-4 p-5">
@@ -355,7 +372,7 @@ export function AgentSessions() {
           <>
           <DialogTitle className="sr-only">Resume agent session</DialogTitle>
           <SearchCommand
-            className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
+            className="flex h-full min-h-0 flex-col overflow-hidden bg-popover"
             label="Agent sessions"
           >
             <div className="flex shrink-0 items-center gap-1 pr-2">
@@ -390,14 +407,19 @@ export function AgentSessions() {
               </div>
             ) : null}
             <div className="mx-3 h-px shrink-0 bg-secondary" />
+            {error ? <p className="px-4 pt-3 text-xs text-destructive">Couldn’t read the history. {error}</p> : null}
             <Command.List className="min-h-0 flex-1 overflow-auto p-2">
-              <Command.Empty className="px-2 py-6 text-center text-sm text-muted-foreground">
-                {loading
-                  ? q.trim().length >= 3
-                    ? "Searching conversations…"
-                    : "Searching…"
-                  : "No connected agent sessions. Connect a CLI in Settings → Agent, or run one in a project after connecting."}
-              </Command.Empty>
+              {error ? null : (
+                <Command.Empty className="px-2 py-6 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  {loading
+                    ? q.trim()
+                      ? "Searching conversations…"
+                      : "Reading history…"
+                    : shownFor
+                      ? `No sessions contain “${shownFor}”`
+                      : "No past sessions yet"}
+                </Command.Empty>
+              )}
 
               {groups.map((group) => (
                 <Command.Group
