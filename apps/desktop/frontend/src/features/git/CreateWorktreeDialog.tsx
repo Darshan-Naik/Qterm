@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, GitBranch, Loader2, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { DropdownMenuSearch } from "@/components/ui/menu-search";
 import { Reveal } from "@/components/ui/reveal";
 import { Segmented } from "@/components/ui/segmented";
-import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { CHEVRON_TURN } from "@/lib/motion";
 import { createAgentChat, createTerminal } from "@/lib/sessions";
@@ -39,6 +39,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./branchName";
 import { asWorktrees } from "./types";
+import { WorktreeScriptField as ScriptField } from "./WorktreeScriptField";
 
 type Mode = "new-branch" | "existing";
 
@@ -52,6 +53,9 @@ const DETACHED_LABEL = "HEAD (detached)";
 function toDirName(branch: string): string {
   return branch.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "worktree";
 }
+
+const Code = ({ children }: { children: string }) => <span className="font-mono text-foreground/80">{children}</span>;
+const CurrentMark = () => <span className="ml-auto shrink-0 pl-2 text-micro text-muted-foreground">current</span>;
 
 export function CreateWorktreeDialog({
   open,
@@ -68,6 +72,7 @@ export function CreateWorktreeDialog({
   const worktreeQuery = useGitWorktrees(path, open);
   const [mode, setMode] = useState<Mode>("new-branch");
   const [branch, setBranch] = useState("");
+  const branchRef = useRef<HTMLInputElement>(null);
   const [base, setBase] = useState<string | null>(null);
   const [currentBranch, setCurrentBranch] = useState<string | null>(null);
   const [existingBranch, setExistingBranch] = useState("");
@@ -114,7 +119,12 @@ export function CreateWorktreeDialog({
       setRemoteBranches(branches?.remote ?? []);
       setCurrentBranch(branches?.current ?? null);
       if (suggestion) {
-        setBranch(suggestion.branch || "");
+        // Never over a name typed while this was read.
+        if (!branchRef.current?.value && suggestion.branch) {
+          flushSync(() => setBranch(suggestion.branch));
+          // Picked, so typing puts another in its place.
+          if (document.activeElement === branchRef.current) branchRef.current?.select();
+        }
         setBase(suggestion.baseBranch || null);
         setInUse(suggestion.unavailableBranches || []);
         const blocked = new Set(suggestion.unavailableBranches || []);
@@ -239,7 +249,14 @@ export function CreateWorktreeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} dirty={scriptsDirty}>
-      <DialogContent size="md">
+      <DialogContent
+        size="md"
+        // Not autoFocus: opened from a menu, that one still holds the focus as the field appears.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          branchRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>New worktree</DialogTitle>
           <DialogDescription>
@@ -262,13 +279,14 @@ export function CreateWorktreeDialog({
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-muted-foreground">Branch name</span>
                 <Input
+                  ref={branchRef}
                   value={branch}
                   onChange={(e) => {
                     setBranch(sanitizeBranchInput(e.target.value));
                     setError("");
                   }}
                   placeholder="e.g. feat/worktrees"
-                  disabled={saving || loading}
+                  disabled={saving}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -290,9 +308,7 @@ export function CreateWorktreeDialog({
                       <GitBranch className="size-3.5 text-muted-foreground" />
                     )}
                     <span className="truncate font-medium">{base ?? DETACHED_LABEL}</span>
-                    {base && base === currentBranch ? (
-                      <span className="ml-auto text-micro text-muted-foreground">current</span>
-                    ) : null}
+                    {base && base === currentBranch ? <CurrentMark /> : null}
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="flex max-h-72 w-[22rem] flex-col overflow-hidden">
                     <DropdownMenuSearch
@@ -313,6 +329,7 @@ export function CreateWorktreeDialog({
                           <DropdownMenuItem key={`l-${b}`} onClick={() => setBase(b)} className="text-xs">
                             {b === base ? <Check className="size-3" /> : <span className="w-3" />}
                             <span className="truncate">{b}</span>
+                            {b === currentBranch ? <CurrentMark /> : null}
                           </DropdownMenuItem>
                         ))}
                       </>
@@ -376,6 +393,7 @@ export function CreateWorktreeDialog({
                       >
                         <GitBranch className="size-3 text-muted-foreground" />
                         <span className="truncate">{b}</span>
+                        {b === currentBranch ? <CurrentMark /> : null}
                       </button>
                     ))}
                   </div>
@@ -409,30 +427,44 @@ export function CreateWorktreeDialog({
             onClick={() => setScriptsOpen((v) => !v)}
           >
             <ChevronRight className={cn("size-3.5", CHEVRON_TURN, scriptsOpen && "rotate-90")} />
-            Setup, cleanup, and shared paths
+            Setup and cleanup
+            <span className="min-w-0 truncate text-muted-foreground/70">
+              {[
+                setupScript.trim() && "setup script",
+                cleanupScript.trim() && "cleanup script",
+                sharedPaths.trim() && "shared folders",
+              ]
+                .filter(Boolean)
+                .join(" · ") || "none"}
+            </span>
           </button>
           <Reveal open={scriptsOpen} className="mt-2.5 flex flex-col gap-2.5">
-            <Textarea
-              value={setupScript}
-              onChange={(e) => setSetupScript(e.target.value)}
-              placeholder="Setup script (runs in the new worktree)"
+            <ScriptField
+              label="Setup script"
+              hint="Runs in a terminal in every new worktree of this project"
+              placeholder="pnpm install"
               rows={3}
-              className="min-h-[72px] font-mono text-xs"
+              value={setupScript}
+              onChange={setSetupScript}
             />
-            <Textarea
+            <ScriptField
+              label="Cleanup script"
+              hint="Runs before a worktree is removed. If it fails, the worktree is kept"
+              placeholder="docker compose down"
               value={cleanupScript}
-              onChange={(e) => setCleanupScript(e.target.value)}
-              placeholder="Cleanup script (before remove)"
-              rows={2}
-              className="min-h-[60px] font-mono text-xs"
+              onChange={setCleanupScript}
             />
-            <Textarea
+            <ScriptField
+              label="Shared folders"
+              hint="Linked to the project’s own copy, one per line. Every worktree then uses the same one"
+              placeholder="node_modules"
               value={sharedPaths}
-              onChange={(e) => setSharedPaths(e.target.value)}
-              placeholder={"Shared paths (one per line)\ne.g. node_modules"}
-              rows={2}
-              className="min-h-[60px] font-mono text-xs"
+              onChange={setSharedPaths}
             />
+            <p className="text-meta leading-relaxed text-muted-foreground">
+              List ignored files to copy, like <Code>.env</Code>, in <Code>.worktreeinclude</Code>. Scripts can read{" "}
+              <Code>$QTERM_ROOT_PATH</Code>, <Code>$QTERM_WORKTREE_PATH</Code> and <Code>$QTERM_WORKTREE_BRANCH</Code>.
+            </p>
           </Reveal>
 
           {error ? <p className="mt-3 text-xs text-destructive">{error}</p> : null}
