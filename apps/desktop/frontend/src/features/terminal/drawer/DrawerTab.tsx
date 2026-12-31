@@ -1,4 +1,4 @@
-import { useState } from "react";
+import type { DragEvent } from "react";
 import { ChevronsRight, Columns2, Layers, Pencil, Plus, Trash2, X, XCircle } from "lucide-react";
 import {
   ContextMenu,
@@ -15,17 +15,12 @@ import {
   closeOtherTerminalDrawerTabs,
   closeTerminalDrawerTab,
   closeTerminalDrawerTabsToRight,
-  moveTerminalDrawerTab,
   selectDrawerTerminal,
 } from "@/lib/terminalPanel";
-import { tabDropPlace } from "@/lib/sessionDrag";
-import { viewportRect } from "@/lib/viewportRect";
 import type { SessionInfo } from "@/store/ui";
 import { deleteTerminal, newTerminalIn, splitTerminalIn } from "./drawerCommands";
 import { TerminalIcon } from "./TerminalIcon";
 import { TerminalNameField } from "./TerminalNameField";
-
-const TERMINAL_TAB_MIME = "application/x-qterm-terminal-tab";
 
 /** One open terminal in the bottom panel's strip. Closing its tab leaves it running, in the list. */
 export function DrawerTab({
@@ -39,8 +34,8 @@ export function DrawerTab({
   color,
   renaming,
   onRename,
-  dragged,
-  onDrag,
+  dropPlace,
+  onDragStart,
 }: {
   terminal: SessionInfo;
   scope: string;
@@ -55,14 +50,12 @@ export function DrawerTab({
   color?: string;
   renaming: boolean;
   onRename: (on: boolean) => void;
-  /** The tab of this strip being dragged. */
-  dragged: string | null;
-  onDrag: (id: string | null) => void;
+  /** The side of it a dragged tab would go. */
+  dropPlace?: "before" | "after";
+  onDragStart: (e: DragEvent, id: string) => void;
 }) {
   const { id, name } = terminal;
   const close = () => closeTerminalDrawerTab(id);
-  const [mark, setMark] = useState<"before" | "after" | null>(null);
-  const takesDrop = !!dragged && dragged !== id;
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -75,31 +68,12 @@ export function DrawerTab({
           data-truncate-title={name}
           data-terminal-tab={id}
           draggable={!renaming}
-          onDragStart={(e) => {
-            // Only its own strip takes it: this terminal lives in the panel.
-            e.dataTransfer.setData(TERMINAL_TAB_MIME, id);
-            e.dataTransfer.effectAllowed = "move";
-            onDrag(id);
-          }}
-          onDragEnd={() => onDrag(null)}
-          onDragOver={(e) => {
-            if (!takesDrop) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            setMark(tabDropPlace(viewportRect(e.currentTarget), e.clientX));
-          }}
-          onDragLeave={() => setMark(null)}
-          onDrop={(e) => {
-            setMark(null);
-            if (!takesDrop) return;
-            e.preventDefault();
-            moveTerminalDrawerTab(scope, dragged, id, tabDropPlace(viewportRect(e.currentTarget), e.clientX));
-          }}
+          onDragStart={(e) => onDragStart(e, id)}
           onSelect={() => selectDrawerTerminal(id)}
           onEdit={() => onRename(true)}
           onMiddleClick={close}
         >
-          {mark && takesDrop ? <TabDropMark place={mark} /> : null}
+          {dropPlace ? <TabDropMark place={dropPlace} /> : null}
           <TerminalIcon id={id} className="size-3.5 shrink-0 text-muted-foreground" />
           {renaming ? (
             <TerminalNameField terminal={terminal} onDone={() => onRename(false)} />

@@ -61,9 +61,14 @@ export function useTabStrip(strip: RefObject<HTMLElement | null>, order: string,
     const el = strip.current;
     if (!el) return;
     const revealFront = () => {
-      tabsIn(el)
-        .find((tab) => idOf(tab) === front)
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const tabs = tabsIn(el);
+      const tab = tabs.find((t) => idOf(t) === front);
+      if (!tab) return;
+      // By its place, not where it is seen: it may still be gliding there.
+      const left = tab.offsetLeft - tabs[0].offsetLeft;
+      const right = left + tab.offsetWidth;
+      if (left < el.scrollLeft) el.scrollLeft = left;
+      else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
     };
     revealFront();
     const observer = new ResizeObserver(revealFront);

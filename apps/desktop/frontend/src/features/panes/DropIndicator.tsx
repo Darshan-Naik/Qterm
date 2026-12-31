@@ -32,6 +32,8 @@ export function DropIndicator({ edge, dragged, target }: { edge: DropEdge; dragg
   const name = useNameOf(dragged);
   const into = useNameOf(target);
   const merge = edge === "center" && canMergeSessions(dragged, target);
+  // Back where it came from.
+  const idle = edge === "center" && dragged === target;
   const Icon = merge ? GitMerge : ICON[edge];
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
@@ -43,7 +45,7 @@ export function DropIndicator({ edge, dragged, target }: { edge: DropEdge; dragg
         className={cn("absolute rounded-md bg-primary/25 ring-1 ring-inset ring-primary/50", PLACE[edge])}
       />
       {/* Apart from what moves, whose scaling would squeeze the words. */}
-      <div className={cn("absolute flex items-center justify-center p-3", PLACE[edge])}>
+      <div className={cn("absolute flex items-center justify-center p-3", PLACE[edge], idle && "hidden")}>
         <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-popover px-3 py-1.5 text-sm font-medium text-foreground shadow-menu">
           <Icon className="size-3.5 shrink-0 text-primary" />
           <span className="truncate">{merge ? `Merge “${name}” into “${into}”` : `Open “${name}” here`}</span>

@@ -40,6 +40,7 @@ import { TerminalIcon } from "./drawer/TerminalIcon";
 import { TerminalRail } from "./drawer/TerminalRail";
 import { newTerminalIn } from "./drawer/drawerCommands";
 import { railShown } from "./drawer/railShown";
+import { useTabDrag } from "./drawer/useTabDrag";
 import { useDrawerHeight, windowHeight } from "./drawer/useDrawerHeight";
 import { TerminalView } from "./TerminalView";
 
@@ -144,7 +145,7 @@ export function TerminalDrawer() {
 
   const stripRef = useRef<HTMLDivElement>(null);
   useTabStrip(stripRef, open ? openTabs.join(" ") : "", activeId ?? "");
-  const [dragged, setDragged] = useState<string | null>(null);
+  const { mark, onDragStart } = useTabDrag(scope);
 
   const slide = useLayoutSlide();
   // Top-edge resize drag (rAF-throttled; persists only on drag end).
@@ -293,8 +294,8 @@ export function TerminalDrawer() {
                           color={color}
                           renaming={renaming?.id === tabId && renaming.surface === "tab"}
                           onRename={(on) => setRenaming(on ? { id: tabId, surface: "tab" } : null)}
-                          dragged={dragged}
-                          onDrag={setDragged}
+                          dropPlace={mark?.id === tabId ? mark.place : undefined}
+                          onDragStart={onDragStart}
                         />
                       );
                     })}
