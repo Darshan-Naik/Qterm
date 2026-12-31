@@ -9,6 +9,7 @@ import {
   StopBotRun,
   TakeOverBotJob,
 } from "../../../wailsjs/go/main/App";
+import { dropBotDrafts } from "@/lib/botTexts";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
 import { focusSession } from "@/lib/sessions";
@@ -99,6 +100,7 @@ export const botActions = {
     let deleted = false;
     await attempt(async () => {
       await DeleteBot(bot.id);
+      await dropBotDrafts(bot.id);
       deleted = true;
     }, "Could not delete bot");
     return deleted;

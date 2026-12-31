@@ -1,6 +1,7 @@
 import {
   BotMemoryRead,
   BotMemoryWrite,
+  ListBots,
   MemoryRead,
   MemoryWrite,
   SaveBotSoul,
@@ -42,13 +43,16 @@ export const botMemoryIo = (botId: string): DocIo => ({
   write: (text, expected) => asWrite(BotMemoryWrite(botId, text, expected)),
 });
 
-/** A soul is its own version. `current` is null once the bot is gone. */
-export const botSoulIo = (botId: string, current: () => string | null): DocIo => ({
-  read: async () => {
-    const soul = current();
-    return soul === null
-      ? { kind: "unreadable", error: "That bot no longer exists." }
-      : { kind: "text", text: soul, version: soul };
-  },
+/** A soul is its own version, read from the app each time: the list on screen may be a moment behind. */
+export const botSoulIo = (botId: string): DocIo => ({
+  read: () =>
+    asRead(
+      ListBots().then((bots) => {
+        const bot = bots?.find((b) => b.id === botId);
+        if (!bot) throw new Error("That bot no longer exists.");
+        const soul = bot.soul ?? "";
+        return { text: soul, version: soul };
+      })
+    ),
   write: (soul, expected) => asWrite(SaveBotSoul(botId, soul, expected)),
 });

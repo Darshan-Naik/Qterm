@@ -237,7 +237,7 @@ export function SessionInspector() {
       {bot ? (
         <>
           <InspectorSection id="bot-soul" title="Soul" open={open("bot-soul")} onToggle={() => toggle("bot-soul")}>
-            <BotSoulSection bot={bot} />
+            <BotSoulSection key={bot.id} bot={bot} />
           </InspectorSection>
           <InspectorSection id="bot-jobs" title="Jobs" open={open("bot-jobs")} onToggle={() => toggle("bot-jobs")}>
             <BotJobsSection botId={bot.id} botSessionId={session.id} />
@@ -256,7 +256,7 @@ export function SessionInspector() {
             open={open("bot-memory")}
             onToggle={() => toggle("bot-memory")}
           >
-            <BotMemorySection botId={bot.id} botSessionId={session.id} />
+            <BotMemorySection key={bot.id} botId={bot.id} botName={bot.name} botSessionId={session.id} />
           </InspectorSection>
           <InspectorSection
             id="bot-files"
@@ -264,7 +264,7 @@ export function SessionInspector() {
             open={open("bot-files")}
             onToggle={() => toggle("bot-files")}
           >
-            <BotFilesSection botId={bot.id} botName={bot.name} botSessionId={session.id} />
+            <BotFilesSection key={bot.id} botId={bot.id} botName={bot.name} botSessionId={session.id} />
           </InspectorSection>
         </>
       ) : null}
