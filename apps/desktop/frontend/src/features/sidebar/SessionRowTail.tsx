@@ -4,6 +4,7 @@ import { formatTime } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
 import type { SessionInfo } from "@/store/ui";
 import { useUI } from "@/store/ui";
+import { isScheduleRun } from "./scheduleSessions";
 import { useSessionSchedule } from "./SessionLocks";
 import { useSidebarNow } from "./SidebarFilter";
 import { formatAge } from "./sidebarStatus";
@@ -16,7 +17,9 @@ import { formatAge } from "./sidebarStatus";
 export function SessionRowTail({ session, hideOnHover }: { session: SessionInfo; hideOnHover: boolean }) {
   const now = useSidebarNow();
   const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
-  const schedule = useSessionSchedule(session.id);
+  const running = useSessionSchedule(session.id);
+  // One listed under its schedule leaves the next run to that row.
+  const schedule = isScheduleRun(session) ? undefined : running;
   const look = cn(
     "min-w-5 shrink-0 text-right text-meta font-normal tabular-nums text-muted-foreground/70 transition-opacity",
     hideOnHover && "group-hover/row:opacity-0"
