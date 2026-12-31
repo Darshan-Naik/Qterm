@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -26,11 +27,13 @@ import { ChatItemView } from "@/features/chat/ChatItemView";
 import { ChatNextStepCard } from "@/features/chat/ChatNextStepCard";
 import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
 import { showsInBotPopover } from "@/features/chat/botMessages";
+import { repeatedWarningIds } from "@/features/chat/botReplies";
 import { findDockedPlan } from "@/features/chat/planSteps";
 import type { ChatApprovalResponse } from "@/features/chat/types";
 import { useChatSession } from "@/features/chat/useChatSession";
 import { useNextStep } from "@/features/chat/useNextStep";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   DictateButton,
   DictationView,
@@ -39,9 +42,13 @@ import {
   useInlineDictation,
 } from "@/features/dictation";
 import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
+import { inkOf } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { BotFace } from "@/features/bots/BotFace";
+import { BotNewLine } from "@/features/bots/BotNewLine";
 import { botPose } from "@/features/bots/botPose";
+import { BotUnreadJumpPill } from "@/features/bots/BotUnreadJumpPill";
+import { useBotReading } from "@/features/bots/useBotReading";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import { GetBotOverlay, HideBotOverlayChat, PickBotBubbleMenu } from "./botOverlayApi";
 import { snapshotFaceBot } from "./snapshotFaceBot";
@@ -87,26 +94,11 @@ export function BotOverlayChat() {
   const [anchor, setAnchor] = useState<BotOverlayChatAnchor>({ side: "right", arrowY: 40 });
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [shownTick, setShownTick] = useState(0);
+  const [unreadBelow, setUnreadBelow] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const { inputRef, elementRef } = usePromptInput();
-
-  const sendDraft = async () => {
-    const text = draft.trim();
-    if (!text || !snap?.sessionId || sending) return;
-    setDraft("");
-    setSending(true);
-    try {
-      // Into the turn it is on, as in the app: it isn't kept waiting.
-      await ChatSteer(snap.sessionId, text, []);
-      following.current = true;
-    } catch (e) {
-      setDraft(text);
-      toast.error(String((e as { message?: string })?.message || e || "Could not send message"));
-    } finally {
-      setSending(false);
-    }
-  };
 
   const refresh = useCallback(async () => {
     if (!botID) {
@@ -167,13 +159,71 @@ export function BotOverlayChat() {
     const off = EventsOn("bot-overlay:chat-shown", (id: string) => {
       if (id !== botID) return;
       following.current = true;
-      bottomRef.current?.scrollIntoView({ block: "end" });
+      setShownTick((n) => n + 1);
       inputRef.current?.focus();
     });
     return () => off?.();
   }, [botID]);
   const { status: anim, failed } = useBotSessionAnim(sessionId);
-  const { state, approvals, commands, modelsSnap, dismissApproval } = useChatSession(sessionId);
+  const { state, approvals, commands, modelsSnap, loaded, dismissApproval } = useChatSession(sessionId);
+  const reading = useBotReading({
+    bot: snap ? { id: snap.id, unread: snap.unread } : null,
+    items: state.items,
+    loaded: loaded && !!snap,
+    working: state.working,
+    scrollRef,
+    followRef: following,
+  });
+  const syncUnreadBelow = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || reading.unread === 0) {
+      setUnreadBelow(false);
+      return;
+    }
+    const line = el.querySelector("[data-new-line]");
+    if (line) {
+      setUnreadBelow(line.getBoundingClientRect().top > el.getBoundingClientRect().bottom - 24);
+      return;
+    }
+    setUnreadBelow(el.scrollHeight - el.scrollTop - el.clientHeight >= FOLLOW_PX);
+  }, [reading.unread]);
+
+  useEffect(() => {
+    if (shownTick > 0) reading.opened();
+  }, [shownTick, reading.opened]);
+
+  const jumpToNew = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const still = document.documentElement.dataset.motion === "off";
+    const line = el.querySelector("[data-new-line]");
+    if (line) {
+      line.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    } else {
+      following.current = true;
+      el.scrollTo({ top: el.scrollHeight, behavior: still ? "auto" : "smooth" });
+    }
+    setUnreadBelow(false);
+  };
+
+  const sendDraft = async () => {
+    const text = draft.trim();
+    if (!text || !snap?.sessionId || sending) return;
+    setDraft("");
+    setSending(true);
+    try {
+      // Into the turn it is on, as in the app: it isn't kept waiting.
+      await ChatSteer(snap.sessionId, text, []);
+      following.current = true;
+      reading.sent();
+    } catch (e) {
+      setDraft(text);
+      toast.error(String((e as { message?: string })?.message || e || "Could not send message"));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const menu = usePromptMenu({
     value: draft,
     onChange: setDraft,
@@ -199,11 +249,14 @@ export function BotOverlayChat() {
   );
   const messages = useMemo(() => state.items.filter(showsInBotPopover), [state.items]);
   const visibleItems = messages.length > MAX_MESSAGES ? messages.slice(-MAX_MESSAGES) : messages;
+  const repeatedWarnings = useMemo(() => repeatedWarningIds(visibleItems), [visibleItems]);
 
-  // Newest in view, unless the reader scrolled up.
-  useEffect(() => {
-    if (following.current) bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [state.items.length, state.working, state.activity, approvals.length, dockedPlan?.steps.length]);
+  // Newest in view, unless the reader scrolled up or opened on unread replies.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+    syncUnreadBelow();
+  }, [state.items.length, state.working, state.activity, approvals.length, dockedPlan?.steps.length, shownTick, reading.unread, reading.newFrom, syncUnreadBelow]);
 
   if (snap === undefined) {
     return (
@@ -238,7 +291,12 @@ export function BotOverlayChat() {
         />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-sm font-medium leading-tight">{snap?.name || "Bot"}</span>
+            <span
+              className="truncate text-sm font-semibold leading-tight"
+              style={snap?.color ? { color: inkOf(snap.color) } : undefined}
+            >
+              {snap?.name || "Bot"}
+            </span>
             {(snap?.needsYouJobs ?? 0) > 0 ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-waiting/15 px-1.5 py-px text-micro font-medium text-status-waiting">
                 <span className="size-1.5 rounded-full bg-status-waiting" />
@@ -255,34 +313,28 @@ export function BotOverlayChat() {
             <div className="truncate text-meta text-muted-foreground">{snap.purpose}</div>
           ) : null}
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-7 shrink-0 gap-1 px-2 text-meta text-muted-foreground hover:text-foreground"
-          title="Open in Qterm"
+        <IconButton
+          label="Open in Qterm"
           onClick={() => void PickBotBubbleMenu(botID, "open-bot")}
         >
-          <span>Open in Qterm</span>
-          <ArrowUpRight className="size-3" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 text-muted-foreground"
-          aria-label="Close"
+          <ArrowUpRight />
+        </IconButton>
+        <IconButton
+          label="Close"
           onClick={() => void HideBotOverlayChat(botID)}
         >
-          <X className="size-3.5" />
-        </Button>
+          <X />
+        </IconButton>
       </div>
 
       <div
+        ref={scrollRef}
         className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3"
         onScroll={(e) => {
           const el = e.currentTarget;
+          reading.scrolled();
           following.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX;
+          syncUnreadBelow();
         }}
         onClickCapture={openLinkOutside}
       >
@@ -301,10 +353,13 @@ export function BotOverlayChat() {
           </button>
         ) : null}
         {visibleItems.map((item) => (
-          <ChatItemView
-            key={item.id}
-            item={item}
-            disabled={false}
+          <Fragment key={item.id}>
+            {item.id === reading.newFrom ? <BotNewLine /> : null}
+            <ChatItemView
+              item={item}
+              botReply
+              warned={repeatedWarnings.has(item.id)}
+              disabled={false}
             onPermission={(itemId, approved) => {
               void ChatRespondPermission(sessionId, itemId, approved).catch((e) =>
                 toast.error(String((e as { message?: string })?.message || e || "Failed"))
@@ -327,7 +382,8 @@ export function BotOverlayChat() {
                 toast.error(String((e as { message?: string })?.message || e || "Could not run command"));
               }
             }}
-          />
+            />
+          </Fragment>
         ))}
         {nextStep ? (
           <ChatNextStepCard
@@ -346,7 +402,6 @@ export function BotOverlayChat() {
         {state.working && approvals.length === 0 ? (
           <p className="text-xs text-muted-foreground motion-safe:animate-pulse">Working…</p>
         ) : null}
-        <div ref={bottomRef} />
       </div>
 
       {dockedPlan ? (
@@ -390,6 +445,13 @@ export function BotOverlayChat() {
         onKeyDownCapture={onBoxKey}
         className="relative shrink-0 border-t border-border/60 p-2"
       >
+        {reading.unread > 0 && unreadBelow ? (
+          <BotUnreadJumpPill
+            count={reading.unread}
+            onClick={jumpToNew}
+            className="absolute -top-9 left-1/2 z-10 -translate-x-1/2"
+          />
+        ) : null}
         {menu.popup}
         {dictating && dictation.phase !== "idle" ? (
           <DictationView phase={dictation.phase} text={dictation.text} before={draft} className="pb-1" />

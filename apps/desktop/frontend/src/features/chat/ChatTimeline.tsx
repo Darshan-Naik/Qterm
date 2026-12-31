@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState , type ReactNode } from "react";
 import { ChatStopTask } from "../../../wailsjs/go/main/App";
+import { BotNewLine } from "@/features/bots/BotNewLine";
+import { BotUnreadJumpPill } from "@/features/bots/BotUnreadJumpPill";
+import { useBotReading } from "@/features/bots/useBotReading";
 import { ChatOrb } from "@/features/orb";
 import { readablePrompt } from "@/features/prompt/readable";
 import { openReview } from "@/features/review/openReview";
@@ -16,6 +19,7 @@ import { ChatTurnFooter } from "./ChatTurnFooter";
 import { ChatWorkingLine } from "./ChatWorkingLine";
 import { SinceLeftPill } from "./SinceLeftPill";
 import { hideQuietBotTurns, isBotInternalMessage } from "./botMessages";
+import { repeatedWarningIds } from "./botReplies";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
 import { isChatUnstarted } from "./chatEvents";
 import { noticeTone } from "./chatItemTone";
@@ -63,6 +67,7 @@ export function ChatTimeline({
   models,
   hiddenItemId,
   botChat,
+  bot,
   underDoodle = false,
   extensionBlocks,
   commands,
@@ -91,6 +96,8 @@ export function ChatTimeline({
   hiddenItemId?: string | null;
   /** The bot's own conversation: quiet turns are hidden. */
   botChat?: boolean;
+  /** The bot itself, when this is its own conversation: tracks unread replies. */
+  bot?: { id: string; unread?: number } | null;
   /** A doodle lies over the last lines: they scroll clear of it. */
   underDoodle?: boolean;
   extensionBlocks: ChatExtensionBlock[];
@@ -160,6 +167,7 @@ export function ChatTimeline({
   const listShown = state.items.length > 0 || (loaded && !!state.error);
   // For one render after a switch the state is still the last session's.
   const ready = loaded && state.sessionId === sessionId;
+  const focused = useUI((s) => s.focusedSessionId === sessionId);
   const { pinnedToBottom, away, leftAt, setFollow, holdForFold, markSeen, handleScroll } = useReaderScroll({
     sessionId,
     scrollRef,
@@ -173,6 +181,76 @@ export function ChatTimeline({
     listShown,
   });
 
+  const followRef = useRef(pinnedToBottom);
+  followRef.current = pinnedToBottom;
+  const holdAtNewLine = useCallback(() => setFollow(false), [setFollow]);
+  const reading = useBotReading({
+    bot: botChat ? bot : null,
+    items: state.items,
+    loaded: ready,
+    working: state.working,
+    scrollRef,
+    followRef,
+    onHoldAtLine: holdAtNewLine,
+  });
+  const [unreadBelow, setUnreadBelow] = useState(false);
+  const syncUnreadBelow = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || reading.unread === 0) {
+      setUnreadBelow(false);
+      return;
+    }
+    const line = el.querySelector("[data-new-line]");
+    if (line) {
+      setUnreadBelow(line.getBoundingClientRect().top > el.getBoundingClientRect().bottom - 24);
+      return;
+    }
+    setUnreadBelow(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
+  }, [reading.unread]);
+
+  // Mount back far enough to include the New line when unread replies sit above the tail.
+  useEffect(() => {
+    if (!reading.newFrom) return;
+    const at = items.findIndex((it) => it.id === reading.newFrom);
+    if (at < 0) return;
+    const need = items.length - at + CHAT_MOUNT_TAIL / 2;
+    if (need > mountTail) setMountTail(need);
+  }, [reading.newFrom, items, mountTail]);
+
+  // Returning to this bot's tab opens at its first unread reply.
+  const wasFocused = useRef(focused);
+  useEffect(() => {
+    const prev = wasFocused.current;
+    wasFocused.current = focused;
+    if (focused && !prev && botChat) reading.opened();
+  }, [focused, botChat, reading.opened]);
+
+  useEffect(() => {
+    syncUnreadBelow();
+  }, [items, reading.unread, reading.newFrom, syncUnreadBelow]);
+
+  const jumpToUnread = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const still = document.documentElement.dataset.motion === "off";
+    const line = el.querySelector("[data-new-line]");
+    if (line) {
+      line.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    } else {
+      setFollow(true);
+      bottomRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "end" });
+    }
+    setUnreadBelow(false);
+  };
+
+  const onTimelineScroll = useCallback(() => {
+    handleScroll();
+    reading.scrolled();
+    syncUnreadBelow();
+  }, [handleScroll, reading.scrolled, syncUnreadBelow]);
+
+  const repeatedWarnings = useMemo(() => (botChat ? repeatedWarningIds(items) : null), [botChat, items]);
+
   useChatJump({ sessionId, items, ready, whole: hiddenCount === 0, scrollRef, search: find.search, setFollow });
 
   // A message just sent is followed to the bottom; one that was already there
@@ -184,8 +262,9 @@ export function ChatTimeline({
     sentRef.current = { sessionId, lastUserId, ready };
     if (lastUserId && prev.ready && prev.sessionId === sessionId && prev.lastUserId !== lastUserId) {
       setFollow(true);
+      reading.sent();
     }
-  }, [sessionId, lastUserId, ready, setFollow]);
+  }, [sessionId, lastUserId, ready, setFollow, reading.sent]);
 
   // Streaming tail length, so the pinned view follows tokens.
   const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}:${state.backgroundTasks?.length || 0}`;
@@ -361,7 +440,7 @@ export function ChatTimeline({
   return (
     <ChatTimelineContext.Provider value={actions}>
       <div className="@container/chat-body relative min-h-0 flex-1">
-        <div ref={scrollRef} onScroll={handleScroll} className="relative h-full overflow-y-auto">
+        <div ref={scrollRef} onScroll={onTimelineScroll} className="relative h-full overflow-y-auto">
           {!loaded && state.items.length === 0 ? (
             <div className="flex h-full items-center justify-center gap-2 px-6 py-10 text-sm text-muted-foreground">
               <ChatOrb size={18} />
@@ -428,8 +507,11 @@ export function ChatTimeline({
                 const summary = turnSummaries.get(item.id);
                 return (
                   <div key={entry.key} className={lazy} {...{ [ENTRY_ATTR]: entry.key }}>
+                    {item.id === reading.newFrom ? <BotNewLine /> : null}
                     <ChatItemView
                       item={item}
+                      botReply={botChat}
+                      warned={repeatedWarnings?.has(item.id)}
                       onPermission={onPermission}
                       onRecovery={onRecovery}
                       onForm={onForm}
@@ -482,6 +564,12 @@ export function ChatTimeline({
 
         {sinceLeft && state.items.length > 0 ? (
           <SinceLeftPill since={sinceLeft} raised={underDoodle} onGo={goToNew} />
+        ) : reading.unread > 0 && unreadBelow ? (
+          <BotUnreadJumpPill
+            count={reading.unread}
+            onClick={jumpToUnread}
+            className={cn("absolute left-1/2 z-10 -translate-x-1/2", underDoodle ? "bottom-12" : "bottom-3")}
+          />
         ) : null}
       </div>
     </ChatTimelineContext.Provider>

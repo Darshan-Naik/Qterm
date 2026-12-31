@@ -141,7 +141,7 @@ export function ChatPanel({
   const { data: botsData } = useBots();
   const ownBot = useMemo(() => {
     const list = Array.isArray(botsData)
-      ? (botsData as Array<{ id: string; name: string; sessionId?: string }>)
+      ? (botsData as Array<{ id: string; name: string; sessionId?: string; unread?: number }>)
       : [];
     return list.find((b) => b.sessionId === sessionId) ?? null;
   }, [botsData, sessionId]);
@@ -835,6 +835,7 @@ export function ChatPanel({
             }
             hiddenItemId={dockedPlanId}
             botChat={!!ownBot}
+            bot={ownBot}
             underDoodle={hasDoodle && doodle === "over"}
             extensionBlocks={chatParts.blocks}
             commands={commands}

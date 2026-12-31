@@ -28,7 +28,12 @@ export type BotSessionMessage = {
   body: string;
 };
 
-export type BotFollowKind = "finished a turn" | "needs input";
+export type BotFollowKind =
+  | "finished a turn"
+  | "needs input"
+  | "taken over by the user"
+  | "given back by the user"
+  | "stopped by the user";
 
 export type BotFollowMessage = {
   what: BotFollowKind;
@@ -62,7 +67,8 @@ const SESSION_CLOSING =
 const SESSION_MARKER = /^\[From session · (.+) · id (\S+)\]\n/;
 
 const FOLLOW_CLOSING = "(From the app, about a session you follow. Not the user.)";
-const FOLLOW_MARKER = /^\[Session (finished a turn|needs input) · (.+) · (.+) · id (\S+)\]\n/;
+const FOLLOW_MARKER =
+  /^\[Session (finished a turn|needs input|taken over by the user|given back by the user|stopped by the user) · (.+) · (.+) · id (\S+)\]\n/;
 
 const SCHEDULED_MARKER = /^\[Scheduled run · (.+)\]\n/;
 const SCHEDULED_NOTES = [
@@ -186,9 +192,27 @@ function readTyped(text: string): string {
   return sent ? "" : text.trim();
 }
 
+const WARNING_LINE = /^[*_\s]*\u26A0\uFE0F?\s*([^\n]+?)[*_\s]*(?:\n|$)/;
+
+/**
+ * Agents may open a reply with a warning when a connection is down
+ * ("⚠️ Warning: …"). In a bot's chat that is a status, not something the bot
+ * said, so it is taken off the reply and shown apart.
+ */
+export function splitBotReply(text: string): { warning: string | null; body: string } {
+  const match = WARNING_LINE.exec(text);
+  if (!match) return { warning: null, body: text.trim() };
+  return {
+    warning: match[1].replace(/^\**\s*warning:\s*/i, "").trim(),
+    body: text.slice(match[0].length).trim(),
+  };
+}
+
 /** A bot's reply that is treated as silence: an update that needed nothing from the user. */
 export function isBotSilentReply(text: string | null | undefined): boolean {
-  return ["", "\u2014", "\u2013", "-", "."].includes((text ?? "").trim());
+  const { warning, body } = splitBotReply(text ?? "");
+  // A warning with nothing after it is all the bot had to say.
+  return (!warning || body !== "") && ["", "\u2014", "\u2013", "-", "."].includes(body);
 }
 
 /**

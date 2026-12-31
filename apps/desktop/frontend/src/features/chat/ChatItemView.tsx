@@ -36,6 +36,8 @@ import { ChatTaskReport, StartedSessionCard, parseTaskMessage, parseTaskReport, 
  */
 export const ChatItemView = memo(function ChatItemView({
   item,
+  botReply,
+  warned,
   disabled,
   onRunShell,
   onPermission,
@@ -43,6 +45,8 @@ export const ChatItemView = memo(function ChatItemView({
   onForm,
 }: {
   item: ChatItem;
+  botReply?: boolean;
+  warned?: boolean;
   /** Overrides for a view rendered outside a timeline (the bot overlay). */
   disabled?: boolean;
   onRunShell?: (command: string) => void | Promise<void>;
@@ -59,7 +63,7 @@ export const ChatItemView = memo(function ChatItemView({
         : ctx,
     [ctx, overridden, disabled, onRunShell]
   );
-  const body = renderItem(item, value, onPermission, onRecovery, onForm);
+  const body = renderItem(item, value, botReply, warned, onPermission, onRecovery, onForm);
   return overridden ? (
     <ChatTimelineContext.Provider value={value}>{body}</ChatTimelineContext.Provider>
   ) : (
@@ -178,6 +182,8 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
 function renderItem(
   item: ChatItem,
   { disabled, canRetry, retryItemId, onFix, onOpenStarted }: ChatTimelineActions,
+  botReply?: boolean,
+  warned?: boolean,
   onPermission?: (itemId: string, approved: boolean) => void,
   onRecovery?: (itemId: string, action: string) => void,
   onForm?: (itemId: string, approved: boolean) => void
@@ -187,7 +193,7 @@ function renderItem(
       return renderFramedUserItem(item) ?? <ChatUserMessage item={item} />;
     case "assistant":
     case "thinking":
-      return <ChatAssistantCard item={item} />;
+      return <ChatAssistantCard item={item} botReply={botReply} warned={warned} />;
     case "task":
       return <ChatTaskItem item={item} />;
     case "report":

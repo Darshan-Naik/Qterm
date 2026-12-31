@@ -1,14 +1,26 @@
 import { memo, useState } from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
+import { BotWarning } from "@/features/bots/BotWarning";
 import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
+import { splitBotReply } from "./botMessages";
 import { ChatExtensionActions } from "./ChatExtensionActions";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { ChatItem } from "./types";
 
 /** A reply or a thought. Memoised on the item: a streaming reply re-parses only itself. */
-export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { item: ChatItem }) {
+export const ChatAssistantCard = memo(function ChatAssistantCard({
+  item,
+  botReply,
+  warned,
+}: {
+  item: ChatItem;
+  /** In a bot's conversation: an opening connection warning is shown apart from the reply. */
+  botReply?: boolean;
+  /** The reply opens with the same warning as the one before it. */
+  warned?: boolean;
+}) {
   const thinking = item.kind === "thinking";
   const streaming = !!item.streaming || item.status === "running";
   const [thoughtOpen, setThoughtOpen] = useState(false);
@@ -47,9 +59,12 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
     );
   }
 
+  const said = botReply ? splitBotReply(item.text || "") : { warning: null, body: item.text || "" };
+  const copySource = said.body || item.text || "";
+
   const copyReply = () => {
-    if (!item.text) return;
-    void navigator.clipboard?.writeText(item.text).then(() => {
+    if (!copySource) return;
+    void navigator.clipboard?.writeText(copySource).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1400);
     });
@@ -58,10 +73,11 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
   return (
     <div
       className="group/reply relative max-w-full space-y-2 bg-chat-assistant text-read leading-relaxed text-foreground"
+      data-item-id={item.id}
       data-chat-reply=""
       data-chat-message="assistant"
     >
-      {!streaming && item.text ? (
+      {!streaming && copySource ? (
         <button
           type="button"
           title="Copy reply"
@@ -72,13 +88,14 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
           {copied ? <Check className="size-3.5 text-status-success" /> : <Copy className="size-3.5" />}
         </button>
       ) : null}
-      {!streaming && item.text ? (
+      {!streaming && copySource ? (
         <div className="absolute -left-6 top-6 !mt-0 flex flex-col opacity-0 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100">
-          <ChatExtensionActions role="assistant" itemId={item.id} text={item.text} />
+          <ChatExtensionActions role="assistant" itemId={item.id} text={copySource} />
         </div>
       ) : null}
 
-      <ChatMarkdown source={item.text || ""} cardsFor={item.id} />
+      {said.warning && !warned ? <BotWarning text={said.warning} /> : null}
+      {said.body ? <ChatMarkdown source={said.body} cardsFor={item.id} /> : null}
       {streaming ? (
         <span className="mt-1 inline-block size-1.5 animate-pulse rounded-full bg-foreground/50" aria-hidden />
       ) : null}
