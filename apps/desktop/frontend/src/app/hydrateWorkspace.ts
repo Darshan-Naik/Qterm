@@ -2,14 +2,11 @@ import { DEFAULT_SCOPE, loadScopeLayout, isUnbound } from "@/lib/sessions";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   applyConfigChrome,
-  clampFontSize,
-  COMPOSER_GLOW_DEFAULT,
-  SHOW_LIVE_USAGE_DEFAULT,
-  clampNotifyCommandMinSec,
   DEFAULT_IDE,
   isThemeMode,
   persistUIPrefs,
   sanitizeKeybindings,
+  settingsFrom,
   uiStore,
   type ThemeMode,
 } from "@/store/ui";
@@ -43,8 +40,6 @@ export async function hydrateWorkspace() {
     uiReady: true,
     appMode: needsSetup ? "setup" : "workspace",
     theme: themeMode,
-    fontSize: clampFontSize(cfg.fontSize),
-    shell: cfg.shell || "",
     defaultIDE: typeof cfg.defaultIDE === "string" ? cfg.defaultIDE : DEFAULT_IDE,
     activeScope: cfg.activeScope || DEFAULT_SCOPE,
     projects: cfgProjects,
@@ -53,18 +48,8 @@ export async function hydrateWorkspace() {
     handoffSourceId: null,
     keybindings: sanitizeKeybindings(cfg.keybindings),
     snippets: sanitizeSnippets(cfg.snippets),
-    notifyAgent: cfg.notifyAgent !== false,
-    notifyCommand: cfg.notifyCommand !== false,
-    notifyCommandMinSec: clampNotifyCommandMinSec(
-      typeof cfg.notifyCommandMinSec === "number" ? cfg.notifyCommandMinSec : 0,
-    ),
-    confirmQuitWhileWorking: cfg.confirmQuitWhileWorking !== false,
-    resumeAfterLimit: !!cfg.resumeAfterLimit,
-    menuBarIcon: cfg.menuBarIcon !== false,
-    botBubbles: cfg.botBubbles !== false,
+    ...settingsFrom(cfg),
     zenMode: !!cfg.zenMode,
-    composerGlow: typeof cfg.composerGlow === "boolean" ? cfg.composerGlow : COMPOSER_GLOW_DEFAULT,
-    showLiveUsage: typeof cfg.showLiveUsage === "boolean" ? cfg.showLiveUsage : SHOW_LIVE_USAGE_DEFAULT,
   });
   markThemeRead();
   // Persist chrome after seed — never before, and never block listing.

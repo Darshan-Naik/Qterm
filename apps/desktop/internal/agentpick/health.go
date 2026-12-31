@@ -124,7 +124,7 @@ func (t Trouble) String() string {
 		return "not installed on this machine"
 	case chat.FailureLimit:
 		if !t.Until.IsZero() {
-			return "usage limit reached; resets " + t.Until.Local().Format("Mon 3:04 PM")
+			return "usage limit reached; resets " + Moment(t.Until)
 		}
 		return "usage limit reached"
 	}

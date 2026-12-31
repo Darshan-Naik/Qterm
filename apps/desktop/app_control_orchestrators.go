@@ -11,9 +11,9 @@ import (
 	"qterm/internal/orchestrators"
 )
 
-// teamToolErr passes an orchestrator refusal through as written: it is meant for the
-// agent reading it.
-func teamToolErr(err error) error {
+// toolErr passes the app's own refusal through as written: the agent reading it
+// is told why, where a bare error would only say that something went wrong.
+func toolErr(err error) error {
 	if err == nil {
 		return nil
 	}
@@ -207,7 +207,7 @@ func (h *controlHost) TeamInterrupt(caller string, args map[string]any) (any, er
 	}
 	target, err := h.app.interruptOrchestratorMember(t.ID, memberID, me.SessionID, argString(args, "reason"))
 	if err != nil {
-		return nil, teamToolErr(err)
+		return nil, toolErr(err)
 	}
 	return map[string]any{"ok": true, "orchestratorId": t.ID, "interrupted": target.Name, "memberId": target.SessionID}, nil
 }
@@ -242,7 +242,7 @@ func (h *controlHost) TeamDismiss(caller string, args map[string]any) (any, erro
 		return nil, control.Fail(fmt.Sprintf("%s does not report to you. Ask the lead to release them.", memberLabel(target)))
 	}
 	if err := h.app.releaseOrchestratorMember(t.ID, target.SessionID, caller, argString(args, "reason")); err != nil {
-		return nil, teamToolErr(err)
+		return nil, toolErr(err)
 	}
 	return map[string]any{
 		"ok":             true,
@@ -346,7 +346,7 @@ func (h *controlHost) TeamFinish(caller string, args map[string]any) (any, error
 	summary := argString(args, "summary")
 	released, err := h.app.finishOrchestrator(t.ID, caller, summary)
 	if err != nil {
-		return nil, teamToolErr(err)
+		return nil, toolErr(err)
 	}
 	return map[string]any{
 		"ok":             true,
@@ -376,7 +376,7 @@ func (h *controlHost) TeamHire(caller string, args map[string]any) (any, error) 
 		ReportsTo: argString(args, "reportsTo"), Agent: askedAgent(args),
 	})
 	if err != nil {
-		return nil, teamToolErr(err)
+		return nil, toolErr(err)
 	}
 	return map[string]any{
 		"ok":             true,
@@ -429,10 +429,10 @@ func (h *controlHost) TeamReassign(caller string, args map[string]any) (any, err
 	o, _ := h.app.orchestratorMeta(t.ID)
 	pick, err := h.app.pickForRole(o, h.app.seatRole(target), asked)
 	if err != nil {
-		return nil, teamToolErr(err)
+		return nil, toolErr(err)
 	}
 	if err := h.app.reassignMember(o, target, pick, argString(args, "prompt")); err != nil {
-		return nil, teamToolErr(err)
+		return nil, toolErr(err)
 	}
 	out := map[string]any{"ok": true, "orchestratorId": t.ID, "memberId": target.SessionID, "agent": pick.AdapterID}
 	if pick.Model != "" {

@@ -16,23 +16,23 @@ func deepenTools() []Tool {
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
-					"query":     map[string]any{"type": "string"},
-					"adapterId": map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string", "description": "Limit to one project, from list_projects. Omit for every project."},
+					"query":     map[string]any{"type": "string", "description": "Text to look for in the conversations. Omit for the most recent ones."},
+					"adapterId": map[string]any{"type": "string", "description": "Limit to one agent's."},
 				},
 			},
 		},
 		{
 			Name:        "reopen_session",
-			Description: "Reopen a past conversation by id: focus if already open, restore from archive, or resume into a new session.",
+			Description: "Bring a past conversation back as a session, with its whole history, ready to be continued. One that is a session already, open or archived, is returned (an archived one is put back) rather than made again. The session belongs to the user: it is not your sub-session and stays when you close. The result carries a link: markdown that opens it in the app, to put in your reply wherever you name it.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"conversationId"},
 				"properties": map[string]any{
-					"conversationId": map[string]any{"type": "string"},
-					"projectId":      map[string]any{"type": "string"},
-					"adapterId":      map[string]any{"type": "string"},
-					"name":           map[string]any{"type": "string"},
+					"conversationId": map[string]any{"type": "string", "description": "The conversation to bring back, from find_past_sessions. An archived session's own id works too."},
+					"projectId":      map[string]any{"type": "string", "description": "Project to open it in. Defaults to the one it was held in."},
+					"adapterId":      map[string]any{"type": "string", "description": "The agent that held it. Only needed when two have the same id."},
+					"name":           map[string]any{"type": "string", "description": "Name for the session. Defaults to the start of the conversation."},
 				},
 			},
 		},

@@ -14,6 +14,9 @@ import {
   SaveUIPrefs,
 } from "../../wailsjs/go/main/App";
 import {
+  clampFontSize,
+  COMPOSER_GLOW_DEFAULT,
+  SHOW_LIVE_USAGE_DEFAULT,
   clampSidebarWidth,
   clampUiZoom,
   clampNotifyCommandMinSec,
@@ -28,6 +31,24 @@ import {
   uiStore,
 } from "./store";
 import type { SidebarFooterId, SidebarGroupBy, SidebarLayout } from "./types";
+
+/** What config.json holds of the settings, as far as the store shows them. */
+type SettingsConfig = {
+  fontSize?: number;
+  shell?: string;
+  uiZoom?: number;
+  sidebarGroupBy?: string;
+  sidebarLayout?: string;
+  notifyAgent?: boolean | null;
+  notifyCommand?: boolean | null;
+  notifyCommandMinSec?: number;
+  confirmQuitWhileWorking?: boolean | null;
+  resumeAfterLimit?: boolean;
+  menuBarIcon?: boolean | null;
+  botBubbles?: boolean | null;
+  composerGlow?: boolean | null;
+  showLiveUsage?: boolean | null;
+};
 
 /** Validate + drop unknown ids / default-equal overrides (for config.json). */
 export function sanitizeKeybindings(raw: unknown): KeybindingOverrides {
@@ -138,6 +159,33 @@ export function applyConfigChrome(cfg: {
     sidebarLayout: sanitizeSidebarLayout(cfg.sidebarLayout),
     projectRailWidth: clampProjectRailWidth(cfg.projectRailWidth ?? 0),
     barLayout: sanitizeBarLayout(cfg.barLayout),
+  });
+}
+
+/** The settings among them, as the store keeps them. */
+export function settingsFrom(cfg: SettingsConfig) {
+  return {
+    fontSize: clampFontSize(cfg.fontSize ?? 0),
+    shell: cfg.shell || "",
+    notifyAgent: cfg.notifyAgent !== false,
+    notifyCommand: cfg.notifyCommand !== false,
+    notifyCommandMinSec: clampNotifyCommandMinSec(cfg.notifyCommandMinSec ?? 0),
+    confirmQuitWhileWorking: cfg.confirmQuitWhileWorking !== false,
+    resumeAfterLimit: !!cfg.resumeAfterLimit,
+    menuBarIcon: cfg.menuBarIcon !== false,
+    botBubbles: cfg.botBubbles !== false,
+    composerGlow: cfg.composerGlow ?? COMPOSER_GLOW_DEFAULT,
+    showLiveUsage: cfg.showLiveUsage ?? SHOW_LIVE_USAGE_DEFAULT,
+  };
+}
+
+/** Settings changed outside this window's own Settings page: an agent, say. */
+export function applySavedSettings(cfg: SettingsConfig) {
+  uiStore.set({
+    ...settingsFrom(cfg),
+    uiZoom: applyUiZoom(cfg.uiZoom ?? UI_ZOOM_DEFAULT),
+    sidebarGroupBy: sanitizeSidebarGroupBy(cfg.sidebarGroupBy),
+    sidebarLayout: sanitizeSidebarLayout(cfg.sidebarLayout),
   });
 }
 

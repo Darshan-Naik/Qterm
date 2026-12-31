@@ -103,6 +103,10 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 	if name == becomeOrchestrator {
 		return c.Role == RoleSession && c.InChat
 	}
+	if isManageTool(name) {
+		// A bot puts sessions away with a tool of its own.
+		return c.Role == RoleSession || (c.Role == RoleBot && name != archiveSession)
+	}
 	if delegateTools[name] {
 		return !c.OnOrchestrator() && c.Role != RoleBot
 	}

@@ -24,7 +24,7 @@ func (h *controlHost) ListProjects(caller string) []control.ProjectView {
 	list := h.app.ListProjects()
 	out := make([]control.ProjectView, 0, len(list))
 	for _, p := range list {
-		out = append(out, control.ProjectView{ID: p.ID, Name: p.Name, Path: p.Path, IsCallerProject: p.ID == own})
+		out = append(out, control.ProjectView{ID: p.ID, Name: p.Name, Path: p.Path, Color: p.Color, IsCallerProject: p.ID == own})
 	}
 	return out
 }
@@ -74,6 +74,7 @@ func (h *controlHost) viewOf(s SessionDTO) control.SessionView {
 		Name:            s.Name,
 		ProjectID:       s.ProjectID,
 		ProjectName:     projectName,
+		Cwd:             s.Cwd,
 		AdapterID:       s.AdapterID,
 		Link:            sessionLink(s.ID, s.Name),
 		ParentSessionID: s.ParentSessionID,
@@ -124,7 +125,7 @@ func (h *controlHost) SendPrompt(callerSessionID, sessionID, prompt string) erro
 	if meta, ok := h.app.sessionMeta(sessionID); ok && delegatedBy(meta, callerSessionID) {
 		h.app.resumeTask(meta)
 	}
-	return h.app.submitPrompt(sessionID, prompt)
+	return toolErr(h.app.submitPrompt(sessionID, prompt))
 }
 
 // stillOnTeam refuses a member that was released: its conversation is kept to
@@ -145,7 +146,7 @@ func (h *controlHost) InterruptSession(callerSessionID, sessionID string) error 
 		return err
 	}
 	h.stopOwnTask(callerSessionID, sessionID)
-	return h.app.interruptAgent(sessionID)
+	return toolErr(h.app.interruptAgent(sessionID))
 }
 
 // stopOwnTask: an agent ending a task it gave isn't told that it ended.
@@ -167,7 +168,7 @@ func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
 		return control.Fail("You cannot close a session you are running under.")
 	}
 	h.stopOwnTask(callerSessionID, sessionID)
-	return h.app.closeForAgent(sessionID)
+	return toolErr(h.app.closeForAgent(sessionID))
 }
 
 // closeForAgent closes a session at an agent's request, whoever it belongs to.

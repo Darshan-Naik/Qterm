@@ -20,10 +20,14 @@ import (
 // Matches title first, then prompt text, then anything said in the whole
 // conversation (from three characters).
 func (a *App) ListAgentSessions(query, cliID string) []agentcli.AgentSession {
+	return a.agentSessions(query, cliID, 80)
+}
+
+func (a *App) agentSessions(query, cliID string, limit int) []agentcli.AgentSession {
 	list := agentcli.ListSessions(a.store.DataDir(), agentcli.SessionQuery{
 		Query: query,
 		CLI:   cliID,
-		Limit: 80,
+		Limit: limit,
 	})
 	return append(list, a.searchHistoryConversations(query, cliID, list)...)
 }

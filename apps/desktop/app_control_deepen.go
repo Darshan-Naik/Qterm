@@ -33,15 +33,16 @@ func (h *controlHost) FindPastSessions(caller string, args map[string]any) (any,
 	adapterID := argString(args, "adapterId")
 	// Every project, unless one is named.
 	projectID := argString(args, "projectId")
-
-	var cwdFilter string
-	if projectID != "" && projectID != project.HomeID {
-		if p, ok := h.app.projects.Get(projectID); ok {
-			cwdFilter = strings.TrimRight(p.Path, string(os.PathSeparator))
-		}
+	if err := h.knownProject(projectID); err != nil {
+		return nil, err
 	}
 
-	hist := h.app.ListAgentSessions(query, adapterID)
+	// One project's are picked out of everybody's, so more of those are read.
+	limit := 80
+	if projectID != "" {
+		limit = 400
+	}
+	hist := h.app.agentSessions(query, adapterID, limit)
 	var sessions []config.SessionMeta
 	if h.app.store != nil {
 		sessions = h.app.store.Get().Sessions
@@ -57,7 +58,7 @@ func (h *controlHost) FindPastSessions(caller string, args map[string]any) (any,
 		Summary        string `json:"summary"`
 		LastActiveAt   string `json:"lastActiveAt,omitempty"`
 		Messages       int    `json:"messages,omitempty"`
-		OpenSessionID  string `json:"openSessionId,omitempty"`
+		SessionID      string `json:"sessionId,omitempty"`
 		Link           string `json:"link,omitempty"`
 		Archived       bool   `json:"archived,omitempty"`
 		updated        int64
@@ -69,12 +70,6 @@ func (h *controlHost) FindPastSessions(caller string, args map[string]any) (any,
 		key := s.CLI + ":" + s.ID
 		if _, ok := seen[key]; ok {
 			continue
-		}
-		if cwdFilter != "" && s.Cwd != "" {
-			sc := strings.TrimRight(s.Cwd, string(os.PathSeparator))
-			if sc != cwdFilter && !strings.HasPrefix(sc, cwdFilter+string(os.PathSeparator)) {
-				continue
-			}
 		}
 		seen[key] = struct{}{}
 		summary := strings.TrimSpace(s.Title)
@@ -95,22 +90,23 @@ func (h *controlHost) FindPastSessions(caller string, args map[string]any) (any,
 			r.LastActiveAt = time.UnixMilli(s.UpdatedAt).UTC().Format(time.RFC3339)
 		}
 		if live, ok := liveByResume[s.ID]; ok {
-			r.OpenSessionID = live.ID
+			r.SessionID = live.ID
 			r.ProjectID = live.ProjectID
 			r.Link = sessionLink(live.ID, live.Name)
 		} else if arch, ok := archivedByResume[s.ID]; ok {
 			r.Archived = true
-			r.OpenSessionID = arch.ID
+			r.SessionID = arch.ID
 			r.ProjectID = arch.ProjectID
 			r.Link = sessionLink(arch.ID, arch.Name)
 		}
 		if r.ProjectID == "" {
 			r.ProjectID = h.app.projectOfFolder(s.Cwd)
 		}
-		if r.ProjectID != "" && r.ProjectID != project.HomeID {
-			if p, ok := h.app.projects.Get(r.ProjectID); ok {
-				r.ProjectName = p.Name
-			}
+		if projectID != "" && normProjectID(r.ProjectID) != projectID {
+			continue
+		}
+		if p, ok := h.projectMeta(r.ProjectID); ok {
+			r.ProjectName = p.Name
 		}
 		out = append(out, r)
 	}
@@ -128,7 +124,7 @@ func (h *controlHost) ReopenSession(caller string, args map[string]any) (any, er
 		return nil, control.Fail("Need a conversation id.")
 	}
 	for _, s := range h.app.store.Get().Sessions {
-		if s.AgentSessionID != conversationID {
+		if s.AgentSessionID != conversationID && s.ID != conversationID {
 			continue
 		}
 		out := map[string]any{"ok": true, "conversationId": conversationID, "projectId": normProjectID(s.ProjectID)}

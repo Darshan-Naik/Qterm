@@ -1,6 +1,9 @@
 package main
 
 import (
+	"math"
+	"time"
+
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/agentpick"
@@ -49,6 +52,26 @@ func (a *App) workAgent(adapterID string) agentpick.Agent {
 		agent.Models, agent.Guessed = a.chatCatalog.KnownModels(adapterID), !a.chatCatalog.HasRun(adapterID)
 	}
 	return agent
+}
+
+// usageLeft is how much of an agent's plan is left; nil when it isn't known.
+func (a *App) usageLeft(adapterID string) *agentpick.Usage {
+	windows, readAt := a.usage().LimitsOf(adapterID)
+	if len(windows) == 0 {
+		return nil
+	}
+	left := &agentpick.Usage{}
+	if readAt > 0 {
+		left.AsOf = agentpick.Moment(time.UnixMilli(readAt))
+	}
+	for _, w := range windows {
+		row := agentpick.LimitLeft{Limit: w.Label, LeftPercent: max(0, int(math.Round(100-w.UsedPercent)))}
+		if w.ResetsAtMs > 0 {
+			row.Resets = agentpick.Moment(time.UnixMilli(w.ResetsAtMs))
+		}
+		left.Limits = append(left.Limits, row)
+	}
+	return left
 }
 
 // agentProblem is what stands in the way of giving an agent work right now, in

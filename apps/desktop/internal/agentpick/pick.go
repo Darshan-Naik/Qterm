@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"qterm/internal/chat"
 )
@@ -27,6 +28,8 @@ type Agent struct {
 	Models    []chat.ModelInfo
 	// Guessed: it never ran here, so its models are only a likely list.
 	Guessed bool
+	// Usage is what is left of its plan; nil when it doesn't say.
+	Usage *Usage
 }
 
 // Option is an agent as a tool lists it.
@@ -38,7 +41,26 @@ type Option struct {
 	// Ready is false when work given to it now would fail; Problem says why.
 	Ready   bool   `json:"ready"`
 	Problem string `json:"problem,omitempty"`
+	Usage   *Usage `json:"usage,omitempty"`
 }
+
+// Usage is how much of an agent's plan is left, in words and percentages: what
+// the user pays is not for an agent to read.
+type Usage struct {
+	AsOf   string      `json:"asOf,omitempty"`
+	Limits []LimitLeft `json:"limits"`
+}
+
+// LimitLeft is one of the plan's limits.
+type LimitLeft struct {
+	Limit       string `json:"limit"`
+	LeftPercent int    `json:"leftPercent"`
+	Resets      string `json:"resets,omitempty"`
+}
+
+// Moment says when, with the date: a weekly limit can reset on the same weekday
+// as today.
+func Moment(at time.Time) string { return at.Local().Format("Mon, Jan 2, 3:04 PM") }
 
 // ModelOption is one of an agent's models.
 type ModelOption struct {
@@ -54,7 +76,7 @@ func Options(agents []Agent, h *Health) []Option {
 		if !a.Installed {
 			continue
 		}
-		o := Option{Agent: a.ID, Name: a.Name, Models: []ModelOption{}, Problem: h.Problem(a)}
+		o := Option{Agent: a.ID, Name: a.Name, Models: []ModelOption{}, Problem: h.Problem(a), Usage: a.Usage}
 		o.Ready = o.Problem == ""
 		for _, m := range a.Models {
 			if m.ID != "" {

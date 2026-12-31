@@ -21,6 +21,7 @@ func builtinTools() []Tool {
 		allTools = append(allTools, terminalTools()...)
 		allTools = append(allTools, scheduleTools()...)
 		allTools = append(allTools, delegationTools()...)
+		allTools = append(allTools, manageTools()...)
 		allTools = append(allTools, deepenTools()...)
 		allTools = append(allTools, computerTools()...)
 	})
@@ -45,7 +46,7 @@ func coreTools() []Tool {
 	return []Tool{
 		{
 			Name:        "list_projects",
-			Description: "List the projects open in the app: id, name and folder. isCallerProject marks the one you run in. Worktrees belong to their project: use list_worktrees for those.",
+			Description: "List the projects open in the app: id, name, folder and colour. isCallerProject marks the one you run in. Worktrees belong to their project: use list_worktrees for those.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
@@ -324,7 +325,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "follow_session",
-			Description: "Start watching a session so list_followed and wait_session can track it. Bot callers also persist the follow.",
+			Description: "Keep a session on your list, for list_followed to show how it stands.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},
@@ -335,7 +336,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "unfollow_session",
-			Description: "Stop watching a session.",
+			Description: "Take a session off that list.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},
@@ -346,19 +347,19 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "list_followed",
-			Description: "List sessions this caller is following, with live status.",
+			Description: "The sessions on your follow list, with their live status.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
 			Name:        "wait_session",
-			Description: "Block until a session status changes. until may be idle, awaiting, working, dead, or omit for any change.",
+			Description: "Wait for a session to get somewhere, and return how it stands. Not for a task from delegate_task, whose result comes to you by itself.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},
 				"properties": map[string]any{
 					"sessionId": map[string]any{"type": "string"},
-					"until":     map[string]any{"type": "string"},
-					"timeoutMs": map[string]any{"type": "number"},
+					"until":     map[string]any{"type": "string", "enum": []any{"idle", "awaiting", "working", "dead"}, "description": "idle: its turn is over. awaiting: it is blocked on a human. working: a turn is going. dead: it stopped running. Omit for any change."},
+					"timeoutMs": map[string]any{"type": "number", "description": "How long to wait at most. Default 30000."},
 				},
 			},
 		},
@@ -377,21 +378,21 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "list_worktrees",
-			Description: "List git worktrees for a project.",
+			Description: "List a project's git worktrees as git reports them, the main checkout first: each path and the branch in it.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string", "description": "Defaults to your own."},
 				},
 			},
 		},
 		{
 			Name:        "suggest_worktree",
-			Description: "Suggest a free branch name and path under .worktree/ for a project.",
+			Description: "Suggest a free branch name and folder for a new worktree of a project.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string", "description": "Defaults to your own."},
 				},
 			},
 		},
@@ -416,8 +417,8 @@ func coreTools() []Tool {
 				"type":     "object",
 				"required": []any{"path"},
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
-					"path":      map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string", "description": "The project it is a worktree of. Defaults to your own."},
+					"path":      map[string]any{"type": "string", "description": "Its folder, from list_worktrees."},
 				},
 			},
 		},
@@ -440,17 +441,18 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "list_orchestrators",
-			Description: "List orchestrators with member seats and states.",
+			Description: "The orchestrators in the app: each with its project, how it stands, its team, and its summary once it ended. get_orchestrator says what each member is doing now.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string", "description": "Limit to one project. Omit for every project."},
+					"archived":  map[string]any{"type": "boolean", "description": "The archived ones instead. Defaults to false."},
 				},
 			},
 		},
 		{
 			Name:        "get_orchestrator",
-			Description: "One orchestrator with members and each member's live session status.",
+			Description: "One orchestrator with its team, and what each member is doing now.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"orchestratorId"},
@@ -641,6 +643,9 @@ func runTool(host Host, tool, caller string, args map[string]any) (any, error) {
 		return host.SendOrchestratorPrompt(caller, args)
 	default:
 		if out, err, ok := runTerminalTool(host, tool, caller, args); ok {
+			return out, err
+		}
+		if out, err, ok := runManageTool(host, tool, caller, args); ok {
 			return out, err
 		}
 		if out, err, ok := runDeepenTool(host, tool, caller, args); ok {

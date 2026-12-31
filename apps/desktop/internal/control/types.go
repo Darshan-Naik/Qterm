@@ -38,6 +38,8 @@ type ProjectView struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Path string `json:"path"`
+	// Color is its accent in the app, as hex.
+	Color string `json:"color,omitempty"`
 	// IsCallerProject marks the one the asking session runs in.
 	IsCallerProject bool `json:"isCallerProject,omitempty"`
 }
@@ -56,6 +58,7 @@ type SessionView struct {
 	Link            string        `json:"link,omitempty"`
 	ProjectID       string        `json:"projectId"`
 	ProjectName     string        `json:"projectName"`
+	Cwd             string        `json:"cwd,omitempty"`
 	AdapterID       string        `json:"adapterId,omitempty"`
 	ParentSessionID string        `json:"parentSessionId,omitempty"`
 	CreatedBy       string        `json:"createdBy,omitempty"`

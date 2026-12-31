@@ -30,7 +30,7 @@ func delegationTools() []Tool {
 	return []Tool{
 		{
 			Name:        "list_agents",
-			Description: "List the agents on this machine you can give work to (delegate_task, team_hire), with the models and effort levels each offers, and whether it can take work right now (problem says why not: usage limit reached, not signed in).",
+			Description: "List the agents on this machine you can give work to (delegate_task, team_hire, spawn_session, create_schedule), with the models and effort levels each offers, and whether it can take work right now (problem says why not: usage limit reached, not signed in). usage is how much of each of its plan limits is left and when it resets, your own agent included: look before handing out long or many pieces of work, and give them to one with room. Extra usage is what the user pays for once the plan is spent. No usage means it is not known, not that there is no limit. Also the answer when the user asks how much usage is left.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{

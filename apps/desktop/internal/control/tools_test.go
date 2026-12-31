@@ -26,6 +26,17 @@ func (stubHost) DelegateTask(string, map[string]any) (any, error) {
 func (stubHost) ReassignTask(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
+func (stubHost) AddProject(string, map[string]any) (any, error)     { return "add_project", nil }
+func (stubHost) UpdateProject(string, map[string]any) (any, error)  { return "update_project", nil }
+func (stubHost) RemoveProject(string, map[string]any) (any, error)  { return "remove_project", nil }
+func (stubHost) ArchiveSession(string, map[string]any) (any, error) { return "archive_session", nil }
+func (stubHost) PinSession(string, map[string]any) (any, error)     { return "pin_session", nil }
+func (stubHost) ManageOrchestrator(string, map[string]any) (any, error) {
+	return "manage_orchestrator", nil
+}
+func (stubHost) ReadSettings(string, map[string]any) (any, error)   { return "read_settings", nil }
+func (stubHost) UpdateSettings(string, map[string]any) (any, error) { return "update_settings", nil }
+
 func (stubHost) SwitchToWorktree(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }

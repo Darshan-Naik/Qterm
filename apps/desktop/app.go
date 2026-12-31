@@ -182,6 +182,7 @@ type App struct {
 	quitPromptOpen   bool
 	quitPrompter     func(working []string, onDecision func(confirm bool))
 	questions        appQuestions
+	windowSettings   windowSettings
 	shutdownOnce     sync.Once
 	menuSetup        bool
 	botDragMu        sync.Mutex

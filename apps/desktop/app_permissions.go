@@ -43,6 +43,10 @@ func (a *App) SaveComputerUse(on bool) error {
 	if a.store == nil {
 		return errAppNotReady()
 	}
+	if !on {
+		// The helper goes too, rather than idling with its grants.
+		a.stopComputerUse()
+	}
 	return a.store.Update(func(cfg *config.AppConfig) {
 		if !on {
 			cfg.ComputerUse = nil

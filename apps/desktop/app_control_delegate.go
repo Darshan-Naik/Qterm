@@ -25,7 +25,12 @@ func (h *controlHost) ListAgents(caller string, _ map[string]any) (any, error) {
 	if h.caller(caller).OnOrchestrator() {
 		fits = h.app.canJoinTeam
 	}
-	return agentpick.Options(h.app.workAgents(fits), h.app.health()), nil
+	h.app.usage().FreshenLimits()
+	agents := h.app.workAgents(fits)
+	for i := range agents {
+		agents[i].Usage = h.app.usageLeft(agents[i].ID)
+	}
+	return agentpick.Options(agents, h.app.health()), nil
 }
 
 // pickFrom is the agent, model and effort a call names, checked.

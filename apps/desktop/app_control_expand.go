@@ -96,8 +96,8 @@ func (h *controlHost) GetSessionStatus(caller string, args map[string]any) (any,
 	if sid == "" {
 		return nil, control.Fail("Need a session id.")
 	}
-	if !h.sessionExists(sid) {
-		return nil, control.Fail("Session not found.")
+	if err := h.needSession(sid); err != nil {
+		return nil, err
 	}
 	view := h.viewOfSessionID(sid)
 	return map[string]any{
@@ -117,7 +117,7 @@ func (h *controlHost) viewOfSessionID(sessionID string) control.SessionView {
 		}
 	}
 	return h.viewOf(SessionDTO{
-		ID: meta.ID, Name: meta.Name, ProjectID: meta.ProjectID,
+		ID: meta.ID, Name: meta.Name, ProjectID: meta.ProjectID, Cwd: meta.Cwd,
 		AdapterID: meta.AdapterID, ParentSessionID: meta.ParentSessionID,
 		CreatedBy: meta.CreatedBy,
 	})
@@ -128,8 +128,8 @@ func (h *controlHost) FollowSession(caller string, args map[string]any) (any, er
 	if sid == "" {
 		return nil, control.Fail("Need a session id.")
 	}
-	if !h.sessionExists(sid) {
-		return nil, control.Fail("Session not found.")
+	if err := h.needSession(sid); err != nil {
+		return nil, err
 	}
 	// A bot's follow lets it steer the session, so it goes through the same
 	// checks as bot_follow_session.
@@ -200,6 +200,9 @@ func (h *controlHost) WaitSession(caller string, args map[string]any) (any, erro
 	sid := argString(args, "sessionId")
 	if sid == "" {
 		return nil, control.Fail("Need a session id.")
+	}
+	if err := h.needSession(sid); err != nil {
+		return nil, err
 	}
 	until := argString(args, "until")
 	timeout := 30 * time.Second
@@ -426,14 +429,24 @@ func orchestratorDTOView(t OrchestratorDTO, statusOf func(string) control.Sessio
 
 func (h *controlHost) ListOrchestrators(caller string, args map[string]any) (any, error) {
 	_ = caller
-	projectID := argString(args, "projectId")
+	projectID, archived := argString(args, "projectId"), argBool(args, "archived", false)
+	if err := h.knownProject(projectID); err != nil {
+		return nil, err
+	}
 	list := h.app.ListOrchestrators()
 	out := make([]map[string]any, 0, len(list))
 	for _, t := range list {
-		if projectID != "" && t.ProjectID != projectID {
+		if (projectID != "" && normProjectID(t.ProjectID) != projectID) || (t.ArchivedAt > 0) != archived {
 			continue
 		}
-		out = append(out, orchestratorDTOView(t, nil))
+		view := orchestratorDTOView(t, nil)
+		if p, ok := h.projectMeta(t.ProjectID); ok {
+			view["projectName"] = p.Name
+		}
+		if t.Summary != "" {
+			view["summary"] = t.Summary
+		}
+		out = append(out, view)
 	}
 	return out, nil
 }

@@ -89,6 +89,11 @@ func (a *App) startNextChatsWith(sessionID, adapterID string, change func(*confi
 	if a.store == nil || !ok || adapterID == "" || meta.CreatedBy != "" || a.guardUserLifecycle(sessionID) != nil {
 		return
 	}
+	a.setChatDefaults(adapterID, change)
+}
+
+// setChatDefaults changes what an agent's next chats start with.
+func (a *App) setChatDefaults(adapterID string, change func(*config.ChatChoices)) {
 	was := a.store.Get().ChatDefaults[adapterID]
 	next := was
 	change(&next)

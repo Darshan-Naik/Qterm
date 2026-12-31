@@ -24,6 +24,7 @@ type Host interface {
 	SwitchToWorktree(callerSessionID string, args map[string]any) (any, error)
 
 	TerminalHost
+	ManageHost
 
 	BrowserOpen(callerSessionID string, args map[string]any) (any, error)
 	BrowserListTabs(callerSessionID string, args map[string]any) (any, error)
