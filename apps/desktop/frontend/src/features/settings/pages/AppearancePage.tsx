@@ -22,6 +22,7 @@ import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
 import { SettingSwitchRow } from "../ui/SettingSwitchRow";
 import { PillSelect } from "../ui/PillSelect";
+import { ActivityRow } from "./ActivityRow";
 import { NotchRow } from "./NotchRow";
 import { SidebarListSettings } from "../ui/SidebarListSettings";
 import { Input } from "@/components/ui/input";
@@ -109,6 +110,7 @@ export function AppearancePage() {
               />
             }
           />
+          <ActivityRow />
           <SettingSwitchRow
             title="Chat box glow"
             description="Lights the chat box while the agent works."

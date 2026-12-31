@@ -23,6 +23,7 @@ import {
   Globe,
   History,
   Keyboard,
+  LoaderCircle,
   Maximize2,
   MessageSquare,
   Mic,
@@ -110,6 +111,8 @@ import { applyThemeChoice, useThemeChoices } from "@/features/themes";
 import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
 import { useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { orchestratorHasTab } from "@/lib/workspaceTabs";
+import { saveActivityStyle } from "@/features/orb";
+import { useActivityChoices } from "@/features/orb/activityChoices";
 import { useBots } from "@/queries";
 import {
   CopyLastCommandOutput,
@@ -144,6 +147,7 @@ export function usePaletteCommands(
   const extensions = useActiveExtensions();
   const iconThemes = useIconThemes();
   const themes = useThemeChoices();
+  const activity = useActivityChoices();
   const { orchestrators } = useOrchestratorsData();
   const { data: botsData } = useBots();
   const bots = useMemo(() => ((botsData as BotSummary[]) || []).slice(), [botsData]);
@@ -1027,6 +1031,17 @@ export function usePaletteCommands(
           run: () => applyIconTheme(t.key),
         })),
 
+      // ── Activity ──────────────────────────────────────────────────────────
+      ...activity.choices.map<PaletteCommand>((c) => ({
+        id: `activity-${c.value}`,
+        label: `Activity: ${c.label}`,
+        group: "Theme",
+        icon: LoaderCircle,
+        detail: c.value === activity.current ? "Current" : undefined,
+        keywords: ["appearance", "orb", "loader", "spinner"],
+        run: () => saveActivityStyle(c.value),
+      })),
+
       // ── Extension Contributed Commands ────────────────────────────────────
       ...extensions
         .flatMap((ext) =>
@@ -1058,6 +1073,7 @@ export function usePaletteCommands(
     snippets,
     themes,
     iconThemes,
+    activity,
     extensions,
     orchestrators,
     bots,
