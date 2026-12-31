@@ -13,10 +13,11 @@ func (adapter) Features() core.Features {
 	return core.Features{Chat: true, Resume: true}
 }
 
-func (adapter) Chat() core.ChatProvider {
+func (a adapter) Chat() core.ChatProvider {
 	return acp.NewChat(acp.Agent{
 		Bin:  "cursor-agent",
-		Args: []string{"acp"},
+		Args: []string{"--disable-auto-update", "acp"},
+		Find: a.Available,
 		// Agent mode asks before tools run; approvals cover the rest.
 		Modes: map[string][]string{
 			chat.ModeAsk:         {"agent"},

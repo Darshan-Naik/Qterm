@@ -24,9 +24,16 @@ func New() core.Adapter { return adapter{} }
 
 func (adapter) ID() string         { return "cursor" }
 func (adapter) Name() string       { return "Cursor Agent" }
-func (adapter) Binaries() []string { return []string{"cursor-agent"} }
+func (adapter) Binaries() []string { return []string{"cursor-agent", "agent"} }
 func (a adapter) Available() (string, bool) {
-	return core.LookPath(a.Binaries())
+	if path, ok := core.LookPath(a.Binaries()); ok {
+		return path, true
+	}
+	fallback := filepath.Join(core.UserHomeDir(), ".local", "bin", "cursor-agent")
+	if st, err := os.Stat(fallback); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+		return fallback, true
+	}
+	return "", false
 }
 func (adapter) Installed() bool    { return pluginInstalled() }
 func (adapter) PluginRoot() string { return pluginRoot() }
