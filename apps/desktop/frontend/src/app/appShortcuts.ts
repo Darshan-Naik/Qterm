@@ -27,6 +27,7 @@ import { IS_MAC } from "@/lib/platform";
 import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
 import { dispatchNewOrchestrator } from "@/lib/workspaceEvents";
+import { clearSessionFind, focusTerminal, jumpSessionCommand } from "@/features/terminal/terminalEntries";
 import { insertSnippet, matchSnippetChord } from "@/lib/snippets";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import { handleExtensionShortcut, isExtensionShortcut } from "@/features/extensions/extensionShortcuts";
@@ -210,11 +211,11 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   },
   prevCommand: () => {
     const id = uiStore.get().focusedSessionId;
-    if (id) void import("@/features/terminal/sessionTerminals").then((m) => m.jumpSessionCommand(id, -1));
+    if (id) jumpSessionCommand(id, -1);
   },
   nextCommand: () => {
     const id = uiStore.get().focusedSessionId;
-    if (id) void import("@/features/terminal/sessionTerminals").then((m) => m.jumpSessionCommand(id, 1));
+    if (id) jumpSessionCommand(id, 1);
   },
   jumpUnread: () => {
     void import("@/lib/jumpUnread").then((m) => {
@@ -405,10 +406,8 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       uiStore.set({ terminalFindOpen: false });
       const id = state.focusedSessionId;
       if (id) {
-        void import("@/features/terminal/sessionTerminals").then((m) => {
-          m.clearSessionFind(id);
-          m.focusTerminal(id);
-        });
+        clearSessionFind(id);
+        focusTerminal(id);
       }
       shortcutDecisionCache.set(e, true);
       return true;

@@ -3,7 +3,7 @@ import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { confirm } from "@/lib/confirm";
 import { resolveFileTabAbsPath } from "@/features/files/open";
 import { confirmDiscardUnsaved, hasUnsaved } from "@/features/files/unsaved";
-import { disposeSession } from "@/features/terminal";
+import { disposeSession } from "@/features/terminal/terminalEntries";
 import { parseFileTab, parsePanelTab } from "@/lib/panelTabs";
 import { removeAllUnpinnedTabsInTree } from "@/store/splits";
 import {

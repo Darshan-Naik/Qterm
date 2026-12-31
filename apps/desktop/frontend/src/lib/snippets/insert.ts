@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { SendPromptToSession, WriteSession } from "../../../wailsjs/go/main/App";
+import { focusTerminal, pasteIntoTerminal } from "@/features/terminal/terminalEntries";
 import { workingSessionId } from "@/lib/workingSession";
 import { uiStore } from "@/store/store";
 import { agentInsertText, expandSnippetBody, snippetTarget, snippetWriteText } from "./expand";
@@ -20,7 +21,7 @@ async function runInNewTerminal(snippet: Snippet): Promise<boolean> {
     const text = snippetWriteText(body, true);
     if (text.trim()) await WriteSession(info.id, text);
     const id = info.id;
-    void import("@/features/terminal/sessionTerminals").then((m) => m.focusTerminal(id));
+    focusTerminal(id);
     return true;
   } catch {
     toast.error("Could not open a terminal");
@@ -61,15 +62,12 @@ export async function insertSnippet(snippet: Snippet): Promise<boolean> {
       await WriteSession(id, snippetWriteText(body, true));
     } else {
       // Inserted, not run: pasted, so its line breaks wait for the user too.
-      const { pasteIntoTerminal } = await import("@/features/terminal/sessionTerminals");
       if (!pasteIntoTerminal(id, body)) await WriteSession(id, body);
     }
   } catch {
     toast.error("Could not insert snippet");
     return false;
   }
-  void import("@/features/terminal/sessionTerminals").then((m) => {
-    m.focusTerminal(id);
-  });
+  focusTerminal(id);
   return true;
 }

@@ -7,7 +7,7 @@ import {
   findInSession,
   focusTerminal,
   onSessionFindResults,
-} from "./sessionTerminals";
+} from "./terminalEntries";
 
 export function TerminalFindBar({ sessionId }: { sessionId: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,7 +39,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
       setResultCount(0);
       return;
     }
-    findInSession(sessionId, q, "next", true);
+    findInSession(sessionId, q, "next", { incremental: true });
   }, [q, sessionId]);
 
   const close = () => {

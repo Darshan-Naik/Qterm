@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Terminal } from "@xterm/xterm";
+import type { Terminal } from "@xterm/xterm";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   ClearChatShellRun,
@@ -38,6 +38,9 @@ const ROWS = 30;
 const SCROLLBACK = 1000;
 const READ_EVERY_MS = 120;
 
+// Loaded with the first command run: a chat in a small window rarely runs one.
+let XTerm: typeof Terminal;
+
 const runs = new Map<string, ChatRun>();
 const screens = new Map<string, Screen>();
 const starting = new Set<string>();
@@ -58,7 +61,7 @@ function patchRun(key: string, patch: Partial<ChatRun>) {
 function screenOf(runId: string): Screen {
   let screen = screens.get(runId);
   if (!screen) {
-    const term = new Terminal({ cols: COLS, rows: ROWS, scrollback: SCROLLBACK, allowProposedApi: true });
+    const term = new XTerm({ cols: COLS, rows: ROWS, scrollback: SCROLLBACK, allowProposedApi: true });
     screen = { term, timer: 0, key: null, exit: null };
     screens.set(runId, screen);
   }
@@ -152,7 +155,6 @@ export async function startChatRun(opts: {
 }): Promise<void> {
   const { key, sessionId, cwd, command } = opts;
   if (!command || starting.has(key) || runs.get(key)?.running) return;
-  listen();
   starting.add(key);
   const earlier = runs.get(key)?.runId;
   const fresh: ChatRun = {
@@ -160,6 +162,8 @@ export async function startChatRun(opts: {
   };
   setRun(key, fresh);
   try {
+    XTerm ??= (await import("@xterm/xterm")).Terminal;
+    listen();
     if (earlier) await ClearChatShellRun(earlier);
     const runId = await StartChatShellRun(sessionId, cwd, command);
     if (!runs.has(key)) {

@@ -98,6 +98,7 @@ import {
 } from "@/features/git";
 import { asStatus } from "@/features/git/types";
 import { checkForUpdates } from "@/features/updates";
+import { jumpSessionCommand } from "@/features/terminal/terminalEntries";
 import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 import { runExtensionCommand } from "@/features/extensions/commands";
 import { applyIconTheme, useIconThemes } from "@/features/extensions/iconThemes";
@@ -746,12 +747,9 @@ export function usePaletteCommands(
         hotkey: key("prevCommand"),
         keywords: ["prompt", "scroll", "jump"],
         available: Boolean(focusedSession),
-        run: async () => {
+        run: () => {
           const id = uiStore.get().focusedSessionId;
-          if (id) {
-            const { jumpSessionCommand } = await import("@/features/terminal/sessionTerminals");
-            jumpSessionCommand(id, -1);
-          }
+          if (id) jumpSessionCommand(id, -1);
         },
       },
       {
@@ -762,12 +760,9 @@ export function usePaletteCommands(
         hotkey: key("nextCommand"),
         keywords: ["prompt", "scroll", "jump"],
         available: Boolean(focusedSession),
-        run: async () => {
+        run: () => {
           const id = uiStore.get().focusedSessionId;
-          if (id) {
-            const { jumpSessionCommand } = await import("@/features/terminal/sessionTerminals");
-            jumpSessionCommand(id, 1);
-          }
+          if (id) jumpSessionCommand(id, 1);
         },
       },
       {

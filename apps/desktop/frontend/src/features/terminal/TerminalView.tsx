@@ -45,11 +45,10 @@ import { cn } from "@/lib/utils";
 import { UI_ZOOM_DEFAULT } from "@/store/defaults";
 import { uiStore, useUI } from "@/store/ui";
 import { openTerminalLink } from "./openTerminalLink";
+import { attachTerminal, detachTerminal, restartTerminal, updateTerminalFontSize } from "./sessionTerminals";
 import {
-  attachTerminal,
   clearTerminalBuffer,
   copyTerminalSelection,
-  detachTerminal,
   focusTerminal,
   getHoveredTerminalLink,
   hasTerminalSelection,
@@ -58,11 +57,9 @@ import {
   onTerminalExitState,
   onTerminalScrolledUp,
   pasteIntoTerminal,
-  restartTerminal,
   scrollTerminalToBottom,
   selectAllTerminal,
-  updateTerminalFontSize,
-} from "./sessionTerminals";
+} from "./terminalEntries";
 import { TerminalFindBar } from "./TerminalFindBar";
 
 /**

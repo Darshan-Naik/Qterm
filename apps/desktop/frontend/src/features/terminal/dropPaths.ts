@@ -5,7 +5,7 @@ import {
 import { formatDroppedPaths } from "@/lib/shellQuote";
 import { findLeafBySession, uiStore } from "@/store/ui";
 import { SetFocusedSession, WriteSession } from "../../../wailsjs/go/main/App";
-import { focusTerminal } from "./sessionTerminals";
+import { focusTerminal } from "./terminalEntries";
 
 function paneOf(sessionId: string): string | undefined {
   const s = uiStore.get();
