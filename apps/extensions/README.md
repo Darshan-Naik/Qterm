@@ -33,7 +33,7 @@ or fall back when a call or field isn't there.
 Keep it small: no `node_modules`, builds or symlinks (symlinks are skipped). An
 extension is capped at 400 files and 40 MB.
 
-`agent-activity`, `pull-requests`, `script-runner` and `system-usage` also ship
+`agent-activity`, `pull-requests` and `system-usage` also ship
 inside the app, for installs from before the catalog was read from GitHub. A
 change to one goes in `apps/desktop/internal/appext/builtins/` as well; a test
 holds the two copies to each other.
