@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { isPreviewKey, isSaveKey, savesFile } from "./fileViewerKeys.ts";
+import { focusesPreview, isPreviewKey, isSaveKey, savesFile } from "./fileViewerKeys.ts";
 
 const keys = (over: Partial<Parameters<typeof isSaveKey>[0]>) => ({
   key: "",
@@ -24,4 +24,15 @@ it("leaves a save asked for in a prompt box to the box", () => {
   assert.equal(savesFile({ inViewer: false, isFront: true, typingElsewhere: false }), true);
   assert.equal(savesFile({ inViewer: false, isFront: true, typingElsewhere: true }), false);
   assert.equal(savesFile({ inViewer: false, isFront: false, typingElsewhere: false }), false);
+});
+
+it("moves focus into a loaded preview when it is in front and nothing else holds the keyboard", () => {
+  const base = { loaded: true, preview: true, isFront: true, inViewer: false, typingElsewhere: false, overlayOpen: false };
+  assert.equal(focusesPreview(base), true);
+  assert.equal(focusesPreview({ ...base, loaded: false }), false);
+  assert.equal(focusesPreview({ ...base, preview: false }), false);
+  assert.equal(focusesPreview({ ...base, isFront: false }), false);
+  assert.equal(focusesPreview({ ...base, inViewer: true }), false);
+  assert.equal(focusesPreview({ ...base, typingElsewhere: true }), false);
+  assert.equal(focusesPreview({ ...base, overlayOpen: true }), false);
 });

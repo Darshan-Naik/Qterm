@@ -27,6 +27,10 @@ export type FocusFacts = {
   typingElsewhere: boolean;
 };
 
+/** What a pointer press treats as going somewhere, rather than settling in place. */
+export const PANEL_FOCUS_CONTROLS =
+  'button,a,[role="button"],[role="tab"],[role="option"],[role="menuitem"],[role="treeitem"],[data-pane-tab],[data-nav-row]';
+
 /**
  * A tab can come forward by itself (a schedule fires, a bot starts something):
  * only one that follows what the user just did takes the keyboard.

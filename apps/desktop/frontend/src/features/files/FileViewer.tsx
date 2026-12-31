@@ -19,7 +19,7 @@ import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 import { FileMenu } from "./FileMenu";
 import { FilePreview } from "./FilePreview";
 import { FileTrail } from "./FileTrail";
-import { isPreviewKey, isSaveKey, savesFile } from "./fileViewerKeys";
+import { focusesPreview, isPreviewKey, isSaveKey, savesFile } from "./fileViewerKeys";
 import { useLspNotice } from "./lspNotices";
 import { LspNoticeBar } from "./LspNoticeBar";
 import { resolveFileGitTarget, resolveFileTabAbsPath } from "./open";
@@ -28,6 +28,7 @@ import { useFileDocument, useFileValue } from "./useFileDocument";
 import { MediaViewer } from "./viewers/MediaViewer";
 
 const TYPED_IN = 'input, textarea, [contenteditable="true"]';
+const OPEN_DIALOG = '[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])';
 
 /** A file in a tab. It is for that file as long as it is mounted: another one is another tab. */
 export function FileViewer({
@@ -76,11 +77,42 @@ export function FileViewer({
   const [server, setServer] = useState(NO_NEWS);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const toggledToCode = useRef(false);
   const notice = useLspNotice(checkout?.id ?? null, languageOf(path));
 
   useEffect(() => {
     if (disk.kind !== "changed") setComparing(false);
   }, [disk.kind]);
+
+  // Move focus into the rendered preview once it is on screen (or toggled back
+  // from code) so ⌘F and ⇧⌘V reach the file rather than staying on the tree.
+  useEffect(() => {
+    if (!loaded || !preview) return;
+    const raf = window.requestAnimationFrame(() => {
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const inViewer = !!active && !!rootRef.current?.contains(active);
+      if (
+        !focusesPreview({
+          loaded,
+          preview: !!preview,
+          isFront: isFront(),
+          inViewer,
+          typingElsewhere: !inViewer && !!active?.closest(TYPED_IN),
+          overlayOpen: document.querySelector(OPEN_DIALOG) !== null,
+        })
+      ) {
+        return;
+      }
+      rootRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [loaded, preview, isFront]);
+
+  useEffect(() => {
+    if (!editor || !toggledToCode.current) return;
+    toggledToCode.current = false;
+    if (isFront()) editor.focus();
+  }, [editor, isFront]);
 
   const edited = useRef(onEdited);
   edited.current = onEdited;
@@ -149,7 +181,10 @@ export function FileViewer({
     return <DelayedLoading label="Loading file…" />;
   }
 
-  const togglePreview = () => setPreviewOn((on) => !on);
+  const togglePreview = () => {
+    toggledToCode.current = !!preview;
+    setPreviewOn((on) => !on);
+  };
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (!previewKind || !isPreviewKey(e.nativeEvent)) return;
     e.preventDefault();

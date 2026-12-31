@@ -1,5 +1,6 @@
 import {
   keyGesture,
+  PANEL_FOCUS_CONTROLS,
   pointerGesture,
   shouldFocusPanel,
   type FocusReason,
@@ -41,8 +42,6 @@ const OPEN_OVERLAY = [
 const CLOSING_OVERLAY = POPUPS.map((popup) => `${popup}[data-state="closed"]`).join(",");
 const IN_OVERLAY = POPUPS.join(",");
 const RESIZE_HANDLE = '[role="separator"][aria-orientation]';
-const CONTROL =
-  'button,a,[role="button"],[role="tab"],[role="option"],[role="menuitem"],[data-pane-tab],[data-nav-row]';
 
 const targets = new Map<string, Target>();
 
@@ -103,7 +102,14 @@ function watch() {
       pressFrom = { x: e.clientX, y: e.clientY };
       dragging = onResizeHandle;
     }
-    note(pointerGesture({ button: e.button, onResizeHandle, inField: isField(el), onControl: !!el?.closest(CONTROL) }));
+    note(
+      pointerGesture({
+        button: e.button,
+        onResizeHandle,
+        inField: isField(el),
+        onControl: !!el?.closest(PANEL_FOCUS_CONTROLS),
+      })
+    );
   });
   on("pointermove", (e) => {
     if (!pressFrom || dragging) return;
@@ -128,9 +134,12 @@ function watch() {
   });
 }
 
-function wanted(container: HTMLElement | null, reason: FocusReason, force: boolean): boolean {
+function wanted(container: HTMLElement | null, reason: FocusReason, force: boolean, started: number): boolean {
   const now = performance.now();
   const active = document.activeElement;
+  // A slow first load (a lazy editor chunk) shouldn't age out the gesture that asked for it.
+  const gestureAgeMs =
+    gesture === "none" ? Infinity : Math.max(0, (gestureAt <= started ? started : now) - gestureAt);
   return shouldFocusPanel({
     reason,
     force,
@@ -138,7 +147,7 @@ function wanted(container: HTMLElement | null, reason: FocusReason, force: boole
     overlayOpen: document.querySelector(OPEN_OVERLAY) !== null,
     panelInert: !!container?.closest("[inert]"),
     gesture,
-    gestureAgeMs: gesture === "none" ? Infinity : now - gestureAt,
+    gestureAgeMs,
     clickedInPanel:
       !!container && pressedOn instanceof Node && now - pressedAt <= CLICK_WINDOW_MS && container.contains(pressedOn),
     dragging,
@@ -180,7 +189,7 @@ export function requestPanelFocus(tabId: string | null, { reason = "activate", f
       return;
     }
     const target = targets.get(tabId);
-    if (!wanted(target?.container() ?? null, reason, force)) return;
+    if (!wanted(target?.container() ?? null, reason, force, started)) return;
     if (!target || target.focus() === false) {
       if (waited < GIVE_UP_MS) again(RETRY_MS, attempt);
       return;
@@ -190,7 +199,7 @@ export function requestPanelFocus(tabId: string | null, { reason = "activate", f
       // Typed or clicked since: it is where they want it.
       if (gestureAt !== then) return;
       const still = targets.get(tabId);
-      if (still && wanted(still.container(), reason, force)) still.focus();
+      if (still && wanted(still.container(), reason, force, started)) still.focus();
     });
   };
   // The tab mounts on the frame after the one it was asked for in.

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GESTURE_WINDOW_MS, keyGesture, pointerGesture, shouldFocusPanel, type FocusFacts } from "./panelFocusRules.ts";
+import {
+  GESTURE_WINDOW_MS,
+  keyGesture,
+  PANEL_FOCUS_CONTROLS,
+  pointerGesture,
+  shouldFocusPanel,
+  type FocusFacts,
+} from "./panelFocusRules.ts";
 
 const facts = (over: Partial<FocusFacts> = {}): FocusFacts => ({
   reason: "activate",
@@ -83,4 +90,8 @@ test("presses: a right-click goes nowhere", () => {
   assert.equal(pointerGesture({ ...press, onResizeHandle: true, onControl: true }), "drag");
   assert.equal(pointerGesture({ ...press, inField: true, onControl: true }), "typing");
   assert.equal(pointerGesture(press), "panel-click");
+});
+
+test("tree rows count as navigation controls", () => {
+  assert.ok(PANEL_FOCUS_CONTROLS.split(",").includes('[role="treeitem"]'));
 });

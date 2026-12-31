@@ -4,6 +4,7 @@ import type { TabReveal, TabState } from "@/store/types";
 import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { checkoutOfFile, splitCheckoutId } from "@/lib/checkout";
 import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
+import { requestPanelFocus } from "@/lib/panelFocus";
 import { panelTabId, parseFileTab, type DiffTab, type FileTab } from "@/lib/panelTabs";
 import { setDocumentReveal } from "./documents";
 import { resolveFileGitTarget as resolveFileGitTargetCore, type FileGitTarget } from "./fileGitTarget";
@@ -107,7 +108,9 @@ export function openFileViewer(opts: OpenFileOptions) {
   const reveal: TabReveal | undefined = opts.revealLine
     ? { line: opts.revealLine, column: opts.revealColumn, token: opts.revealToken }
     : undefined;
-  openWorkspaceTab(openTabOf(tab) ?? panelTabId(tab), tab.projectId, { preview: opts.preview, reveal });
+  const tabId = openTabOf(tab) ?? panelTabId(tab);
+  openWorkspaceTab(tabId, tab.projectId, { preview: opts.preview, reveal });
+  requestPanelFocus(tabId);
 }
 
 function patchTab(tabId: string, patch: TabState) {

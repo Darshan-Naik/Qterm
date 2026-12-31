@@ -13,3 +13,17 @@ export const isPreviewKey = (e: Keys): boolean => e.metaKey && e.shiftKey && !e.
  */
 export const savesFile = (at: { inViewer: boolean; isFront: boolean; typingElsewhere: boolean }): boolean =>
   at.inViewer || (at.isFront && !at.typingElsewhere);
+
+/**
+ * Whether a rendered preview that just loaded or came back from code should
+ * take the keyboard, so ⌘F and ⇧⌘V search the file rather than staying on the
+ * file tree. Never steals from an input outside it or an open dialog.
+ */
+export const focusesPreview = (at: {
+  loaded: boolean;
+  preview: boolean;
+  isFront: boolean;
+  inViewer: boolean;
+  typingElsewhere: boolean;
+  overlayOpen: boolean;
+}): boolean => at.loaded && at.preview && at.isFront && !at.inViewer && !at.typingElsewhere && !at.overlayOpen;
