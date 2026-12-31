@@ -115,9 +115,9 @@ export function ChatEmptyState({
             {bot ? `What should ${bot.name} take on?` : "What should the agent work on?"}
           </h2>
 
-          {bot?.purpose ? (
+          {bot ? (
             <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-              {bot.purpose}
+              {bot.purpose || "Passes the work on, then says here what came of it."}
             </p>
           ) : null}
 
@@ -126,7 +126,7 @@ export function ChatEmptyState({
               {project || branch ? (
                 <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-foreground/85">
                   {project ? (
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex min-w-0 max-w-72 items-center gap-1.5">
                       {projectColor ? (
                         <span
                           className="size-2 shrink-0 rounded-full"
@@ -134,14 +134,19 @@ export function ChatEmptyState({
                           aria-hidden
                         />
                       ) : null}
-                      <span className="font-medium">{project.name}</span>
-                      {worktree ? <span className="text-muted-foreground">· Worktree</span> : null}
+                      <span className="min-w-0 truncate font-medium">{project.name}</span>
+                      {worktree ? (
+                        <span className="min-w-0 truncate text-muted-foreground">· {cwd.split("/").filter(Boolean).pop()}</span>
+                      ) : null}
                     </span>
                   ) : null}
                   {branch ? (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-1.5 py-0.5 font-mono text-meta text-muted-foreground">
+                    <span
+                      title={branch}
+                      className="inline-flex min-w-0 max-w-56 items-center gap-1 rounded-md border border-border/50 bg-muted/30 px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
+                    >
                       <GitBranch className="size-3 shrink-0" />
-                      {branch}
+                      <span className="truncate">{branch}</span>
                     </span>
                   ) : null}
                 </div>
@@ -185,7 +190,7 @@ export function ChatEmptyState({
         {!bot ? (
           <div className="text-xs text-muted-foreground/70">
             <span className="font-mono">@</span> files · <span className="font-mono">/</span>{" "}
-            commands · drop files or images
+            commands · <span className="font-mono">#</span> PRs · drop files or images
           </div>
         ) : null}
       </div>

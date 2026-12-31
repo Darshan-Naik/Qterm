@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Maximize2, Square } from "lucide-react";
 import { toast } from "sonner";
+import { IconButton } from "@/components/ui/icon-button";
 import { ChatOrb } from "@/features/orb";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { errorMessage } from "@/lib/errorMessage";
@@ -17,9 +18,6 @@ import { useFollowedChat } from "../useChatSession";
 import { latestDoing } from "./latestDoing";
 import { startedSessionId } from "./taskMessages";
 import { useStartedLook } from "./useStartedLook";
-
-const ACTION =
-  "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
 
 /**
  * A session the agent started, in the conversation that started it: who is on
@@ -52,9 +50,8 @@ export const StartedSessionCard = memo(function StartedSessionCard({
   const modelId = (chat?.nextAgent ? "" : chat?.model) || field("model");
   const model = models[agent]?.find((m) => m.id === modelId)?.label ?? modelId;
   const line = look?.live ? latestDoing(chat?.items) : session?.delegated?.summary;
-  const label = starting
-    ? "Starting"
-    : (look?.label ?? (archived ? "Archived" : item.status === "error" ? "Didn’t start" : "Closed"));
+  const failed = !starting && !look && !archived && item.status === "error";
+  const label = starting ? "Starting" : (look?.label ?? (archived ? "Archived" : failed ? "Didn’t start" : "Closed"));
 
   return (
     <div className="my-1 overflow-hidden rounded-xl border border-border/70 bg-muted/20 text-sm">
@@ -92,35 +89,30 @@ export const StartedSessionCard = memo(function StartedSessionCard({
           {line ? <span className="truncate text-xs text-muted-foreground">{line}</span> : null}
         </span>
         <span
-          className="pointer-events-none flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground"
+          className={cn(
+            "pointer-events-none flex shrink-0 items-center gap-1.5 text-xs font-medium",
+            failed ? "text-status-error" : "text-muted-foreground"
+          )}
           style={look?.color ? { color: look.color } : undefined}
         >
           {starting || look?.live ? <ChatOrb kind={label === "Needs you" ? "waiting" : "agent"} size={14} /> : null}
           {label}
         </span>
         {session && look?.live ? (
-          <button
-            type="button"
+          <IconButton
+            label="Stop"
+            className="relative z-10 [&_svg]:size-3"
             onClick={() =>
               void ChatInterrupt(session.id).catch((e) => toast.error(errorMessage(e, "Could not stop it")))
             }
-            aria-label="Stop"
-            title="Stop"
-            className={ACTION}
           >
-            <Square className="size-3 fill-current" />
-          </button>
+            <Square className="fill-current" />
+          </IconButton>
         ) : null}
         {session ? (
-          <button
-            type="button"
-            onClick={() => void focusSession(session.id)}
-            aria-label="Open in its own tab"
-            title="Open in its own tab"
-            className={ACTION}
-          >
-            <Maximize2 className="size-3.5" />
-          </button>
+          <IconButton label="Open in its own tab" className="relative z-10" onClick={() => void focusSession(session.id)}>
+            <Maximize2 />
+          </IconButton>
         ) : null}
       </div>
       {item.status === "error" && item.result ? (
