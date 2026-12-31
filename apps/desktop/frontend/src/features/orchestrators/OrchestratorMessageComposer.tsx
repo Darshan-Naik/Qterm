@@ -113,7 +113,7 @@ export function OrchestratorMessageComposer({
             value={relay}
             disabled={relayOptions.length === 0 || sending}
             onChange={(e) => setRelay(e.target.value)}
-            className={cn(selectClass, "pl-6")}
+            className={`${selectClass} pl-6`}
           >
             <option value="">No relay</option>
             {relayOptions.map((m) => (
