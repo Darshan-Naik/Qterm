@@ -1,16 +1,8 @@
 import { useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import {
-  ArrowUpRight,
-  Compass,
-  Cpu,
-  Crown,
-  Eye,
-  FlaskConical,
-  Layers,
-  Wrench,
-} from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ANIMATE_LOOK, AgentOrb } from "@/features/orb";
+import { RoleIcon } from "@/features/settings/roles/RoleIcon";
 import { formatTime } from "@/lib/formatTime";
 import { isWorkingAnim } from "@/lib/sessionAnim";
 import { cn } from "@/lib/utils";
@@ -73,19 +65,6 @@ export function resolveMemberNodeStatus(
 
 function statusTint(tone: NodeStatusTone, pct: number): string {
   return `color-mix(in oklab, ${STATUS_COLOR[tone]} ${pct}%, transparent)`;
-}
-
-function RoleBadgeIcon({ role, className }: { role: string; className?: string }) {
-  const key = role.toLowerCase();
-  if (key === "lead") return <Crown className={className} />;
-  if (key.includes("plan")) return <Compass className={className} />;
-  if (key.includes("arch")) return <Layers className={className} />;
-  if (key.includes("build") || key.includes("eng") || key.includes("dev")) {
-    return <Wrench className={className} />;
-  }
-  if (key.includes("review")) return <Eye className={className} />;
-  if (key.includes("test") || key.includes("qa")) return <FlaskConical className={className} />;
-  return <Cpu className={className} />;
 }
 
 function connectRingClass(role: ConnectRole): string | false {
@@ -167,6 +146,7 @@ export type TeamNodeProps = {
   member: TeamCanvasMember;
   displayName: string;
   roleLabel: string;
+  roleIcon?: string;
   roleDescription?: string;
   adapterName?: string;
   accent?: string;
@@ -192,6 +172,7 @@ export function TeamNode({
   member,
   displayName,
   roleLabel,
+  roleIcon,
   roleDescription,
   adapterName,
   accent,
@@ -296,12 +277,12 @@ export function TeamNode({
                         : statusTint(tone, 80),
                   }}
                 >
-                  <RoleBadgeIcon role={member.role} className="size-3" />
+                  <RoleIcon role={{ name: member.role, icon: roleIcon }} className="size-3" />
                 </span>
                 <span className="truncate font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
                   {roleLabel}
                 </span>
-                {member.writes === false && !isLead ? (
+                {!member.writes && !isLead ? (
                   <span className="shrink-0 rounded-[3px] bg-secondary px-1 font-mono text-tiny text-muted-foreground">
                     read-only
                   </span>

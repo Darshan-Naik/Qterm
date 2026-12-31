@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
 import {
+  GAP_X,
   HIT_SLOP,
   NODE_H,
   NODE_W,
@@ -141,10 +142,13 @@ function roleLabelOf(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): st
 }
 
 function roleDescriptionOf(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): string | undefined {
-  const hit = roles.find((r) => r.id === member.roleId || r.name === member.role) as
-    | (OrchestratorRoleOpt & { description?: string })
-    | undefined;
+  const hit = roles.find((r) => r.id === member.roleId || r.name === member.role);
   return hit?.description;
+}
+
+function roleIconOf(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): string | undefined {
+  const hit = roles.find((r) => r.id === member.roleId || r.name === member.role);
+  return hit?.icon;
 }
 
 function displayNameOf(member: TeamCanvasMember, roles: OrchestratorRoleOpt[]): string {
@@ -264,7 +268,7 @@ export function TeamGraph({
   }, []);
 
   const layout = useMemo(
-    () => layoutTeamMembers(members, leadSessionId, Math.max(0, paneSize.w - 64)),
+    () => layoutTeamMembers(members, leadSessionId, Math.max(paneSize.w - 64, 4 * NODE_W + 3 * GAP_X)),
     [members, leadSessionId, paneSize.w]
   );
 
@@ -998,6 +1002,7 @@ export function TeamGraph({
                   member={member}
                   displayName={displayNameOf(member, roles)}
                   roleLabel={roleLabelOf(member, roles)}
+                  roleIcon={roleIconOf(member, roles)}
                   roleDescription={roleDescriptionOf(member, roles)}
                   adapterName={
                     member.adapterId ? adapterLabel(clis, member.adapterId) : undefined

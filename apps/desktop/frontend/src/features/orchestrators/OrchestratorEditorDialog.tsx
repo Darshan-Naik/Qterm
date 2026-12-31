@@ -29,7 +29,14 @@ import { useUI } from "@/store/ui";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { openOrchestratorView } from "./openOrchestratorView";
 
-export type OrchestratorRoleOpt = { id: string; name: string; label: string; enabled: boolean };
+export type OrchestratorRoleOpt = {
+  id: string;
+  name: string;
+  label: string;
+  enabled: boolean;
+  icon?: string;
+  description?: string;
+};
 
 /**
  * New orchestrator from a brief: the lead starts on it and hires from the picked roster.
