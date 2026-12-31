@@ -67,9 +67,15 @@ async function cycleProject(dir: number) {
   await goToProject(ordered[(next + ordered.length) % ordered.length].id);
 }
 
-/** An open dialog, menu or popover, or the editor's own widgets, close on Escape before what is behind them does. */
+/** An open dialog, menu or popover, inline editor, or the editor's own widgets, close on Escape before what is behind them does. */
 function escapeIsTaken(e: KeyboardEvent): boolean {
-  if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]')) return true;
+  if (
+    document.querySelector(
+      '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-owns-escape]'
+    )
+  ) {
+    return true;
+  }
   const target = e.target as HTMLElement | null;
   return Boolean(
     target?.closest(".find-widget, .suggest-widget, .monaco-inputbox, [role='menu'], [data-keep-escape]")

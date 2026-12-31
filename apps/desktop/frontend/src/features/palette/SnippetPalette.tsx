@@ -73,7 +73,7 @@ export function SnippetPalette() {
               }}
               className="cursor-pointer rounded-md px-2.5 py-2 text-sm text-muted-foreground aria-selected:bg-accent aria-selected:text-foreground"
             >
-              Manage snippets…
+              Manage snippets
             </Command.Item>
           </Command.List>
         </Command>

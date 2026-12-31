@@ -66,6 +66,20 @@ describe("snippetsEqual", () => {
     assert.equal(snippetsEqual(a, b), true);
     assert.equal(snippetsEqual(a, { ...b, send: true }), false);
   });
+
+  it("detects edits to scope, terminal mode, and shortcut chord", () => {
+    const base = { id: "1", name: "Dev", body: "pnpm dev" };
+    assert.equal(snippetsEqual(base, { ...base, projectId: "p1" }), false);
+    assert.equal(snippetsEqual(base, { ...base, newTerminal: true }), false);
+    assert.equal(snippetsEqual(base, { ...base, chord: { key: "g", metaOrCtrl: true } }), false);
+    assert.equal(
+      snippetsEqual(
+        { ...base, chord: { key: "G", metaOrCtrl: true } },
+        { ...base, chord: { key: "g", metaOrCtrl: true } }
+      ),
+      true
+    );
+  });
 });
 
 describe("snippetCardTitle", () => {

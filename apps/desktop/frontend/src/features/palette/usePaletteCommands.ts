@@ -980,7 +980,7 @@ export function usePaletteCommands(
       // ── Snippets ──────────────────────────────────────────────────────────
       {
         id: "insert-snippet",
-        label: "Insert Snippet",
+        label: "Insert snippet",
         group: "Snippets",
         icon: Zap,
         hotkey: key("snippetPalette"),

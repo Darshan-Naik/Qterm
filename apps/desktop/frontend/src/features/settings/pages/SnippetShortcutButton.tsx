@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { chordFromEvent, formatChords, type KeyChord } from "@/lib/shortcuts";
 import { describeChordConflict } from "@/lib/snippets";
 import { uiStore } from "@/store/ui";
@@ -62,32 +63,27 @@ export function SnippetShortcutButton({
             start();
           }}
           className={cn(
-            "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-3 transition-colors",
+            "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 transition-colors focus-ring",
             recording
-              ? "border-ring/80 bg-secondary text-foreground ring-2 ring-ring/25"
-              : "hover:border-foreground/20 hover:bg-background/80",
+              ? "border-ring bg-secondary text-foreground ring-2 ring-ring/25"
+              : "hover:bg-hover",
           )}
         >
           {recording ? (
-            <span className="animate-pulse px-1.5 text-xs text-muted-foreground">Press keys…</span>
+            <span className="animate-pulse px-1 text-xs text-muted-foreground">Press keys…</span>
           ) : chord ? (
             <>
               <ShortcutKeys chords={chords} />
-              <Pencil className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+              <Pencil className="size-3 shrink-0 text-muted-foreground" aria-hidden />
             </>
           ) : (
-            <span className="px-1.5 text-xs text-muted-foreground">Set shortcut</span>
+            <span className="px-1 text-xs text-muted-foreground">Set shortcut</span>
           )}
         </button>
         {chord && !recording && (
-          <button
-            type="button"
-            title="Remove shortcut"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-            onClick={() => onChange(undefined)}
-          >
-            <X className="h-3 w-3" />
-          </button>
+          <IconButton size="md" label="Remove shortcut" onClick={() => onChange(undefined)}>
+            <X />
+          </IconButton>
         )}
       </div>
       {recording && conflict && <div className="max-w-[260px] text-meta text-destructive">{conflict}</div>}

@@ -1,88 +1,164 @@
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { Plus, SquareTerminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { confirm } from "@/lib/confirm";
 import { shortcutLabelFor } from "@/lib/shortcuts";
-import { MAX_SNIPPETS, snippetCardTitle, type Snippet } from "@/lib/snippets";
-import { newSnippet, removeSnippet, useUI } from "@/store/ui";
+import { canSaveSnippet, MAX_SNIPPETS, snippetCardTitle, type Snippet } from "@/lib/snippets";
+import { newSnippet, removeSnippet, saveSnippet, useUI } from "@/store/ui";
 import { SettingCard } from "../ui/SettingCard";
 import { SnippetCard } from "./SnippetCard";
-import { SnippetEditorDialog } from "./SnippetEditorDialog";
+import { SnippetInlineEditor } from "./SnippetInlineEditor";
+
+type EditorState = {
+  draft: Snippet;
+  initial: Snippet;
+  isNew: boolean;
+};
 
 export function SnippetsPage() {
   const snippets = useUI((s) => s.snippets);
   const keybindings = useUI((s) => s.keybindings);
   const paletteLabel = shortcutLabelFor("snippetPalette", keybindings);
-  const [editor, setEditor] = useState<{ snippet: Snippet; isNew: boolean } | null>(null);
+  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [saving, setSaving] = useState(false);
+  const returnFocusRef = useRef<string | null>(null);
+  const sectionRef = useRef<HTMLDivElement>(null);
   const atCap = snippets.length >= MAX_SNIPPETS;
 
+  const restoreFocus = useCallback(() => {
+    const key = returnFocusRef.current;
+    returnFocusRef.current = null;
+    window.requestAnimationFrame(() => {
+      const root = sectionRef.current;
+      if (!root) return;
+      const target =
+        (key ? root.querySelector<HTMLElement>(`[data-snippet-trigger="${key}"]`) : null) ??
+        root.querySelector<HTMLElement>('[data-snippet-trigger="add"], [data-snippet-empty] button');
+      target?.focus();
+    });
+  }, []);
+
+  const closeEditor = useCallback(() => {
+    setEditor(null);
+    setSaving(false);
+    restoreFocus();
+  }, [restoreFocus]);
+
   const startNew = () => {
-    if (atCap) return;
-    setEditor({ snippet: newSnippet(), isNew: true });
+    if (atCap || editor) return;
+    returnFocusRef.current = "add";
+    const fresh = newSnippet();
+    setEditor({ draft: fresh, initial: fresh, isNew: true });
+  };
+
+  const startEdit = (snippet: Snippet) => {
+    if (editor) return;
+    returnFocusRef.current = snippet.id;
+    setEditor({ draft: { ...snippet }, initial: snippet, isNew: false });
+  };
+
+  const save = async () => {
+    if (!editor || !canSaveSnippet(editor.draft) || saving) return;
+    setSaving(true);
+    try {
+      await saveSnippet(editor.draft);
+      closeEditor();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const remove = async (snippet: Snippet) => {
     const ok = await confirm({
-      title: "Delete snippet?",
-      description: `${snippetCardTitle(snippet)} will be removed.`,
+      title: `Delete “${snippetCardTitle(snippet)}”?`,
       confirmLabel: "Delete",
       destructive: true,
     });
     if (!ok) return;
-    if (editor?.snippet.id === snippet.id) setEditor(null);
+    if (editor?.draft.id === snippet.id) closeEditor();
     await removeSnippet(snippet.id);
   };
 
+  const showHeaderAdd = snippets.length > 0 || editor !== null;
+
   return (
-    <div>
+    <div ref={sectionRef}>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-medium tracking-tight">Snippets</h1>
           <p className="mt-1 text-sm leading-snug text-muted-foreground">
-            Text sent to the focused terminal. Palette: {paletteLabel}.
+            Saved commands and prompts. Palette: {paletteLabel}.
           </p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          className="mt-1 shrink-0"
-          disabled={atCap}
-          title={atCap ? "Snippet limit reached" : "Add snippet"}
-          onClick={startNew}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Add
-        </Button>
+        {showHeaderAdd ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-snippet-trigger="add"
+            className="mt-1 shrink-0"
+            disabled={atCap || editor !== null}
+            title={atCap ? "Snippet limit reached" : "Add snippet"}
+            onClick={startNew}
+          >
+            <Plus className="size-3.5" />
+            Add
+          </Button>
+        ) : null}
       </div>
 
-      {snippets.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border/70 px-5 py-10 text-center">
-          <p className="text-sm text-muted-foreground">No snippets yet.</p>
-          <Button type="button" variant="secondary" className="mt-4" onClick={startNew}>
-            Add snippet
-          </Button>
-        </div>
-      ) : (
-        <SettingCard>
-          {snippets.map((snippet) => (
+      <SettingCard>
+        {snippets.length === 0 && !editor ? (
+          <div className="px-4 py-3" data-snippet-empty="">
+            <EmptyState
+              look="inline"
+              icon={SquareTerminal}
+              title="No snippets yet"
+              description="Commands and prompts you reuse, one click away."
+              actions={[{ id: "add", label: "Add", primary: true, onClick: startNew }]}
+            />
+          </div>
+        ) : null}
+
+        {snippets.map((snippet) => {
+          if (editor && !editor.isNew && editor.draft.id === snippet.id) {
+            return (
+              <SnippetInlineEditor
+                key={snippet.id}
+                draft={editor.draft}
+                initial={editor.initial}
+                isNew={false}
+                saving={saving}
+                onChange={(draft) => setEditor((cur) => (cur ? { ...cur, draft } : cur))}
+                onSave={() => void save()}
+                onCancel={closeEditor}
+              />
+            );
+          }
+          return (
             <SnippetCard
               key={snippet.id}
               snippet={snippet}
-              onEdit={() => setEditor({ snippet, isNew: false })}
+              disabled={editor !== null}
+              onEdit={() => startEdit(snippet)}
               onDelete={() => void remove(snippet)}
             />
-          ))}
-        </SettingCard>
-      )}
+          );
+        })}
 
-      <SnippetEditorDialog
-        open={editor != null}
-        snippet={editor?.snippet ?? null}
-        isNew={editor?.isNew ?? true}
-        onOpenChange={(open) => {
-          if (!open) setEditor(null);
-        }}
-      />
+        {editor && editor.isNew ? (
+          <SnippetInlineEditor
+            draft={editor.draft}
+            initial={editor.initial}
+            isNew
+            saving={saving}
+            onChange={(draft) => setEditor((cur) => (cur ? { ...cur, draft } : cur))}
+            onSave={() => void save()}
+            onCancel={closeEditor}
+          />
+        ) : null}
+      </SettingCard>
     </div>
   );
 }

@@ -6,17 +6,20 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { snippetCardPreview, snippetCardTitle, type Snippet } from "@/lib/snippets";
-import { ShortcutKeys } from "../ui/ShortcutKeys";
-import { useUI } from "@/store/ui";
+import { IconButton } from "@/components/ui/icon-button";
 import { projectAccent } from "@/lib/projectColors";
+import { snippetCardPreview, snippetCardTitle, type Snippet } from "@/lib/snippets";
+import { useUI } from "@/store/ui";
+import { ShortcutKeys } from "../ui/ShortcutKeys";
 
 export function SnippetCard({
   snippet,
+  disabled = false,
   onEdit,
   onDelete,
 }: {
   snippet: Snippet;
+  disabled?: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -33,7 +36,9 @@ export function SnippetCard({
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{title}</div>
             {preview ? (
-              <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{preview}</p>
+              <p className="mt-0.5 truncate font-mono text-meta text-muted-foreground" title={snippet.body}>
+                {preview}
+              </p>
             ) : null}
           </div>
           {project ? (
@@ -56,38 +61,37 @@ export function SnippetCard({
             </span>
           ) : null}
           <div className="flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              title="Edit snippet"
+            <IconButton
+              size="md"
+              label="Edit snippet"
               aria-label={`Edit ${title}`}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+              data-snippet-trigger={snippet.id}
+              disabled={disabled}
               onClick={onEdit}
             >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Delete snippet"
+              <Pencil />
+            </IconButton>
+            <IconButton
+              size="md"
+              label="Delete snippet"
               aria-label={`Delete ${title}`}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-destructive"
+              tone="danger"
+              disabled={disabled}
               onClick={onDelete}
             >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+              <Trash2 />
+            </IconButton>
           </div>
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-[10rem]">
-        <ContextMenuItem onClick={onEdit}>
-          <Pencil className="size-3.5 opacity-70" />
+        <ContextMenuItem disabled={disabled} onClick={onEdit}>
+          <Pencil className="size-3.5" />
           Edit
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem
-          tone="danger"
-          onClick={onDelete}
-        >
-          <Trash2 className="size-3.5 opacity-70" />
+        <ContextMenuItem tone="danger" disabled={disabled} onClick={onDelete}>
+          <Trash2 className="size-3.5" />
           Delete
         </ContextMenuItem>
       </ContextMenuContent>
