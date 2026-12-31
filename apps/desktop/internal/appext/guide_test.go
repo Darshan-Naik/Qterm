@@ -51,6 +51,19 @@ func TestCatalogExtensionsAreValid(t *testing.T) {
 		if m.ID != e.Name() {
 			t.Errorf("%s has the id %q", e.Name(), m.ID)
 		}
+		files, bytes := 0, int64(0)
+		_ = filepath.WalkDir(filepath.Join(catalogDir, e.Name()), func(_ string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				files++
+				if info, err := d.Info(); err == nil {
+					bytes += info.Size()
+				}
+			}
+			return nil
+		})
+		if files > catalogMaxFiles || bytes > catalogMaxBytes {
+			t.Errorf("%s is too much to install: %d files, %d bytes", e.Name(), files, bytes)
+		}
 	}
 }
 

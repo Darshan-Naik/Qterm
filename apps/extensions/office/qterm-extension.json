@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 1,
+  "id": "office",
+  "name": "The Office",
+  "version": "1.1.0",
+  "description": "Your sessions and bots at work in one 3D room: who is busy, who is done, and who needs you.",
+  "author": "Darshan Naik",
+  "capabilities": [
+    "workspace:read",
+    "bots:read"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "open-office",
+        "title": "Open the Office",
+        "icon": "building-2",
+        "open": "panel:office"
+      }
+    ],
+    "titleBar": [
+      {
+        "id": "office-button",
+        "title": "The Office",
+        "icon": "building-2",
+        "command": "open-office"
+      }
+    ],
+    "panels": [
+      {
+        "id": "office",
+        "title": "The Office",
+        "icon": "building-2",
+        "entry": "views/office.html"
+      }
+    ]
+  },
+  "screenshots": [
+    "screenshots/overview.gif",
+    "screenshots/evening.jpg",
+    "screenshots/close-up.jpg",
+    "screenshots/large.jpg",
+    "screenshots/dusk.jpg"
+  ]
+}

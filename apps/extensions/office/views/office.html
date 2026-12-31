@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>The Office</title>
+<script src="/__sdk.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; background: var(--background); }
+  #stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; outline: none; }
+  #stage.over { cursor: pointer; }
+  #stage.dragging { cursor: grabbing; }
+  #stage canvas { display: block; }
+  #tags { position: absolute; inset: 0; pointer-events: none; }
+  .tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--foreground); pointer-events: none; outline: none; white-space: nowrap; }
+  .say:empty { display: none; }
+  .say { position: relative; padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1.4; color: #2b1d05; background: #ffd27a; box-shadow: 0 2px 10px rgb(0 0 0 / .25); pointer-events: auto; cursor: pointer; }
+  .say::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px; margin-left: -4.5px; background: inherit; border-radius: 0 0 2px 0; transform: rotate(45deg); }
+  .tag[data-mode='done'] .say { color: #0d2b1a; background: #a7e8bd; }
+  .who { display: none; align-items: center; gap: 6px; max-width: 320px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--popover, var(--card)); color: var(--popover-foreground, var(--foreground)); box-shadow: 0 4px 16px rgb(0 0 0 / .28); font-size: 12px; }
+  .who i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+  .who b { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .who em { flex: none; font-style: normal; color: var(--muted-foreground); }
+  .who em:empty { display: none; }
+  .tag.hover .who { display: flex; order: -1; }
+  .tag:focus-visible .who { display: flex; order: -1; outline: 2px solid var(--ring); }
+  #summary:empty { display: none; }
+  #summary { position: fixed; left: 12px; top: 12px; display: flex; gap: 14px; padding: 5px 11px; border-radius: 999px; background: color-mix(in oklab, var(--background) 82%, transparent); font-size: 12px; color: var(--muted-foreground); pointer-events: none; }
+  button.count { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; outline: none; }
+  button.count:hover, button.count:focus-visible { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+  .count { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .count.waiting::before, .count.working::before, .count.done::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+  .count.waiting { color: var(--foreground); }
+  .count.waiting::before { background: var(--status-waiting, #f0b45a); }
+  .count.working::before { background: var(--status-running, #6d9bf0); }
+  .count.done::before { background: var(--status-success, #6fce91); }
+  #controls { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklab, var(--background) 86%, transparent); }
+  #controls button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted-foreground); cursor: pointer; outline: none; }
+  #controls button:hover, #controls button[aria-pressed='true'] { background: color-mix(in oklab, var(--foreground) 12%, transparent); color: var(--foreground); }
+  #controls button:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+  #controls svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #controls hr { width: 1px; margin: 6px 3px; border: 0; background: var(--border); }
+  #empty { text-shadow: 0 1px 6px var(--background); position: fixed; inset: auto 0 22px; text-align: center; font-size: 13px; color: var(--muted-foreground); pointer-events: none; }
+</style>
+<div id="stage" tabindex="0" aria-label="The office"><div id="tags"></div></div>
+<div id="summary" role="status"></div>
+<div id="controls" role="toolbar" aria-label="View">
+  <button data-do="left" title="Turn left (←)" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.7 9.7 0 0 0-6.7 2.7L3 8" /><path d="M3 3v5h5" /></svg></button>
+  <button data-do="right" title="Turn right (→)" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9 9.7 9.7 0 0 1 6.7 2.7L21 8" /><path d="M21 3v5h-5" /></svg></button>
+  <button data-do="top" title="From above (T)" aria-label="From above"><svg viewBox="0 0 24 24"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 21h16" /></svg></button>
+  <hr />
+  <button data-do="out" title="Zoom out (-)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+  <button data-do="in" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></svg></button>
+  <button data-do="home" title="Whole room (0)" aria-label="Whole room"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /></svg></button>
+  <hr />
+  <button data-do="fill" title="Hide the sidebars (F)" aria-label="Hide the sidebars" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></svg></button>
+</div>
+<div id="empty" hidden>Nobody in yet. Start a session.</div>
+<script type="module" src="main.js"></script>
