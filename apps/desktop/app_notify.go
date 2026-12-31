@@ -493,7 +493,7 @@ func (a *App) toggleWindow() {
 // SaveNotifyPrefs persists agent/command notification toggles.
 func (a *App) SaveNotifyPrefs(agent, command bool, minSec int) error {
 	minSec = config.ClampNotifyCommandMinSec(minSec)
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.NotifyAgent = boolPtr(agent)
 		cfg.NotifyCommand = boolPtr(command)
 		cfg.NotifyCommandMinSec = minSec

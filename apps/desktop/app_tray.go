@@ -330,7 +330,7 @@ func (a *App) SaveMenuBarIcon(enabled bool) error {
 	if a == nil || a.store == nil {
 		return nil
 	}
-	err := a.store.Update(func(cfg *config.AppConfig) {
+	err := a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.MenuBarIcon = boolPtr(enabled)
 	})
 	a.syncTray()

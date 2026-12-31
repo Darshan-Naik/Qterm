@@ -282,5 +282,5 @@ func (a *App) InstallUpdatesWhenIdle() bool {
 
 // SaveInstallUpdatesWhenIdle stores the setting.
 func (a *App) SaveInstallUpdatesWhenIdle(on bool) error {
-	return a.store.Update(func(cfg *config.AppConfig) { cfg.InstallUpdatesWhenIdle = boolPtr(on) })
+	return a.updateSetting(func(cfg *config.AppConfig) { cfg.InstallUpdatesWhenIdle = boolPtr(on) })
 }

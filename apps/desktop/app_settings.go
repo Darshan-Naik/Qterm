@@ -73,6 +73,15 @@ func (a *App) agentSettings() []control.Setting {
 
 func (a *App) editConfig(edit func(*config.AppConfig)) error { return a.store.Update(edit) }
 
+// updateSetting saves a setting and lets every window catch up at once.
+func (a *App) updateSetting(edit func(*config.AppConfig)) error {
+	if err := a.store.Update(edit); err != nil {
+		return err
+	}
+	a.emit(settingsChangedEvent)
+	return nil
+}
+
 func (a *App) themeSetting() control.Setting {
 	themes := a.menuThemes()
 	labels := map[string]string{}

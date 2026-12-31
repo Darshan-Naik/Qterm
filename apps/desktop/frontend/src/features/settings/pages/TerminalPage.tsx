@@ -1,3 +1,4 @@
+import { createLatestSettingWriter, trackSettingWrite } from "@/lib/settingsLive";
 import {
   FONT_SIZE_DEFAULT,
   FONT_SIZE_MAX,
@@ -17,9 +18,11 @@ import { SettingSwitchRow } from "../ui/SettingSwitchRow";
 import { SettingTextInput } from "../ui/SettingTextInput";
 import { Stepper } from "../ui/Stepper";
 
+const writeFontSize = createLatestSettingWriter<number>(SaveFontSize);
+
 const saveFontSize = (fontSize: number) => {
   uiStore.set({ fontSize });
-  void SaveFontSize(fontSize);
+  void writeFontSize(fontSize);
 };
 
 const saveNotify = (on: boolean, minSec: number) => saveNotifyPrefs(uiStore.get().notifyAgent, on, minSec);
@@ -71,8 +74,14 @@ export function TerminalPage() {
               value={shell}
               placeholder="/bin/zsh"
               onSave={async (next) => {
-                await SaveShell(next);
+                const prev = uiStore.get().shell;
                 uiStore.set({ shell: next });
+                try {
+                  await trackSettingWrite(() => SaveShell(next));
+                } catch (e) {
+                  if (uiStore.get().shell === next) uiStore.set({ shell: prev });
+                  throw e;
+                }
               }}
             />
           }

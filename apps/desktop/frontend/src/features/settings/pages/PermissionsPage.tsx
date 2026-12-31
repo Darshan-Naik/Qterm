@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSettingsChanged } from "@/hooks/useSettingsChanged";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { errorMessage } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
 import {
@@ -195,7 +196,7 @@ export function PermissionsPage() {
           onChange={async (on) => {
             setComputerUse(on);
             try {
-              await SaveComputerUse(on);
+              await trackSettingWrite(() => SaveComputerUse(on));
             } catch (e) {
               setComputerUse(!on);
               throw e;

@@ -8,6 +8,7 @@ import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { errorMessage } from "@/lib/errorMessage";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { SettingsGroup } from "../ui/SettingsGroup";
 import { InstructionBox } from "./InstructionBox";
 
@@ -43,7 +44,7 @@ export function InstructionsPage() {
       byAgent,
     };
     try {
-      await SaveAgentInstructions(payload);
+      await trackSettingWrite(() => SaveAgentInstructions(payload));
       setSpec(payload);
       toast.success("Instructions saved");
     } catch (e) {

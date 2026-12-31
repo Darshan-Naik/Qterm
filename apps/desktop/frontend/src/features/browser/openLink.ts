@@ -1,7 +1,10 @@
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { BrowserOpen, GetOpenLinksInApp, SetOpenLinksInApp } from "../../../wailsjs/go/main/App";
+import { createLatestSettingWriter } from "@/lib/settingsLive";
 import { uiStore } from "@/store/store";
 import { browserProjectOf } from "./project";
+
+const writeOpenLinksInApp = createLatestSettingWriter<boolean>(SetOpenLinksInApp);
 
 // Where a web link from chat or a terminal opens: the built-in browser or
 // the system one, per Settings. Shift-click uses the other.
@@ -31,7 +34,7 @@ export function subscribeLinkSetting(fn: () => void): () => void {
 export async function setOpensLinksInApp(on: boolean) {
   inApp = on;
   for (const fn of listeners) fn();
-  await SetOpenLinksInApp(on);
+  await writeOpenLinksInApp(on);
 }
 
 /** Open a web link where the user wants it. Call with the click event. */

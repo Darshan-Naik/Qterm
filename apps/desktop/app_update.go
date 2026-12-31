@@ -78,7 +78,7 @@ func (a *App) GetReleaseChannel() string {
 // SaveReleaseChannel persists the update channel (stable | pre).
 func (a *App) SaveReleaseChannel(channel string) error {
 	channel = update.NormalizeChannel(channel)
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		if channel == update.ChannelStable {
 			cfg.ReleaseChannel = ""
 			return

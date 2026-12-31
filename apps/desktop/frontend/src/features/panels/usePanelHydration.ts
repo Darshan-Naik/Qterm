@@ -1,20 +1,18 @@
 import { useEffect } from "react";
-import { GetConfig, ListProjects, ListSessions } from "../../../wailsjs/go/main/App";
+import { ListProjects, ListSessions } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { subscribeSessionStates } from "@/app/subscribeSessionStates";
-import { isThemeMode, uiStore, type ProjectInfo, type SessionInfo } from "@/store/ui";
+import { uiStore, type ProjectInfo, type SessionInfo } from "@/store/ui";
 
-/** Fills a secondary window's store. Read-only: never call persistUIPrefs() from one. */
+/** Fills a secondary window's projects and sessions. Config and zoom come from BaseProviders. */
 export function usePanelHydration() {
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const [cfg, projs, sess] = await Promise.all([GetConfig(), ListProjects(), ListSessions()]);
+        const [projs, sess] = await Promise.all([ListProjects(), ListSessions()]);
         if (!alive) return;
-        const nextTheme = (cfg as { theme?: string } | null)?.theme;
         uiStore.set({
-          ...(nextTheme && isThemeMode(nextTheme) ? { theme: nextTheme } : {}),
           projects: ((projs as ProjectInfo[]) || []).slice(),
           sessions: ((sess as SessionInfo[]) || []).slice(),
           uiReady: true,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CHANNEL_OPTIONS, useReleaseChannel } from "@/features/provider-updates";
 import { useSettingsChanged } from "@/hooks/useSettingsChanged";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { GetConfig, SaveDefaultSessionView } from "../../../../wailsjs/go/main/App";
 import { SETTINGS } from "../settingsCatalog";
 import { SettingsGroup } from "../ui/SettingsGroup";
@@ -30,7 +31,7 @@ export function ProviderDefaults() {
   const changeView = async (next: SessionView) => {
     setView(next);
     try {
-      await SaveDefaultSessionView(next);
+      await trackSettingWrite(() => SaveDefaultSessionView(next));
     } catch (e) {
       setView(view);
       throw e;

@@ -27,7 +27,7 @@ func (a *App) SaveBotBubbles(on bool) error {
 	if a == nil || a.store == nil {
 		return nil
 	}
-	if err := a.store.Update(func(cfg *config.AppConfig) { cfg.BotBubbles = boolPtr(on) }); err != nil {
+	if err := a.updateSetting(func(cfg *config.AppConfig) { cfg.BotBubbles = boolPtr(on) }); err != nil {
 		return err
 	}
 	if on {

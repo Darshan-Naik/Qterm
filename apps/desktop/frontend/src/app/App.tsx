@@ -109,7 +109,7 @@ export default function App() {
     windowKind === "tab"
   ) {
     return (
-      <BaseProviders>
+      <BaseProviders zoom>
         <ExtensionStyles scope="panel" />
         <Suspense fallback={null}>
           <PanelWindow kind={windowKind} />

@@ -34,7 +34,7 @@ func (a *App) CompleteSetup() error {
 
 func (a *App) SaveShell(shell string) error {
 	a.pty.SetShell(shell)
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.Shell = shell
 	})
 }
@@ -46,7 +46,7 @@ func (a *App) SaveFontSize(size int) error {
 	if size > config.MaxFontSize {
 		size = config.MaxFontSize
 	}
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.FontSize = size
 	})
 }
@@ -58,7 +58,7 @@ func (a *App) SaveDefaultIDE(name string) error {
 }
 
 func (a *App) SaveKeybindings(bindings config.KeybindingOverrides) error {
-	err := a.store.Update(func(cfg *config.AppConfig) {
+	err := a.updateSetting(func(cfg *config.AppConfig) {
 		if len(bindings) == 0 {
 			cfg.Keybindings = nil
 			return
@@ -112,17 +112,19 @@ func (a *App) SaveActiveScope(scope string) error {
 }
 
 func (a *App) SaveUIPrefs(prefs config.UIPrefs) error {
-	return a.store.Update(func(cfg *config.AppConfig) {
+	changed := false
+	err := a.store.Update(func(cfg *config.AppConfig) {
 		open := prefs.SidebarOpen
 		cfg.SidebarOpen = &open
 		cfg.SidebarWidth = config.ClampSidebarWidth(prefs.SidebarWidth)
-		cfg.UiZoom = config.ClampUiZoom(prefs.UiZoom)
-		cfg.ZenMode = prefs.ZenMode
-		if g := config.NormalizeSidebarGroupBy(prefs.SidebarGroupBy); g == config.DefaultSidebarGroupBy {
-			cfg.SidebarGroupBy = ""
-		} else {
-			cfg.SidebarGroupBy = g
+		nextZoom := config.ClampUiZoom(prefs.UiZoom)
+		nextGroupBy := config.NormalizeSidebarGroupBy(prefs.SidebarGroupBy)
+		nextLayout := config.NormalizeSidebarLayout(prefs.SidebarLayout)
+		if cfg.UiZoom != nextZoom || cfg.SidebarGroupBy != nextGroupBy || cfg.SidebarLayout != nextLayout {
+			changed = true
 		}
+		cfg.UiZoom = nextZoom
+		cfg.ZenMode = prefs.ZenMode
 		if prefs.CollapsedProjects == nil {
 			cfg.CollapsedProjects = map[string]bool{}
 		} else {
@@ -133,10 +135,14 @@ func (a *App) SaveUIPrefs(prefs config.UIPrefs) error {
 		} else {
 			cfg.SidebarFooter = prefs.SidebarFooter
 		}
-		cfg.SidebarGroupBy = config.NormalizeSidebarGroupBy(prefs.SidebarGroupBy)
-		cfg.SidebarLayout = config.NormalizeSidebarLayout(prefs.SidebarLayout)
+		cfg.SidebarGroupBy = nextGroupBy
+		cfg.SidebarLayout = nextLayout
 		cfg.ProjectRailWidth = config.ClampProjectRailWidth(prefs.ProjectRailWidth)
 	})
+	if err == nil && changed {
+		a.emit(settingsChangedEvent)
+	}
+	return err
 }
 
 // SaveBarLayout stores how the title and bottom bars are arranged. Nil puts

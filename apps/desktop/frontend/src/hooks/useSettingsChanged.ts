@@ -1,10 +1,7 @@
 import { useEffect } from "react";
-import { EventsOn } from "../../wailsjs/runtime/runtime";
+import { subscribeSettingsRefresh } from "@/lib/settingsLive";
 
-/** Reads a setting again when something other than this page changed one: an agent, say. */
+/** Reads a setting again when this window's coalesced settings listener catches up. */
 export function useSettingsChanged(refresh: () => void) {
-  useEffect(() => {
-    const off = EventsOn("settings:changed", refresh);
-    return () => off?.();
-  }, [refresh]);
+  useEffect(() => subscribeSettingsRefresh(refresh), [refresh]);
 }

@@ -104,7 +104,7 @@ func (a *App) SaveShowLiveUsage(on bool) error {
 	if a.store == nil {
 		return errAppNotReady()
 	}
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.ShowLiveUsage = nil
 		if on != config.DefaultShowLiveUsage {
 			cfg.ShowLiveUsage = boolPtr(on)

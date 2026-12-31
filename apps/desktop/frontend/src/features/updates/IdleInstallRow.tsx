@@ -1,5 +1,6 @@
 import { setQueryData, useQuery } from "qortex-query-react";
 import { SETTINGS } from "@/features/settings/settingsCatalog";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { SettingSwitchRow } from "@/features/settings/ui/SettingSwitchRow";
 import { InstallUpdatesWhenIdle, SaveInstallUpdatesWhenIdle } from "../../../wailsjs/go/main/App";
 
@@ -17,7 +18,7 @@ export function IdleInstallRow() {
   const save = async (next: boolean) => {
     setQueryData(KEY, next);
     try {
-      await SaveInstallUpdatesWhenIdle(next);
+      await trackSettingWrite(() => SaveInstallUpdatesWhenIdle(next));
     } catch (e) {
       setQueryData(KEY, on);
       throw e;

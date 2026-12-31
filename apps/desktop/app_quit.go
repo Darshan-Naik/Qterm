@@ -219,7 +219,7 @@ func (a *App) SaveConfirmQuitWhileWorking(enabled bool) error {
 	if a == nil || a.store == nil {
 		return nil
 	}
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.ConfirmQuitWhileWorking = boolPtr(enabled)
 	})
 }

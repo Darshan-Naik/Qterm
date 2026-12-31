@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useSettingsChanged } from "@/hooks/useSettingsChanged";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { DEFAULT_NOTCH_MODE, type NotchMode } from "@/store/defaults";
 import { GetNotchSettings, PreviewNotch, SaveNotchMode } from "../../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
@@ -18,30 +20,28 @@ export function NotchRow() {
   const [available, setAvailable] = useState(false);
   const [mode, setMode] = useState<NotchMode>(DEFAULT_NOTCH_MODE);
 
-  useEffect(() => {
-    let alive = true;
-    const refresh = () =>
-      void GetNotchSettings()
-        .then((s) => {
-          if (!alive) return;
-          setAvailable(s.available);
-          setMode(s.mode as NotchMode);
-        })
-        .catch(() => undefined);
-    refresh();
-    const offs = [EventsOn("notch:changed", refresh), EventsOn("settings:changed", refresh)];
-    return () => {
-      alive = false;
-      offs.forEach((off) => off?.());
-    };
+  const refresh = useCallback(() => {
+    void GetNotchSettings()
+      .then((s) => {
+        setAvailable(s.available);
+        setMode(s.mode as NotchMode);
+      })
+      .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    refresh();
+    const off = EventsOn("notch:changed", refresh);
+    return () => off?.();
+  }, [refresh]);
+  useSettingsChanged(refresh);
 
   if (!available) return null;
 
   const save = async (next: NotchMode) => {
     setMode(next);
     try {
-      await SaveNotchMode(next);
+      await trackSettingWrite(() => SaveNotchMode(next));
     } catch (e) {
       setMode(mode);
       throw e;

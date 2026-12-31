@@ -695,7 +695,7 @@ func (a *App) SetOpenLinksInApp(on bool) error {
 	if a.store == nil {
 		return errBrowserNotReady()
 	}
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.OpenLinksInApp = boolPtr(on)
 	})
 }

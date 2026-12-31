@@ -1,15 +1,18 @@
 import { toast } from "sonner";
 import { SaveShowLiveUsage } from "../../../wailsjs/go/main/App";
 import { errorMessage } from "@/lib/errorMessage";
+import { createLatestSettingWriter } from "@/lib/settingsLive";
 import { uiStore } from "@/store/ui";
+
+const writeShowLiveUsage = createLatestSettingWriter<boolean>(SaveShowLiveUsage);
 
 /** Shows or hides live usage in the title bar. */
 export async function setLiveUsageShown(shown: boolean): Promise<void> {
   uiStore.set({ showLiveUsage: shown });
   try {
-    await SaveShowLiveUsage(shown);
+    await writeShowLiveUsage(shown);
   } catch (e) {
-    uiStore.set({ showLiveUsage: !shown });
+    if (uiStore.get().showLiveUsage === shown) uiStore.set({ showLiveUsage: !shown });
     toast.error(errorMessage(e, "Couldn't save that"));
   }
 }

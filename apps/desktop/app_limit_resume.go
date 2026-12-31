@@ -185,5 +185,5 @@ func (a *App) SaveResumeAfterLimit(on bool) error {
 	if a.store == nil {
 		return errAppNotReady()
 	}
-	return a.store.Update(func(cfg *config.AppConfig) { cfg.ResumeAfterLimit = on })
+	return a.updateSetting(func(cfg *config.AppConfig) { cfg.ResumeAfterLimit = on })
 }

@@ -1,5 +1,6 @@
 import { setQueryData, useQuery } from "qortex-query-react";
 import { SETTINGS } from "@/features/settings/settingsCatalog";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { SettingsGroup } from "@/features/settings/ui/SettingsGroup";
 import { SettingSwitchRow } from "@/features/settings/ui/SettingSwitchRow";
 import { PluginAutoUpdate, SavePluginAutoUpdate } from "../../../wailsjs/go/main/App";
@@ -20,7 +21,10 @@ export function PluginAutoUpdateRows() {
   const save = async (next: PluginAutoUpdateSettings) => {
     setQueryData(KEY, next);
     try {
-      setQueryData(KEY, (await SavePluginAutoUpdate(next)) as PluginAutoUpdateSettings);
+      setQueryData(
+        KEY,
+        (await trackSettingWrite(() => SavePluginAutoUpdate(next))) as PluginAutoUpdateSettings,
+      );
     } catch (e) {
       setQueryData(KEY, settings);
       throw e;

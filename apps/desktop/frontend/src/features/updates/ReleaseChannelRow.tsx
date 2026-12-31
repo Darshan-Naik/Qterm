@@ -1,5 +1,6 @@
 import { setQueryData, useQuery } from "qortex-query-react";
 import { SETTINGS } from "@/features/settings/settingsCatalog";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
 import { SettingSegmented } from "@/features/settings/ui/SettingSegmented";
 import { GetReleaseChannel, SaveReleaseChannel } from "../../../wailsjs/go/main/App";
@@ -20,7 +21,7 @@ export function ReleaseChannelRow({ onChanged }: { onChanged: () => void }) {
   const save = async (next: Channel) => {
     setQueryData(KEY, next);
     try {
-      await SaveReleaseChannel(next);
+      await trackSettingWrite(() => SaveReleaseChannel(next));
       onChanged();
     } catch (e) {
       setQueryData(KEY, channel);

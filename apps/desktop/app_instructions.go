@@ -26,7 +26,7 @@ func (a *App) SaveAgentInstructions(spec config.AgentInstructions) error {
 		Shared:  spec.Shared,
 		ByAgent: spec.ByAgent,
 	})
-	return a.store.Update(func(cfg *config.AppConfig) {
+	return a.updateSetting(func(cfg *config.AppConfig) {
 		if clean.Shared == "" && len(clean.ByAgent) == 0 {
 			cfg.AgentInstructions = nil
 			return

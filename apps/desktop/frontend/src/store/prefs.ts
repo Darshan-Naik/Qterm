@@ -1,6 +1,7 @@
 import { chordsEqual } from "@/lib/shortcuts/chords";
 import { DEFAULT_BINDINGS } from "@/lib/shortcuts/defaults";
 import type { KeyChord, KeybindingOverrides, ShortcutId } from "@/lib/shortcuts/types";
+import { createLatestSettingWriter } from "@/lib/settingsLive";
 import { sanitizeBarLayout, type BarLayout } from "@/features/bars/barLayout";
 import {
   SaveBarLayout,
@@ -39,6 +40,7 @@ type SettingsConfig = {
   uiZoom?: number;
   sidebarGroupBy?: string;
   sidebarLayout?: string;
+  keybindings?: unknown;
   notifyAgent?: boolean | null;
   notifyCommand?: boolean | null;
   notifyCommandMinSec?: number;
@@ -72,32 +74,39 @@ export function sanitizeKeybindings(raw: unknown): KeybindingOverrides {
   return out;
 }
 
+const writeKeybindings = createLatestSettingWriter<KeybindingOverrides>((overrides) => SaveKeybindings(overrides));
+
 async function persistKeybindings(overrides: KeybindingOverrides) {
-  await SaveKeybindings(overrides);
+  await writeKeybindings(overrides);
 }
 
 export function applyUiZoom(zoom: number) {
   const next = clampUiZoom(zoom);
   const ratio = next / UI_ZOOM_DEFAULT;
   const html = document.documentElement;
+  const nextZoomStyle = next === UI_ZOOM_DEFAULT ? "" : `${next}%`;
   // Never zoom <html>/<body> — CSS zoom on an ancestor breaks Radix/Floating UI
   // (position:fixed + transform). Zoom #root instead; portals stay on body.
+  const app = document.getElementById("root");
+  const changed =
+    html.style.getPropertyValue("--ui-zoom") !== String(ratio) ||
+    (app ? app.style.zoom !== nextZoomStyle : false);
   html.style.setProperty("--ui-zoom", String(ratio));
   html.style.removeProperty("zoom");
-  const app = document.getElementById("root");
   if (app) {
     if (next === UI_ZOOM_DEFAULT) app.style.removeProperty("zoom");
-    else app.style.zoom = `${next}%`;
+    else app.style.zoom = nextZoomStyle;
   }
-  // Help xterm FitAddon / layout listeners pick up the new size.
-  requestAnimationFrame(() => {
-    window.dispatchEvent(new Event("resize"));
-  });
+  if (changed) {
+    // Help xterm FitAddon / layout listeners pick up the new size.
+    requestAnimationFrame(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+  }
   return next;
 }
 
-/** Persist sidebar / zoom / collapsed projects to config.json. */
-export async function persistUIPrefs() {
+const writeUIPrefs = createLatestSettingWriter<void>(async () => {
   const s = uiStore.get();
   await SaveUIPrefs({
     sidebarOpen: s.sidebarOpen,
@@ -110,6 +119,11 @@ export async function persistUIPrefs() {
     sidebarLayout: s.sidebarLayout,
     projectRailWidth: clampProjectRailWidth(s.projectRailWidth),
   });
+});
+
+/** Persist sidebar / zoom / collapsed projects to config.json. */
+export async function persistUIPrefs() {
+  await writeUIPrefs(undefined);
 }
 
 export async function setUiZoom(zoom: number) {
@@ -167,6 +181,7 @@ export function settingsFrom(cfg: SettingsConfig) {
   return {
     fontSize: clampFontSize(cfg.fontSize ?? 0),
     shell: cfg.shell || "",
+    keybindings: sanitizeKeybindings(cfg.keybindings),
     notifyAgent: cfg.notifyAgent !== false,
     notifyCommand: cfg.notifyCommand !== false,
     notifyCommandMinSec: clampNotifyCommandMinSec(cfg.notifyCommandMinSec ?? 0),
@@ -268,6 +283,10 @@ export async function resetAllKeybindings() {
   await persistKeybindings({});
 }
 
+const writeNotifyPrefs = createLatestSettingWriter<{ agent: boolean; command: boolean; minSec: number }>(
+  ({ agent, command, minSec }) => SaveNotifyPrefs(agent, command, minSec),
+);
+
 export async function saveNotifyPrefs(agent: boolean, command: boolean, minSec: number) {
   const next = clampNotifyCommandMinSec(minSec);
   uiStore.set({
@@ -275,20 +294,23 @@ export async function saveNotifyPrefs(agent: boolean, command: boolean, minSec: 
     notifyCommand: command,
     notifyCommandMinSec: next,
   });
-  await SaveNotifyPrefs(agent, command, next);
+  await writeNotifyPrefs({ agent, command, minSec: next });
 }
 
 type SwitchPref = "composerGlow" | "menuBarIcon" | "confirmQuitWhileWorking" | "resumeAfterLimit" | "botBubbles";
 
 /** Saves an on/off choice that shows at once, and goes back if it can't be saved. */
-const switchPref = (key: SwitchPref, save: (on: boolean) => Promise<unknown>) => async (on: boolean) => {
-  uiStore.set({ [key]: on });
-  try {
-    await save(on);
-  } catch (e) {
-    uiStore.set({ [key]: !on });
-    throw e;
-  }
+const switchPref = (key: SwitchPref, save: (on: boolean) => Promise<unknown>) => {
+  const write = createLatestSettingWriter<boolean>(save);
+  return async (on: boolean) => {
+    uiStore.set({ [key]: on });
+    try {
+      await write(on);
+    } catch (e) {
+      if (uiStore.get()[key] === on) uiStore.set({ [key]: !on });
+      throw e;
+    }
+  };
 };
 
 export const saveComposerGlow = switchPref("composerGlow", SaveComposerGlow);

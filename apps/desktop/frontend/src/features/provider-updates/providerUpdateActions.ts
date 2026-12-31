@@ -1,5 +1,6 @@
 import { setQueryData } from "qortex-query-react";
 import { toast } from "sonner";
+import { trackSettingWrite } from "@/lib/settingsLive";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import {
   CheckProviderUpdates,
@@ -85,8 +86,8 @@ export async function saveProviderUpdateSettings(next: ProviderUpdateSettings) {
     providers: prev?.providers ?? [],
   }));
   try {
-    const saved = (await SaveProviderUpdateSettings(
-      next,
+    const saved = (await trackSettingWrite(() =>
+      SaveProviderUpdateSettings(next),
     )) as unknown as ProviderUpdateSettings;
     setQueryData<ProviderUpdateState>(PROVIDER_UPDATES_KEY, (prev) => ({
       settings: saved,

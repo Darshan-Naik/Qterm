@@ -245,7 +245,7 @@ func (a *App) SaveDefaultSessionView(view string) error {
 		return errAppNotReady()
 	}
 	view = sessionlaunch.NormalizeView(view)
-	return a.store.Update(func(cfg *config.AppConfig) { cfg.DefaultSessionView = view })
+	return a.updateSetting(func(cfg *config.AppConfig) { cfg.DefaultSessionView = view })
 }
 
 // createAgentSession creates a session and, for an ordinary chat session,
