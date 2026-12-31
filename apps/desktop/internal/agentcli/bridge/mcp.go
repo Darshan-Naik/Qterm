@@ -35,7 +35,7 @@ type MCPConfig struct {
 
 // RunMCP serves the stdio MCP server agents are given: qterm mcp.
 //
-// What acts on the app's windows (panes, focus, theme) is answered over the
+// What acts on the app's windows (panes, focus) is answered over the
 // Qterm bridge HTTP API; every other tool (terminals, sessions, browser,
 // computer use, extensions, bots, orchestrators, …) is
 // forwarded to the app's control socket, which owns their names, schemas and

@@ -48,6 +48,14 @@ func TestControlEndToEnd(t *testing.T) {
 	defer srv.Stop()
 
 	p := startMCP(t, MCPConfig{SessionID: "user-1", ControlSocket: srv.Path(), BridgeURL: "http://127.0.0.1:1"})
+	p.send(map[string]any{"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": map[string]any{"protocolVersion": "2024-11-05"}})
+	hello, _ := p.reply(0)["result"].(map[string]any)
+	guide, _ := hello["instructions"].(string)
+	for _, needle := range []string{"update_settings", "add_project", "archive_session", "manage_orchestrator"} {
+		if !strings.Contains(guide, needle) {
+			t.Fatalf("initialize instructions missing %q: %q", needle, guide)
+		}
+	}
 	p.send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	names := toolNames(t, p.reply(1))
 	seen := map[string]int{}

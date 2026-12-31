@@ -9,6 +9,7 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/orchestrators"
+	ptymgr "qterm/internal/pty"
 )
 
 // answerNext answers the next thing asked in a session's chat, and passes on
@@ -84,6 +85,51 @@ func TestAnAgentPutsSessionsAway(t *testing.T) {
 		t.Fatal("not archived")
 	}
 	refusal(t, h, "archive_session", "me", map[string]any{"sessionId": "other"}, "already")
+
+	// Pinning and unpinning an open session (defaults to caller).
+	refusal(t, h, "pin_session", "me", map[string]any{"sessionId": "other"}, "not open")
+	if _, err := a.pty.Create(ptymgr.CreateOpts{ID: "me", Name: "me", ProjectID: "p1", Cwd: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(t, h, "pin_session", "me", nil); got["sessionId"] != "me" || got["pinned"] != true {
+		t.Fatalf("pinned %v", got)
+	}
+	if meta, _ := a.sessionMeta("me"); !meta.Pinned {
+		t.Fatal("me not pinned")
+	}
+	if got := run(t, h, "pin_session", "me", map[string]any{"pinned": false}); got["pinned"] != false {
+		t.Fatalf("unpinned %v", got)
+	}
+	if meta, _ := a.sessionMeta("me"); meta.Pinned {
+		t.Fatal("me still pinned")
+	}
+}
+
+func TestFormerProjectAndThemeToolsStillWork(t *testing.T) {
+	a, h, _ := newTestControl(t)
+	dir := realPath(t.TempDir())
+	made := run(t, h, "create_project", "me", map[string]any{"path": dir, "name": "Legacy"})
+	id := made["projectId"]
+	if got := run(t, h, "rename_project", "me", map[string]any{"id": id, "name": "Renamed"}); got["name"] != "Renamed" {
+		t.Fatalf("rename_project %v", got)
+	}
+	// delete_project routes through remove_project, so it asks the user.
+	answerNext(t, a, "me", "deny")
+	refusal(t, h, "delete_project", "me", map[string]any{"id": id}, "said no")
+	if _, ok := a.projects.Get(id.(string)); !ok {
+		t.Fatal("denied delete_project removed the project")
+	}
+	answerNext(t, a, "me", "allow")
+	run(t, h, "delete_project", "me", map[string]any{"id": id})
+	if _, ok := a.projects.Get(id.(string)); ok {
+		t.Fatal("project still there after delete_project")
+	}
+	if _, err := control.RunTool(h, "get_theme", "me", nil); err != nil {
+		t.Fatalf("get_theme: %v", err)
+	}
+	if got := run(t, h, "set_theme", "me", map[string]any{"theme": "light"}); got["changed"].(map[string]any)["theme"] != "light" {
+		t.Fatalf("set_theme %v", got)
+	}
 }
 
 func TestAnAgentManagesOrchestrators(t *testing.T) {

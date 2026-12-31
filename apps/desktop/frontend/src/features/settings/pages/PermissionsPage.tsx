@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import {
   getDictationStatus,
   requestDictationAccess,
@@ -105,6 +106,10 @@ export function PermissionsPage() {
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [refresh]);
+  const onSettingsChanged = useCallback(() => {
+    void refresh();
+  }, [refresh]);
+  useSettingsChanged(onSettingsChanged);
 
   if (!perms) {
     return (

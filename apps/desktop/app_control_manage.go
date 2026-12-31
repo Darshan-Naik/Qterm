@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -59,7 +58,7 @@ func (h *controlHost) AddProject(caller string, args map[string]any) (any, error
 	}
 	me, _ := h.app.sessionMeta(caller)
 	dir := expandFolder(me.Cwd, path)
-	if home, err := os.UserHomeDir(); err == nil && filepath.Clean(home) == dir {
+	if home, err := os.UserHomeDir(); err == nil && realPath(home) == realPath(dir) {
 		return nil, control.Fail("The home folder is in the app already, as Home.")
 	}
 	// A bot's own folder is cleared and used again: no place for a project.
