@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   formatClock12,
+  formatLastRun,
   formatNextRun,
   formatRunDuration,
   isScheduleRunning,
@@ -18,6 +19,13 @@ describe("schedules format helpers", () => {
     assert.equal(formatNextRun(now + 15 * 60_000, now), "in 15m");
     assert.equal(formatNextRun(now + 3 * 3600_000, now), "in 3h");
     assert.equal(formatNextRun(now + 72 * 3600_000, now), "in 3d");
+  });
+
+  it("says how long ago the last run was", () => {
+    const now = 1_700_000_000_000;
+    assert.equal(formatLastRun(now - 5_000, now), "Just now");
+    assert.equal(formatLastRun(now - 12 * 60_000, now), "12m ago");
+    assert.equal(formatLastRun(now - 72 * 3600_000, now), "3d ago");
   });
 
   it("formats 12-hour clock times and run durations", () => {

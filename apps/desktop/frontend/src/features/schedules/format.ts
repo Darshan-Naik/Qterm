@@ -1,3 +1,4 @@
+import { formatAge } from "../sidebar/sidebarStatus.ts";
 import { clock12 } from "./clock.ts";
 import { cronInWords } from "./cronWords.ts";
 import { WEEKDAYS, parseCronPreset } from "./timing.ts";
@@ -14,6 +15,12 @@ export function formatNextRun(nextRunAt: number, now = Date.now()): string {
   if (hours < 48) return `in ${hours}h`;
   const days = Math.round(hours / 24);
   return `in ${days}d`;
+}
+
+/** How long ago a run was: "12m ago". */
+export function formatLastRun(at: number, now = Date.now()): string {
+  const age = formatAge(at, now);
+  return age === "now" ? "Just now" : `${age} ago`;
 }
 
 export function formatClock12(ms: number): string {

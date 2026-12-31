@@ -3,7 +3,7 @@ import { Archive, ArchiveRestore, Copy, ExternalLink, Loader2, Pause, Pencil, Pl
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
-import { formatNextRun, formatRunTimestamp, runStatusLabel, timingLabel } from "./format";
+import { formatLastRun, formatNextRun, formatRunTimestamp, runStatusLabel, timingLabel } from "./format";
 import { scheduleActions } from "./scheduleActions";
 import { ScheduleRuns } from "./ScheduleRuns";
 import { ScheduleSectionLabel } from "./ScheduleSectionLabel";
@@ -147,8 +147,12 @@ export function ScheduleDetail({
           />
           <ScheduleStat
             label="Last run"
-            value={schedule.lastRunAt ? formatRunTimestamp(schedule.lastRunAt, now) : "-"}
-            hint={latest ? runStatusLabel(latest.status) : "It hasn't run yet"}
+            value={schedule.lastRunAt ? formatLastRun(schedule.lastRunAt, now) : "-"}
+            hint={
+              latest
+                ? [runStatusLabel(latest.status), formatRunTimestamp(schedule.lastRunAt ?? 0, now)].filter(Boolean).join(" · ")
+                : "It hasn't run yet"
+            }
             tone={latest?.status === "failed" ? "text-destructive" : undefined}
           />
           <ScheduleStat
