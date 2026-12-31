@@ -1,9 +1,10 @@
 /** Menu shortcut labels — always reflect current (possibly rebound) bindings. */
-import { shortcutLabelFor, type ShortcutId } from "@/lib/shortcuts";
+import { effectiveChords, formatChord, type ShortcutId } from "@/lib/shortcuts";
 import { uiStore } from "@/store/ui";
 
 function label(id: ShortcutId): string {
-  return shortcutLabelFor(id, uiStore.get().keybindings);
+  const first = effectiveChords(id, uiStore.get().keybindings)[0];
+  return first ? formatChord(first) : "";
 }
 
 export const TerminalShortcuts = {

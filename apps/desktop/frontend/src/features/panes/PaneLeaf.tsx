@@ -90,6 +90,10 @@ export function PaneLeaf({
 
   const onDragOver = (e: DragEvent) => {
     if (undocked) return;
+    if ((e.target as Element | null)?.closest("[data-tab-strip]")) {
+      clear();
+      return;
+    }
     if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
@@ -101,6 +105,10 @@ export function PaneLeaf({
 
   const onDrop = (e: DragEvent) => {
     if (undocked) return;
+    if ((e.target as Element | null)?.closest("[data-tab-strip]")) {
+      clear();
+      return;
+    }
     if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
     e.preventDefault();
     e.stopPropagation();

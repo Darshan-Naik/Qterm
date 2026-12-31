@@ -56,10 +56,18 @@ export function useTabStrip(strip: RefObject<HTMLElement | null>, order: string,
     }
   }, [strip, order]);
 
-  // A tab brought forward from elsewhere may sit past the edge of a full strip.
+  // A tab brought forward from elsewhere, or squeezed past the edge on resize, stays in view.
   useEffect(() => {
-    tabsIn(strip.current)
-      .find((tab) => idOf(tab) === front)
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const el = strip.current;
+    if (!el) return;
+    const revealFront = () => {
+      tabsIn(el)
+        .find((tab) => idOf(tab) === front)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    revealFront();
+    const observer = new ResizeObserver(revealFront);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [strip, order, front]);
 }

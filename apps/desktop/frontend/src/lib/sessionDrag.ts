@@ -5,6 +5,7 @@ import {
   leaf,
   leafTabs,
   listLeaves,
+  moveTabInPane,
   openTabInPane,
   removeSessionFromTree,
   splitPane,
@@ -81,13 +82,18 @@ export function finishSessionDragFromPoint(sessionId: string) {
   });
 
   const pane = el?.closest?.("[data-pane-id]") as HTMLElement | null;
+  const tab = el?.closest?.("[data-pane-tab]") as HTMLElement | null;
   const empty = el?.closest?.("[data-drop-open-workspace]") as HTMLElement | null;
   const row = el?.closest?.("[data-session-row]") as HTMLElement | null;
 
   const targetRow = row?.dataset?.sessionRow || "";
+  const targetTab = tab?.dataset?.paneTab || "";
   if (row && targetRow && canReorderOnto(sessionId, targetRow)) {
     dropHandled = true;
     void reorderSessionDrop(sessionId, targetRow, rowDropPlace(viewportRect(row), y));
+  } else if (tab && targetTab && pane?.dataset?.paneId && targetTab !== sessionId) {
+    dropHandled = true;
+    void dropTabOnTab(sessionId, pane.dataset.paneId, targetTab, tabDropPlace(viewportRect(tab), x));
   } else if (pane?.dataset?.paneId) {
     const rect = viewportRect(pane);
     const edge = dropEdgeFromPoint(rect, x, y);
@@ -175,6 +181,11 @@ export function splitEdgeFromPoint(rect: DOMRect, clientX: number, clientY: numb
 /** Above or below a sidebar row's middle. */
 export function rowDropPlace(rect: DOMRect, clientY: number): "before" | "after" {
   return clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+
+/** Left or right of a tab's middle. */
+export function tabDropPlace(rect: DOMRect, clientX: number): "before" | "after" {
+  return clientX < rect.left + rect.width / 2 ? "before" : "after";
 }
 
 function isAgentSession(s: { kind?: string; adapterId?: string; agentCli?: string }): boolean {
@@ -272,6 +283,39 @@ export async function dropSessionOnOpenWorkspace(sessionId: string) {
   void SetFocusedSession(sessionId);
   void SaveActiveScope(scope);
   await persist(scope, n);
+}
+
+/** Reorder a tab inside its pane, or move it into another pane beside `targetTabId`. */
+export async function dropTabOnTab(
+  tabId: string,
+  targetPaneId: string,
+  targetTabId: string,
+  place: "before" | "after"
+) {
+  if (!tabId || !targetTabId || tabId === targetTabId) return;
+  const state = uiStore.get();
+  const scope = dragScope(tabId);
+  if (scope === null) return;
+  let tree = state.splitTree;
+  if (!tree) return;
+  const existing = findLeafBySession(tree, tabId);
+  if (existing && existing.id !== targetPaneId) {
+    const stripped = removeSessionFromTree(tree, tabId);
+    if (!stripped) return;
+    tree = stripped;
+  }
+  const liveTarget = listLeaves(tree).find((l) => l.id === targetPaneId);
+  if (!liveTarget) return;
+  tree = moveTabInPane(tree, liveTarget.id, tabId, targetTabId, place);
+  const nextPreview = state.previewSessionId === tabId ? null : state.previewSessionId;
+  uiStore.set({
+    splitTree: tree,
+    previewSessionId: nextPreview,
+    focusedPaneId: liveTarget.id,
+    focusedSessionId: tabId,
+  });
+  void SetFocusedSession(tabId);
+  await persist(state.activeScope || scope, tree);
 }
 
 /**

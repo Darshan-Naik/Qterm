@@ -100,6 +100,32 @@ export function openTabInPane(
   };
 }
 
+/** Move or insert `sessionId` before or after `targetId` inside `paneId`, activating it. */
+export function moveTabInPane(
+  node: SplitNode,
+  paneId: string,
+  sessionId: string,
+  targetId: string,
+  place: "before" | "after"
+): SplitNode {
+  if (node.type === "leaf") {
+    if (node.id !== paneId) return node;
+    const without = leafTabs(node).filter((id) => id !== sessionId);
+    const idx = without.indexOf(targetId);
+    const insertAt = idx < 0 ? without.length : place === "before" ? idx : idx + 1;
+    const nextTabs = without.slice();
+    nextTabs.splice(insertAt, 0, sessionId);
+    return { ...node, sessionId, tabs: nextTabs };
+  }
+  return {
+    ...node,
+    children: [
+      moveTabInPane(node.children[0], paneId, sessionId, targetId, place),
+      moveTabInPane(node.children[1], paneId, sessionId, targetId, place),
+    ],
+  };
+}
+
 /** Replace the active tab of a pane in place (legacy single-tab helper). */
 export function replaceLeafSession(node: SplitNode, paneId: string, sessionId: string): SplitNode {
   return openTabInPane(node, paneId, sessionId, undefined);

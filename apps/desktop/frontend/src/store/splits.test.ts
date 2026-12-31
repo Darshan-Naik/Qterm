@@ -6,6 +6,7 @@ import {
   findLeafBySession,
   leaf,
   leafTabs,
+  moveTabInPane,
   openTabInPane,
   pruneLayoutSessions,
   removeOtherTabsInPane,
@@ -78,5 +79,22 @@ describe("multi-tab split tree helpers", () => {
     const removed = removeSessionFromTree(split, "s1");
     assert.ok(removed && removed.type === "split");
     assert.deepEqual(collectSessionIds(removed), ["dead-1", "s2", "dead-2"]);
+  });
+
+  it("reorders and inserts tabs before or after a target tab in a pane", () => {
+    const l = leaf("s1", ["s1", "s2", "s3"]);
+    const movedBefore = moveTabInPane(l, l.id, "s3", "s1", "before");
+    assert.ok(movedBefore.type === "leaf");
+    assert.deepEqual(leafTabs(movedBefore), ["s3", "s1", "s2"]);
+    assert.equal(movedBefore.sessionId, "s3");
+
+    const movedAfter = moveTabInPane(movedBefore, l.id, "s3", "s2", "after");
+    assert.ok(movedAfter.type === "leaf");
+    assert.deepEqual(leafTabs(movedAfter), ["s1", "s2", "s3"]);
+
+    const inserted = moveTabInPane(movedAfter, l.id, "s4", "s2", "before");
+    assert.ok(inserted.type === "leaf");
+    assert.deepEqual(leafTabs(inserted), ["s1", "s4", "s2", "s3"]);
+    assert.equal(inserted.sessionId, "s4");
   });
 });

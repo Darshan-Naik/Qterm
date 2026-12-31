@@ -1,14 +1,25 @@
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type WheelEvent } from "react";
 import { ExtensionPanelTabs } from "@/features/extensions/ExtensionPanelTabs";
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { closeTab } from "@/lib/panes";
 import {
   SESSION_DRAG_MIME,
   beginSessionDrag,
+  dropTabOnTab,
   finishSessionDragFromPoint,
+  getActiveSessionDragId,
+  isSessionDrag,
+  isSessionDragActive,
+  markSessionDropHandled,
+  readDraggedSessionId,
+  subscribeSessionDrag,
+  tabDropPlace,
+  trackSessionDragPoint,
 } from "@/lib/sessionDrag";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { currentScope, promotePreviewSession } from "@/lib/sessions";
+import { cn } from "@/lib/utils";
+import { viewportRect } from "@/lib/viewportRect";
 import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { promotePanelTab, togglePanelTabPin } from "@/features/files/open";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
@@ -32,7 +43,15 @@ export function PaneChrome({
   tabs: string[];
 }) {
   const [openMenuTabId, setOpenMenuTabId] = useState<string | null>(null);
+  const [dropMark, setDropMark] = useState<{ tabId: string; place: "before" | "after" } | null>(null);
   const sessions = useUI((s) => s.sessions);
+
+  useEffect(() => {
+    if (!dropMark) return;
+    return subscribeSessionDrag(() => {
+      if (!isSessionDragActive()) setDropMark(null);
+    });
+  }, [dropMark]);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const previewSessionId = useUI((s) => s.previewSessionId);
   const splitTree = useUI((s) => s.splitTree);
@@ -97,8 +116,17 @@ export function PaneChrome({
     else togglePanelTabPin(tabId);
   };
 
+  const onStripWheel = (e: WheelEvent<HTMLDivElement>) => {
+    const el = stripRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += e.deltaY;
+    }
+  };
+
   return (
     <div
+      data-tab-strip=""
       className="relative flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag"
       onMouseDown={(e) => {
         if ((e.target as HTMLElement).closest("[data-pane-tab],[data-file-tab]")) return;
@@ -110,6 +138,10 @@ export function PaneChrome({
         role="tablist"
         aria-label="Tabs"
         onKeyDown={onStripKeyDown}
+        onWheel={onStripWheel}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropMark(null);
+        }}
         className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
       >
         {orderedTabs.map((tabId, index) => {
@@ -117,6 +149,7 @@ export function PaneChrome({
           const menuOpen = openMenuTabId === tabId;
           const pinned = pinnedIds.has(tabId);
           const close = () => void closeTab(paneId, tabId);
+          const mark = dropMark?.tabId === tabId ? dropMark.place : null;
           return (
             <PaneContextMenu
               key={tabId}
@@ -129,7 +162,31 @@ export function PaneChrome({
                 data-pane-tab={tabId}
                 draggable={!isNewChatTab(tabId)}
                 onDragStart={onTabDragStart(tabId)}
-                onDragEnd={() => finishSessionDragFromPoint(tabId)}
+                onDragEnd={() => {
+                  setDropMark(null);
+                  finishSessionDragFromPoint(tabId);
+                }}
+                onDragOver={(e) => {
+                  if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
+                  const dragged = getActiveSessionDragId();
+                  if (dragged === tabId) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  trackSessionDragPoint(e.clientX, e.clientY);
+                  setDropMark({ tabId, place: tabDropPlace(viewportRect(e.currentTarget), e.clientX) });
+                }}
+                onDrop={(e) => {
+                  if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const dragged = readDraggedSessionId(e);
+                  const place = tabDropPlace(viewportRect(e.currentTarget), e.clientX);
+                  setDropMark(null);
+                  if (!dragged || dragged === tabId) return;
+                  markSessionDropHandled();
+                  void dropTabOnTab(dragged, paneId, tabId, place);
+                }}
                 front={front}
                 lit={paneActive || menuOpen}
                 first={index === 0}
@@ -139,6 +196,15 @@ export function PaneChrome({
                 onKeep={isPanelTab(tabId) ? () => promotePanelTab(tabId) : undefined}
                 onMiddleClick={pinned ? undefined : close}
               >
+                {mark ? (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-y-1 z-20 w-0.5 rounded-full bg-primary",
+                      mark === "before" ? "left-0" : "right-0"
+                    )}
+                  />
+                ) : null}
                 <PaneTitle
                   sessionId={tabId}
                   active={menuOpen}

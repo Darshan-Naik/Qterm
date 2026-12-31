@@ -110,6 +110,7 @@ export {
   leaf,
   leafTabs,
   listLeaves,
+  moveTabInPane,
   openTabInPane,
   pruneLayoutSessions,
   removeOtherTabsInPane,

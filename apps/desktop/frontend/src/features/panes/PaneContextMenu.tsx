@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Pencil,
   Pin,
+  PinOff,
   RotateCw,
   Rows2,
   Terminal,
@@ -33,7 +34,6 @@ import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { requestDeleteSession } from "@/lib/panes";
 import { archiveSession, forkSession } from "@/lib/sessionArchive";
 import { toggleSessionPin } from "@/lib/sessionPin";
-import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
 import { PanelTabMenu } from "./PanelTabMenu";
@@ -114,13 +114,15 @@ export function PaneContextMenu({
         className="min-w-[13rem]"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.rename.label}
-          onClick={startRename}
-        >
-          <Pencil className="size-3.5" />
-          Rename
-        </ContextMenuItem>
+        {!viewLocked && !session?.botId ? (
+          <ContextMenuItem
+            shortcut={TerminalShortcuts.rename.label}
+            onClick={startRename}
+          >
+            <Pencil className="size-3.5" />
+            Rename
+          </ContextMenuItem>
+        ) : null}
         {canHandOff && !viewLocked ? (
           <ContextMenuItem onClick={() => void switchSessionView(sessionId, isChat ? "cli" : "chat")}>
             {isChat ? (
@@ -132,34 +134,36 @@ export function PaneContextMenu({
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(sessionId)}>
-          <Pin className={cn("size-3.5", pinned && "fill-current")} />
+          {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
           {pinned ? "Unpin session" : "Pin session"}
         </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.copyLastOutput.label}
-          onClick={() => {
-            void CopyLastCommandOutput(sessionId).then(
-              () => toast.message("Copied last command output"),
-              (e) => toast.error(String((e as { message?: string })?.message || e || "No command output yet")),
-            );
-          }}
-        >
-          <ClipboardCopy className="size-3.5" />
-          Copy last output
-        </ContextMenuItem>
         {!isChat ? (
-          <ContextMenuItem
-            onClick={() => {
-              void restartTerminal(sessionId).catch((e) =>
-                toast.error(
-                  String((e as { message?: string })?.message || e || "Could not restart terminal"),
-                ),
-              );
-            }}
-          >
-            <RotateCw className="size-3.5" />
-            Restart terminal
-          </ContextMenuItem>
+          <>
+            <ContextMenuItem
+              shortcut={TerminalShortcuts.copyLastOutput.label}
+              onClick={() => {
+                void CopyLastCommandOutput(sessionId).then(
+                  () => toast.message("Copied last command output"),
+                  (e) => toast.error(String((e as { message?: string })?.message || e || "No command output yet")),
+                );
+              }}
+            >
+              <ClipboardCopy className="size-3.5" />
+              Copy last output
+            </ContextMenuItem>
+            <ContextMenuItem
+              onClick={() => {
+                void restartTerminal(sessionId).catch((e) =>
+                  toast.error(
+                    String((e as { message?: string })?.message || e || "Could not restart terminal"),
+                  ),
+                );
+              }}
+            >
+              <RotateCw className="size-3.5" />
+              Restart terminal
+            </ContextMenuItem>
+          </>
         ) : null}
         {canHandOff ? (
           <>
