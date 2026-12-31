@@ -48,7 +48,7 @@ function engagedElement(): Element | null {
 function wantsSidebarSearch(): boolean {
   const s = uiStore.get();
   if (s.appMode !== "workspace") return false;
-  if (document.querySelector('[role="dialog"]')) return false;
+  if (document.querySelector('[role="dialog"]:not([data-state="closed"])')) return false;
   const el = engagedElement();
   if (el?.closest("[data-sidebar-root], [data-new-chat]")) return true;
   // The file, diff or pull request in front is what is being read, however it got there.

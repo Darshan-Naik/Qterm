@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { ChatImageDialog } from "./ChatImageDialog";
 import { useChatTimeline } from "./chatTimelineContext";
 import { useChatMediaFile } from "./useChatMediaFile";
@@ -40,7 +41,9 @@ export const ChatSentImage = memo(function ChatSentImage({
       >
         {image}
       </button>
-      {open ? <ChatImageDialog src={large || src} name={name} open onOpenChange={setOpen} /> : null}
+      <AnimatePresence>
+        {open ? <ChatImageDialog src={large || src} name={name} open onOpenChange={setOpen} /> : null}
+      </AnimatePresence>
     </>
   );
 });

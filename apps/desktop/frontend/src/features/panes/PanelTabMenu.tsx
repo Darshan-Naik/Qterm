@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { AnimatePresence } from "motion/react";
 import { Copy, ExternalLink, History, RotateCcw, Save, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -107,15 +108,17 @@ export function PanelTabMenu({
           <TabCloseItems paneId={paneId} tabId={tabId} strip={strip} />
         </ContextMenuContent>
       </ContextMenu>
-      {historyOpen && gitTarget ? (
-        <FileHistoryDialog
-          open
-          onOpenChange={setHistoryOpen}
-          projectId={gitTarget.projectId}
-          repoPath={gitTarget.repoPath}
-          path={gitTarget.relPath}
-        />
-      ) : null}
+      <AnimatePresence>
+        {historyOpen && gitTarget ? (
+          <FileHistoryDialog
+            open
+            onOpenChange={setHistoryOpen}
+            projectId={gitTarget.projectId}
+            repoPath={gitTarget.repoPath}
+            path={gitTarget.relPath}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

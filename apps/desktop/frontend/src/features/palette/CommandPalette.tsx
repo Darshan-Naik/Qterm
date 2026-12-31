@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useMemo, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { toast } from "sonner";
 import { PaletteEmpty, PaletteSectionLabel, PaletteShell, type PaletteHint } from "@/components/palette";
 import { GitWorktreePicker } from "@/features/git";
@@ -137,17 +138,21 @@ export function CommandPalette() {
 
   return (
     <>
-      {open ? <CommandPaletteDialog onPickWorktree={handlePickWorktree} /> : null}
-      {worktreePick ? (
-        <GitWorktreePicker
-          open
-          onOpenChange={(next) => {
-            if (!next) setWorktreePick(null);
-          }}
-          projectId={worktreePick.id}
-          path={worktreePick.path}
-        />
-      ) : null}
+      <AnimatePresence>
+        {open ? <CommandPaletteDialog onPickWorktree={handlePickWorktree} /> : null}
+      </AnimatePresence>
+      <AnimatePresence>
+        {worktreePick ? (
+          <GitWorktreePicker
+            open
+            onOpenChange={(next) => {
+              if (!next) setWorktreePick(null);
+            }}
+            projectId={worktreePick.id}
+            path={worktreePick.path}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

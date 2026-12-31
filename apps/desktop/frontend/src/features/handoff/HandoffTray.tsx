@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { ArrowRightLeft, Check, Loader2, Plus } from "lucide-react";
 import {
   Dialog,
@@ -27,8 +28,7 @@ import { toast } from "sonner";
 
 export function HandoffTray() {
   const sourceId = useUI((s) => s.handoffSourceId);
-  if (!sourceId) return null;
-  return <HandoffTrayDialog sourceId={sourceId} />;
+  return <AnimatePresence>{sourceId ? <HandoffTrayDialog sourceId={sourceId} /> : null}</AnimatePresence>;
 }
 
 function HandoffTrayDialog({ sourceId }: { sourceId: string }) {

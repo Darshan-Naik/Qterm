@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { AnimatePresence } from "motion/react";
 import { Copy, ExternalLink, FolderOpen, History } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { OpenInFinder } from "../../../../wailsjs/go/main/App";
@@ -41,15 +42,17 @@ export function ViewerToolbar({
           <ExternalLink />
         </IconButton>
       </div>
-      {historyOpen && gitTarget ? (
-        <FileHistoryDialog
-          open
-          onOpenChange={setHistoryOpen}
-          projectId={gitTarget.projectId}
-          repoPath={gitTarget.repoPath}
-          path={gitTarget.relPath}
-        />
-      ) : null}
+      <AnimatePresence>
+        {historyOpen && gitTarget ? (
+          <FileHistoryDialog
+            open
+            onOpenChange={setHistoryOpen}
+            projectId={gitTarget.projectId}
+            repoPath={gitTarget.repoPath}
+            path={gitTarget.relPath}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

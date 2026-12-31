@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { HintLayer } from "@/components/ui/HintLayer";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateListener } from "@/features/updates";
@@ -18,38 +18,20 @@ import { ExtensionMenuHost } from "@/features/extensions/ExtensionMenuHost";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
 import { FolderDropOverlay } from "./FolderDropOverlay";
+import {
+  AboutDialog,
+  AgentSessions,
+  CommandPalette,
+  McpLogDialog,
+  ProjectPicker,
+  QuickOpen,
+  SessionSearch,
+  SnippetPalette,
+  UsagesPanel,
+} from "./lazyParts";
 import { MotionProvider } from "./MotionProvider";
 import { useUI } from "@/store/ui";
 import { ThemedToaster } from "./ThemedToaster";
-
-// On-demand palettes and dialogs: skip mounting & bundling them into the critical startup path.
-const CommandPalette = lazy(() =>
-  import("@/features/palette/CommandPalette").then((m) => ({ default: m.CommandPalette })),
-);
-const QuickOpen = lazy(() =>
-  import("@/features/palette/QuickOpen").then((m) => ({ default: m.QuickOpen })),
-);
-const ProjectPicker = lazy(() =>
-  import("@/features/palette/ProjectPicker").then((m) => ({ default: m.ProjectPicker })),
-);
-const AgentSessions = lazy(() =>
-  import("@/features/palette/AgentSessions").then((m) => ({ default: m.AgentSessions })),
-);
-const SessionSearch = lazy(() =>
-  import("@/features/palette/SessionSearch").then((m) => ({ default: m.SessionSearch })),
-);
-const SnippetPalette = lazy(() =>
-  import("@/features/palette/SnippetPalette").then((m) => ({ default: m.SnippetPalette })),
-);
-const UsagesPanel = lazy(() =>
-  import("@/features/files/navigation/UsagesPanel").then((m) => ({ default: m.UsagesPanel })),
-);
-const McpLogDialog = lazy(() =>
-  import("@/features/session-inspector/McpLogDialog").then((m) => ({ default: m.McpLogDialog })),
-);
-const AboutDialog = lazy(() =>
-  import("@/features/about/AboutDialog").then((m) => ({ default: m.AboutDialog })),
-);
 
 function MountOnFirstOpen({ open, children }: { open: boolean; children: ReactNode }) {
   const [mounted, setMounted] = useState(open);
@@ -71,7 +53,7 @@ function LazyGlobalModals() {
   const mcpLogOpen = useMcpLogTarget() !== null;
 
   return (
-    <Suspense fallback={null}>
+    <>
       <MountOnFirstOpen open={paletteOpen}>
         <CommandPalette />
       </MountOnFirstOpen>
@@ -99,7 +81,7 @@ function LazyGlobalModals() {
       <MountOnFirstOpen open={aboutOpen}>
         <AboutDialog />
       </MountOnFirstOpen>
-    </Suspense>
+    </>
   );
 }
 

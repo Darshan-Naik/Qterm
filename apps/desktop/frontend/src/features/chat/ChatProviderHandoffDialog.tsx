@@ -75,10 +75,8 @@ export function ChatProviderHandoffDialog({
     };
   }, [sessionId, target]);
 
-  if (!target) return null;
-
-  const fromName = target.fromAdapterId ? agentLabel(target.fromAdapterId) : "Current agent";
-  const toName = target.toProviderName || agentLabel(target.toAdapterId);
+  const fromName = target?.fromAdapterId ? agentLabel(target.fromAdapterId) : "Current agent";
+  const toName = target ? target.toProviderName || agentLabel(target.toAdapterId) : "";
 
   const handleConfirm = async () => {
     if (submitting) return;
@@ -95,7 +93,7 @@ export function ChatProviderHandoffDialog({
 
   return (
     <Dialog
-      open
+      open={target !== null}
       onOpenChange={(open) => {
         if (!open && !submitting) onClose();
       }}
@@ -104,15 +102,15 @@ export function ChatProviderHandoffDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-0.5 text-xs font-medium">
-              {target.fromAdapterId ? <AgentIcon agent={target.fromAdapterId} className="size-3.5" /> : null}
+              {target?.fromAdapterId ? <AgentIcon agent={target.fromAdapterId} className="size-3.5" /> : null}
               <span>{fromName}</span>
             </span>
             <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="inline-flex items-center gap-1.5 rounded-md bg-primary/12 px-2 py-0.5 text-xs font-medium text-foreground">
-              <AgentIcon agent={target.toAdapterId} className="size-3.5" />
+              <AgentIcon agent={target?.toAdapterId} className="size-3.5" />
               <span>{toName}</span>
             </span>
-            {target.modelLabel ? (
+            {target?.modelLabel ? (
               <span className="ml-auto truncate text-meta font-normal text-muted-foreground">
                 {target.modelLabel}
               </span>

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { AnimatePresence } from "motion/react";
 import { Copy, ExternalLink, History } from "lucide-react";
 import { toast } from "sonner";
 import { IconButton } from "@/components/ui/icon-button";
@@ -62,15 +63,17 @@ export function ViewerToolbar({
         </div>
       </div>
       {children ? <div className="flex shrink-0 items-center gap-1">{children}</div> : null}
-      {showHistory && effectivePath && historyOpen ? (
-        <FileHistoryDialog
-          open={historyOpen}
-          onOpenChange={setHistoryOpen}
-          projectId={projectId}
-          repoPath={effectivePath}
-          path={path}
-        />
-      ) : null}
+      <AnimatePresence>
+        {showHistory && effectivePath && historyOpen ? (
+          <FileHistoryDialog
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            projectId={projectId}
+            repoPath={effectivePath}
+            path={path}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

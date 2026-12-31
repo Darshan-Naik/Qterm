@@ -1,11 +1,12 @@
-import { lazy, type ComponentType } from "react";
+import type { ComponentType } from "react";
+import { lazyPart, type LazyPart } from "@/lib/lazyPart";
 import type { SettingsPage } from "@/store/ui";
 
 /** A page by its export's name, loaded when it is first opened. */
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(() => load().then((m) => ({ default: m[name] })));
+  lazyPart(() => load().then((m) => m[name]));
 
-const PAGES: Record<SettingsPage, ComponentType> = {
+const PAGES: Record<SettingsPage, LazyPart<object>> = {
   general: page(() => import("./pages/GeneralPage"), "GeneralPage"),
   updates: page(() => import("@/features/updates/UpdatesPage"), "UpdatesPage"),
   account: page(() => import("./pages/AccountPage"), "AccountPage"),
@@ -25,4 +26,9 @@ const PAGES: Record<SettingsPage, ComponentType> = {
 export function SettingsPageBody({ id }: { id: SettingsPage }) {
   const Page = PAGES[id];
   return <Page />;
+}
+
+/** Every page's code, so that going from one to the next never shows an empty one. */
+export function warmSettingsPages() {
+  for (const it of Object.values(PAGES)) void it.warm().catch(() => undefined);
 }

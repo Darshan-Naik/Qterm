@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { uiStore } from "@/store/ui";
+import { partWarmUps } from "./lazyParts";
 import { scheduleWarmUp, type WarmUpPiece } from "./warmUpSchedule";
 
 // The first terminal costs far more than the next ones: a chunk loaded, a GPU
-// context made, code run for the first time. That is done here instead, once
+// context made, code run for the first time; the first palette or Settings waits
+// for its chunk. That is done here instead, once
 // the window has painted and nobody is doing anything: one small piece per idle
 // moment, and none while the user types, clicks or scrolls.
 
@@ -46,7 +48,8 @@ function warmUp(): () => void {
   ];
   let onInput = () => {};
   const handle = scheduleWarmUp(
-    parts.flatMap((p) => p.pieces),
+    // Dialogs and pages last: they are only code to load.
+    [...parts.flatMap((p) => p.pieces), ...partWarmUps],
     {
       now: () => performance.now(),
       setTimer: (fn, ms) => window.setTimeout(fn, ms),

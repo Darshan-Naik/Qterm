@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { AnimatePresence } from "motion/react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronsDownUp, ClipboardPaste, FilePlus, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
 import {
@@ -566,17 +567,19 @@ export function FileTree({
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
-    {historyPath && repoPath ? (
-      <FileHistoryDialog
-        open={true}
-        onOpenChange={(next) => {
-          if (!next) setHistoryPath(null);
-        }}
-        projectId={splitCheckoutId(checkout).projectId}
-        repoPath={repoPath}
-        path={historyPath}
-      />
-    ) : null}
+    <AnimatePresence>
+      {historyPath && repoPath ? (
+        <FileHistoryDialog
+          open={true}
+          onOpenChange={(next) => {
+            if (!next) setHistoryPath(null);
+          }}
+          projectId={splitCheckoutId(checkout).projectId}
+          repoPath={repoPath}
+          path={historyPath}
+        />
+      ) : null}
+    </AnimatePresence>
     </>
   );
 }

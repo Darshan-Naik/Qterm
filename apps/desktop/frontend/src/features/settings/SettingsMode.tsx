@@ -1,15 +1,18 @@
-import { Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowLeft } from "lucide-react";
+import { motion, useIsPresent } from "motion/react";
 import { Kbd } from "@/components/ui/kbd";
+import { arrive } from "@/lib/motion";
 import { matchShortcut } from "@/lib/shortcuts";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { closeSettings, uiStore, useUI } from "@/store/ui";
 import { settingsNavItem } from "./nav";
-import { SettingsPageBody } from "./SettingsPageBody";
+import { SettingsPageBody, warmSettingsPages } from "./SettingsPageBody";
 import { SettingsSidebar } from "./SettingsSidebar";
 
 /** A dialog or a menu over the page keeps its own keys. */
-const overlaid = () => document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') !== null;
+const overlaid = () =>
+  document.querySelector(':is([role="dialog"], [role="menu"], [role="listbox"]):not([data-state="closed"])') !== null;
 
 /**
  * Settings, over the workspace. There is no Save: everything applies as it is
@@ -21,20 +24,27 @@ export function SettingsMode() {
   const searchRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // False once it is left, while it fades out over a workspace that has the keys again.
+  const here = useIsPresent();
+
+  useEffect(warmSettingsPages, []);
+
   // Typing finds a setting at once; leaving gives focus back to what had it.
   useEffect(() => {
+    if (!here) return;
     const before = document.activeElement;
     searchRef.current?.focus();
     return () => {
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
-  }, []);
+  }, [here]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [page]);
 
   useEffect(() => {
+    if (!here) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || overlaid()) return;
       const id = matchShortcut(e, uiStore.get().keybindings);
@@ -51,10 +61,14 @@ export function SettingsMode() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [here]);
 
   return (
-    <section aria-label="Settings" className="flex h-full min-h-0 w-full min-w-0 flex-col bg-panel text-foreground">
+    <section
+      aria-label="Settings"
+      inert={!here}
+      className="flex h-full min-h-0 w-full min-w-0 flex-col bg-panel text-foreground"
+    >
       <header
         className="relative flex h-[var(--titlebar-height)] shrink-0 items-center border-b border-border/60 bg-titlebar pr-3 transition-[padding] duration-200 ease-out titlebar-drag"
         style={{ paddingLeft: "var(--traffic-inset)" }}
@@ -78,17 +92,21 @@ export function SettingsMode() {
         <SettingsSidebar searchRef={searchRef} scroller={scrollRef} />
         <div ref={scrollRef} className="min-w-0 flex-1 overflow-y-auto">
           {/* One column for every page, so nothing shifts when the page changes. */}
-          <div className="mx-auto w-full max-w-4xl px-6 pb-12 pt-7">
+          <motion.div
+            key={page}
+            initial={arrive.initial}
+            animate={arrive.animate}
+            transition={arrive.transition}
+            className="mx-auto w-full max-w-4xl px-6 pb-12 pt-7"
+          >
             <header className="mb-6">
               <h1 className="text-lg font-semibold tracking-tight">{label}</h1>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
             </header>
-            <Suspense fallback={null}>
-              <div data-settings-page={page} className="flex flex-col gap-6">
-                <SettingsPageBody id={page} />
-              </div>
-            </Suspense>
-          </div>
+            <div data-settings-page={page} className="flex flex-col gap-6">
+              <SettingsPageBody id={page} />
+            </div>
+          </motion.div>
         </div>
       </div>
     </section>

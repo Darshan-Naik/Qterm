@@ -1,15 +1,20 @@
 import { lazy, Suspense } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
+import { fade, move } from "@/lib/motion";
 import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
+import { SettingsMode } from "./lazyParts";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppHotkeys } from "./useAppHotkeys";
 import { useWarmUp } from "./warmUp";
 
 const Onboarding = lazy(() => import("@/features/onboarding").then((m) => ({ default: m.Onboarding })));
-const SettingsMode = lazy(() => import("@/features/settings").then((m) => ({ default: m.SettingsMode })));
 const DictationPill = lazy(() => import("@/features/dictation").then((m) => ({ default: m.DictationPill })));
 const WorkspaceLayout = lazy(() => import("./WorkspaceLayout").then((m) => ({ default: m.WorkspaceLayout })));
+
+const LOADING = <DelayedLoading label="Loading…" className="bg-background" />;
 
 /** Main workspace window root, lazy-loaded so overlay windows skip bootstrap and hotkey graphs. */
 export function MainApp() {
@@ -23,25 +28,27 @@ export function MainApp() {
   return (
     <AppProviders>
       {!uiReady ? (
-        <div className="h-full w-full bg-background" />
+        LOADING
       ) : appMode === "setup" ? (
-        <Suspense fallback={<div className="h-full w-full bg-background" />}>
+        <Suspense fallback={LOADING}>
           <Onboarding />
         </Suspense>
       ) : (
         <div className="relative h-full w-full overflow-hidden">
           <div className="h-full w-full" inert={appMode === "settings" || undefined}>
-            <Suspense fallback={<div className="h-full w-full bg-background" />}>
-              <WorkspaceLayout />
+            <Suspense fallback={LOADING}>
+              <motion.div className="h-full w-full" initial={fade.initial} animate={fade.animate} transition={move}>
+                <WorkspaceLayout />
+              </motion.div>
             </Suspense>
           </div>
-          {appMode === "settings" ? (
-            <div className="absolute inset-0 z-30 flex h-full w-full bg-background">
-              <Suspense fallback={<div className="h-full w-full bg-background" />}>
+          <AnimatePresence>
+            {appMode === "settings" ? (
+              <motion.div key="settings" {...fade} className="absolute inset-0 z-30 flex h-full w-full bg-background">
                 <SettingsMode />
-              </Suspense>
-            </div>
-          ) : null}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       )}
       <Suspense fallback={null}>

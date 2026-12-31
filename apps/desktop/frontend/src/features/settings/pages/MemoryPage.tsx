@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { invalidateQuery, useQuery } from "qortex-query-react";
 import { BotFace } from "@/features/bots/BotFace";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
@@ -70,7 +71,9 @@ export function MemoryPage() {
         </SettingsGroup>
       ) : null}
 
-      {editing ? <MemoryEditor of={editing} onClose={() => setEditing(null)} onSaved={() => invalidateQuery(KEY)} /> : null}
+      <AnimatePresence>
+        {editing ? <MemoryEditor of={editing} onClose={() => setEditing(null)} onSaved={() => invalidateQuery(KEY)} /> : null}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { ChatImageDialog } from "./ChatImageDialog";
 
@@ -30,7 +31,9 @@ export function ChatPicture({ src, alt, className, onError }: ChatPictureProps) 
           className={cn("rounded-lg border border-border/60", className)}
         />
       </button>
-      {open ? <ChatImageDialog src={src} name={name} open onOpenChange={setOpen} /> : null}
+      <AnimatePresence>
+        {open ? <ChatImageDialog src={src} name={name} open onOpenChange={setOpen} /> : null}
+      </AnimatePresence>
     </>
   );
 }

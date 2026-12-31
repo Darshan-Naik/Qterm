@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { PanelLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -118,11 +119,13 @@ export function TabWindow() {
         )}
       </div>
       {workspaceTab ? <WorkspaceTabSync /> : null}
-      {usagesOpen ? (
-        <Suspense fallback={null}>
-          <UsagesPanel />
-        </Suspense>
-      ) : null}
+      <AnimatePresence>
+        {usagesOpen ? (
+          <Suspense fallback={null}>
+            <UsagesPanel />
+          </Suspense>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

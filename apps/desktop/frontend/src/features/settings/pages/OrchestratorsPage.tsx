@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { setQueryData, useQuery } from "qortex-query-react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -88,18 +89,20 @@ export function OrchestratorsPage() {
         ))}
       </SettingsGroup>
 
-      {editing ? (
-        <RoleDialog
-          key={editing.id}
-          role={editing}
-          agents={agents}
-          busy={busy}
-          onClose={() => setEditing(null)}
-          onSave={(role) => void save(role).then((saved) => saved && setEditing(null))}
-          onReset={() => void reset(editing)}
-          onDelete={() => void remove(editing)}
-        />
-      ) : null}
+      <AnimatePresence>
+        {editing ? (
+          <RoleDialog
+            key={editing.id}
+            role={editing}
+            agents={agents}
+            busy={busy}
+            onClose={() => setEditing(null)}
+            onSave={(role) => void save(role).then((saved) => saved && setEditing(null))}
+            onReset={() => void reset(editing)}
+            onDelete={() => void remove(editing)}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

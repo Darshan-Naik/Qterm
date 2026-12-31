@@ -76,17 +76,20 @@ export function HookIntentListener() {
     };
   }, []);
 
-  if (!pending) return null;
+  const resolve = async (approved: boolean) => {
+    if (pending) await ResolveHookIntent(pending.id, approved);
+    uiStore.set({ pendingIntent: null });
+  };
 
   return (
-    <Dialog open onOpenChange={(v) => !v && uiStore.set({ pendingIntent: null })}>
+    <Dialog open={pending !== null} onOpenChange={(v) => !v && uiStore.set({ pendingIntent: null })}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{String(pending.payload?.title || "Approve hook action")}</DialogTitle>
-          <DialogDescription>{String(pending.payload?.message || "")}</DialogDescription>
+          <DialogTitle>{String(pending?.payload?.title || "Approve hook action")}</DialogTitle>
+          <DialogDescription>{String(pending?.payload?.message || "")}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          {pending.payload?.command ? (
+          {pending?.payload?.command ? (
             <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">{String(pending.payload.command)}</pre>
           ) : null}
         </DialogBody>
@@ -95,19 +98,13 @@ export function HookIntentListener() {
           <Button
             size="sm"
             variant="ghost"
-            onClick={async () => {
-              await ResolveHookIntent(pending.id, false);
-              uiStore.set({ pendingIntent: null });
-            }}
+            onClick={() => void resolve(false)}
           >
             Dismiss
           </Button>
           <Button
             size="sm"
-            onClick={async () => {
-              await ResolveHookIntent(pending.id, true);
-              uiStore.set({ pendingIntent: null });
-            }}
+            onClick={() => void resolve(true)}
           >
             Approve
           </Button>

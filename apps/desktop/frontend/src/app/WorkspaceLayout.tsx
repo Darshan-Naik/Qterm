@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from "react";
+import { useEffect } from "react";
+import { AnimatePresence } from "motion/react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BarsProvider } from "@/features/bars";
@@ -14,10 +15,7 @@ import {
 } from "@/features/extensions";
 import { followSidebarRoom } from "@/lib/sidebars";
 import { useUI } from "@/store/ui";
-
-const UsageModal = lazy(() =>
-  import("@/features/usage/UsageModal").then((m) => ({ default: m.UsageModal })),
-);
+import { UsageModal } from "./lazyParts";
 
 export function WorkspaceLayout() {
   const usageModalOpen = useUI((s) => s.usageModalOpen);
@@ -54,11 +52,7 @@ export function WorkspaceLayout() {
           {zenMode ? null : <SidebarDrawer />}
         </div>
         {zenMode ? null : <WorkspaceBottomBar />}
-        {usageModalOpen ? (
-          <Suspense fallback={null}>
-            <UsageModal />
-          </Suspense>
-        ) : null}
+        <AnimatePresence>{usageModalOpen ? <UsageModal /> : null}</AnimatePresence>
         <SchedulesHost />
         <RunScriptPaletteHost />
         <WorkspaceTabSync />

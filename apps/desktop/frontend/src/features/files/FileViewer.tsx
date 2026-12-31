@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { AnimatePresence } from "motion/react";
 import { AlertCircle, Eye, FileWarning, Globe, Loader2, Pencil } from "lucide-react";
 import type { editor as MonacoEditor } from "monaco-editor";
 import { DocumentNotice } from "@/components/DocumentNotice";
@@ -273,15 +274,17 @@ export function FileViewer({
         )}
         {comparing && disk.kind === "changed" && disk.text !== null ? <CompareView file={file} theirs={disk.text} /> : null}
       </div>
-      {historyOpen && gitTarget ? (
-        <FileHistoryDialog
-          open
-          onOpenChange={setHistoryOpen}
-          projectId={gitTarget.projectId}
-          repoPath={gitTarget.repoPath}
-          path={gitTarget.relPath}
-        />
-      ) : null}
+      <AnimatePresence>
+        {historyOpen && gitTarget ? (
+          <FileHistoryDialog
+            open
+            onOpenChange={setHistoryOpen}
+            projectId={gitTarget.projectId}
+            repoPath={gitTarget.repoPath}
+            path={gitTarget.relPath}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

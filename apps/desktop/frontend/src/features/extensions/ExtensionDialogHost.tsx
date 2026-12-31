@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
@@ -60,10 +61,18 @@ export function ExtensionDialogHost() {
     if (menu && gone(menu.extensionId)) closeExtensionMenu(null);
   }, [extensions, dialog, menu]);
 
-  if (!dialog) return null;
   return (
-    <ExtensionBoundary extensionId={dialog.extensionId} silent onError={() => closeExtensionDialog(null)}>
-      <ExtensionDialog key={dialog.requestId ?? dialog.dialog.id} open={dialog} />
-    </ExtensionBoundary>
+    <AnimatePresence>
+      {dialog ? (
+        <ExtensionBoundary
+          key={dialog.requestId ?? dialog.dialog.id}
+          extensionId={dialog.extensionId}
+          silent
+          onError={() => closeExtensionDialog(null)}
+        >
+          <ExtensionDialog open={dialog} />
+        </ExtensionBoundary>
+      ) : null}
+    </AnimatePresence>
   );
 }

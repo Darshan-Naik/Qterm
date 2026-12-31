@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -101,19 +102,21 @@ export function AgentPage() {
         </p>
       ) : null}
 
-      {toolsFor ? (
-        <AgentToolsPanel
-          cliID={toolsFor}
-          open
-          startTab={tab}
-          onPick={setToolsFor}
-          onOpenChange={(open) => {
-            if (open) return;
-            setToolsFor(null);
-            setTab(null);
-          }}
-        />
-      ) : null}
+      <AnimatePresence>
+        {toolsFor ? (
+          <AgentToolsPanel
+            cliID={toolsFor}
+            open
+            startTab={tab}
+            onPick={setToolsFor}
+            onOpenChange={(open) => {
+              if (open) return;
+              setToolsFor(null);
+              setTab(null);
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

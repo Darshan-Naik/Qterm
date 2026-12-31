@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import { AnimatePresence } from "motion/react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,21 +29,27 @@ export const prompt = questions.ask;
 /** One-shot host for `prompt()`; mount beside `<ConfirmHost />`. */
 export function PromptHost() {
   const pending = useSyncExternalStore(questions.subscribe, questions.current);
-  return pending ? <PromptDialog key={pending.id} options={pending.options} /> : null;
+  return (
+    <AnimatePresence>
+      {pending ? <PromptDialog key={pending.id} options={pending.options} onAnswer={pending.answer} /> : null}
+    </AnimatePresence>
+  );
 }
 
-function PromptDialog({ options: state }: { options: PromptOptions }) {
+type PromptDialogProps = { options: PromptOptions; onAnswer: (text: string | null) => void };
+
+function PromptDialog({ options: state, onAnswer }: PromptDialogProps) {
   const [value, setValue] = useState(state.defaultValue ?? "");
 
   return (
-    <Dialog open onOpenChange={(open) => !open && questions.settle(null)}>
+    <Dialog open onOpenChange={(open) => !open && onAnswer(null)}>
       {/* One line is quick to type again, and asking would wait behind this very question. */}
       <DialogContent size="sm" showClose={false} guarded={false}>
         <form
           className="contents"
           onSubmit={(e) => {
             e.preventDefault();
-            questions.settle(value);
+            onAnswer(value);
           }}
         >
           <DialogHeader className="border-b-0 pb-2 pr-5">
@@ -61,7 +68,7 @@ function PromptDialog({ options: state }: { options: PromptOptions }) {
             />
           </DialogBody>
           <DialogFooter>
-            <Button type="button" size="sm" variant="ghost" onClick={() => questions.settle(null)}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => onAnswer(null)}>
               Cancel
             </Button>
             <Button type="submit" size="sm">

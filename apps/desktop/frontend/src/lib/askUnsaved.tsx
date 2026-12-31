@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { AnimatePresence } from "motion/react";
 import { UnsavedDialog } from "@/components/ui/unsaved-dialog";
 import { appDialogs, createDialogQueue } from "@/lib/dialogQueue";
 import { settleUnsaved, unsavedQuestion, type UnsavedAnswer, type UnsavedFile } from "@/lib/unsavedFiles";
@@ -26,6 +27,11 @@ export async function settleFolders(folders: readonly string[]): Promise<boolean
 /** One-shot host for the question, mounted beside `<ConfirmHost />`. */
 export function UnsavedHost() {
   const pending = useSyncExternalStore(questions.subscribe, questions.current);
-  if (!pending) return null;
-  return <UnsavedDialog key={pending.id} {...unsavedQuestion(pending.options)} onAnswer={questions.settle} />;
+  return (
+    <AnimatePresence>
+      {pending ? (
+        <UnsavedDialog key={pending.id} {...unsavedQuestion(pending.options)} onAnswer={pending.answer} />
+      ) : null}
+    </AnimatePresence>
+  );
 }

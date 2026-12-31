@@ -30,11 +30,16 @@ export function createDialogLine(): DialogLine {
   };
 }
 
-export type PendingDialog<TOptions> = { id: number; options: TOptions };
+export type PendingDialog<TOptions, TValue> = {
+  id: number;
+  options: TOptions;
+  /** The user's answer. Only the first counts: the dialog is still there as it fades. */
+  answer: (value: TValue) => void;
+};
 
 /** Between code that asks the user something and the one dialog that shows it. */
 export function createDialogQueue<TOptions, TValue>(line: DialogLine) {
-  let current: (PendingDialog<TOptions> & { resolve: (value: TValue) => void }) | null = null;
+  let current: PendingDialog<TOptions, TValue> | null = null;
   let nextId = 1;
   const listeners = new Set<() => void>();
   const show = (next: typeof current) => {
@@ -43,16 +48,18 @@ export function createDialogQueue<TOptions, TValue>(line: DialogLine) {
   };
   return {
     ask: (options: TOptions): Promise<TValue> =>
-      new Promise((resolve) => line.take(() => show({ id: nextId++, options, resolve }))),
-    /** The user's answer to the question on screen. */
-    settle: (value: TValue) => {
-      if (!current) return;
-      const { resolve } = current;
-      show(null);
-      resolve(value);
-      line.done();
-    },
-    current: (): PendingDialog<TOptions> | null => current,
+      new Promise((resolve) =>
+        line.take(() => {
+          const id = nextId++;
+          const answer = (value: TValue) => {
+            if (current?.id !== id) return;
+            show(null);
+            resolve(value);
+            line.done();
+          };
+          show({ id, options, answer });
+        })),
+    current: (): PendingDialog<TOptions, TValue> | null => current,
     subscribe: (fn: () => void) => {
       listeners.add(fn);
       return () => {

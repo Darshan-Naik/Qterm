@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { AnimatePresence } from "motion/react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { appDialogs, createDialogQueue } from "@/lib/dialogQueue";
 
@@ -31,6 +32,9 @@ export const confirm = questions.ask;
 /** One-shot host for `confirm()` — mount beside `<ThemedToaster />`. */
 export function ConfirmHost() {
   const pending = useSyncExternalStore(questions.subscribe, questions.current);
-  if (!pending) return null;
-  return <ConfirmDialog key={pending.id} question={pending.options} onAnswer={questions.settle} />;
+  return (
+    <AnimatePresence>
+      {pending ? <ConfirmDialog key={pending.id} question={pending.options} onAnswer={pending.answer} /> : null}
+    </AnimatePresence>
+  );
 }

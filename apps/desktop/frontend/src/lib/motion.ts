@@ -57,6 +57,20 @@ export const fold = {
 /** Something arriving or leaving where it can't be clipped. */
 export const fade = { initial: HIDDEN, animate: SHOWN, exit: HIDDEN, transition: quick };
 
+const RISING = { opacity: 0, y: 4 } as const;
+const RISEN = { opacity: 1, y: 0 } as const;
+
+/** A page taking the place of another: it fades in and rises a little; with less motion it only fades. */
+export const arrive = {
+  get initial() {
+    return inFull() ? RISING : HIDDEN;
+  },
+  get animate() {
+    return inFull() ? RISEN : SHOWN;
+  },
+  transition: quick,
+};
+
 /** A chevron turning as its content folds. */
 export const CHEVRON_TURN = "transition-transform duration-(--motion-quick) ease-snappy";
 
