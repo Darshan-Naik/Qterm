@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Segmented, type SegmentedOption } from "@/components/ui/segmented";
 import { errorMessage } from "@/lib/errorMessage";
 import { ChatMcpSetToolPermission, ChatMcpTools } from "./api";
 import type { ChatMcpTool, McpToolPermission } from "./types";
@@ -9,11 +9,11 @@ type Props = {
   server: string;
 };
 
-const CHOICES: Array<{ value: McpToolPermission; label: string }> = [
-  { value: "", label: "Default" },
-  { value: "allow", label: "Allow" },
-  { value: "ask", label: "Ask" },
-  { value: "blocked", label: "Block" },
+/** With none of them on, the chat's own mode decides. */
+const CHOICES: readonly SegmentedOption<McpToolPermission>[] = [
+  { value: "allow", label: "Allow", hint: "Never asks" },
+  { value: "ask", label: "Ask", hint: "Asks each time" },
+  { value: "blocked", label: "Block", hint: "Can’t be used" },
 ];
 
 /** One live server's tools, each with what the agent may do with it in this project. */
@@ -60,20 +60,13 @@ export function ConnectorTools({ sessionId, server }: Props) {
             <span className="min-w-0 truncate text-meta text-sidebar-foreground" title={t.description || t.name}>
               {t.name}
             </span>
-            <NativeSelect
-              controlSize="sm"
-              wrapperClassName="w-[92px] shrink-0"
-              className="h-6 pl-2 pr-6 text-meta"
-              value={t.permission || ""}
-              aria-label={`What the agent may do with ${t.name}`}
-              onChange={(e) => void choose(t.name, e.target.value as McpToolPermission)}
-            >
-              {CHOICES.map((c) => (
-                <option key={c.value || "default"} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </NativeSelect>
+            <Segmented
+              label={`What the agent may do with ${t.name}`}
+              value={t.permission || null}
+              options={CHOICES}
+              onChange={(permission) => void choose(t.name, permission)}
+              onClear={() => void choose(t.name, "")}
+            />
           </li>
         ))}
       </ul>

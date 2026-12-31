@@ -13,15 +13,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
-import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { SaveMcpServer } from "./api";
 import { formatArgs, linesToMap, mapToLines, parseArgs } from "./serverText";
 import type { McpScope, McpServerDraft, McpServerType, ServerConfig } from "./types";
 
-const SCOPES: { value: McpScope; label: string }[] = [
-  { value: "user", label: "All projects" },
-  { value: "project", label: "This project, shared" },
-  { value: "local", label: "This project, only me" },
+const SCOPES: { value: McpScope; label: string; about: string }[] = [
+  { value: "user", label: "All projects", about: "Yours, in every project." },
+  { value: "project", label: "This project", about: "Kept in the project, for everyone who works on it." },
+  { value: "local", label: "Only me here", about: "This project only, kept out of its files." },
 ];
 
 function emptyConfig(type: McpServerType): ServerConfig {
@@ -158,13 +157,12 @@ export function McpServerDialog({
               />
             </label>
 
-            <div className="grid grid-cols-2 gap-3.5">
-              <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap gap-x-6 gap-y-4">
+              <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-muted-foreground">Type</span>
                 <Segmented<McpServerType>
                   label="Type"
                   size="md"
-                  className="w-full"
                   value={type}
                   options={[
                     { value: "stdio", label: "stdio" },
@@ -174,15 +172,17 @@ export function McpServerDialog({
                   onChange={setType}
                 />
               </div>
-              <label className="block min-w-0 space-y-1.5">
-                <span className="block text-xs font-medium text-muted-foreground">Scope</span>
-                <PillSelect
-                  className="w-full"
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-muted-foreground">Available in</span>
+                <Segmented
+                  label="Available in"
+                  size="md"
                   value={scope}
                   options={SCOPES.filter((s) => scopes.includes(s.value))}
-                  onChange={(v) => setScope(v as McpScope)}
+                  onChange={setScope}
                 />
-              </label>
+                <p className="text-xs text-muted-foreground">{SCOPES.find((s) => s.value === scope)?.about}</p>
+              </div>
             </div>
 
             {type === "stdio" ? (
