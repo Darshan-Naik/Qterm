@@ -211,7 +211,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
           viewport, stream the latest handoff quietly at the top of the graph;
           clicking opens the full log. */}
       {!viewLayout.log && latestMessage ? (
-        <div className="shrink-0 border-b border-border/40 bg-card/30 px-3 py-1">
+        <div className="shrink-0 overflow-hidden border-b border-border/40 bg-card/30 px-3 py-1">
           <AnimatePresence mode="wait" initial={false}>
             <motion.button
               key={latestMessage.id}
@@ -219,18 +219,18 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
               {...fade}
               onClick={showLog}
               title="Show coordination messages"
-              className="flex w-full min-w-0 items-center gap-1.5 rounded text-left text-meta transition-colors hover:text-foreground focus-ring"
+              className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded text-left text-meta transition-colors hover:text-foreground focus-ring"
             >
               <span
                 className="size-1.5 shrink-0 rounded-full"
                 style={{ background: messageKindColor(latestMessage.kind) }}
                 aria-hidden
               />
-              <span className="shrink-0 font-medium text-foreground/90">{tickerFrom}</span>
+              <span className="max-w-[45%] shrink truncate font-medium text-foreground/90">{tickerFrom}</span>
               {tickerTo ? (
                 <>
                   <span className="shrink-0 text-muted-foreground">→</span>
-                  <span className="shrink-0 font-medium text-foreground/90">{tickerTo}</span>
+                  <span className="max-w-[35%] shrink truncate font-medium text-foreground/90">{tickerTo}</span>
                 </>
               ) : null}
               <span className="shrink-0 text-muted-foreground">·</span>
