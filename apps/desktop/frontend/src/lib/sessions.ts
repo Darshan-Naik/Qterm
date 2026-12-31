@@ -26,6 +26,7 @@ import {
   type SessionInfo,
   type SplitNode,
 } from "@/store/ui";
+import { requestPanelFocus } from "@/lib/panelFocus";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
@@ -185,6 +186,8 @@ async function showCreatedSession(info: SessionInfo, replaceTabId?: string) {
   });
   if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(info.id);
+  // Asked for: the wait for it to start is no reason to leave the caret behind.
+  requestPanelFocus(info.id, { force: true });
   await SaveLayout(layoutScope, tree as any);
   return info;
 }

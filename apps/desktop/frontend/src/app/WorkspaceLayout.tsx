@@ -5,7 +5,7 @@ import { BrowserSurface } from "@/features/browser";
 import { BarsProvider } from "@/features/bars";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
 import { RunScriptPaletteHost } from "@/features/run-script/RunScriptPaletteHost";
-import { SplitGrid, WorkspaceTabSync } from "@/features/panes";
+import { FocusFollowsTab, SplitGrid, WorkspaceTabSync } from "@/features/panes";
 import { TerminalDrawer } from "@/features/terminal";
 import { SchedulesHost } from "@/features/schedules";
 import {
@@ -63,6 +63,7 @@ export function WorkspaceLayout() {
         <SchedulesHost />
         <RunScriptPaletteHost />
         <WorkspaceTabSync />
+        <FocusFollowsTab />
       </div>
     </BarsProvider>
   );

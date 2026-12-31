@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUsagesPanelOpen } from "@/features/files/navigation";
 import { PanelTabBody } from "@/features/panes/PanelTabBody";
+import { useTabFocus } from "@/features/panes/useTabFocus";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
+import { requestPanelFocus } from "@/lib/panelFocus";
 import { panelTabTitle, parsePanelTab } from "@/lib/panelTabs";
 import { tabWindowKey } from "@/lib/panelWindow";
 import { uiStore, useUI } from "@/store/ui";
@@ -46,6 +48,11 @@ export function TabWindow() {
   const [received, setReceived] = useState(false);
   const docking = useRef(false);
   const usagesOpen = useUsagesPanelOpen();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useTabFocus(tabId, bodyRef);
+  useEffect(() => {
+    if (received) requestPanelFocus(tabId, { reason: "launch" });
+  }, [received]);
 
   // Where the file is on disk depends on its project, and its text may have
   // come along unsaved, so the editor waits for both.
@@ -94,7 +101,7 @@ export function TabWindow() {
           </Button>
         </WithTooltip>
       </PanelWindowHeader>
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div ref={bodyRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
         {received ? <PanelTabBody tabId={tabId} undocked /> : null}
       </div>
       {usagesOpen ? (

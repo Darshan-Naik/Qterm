@@ -164,9 +164,14 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     return () => cancelAnimationFrame(raf);
   }, [termFontSize, sessionId]);
 
+  // A tab's terminal takes the keyboard as any tab does (lib/panelFocus); one in
+  // the bottom panel, and one whose search just closed, take it here.
+  const findWasOpen = useRef(findOpen);
   useEffect(() => {
-    if (isFocusedPane && !findOpen) focusTerminal(sessionId);
-  }, [isFocusedPane, sessionId, findOpen]);
+    const closedFind = findWasOpen.current && !findOpen;
+    findWasOpen.current = findOpen;
+    if (isFocusedPane && !findOpen && (isDrawer || closedFind)) focusTerminal(sessionId);
+  }, [isFocusedPane, sessionId, findOpen, isDrawer]);
 
   const ensureFocus = () => {
     const cur = uiStore.get();

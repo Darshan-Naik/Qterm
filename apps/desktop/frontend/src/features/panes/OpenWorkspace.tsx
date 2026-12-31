@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type DragEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from "react";
 import { cn } from "@/lib/utils";
 import {
   dropSessionOnOpenWorkspace,
@@ -8,6 +8,8 @@ import {
   subscribeSessionDrag,
   trackSessionDragPoint,
 } from "@/lib/sessionDrag";
+import { EMPTY_WORKSPACE } from "@/lib/panelFocus";
+import { useTabFocus } from "./useTabFocus";
 
 const NewChatPanel = lazy(() => import("@/features/new-chat/NewChatPanel").then((m) => ({ default: m.NewChatPanel })));
 
@@ -15,6 +17,8 @@ const NewChatPanel = lazy(() => import("@/features/new-chat/NewChatPanel").then(
 export function OpenWorkspace() {
   const [dragging, setDragging] = useState(isSessionDragActive);
   const [over, setOver] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useTabFocus(EMPTY_WORKSPACE, rootRef);
 
   useEffect(
     () =>
@@ -44,7 +48,7 @@ export function OpenWorkspace() {
   };
 
   return (
-    <div className="relative h-full min-h-0 w-full bg-panel" data-drop-open-workspace="">
+    <div ref={rootRef} className="relative h-full min-h-0 w-full bg-panel" data-drop-open-workspace="">
       <Suspense fallback={null}>
         <NewChatPanel />
       </Suspense>

@@ -345,7 +345,6 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
               {...menu.inputProps}
               ref={inputRef}
               dataAttributes={INPUT_ATTRIBUTES}
-              autoFocus
               value={draft.text}
               onChange={(text, field) => {
                 setDraft({ text });

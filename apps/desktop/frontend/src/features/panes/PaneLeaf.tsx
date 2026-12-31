@@ -27,6 +27,7 @@ import { uiStore, useUI } from "@/store/ui";
 import { PaneChrome } from "./PaneChrome";
 import { PanelTabBody } from "./PanelTabBody";
 import { useKeptTabs } from "./useKeptTabs";
+import { useTabFocus } from "./useTabFocus";
 
 // The New tab's box loads the first time it is opened.
 const NewChatPanel = lazy(() =>
@@ -57,6 +58,7 @@ export function PaneLeaf({
   const chatView = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.view === "chat");
   const workspaceTab = parseWorkspaceTab(sessionId);
   const keptTabs = useKeptTabs(tabs ?? [], sessionId);
+  useTabFocus(sessionId, bodyScope);
 
   // Subtle fade-lift on tab or view switch without unmounting warm terminals.
   useEffect(() => {

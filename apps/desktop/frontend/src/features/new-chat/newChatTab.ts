@@ -1,4 +1,5 @@
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
+import { EMPTY_WORKSPACE, requestPanelFocus } from "@/lib/panelFocus";
 import { closeTab } from "@/lib/panes";
 import { currentScope, focusSession } from "@/lib/sessions";
 import {
@@ -18,17 +19,8 @@ import {
  */
 export const NEW_CHAT_TAB_ID = "qterm-new-chat";
 
-const INPUT_SELECTOR = '[data-new-chat="input"]';
-
 export function isNewChatTab(id: string | null | undefined): boolean {
   return id === NEW_CHAT_TAB_ID;
-}
-
-function focusInput() {
-  // The panel mounts on the next frame when the tab is new.
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(INPUT_SELECTOR)?.focus())
-  );
 }
 
 /**
@@ -36,9 +28,11 @@ function focusInput() {
  * open. With no tab open the workspace is showing it as it is.
  */
 export function openNewChat() {
-  if (uiStore.get().splitTree) openNewChatTab();
-  else uiStore.set({ appMode: "workspace" });
-  focusInput();
+  const showing = !uiStore.get().splitTree;
+  if (showing) uiStore.set({ appMode: "workspace" });
+  else openNewChatTab();
+  // The box takes the caret straight away, wherever New was asked for.
+  requestPanelFocus(showing ? EMPTY_WORKSPACE : NEW_CHAT_TAB_ID, { force: true });
 }
 
 /** The New tab as a tab of its own, even where the workspace already shows it. Returns its pane. */

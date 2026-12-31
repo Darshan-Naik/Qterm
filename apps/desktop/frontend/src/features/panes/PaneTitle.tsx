@@ -54,7 +54,7 @@ export function PaneTitle({
       if (targetId !== sessionId) return;
       // Edit inline in the pane header when the left sidebar is hidden or in Zen mode.
       const st = uiStore.get();
-      if (st.zenMode || !st.sidebarOpen) {
+      if (st.zenMode || st.sidebars.left === "hidden") {
         setDraft(st.sessions.find((x) => x.id === sessionId)?.name || "Session");
         setEditing(true);
       }
