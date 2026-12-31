@@ -97,6 +97,29 @@ export function useComposerAttachments({
     [add, insertText, projectRoot]
   );
 
+  /** Files from a DOM drop: paths go through attachPaths, images/PDFs read directly, other names mention inline. */
+  const dropFiles = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return;
+      const attachable: File[] = [];
+      const paths: string[] = [];
+      const fallbackMentions: string[] = [];
+      for (const file of files) {
+        const fsPath = (file as File & { path?: string }).path;
+        if (fsPath) {
+          paths.push(fsPath);
+          continue;
+        }
+        if (attachableType(file.name, file.type)) attachable.push(file);
+        else if (file.name) fallbackMentions.push(`@${/\s/.test(file.name) ? `"${file.name}"` : file.name}`);
+      }
+      if (paths.length) attachPaths(paths);
+      if (attachable.length) attachFiles(attachable);
+      if (fallbackMentions.length) insertText(fallbackMentions.join(" "));
+    },
+    [attachPaths, attachFiles, insertText]
+  );
+
   const pick = useCallback(() => {
     void ChatPickFiles()
       .then((paths) => {
@@ -105,5 +128,5 @@ export function useComposerAttachments({
       .catch((err) => toast.error(errorText(err)));
   }, [attachPaths]);
 
-  return { attachments, setAttachments, add, remove, attachFiles, attachPaths, pick };
+  return { attachments, setAttachments, add, remove, attachFiles, attachPaths, dropFiles, pick };
 }

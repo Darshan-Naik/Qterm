@@ -349,10 +349,13 @@ export function QuickEntry() {
       ref={rootRef}
       className="flex w-[640px] flex-col overflow-hidden rounded-2xl border border-border bg-rail p-1.5 text-foreground"
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
+        if (e.key === "Escape" && !e.defaultPrevented) {
           e.preventDefault();
           if (picker) {
             closePicker();
+          } else if (modelSearch !== null) {
+            setModelSearch(null);
+            inputRef.current?.focus();
           } else {
             void HideQuickEntry();
           }
@@ -422,6 +425,7 @@ export function QuickEntry() {
           <PromptInput
             {...menu.inputProps}
             ref={inputRef}
+            autoFocus
             rows={2}
             value={text}
             disabled={busy || noProjects}

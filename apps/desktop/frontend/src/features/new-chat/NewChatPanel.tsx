@@ -133,7 +133,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     },
     [setDraft]
   );
-  const { attachments, add, setAttachments, remove, attachFiles, attachPaths, pick: pickFiles } = useComposerAttachments({
+  const { attachments, add, setAttachments, remove, attachFiles, attachPaths, dropFiles, pick: pickFiles } = useComposerAttachments({
     initial: draft.attachments,
     projectRoot: folder,
     insertText,
@@ -286,7 +286,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     if (files.length === 0) return;
     // Never let the window open a dropped file in place of the app.
     e.preventDefault();
-    if (canAttach) attachFiles(files);
+    if (canAttach) dropFiles(files);
     inputRef.current?.focus();
   };
 
@@ -373,7 +373,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
               <NewChatProjectPicker
                 projects={projects}
                 projectId={projectId}
-                onPick={(id) => setDraft({ projectId: id, worktree: "" })}
+                onPick={(id) => setDraft({ projectId: id, worktree: "", newWorktree: NO_NEW_WORKTREE })}
                 onAdd={() => void addProject()}
                 className={pill}
               />
@@ -425,6 +425,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             <PromptInput
               {...menu.inputProps}
               ref={inputRef}
+              autoFocus
               dataAttributes={INPUT_ATTRIBUTES}
               value={draft.text}
               onChange={(text, field) => {
@@ -458,7 +459,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                 <AUTO.Icon className="size-3.5" />
                 {AUTO.label}
               </span>
-            ) : inChat ? (
+            ) : inChat && (kind !== "schedule" || execution?.chat !== false) ? (
               <ChatModeChoice agent={agent} value={choices} onChange={setChoices} />
             ) : null}
             <div className="flex-1" />
