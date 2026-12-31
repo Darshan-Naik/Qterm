@@ -782,7 +782,7 @@ export function TeamGraph({
       ref={paneRef}
       onPointerDown={empty ? undefined : onBackgroundPointerDown}
       className={cn(
-        "relative h-full w-full touch-none select-none overflow-hidden bg-panel",
+        "@container/team-graph relative h-full w-full touch-none select-none overflow-hidden bg-panel",
         !empty && (panning ? "cursor-grabbing" : "cursor-grab")
       )}
       style={{
@@ -1101,28 +1101,28 @@ export function TeamGraph({
         </form>
       ) : null}
 
-      {/* Legend + zoom/tidy/fit toolbar */}
+      {/* Legend + zoom/tidy/fit toolbar in one bottom bar so narrow panes never overlap */}
       {!empty ? (
-        <>
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
           <div
             onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center gap-3 rounded-md border border-border/80 bg-panel/90 px-2.5 py-1 text-micro text-muted-foreground shadow-xs backdrop-blur-sm"
+            className="hidden shrink-0 items-center gap-3 rounded-md border border-border/60 bg-panel/95 px-2.5 py-1 text-micro text-muted-foreground shadow-xs @min-[420px]/team-graph:flex"
           >
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1 whitespace-nowrap">
               <span
                 className="size-1.5 rounded-full"
                 style={{ background: messageKindColor("message") }}
               />
               Message
             </span>
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1 whitespace-nowrap">
               <span
                 className="size-1.5 rounded-full"
                 style={{ background: messageKindColor("report") }}
               />
               Report
             </span>
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1 whitespace-nowrap">
               <span
                 className="size-1.5 rounded-full"
                 style={{ background: messageKindColor("relay") }}
@@ -1130,13 +1130,15 @@ export function TeamGraph({
               Relay
             </span>
             {onSendRelay ? (
-              <span className="hidden opacity-75 sm:inline">· Drag handle to relay</span>
+              <span className="hidden whitespace-nowrap opacity-75 @min-[560px]/team-graph:inline">
+                · Drag handle to relay
+              </span>
             ) : null}
           </div>
 
           <div
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute bottom-2.5 right-2.5 flex items-center gap-px rounded-md border border-border/80 bg-panel/90 p-0.5 shadow-xs backdrop-blur-sm"
+            className="pointer-events-auto ml-auto flex shrink-0 items-center gap-px rounded-md border border-border/60 bg-panel/95 p-0.5 shadow-xs"
           >
             <TooltipProvider delayDuration={250}>
               <CanvasToolButton
@@ -1171,7 +1173,7 @@ export function TeamGraph({
               </CanvasToolButton>
             </TooltipProvider>
           </div>
-        </>
+        </div>
       ) : null}
     </div>
   );

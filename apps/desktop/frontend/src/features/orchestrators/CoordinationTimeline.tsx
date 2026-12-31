@@ -95,7 +95,7 @@ export function CoordinationTimeline({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3">
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {grip}
           <span className="font-mono text-meta uppercase tracking-[0.1em] text-muted-foreground">
             Timeline
@@ -109,8 +109,13 @@ export function CoordinationTimeline({
           <button
             type="button"
             onClick={() => setFilterSelected((v) => !v)}
+            title={
+              filterSelected
+                ? `Showing only ${selectedName}. Click to show all`
+                : `Filter timeline to ${selectedName}`
+            }
             className={cn(
-              "rounded-full border px-2 py-0.5 text-micro transition-colors focus-ring",
+              "min-w-0 max-w-full truncate whitespace-nowrap rounded-full border px-2 py-0.5 text-micro transition-colors focus-ring",
               filterSelected
                 ? "border-primary/50 bg-primary/15 text-primary"
                 : "border-border/60 text-muted-foreground hover:bg-hover hover:text-foreground"
