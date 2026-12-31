@@ -53,7 +53,6 @@ import { toggleLeftSidebar } from "@/lib/sidebars";
 import { workingSessionId } from "@/lib/workingSession";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
-import { isDarkTheme } from "@/store/theme";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { projectsInOrder, sessionsInOrder } from "@/features/sidebar/projectBuckets";
@@ -157,9 +156,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   sidebarSearch: () => void focusSidebarSearch(),
   openSettings: () => (uiStore.get().appMode === "settings" ? closeSettings() : openSettings()),
   toggleTheme: () => {
-    const current = uiStore.get().theme;
-    const next = current !== "system" && isDarkTheme(current) ? "light" : "dark";
-    applyThemeChoice(next);
+    const dark = document.documentElement.classList.contains("dark");
+    applyThemeChoice(dark ? "light" : "dark");
   },
   zoomIn: () => void adjustUiZoom(1),
   zoomOut: () => void adjustUiZoom(-1),
