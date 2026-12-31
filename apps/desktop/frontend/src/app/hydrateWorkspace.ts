@@ -10,6 +10,7 @@ import {
   type ThemeMode,
 } from "@/store/ui";
 import { markThemeRead } from "@/features/themes/bootTheme";
+import { settleSidebars } from "@/lib/sidebars";
 import { sanitizeSnippets } from "@/lib/snippets";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
@@ -30,6 +31,8 @@ export async function hydrateWorkspace() {
 
   const themeMode: ThemeMode = isThemeMode(cfg.theme) ? cfg.theme : "system";
   applyConfigChrome(cfg);
+  // Before the first paint, so an open sidebar is there rather than sliding in.
+  settleSidebars();
 
   const rawProjects = Array.isArray(cfg.projects) ? cfg.projects : [];
   // Config order is the sidebar order.

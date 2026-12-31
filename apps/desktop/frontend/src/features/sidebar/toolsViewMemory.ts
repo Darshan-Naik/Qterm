@@ -1,21 +1,31 @@
-import type { SidebarView } from "@/store/ui";
+import { readDevice, readDeviceFlag, writeDevice } from "@/lib/deviceStore";
+import type { SidebarView } from "@/store/types";
 
-/** Last non-closed tools section so the top-bar toggle can restore it. */
-let lastToolsView: SidebarView = "files";
+// The tools panel comes back as it was left: open or shut, on the section last used.
 
-function isToolsSection(view: SidebarView): boolean {
+const VIEW_KEY = "qterm.toolsView";
+const OPEN_KEY = "qterm.toolsOpen";
+
+export function isToolsSidebarOpen(view: SidebarView): boolean {
   // Browser is its own surface / window, not a right-tools section.
   return view !== "sessions" && view !== "browser";
 }
 
-export function rememberToolsView(view: SidebarView) {
-  if (isToolsSection(view)) lastToolsView = view;
-}
+let lastToolsView: SidebarView = readDevice(VIEW_KEY) || "files";
 
+/** The section last used, for the title bar's toggle to bring back. */
 export function getLastToolsView(): SidebarView {
-  return isToolsSection(lastToolsView) ? lastToolsView : "files";
+  return lastToolsView;
 }
 
-export function isToolsSidebarOpen(view: SidebarView) {
-  return isToolsSection(view);
+export function toolsViewAtLaunch(): SidebarView {
+  return readDeviceFlag(OPEN_KEY, false) ? lastToolsView : "sessions";
+}
+
+export function rememberToolsView(view: SidebarView) {
+  const open = isToolsSidebarOpen(view);
+  writeDevice(OPEN_KEY, String(open));
+  if (!open || view === lastToolsView) return;
+  lastToolsView = view;
+  writeDevice(VIEW_KEY, view);
 }

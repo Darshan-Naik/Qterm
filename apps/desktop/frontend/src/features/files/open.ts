@@ -1,7 +1,6 @@
 import { uiStore } from "@/store/store";
 import { collectSessionIds } from "@/store/splits";
 import type { TabReveal, TabState } from "@/store/types";
-import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { checkoutOfFile, splitCheckoutId } from "@/lib/checkout";
 import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { requestPanelFocus } from "@/lib/panelFocus";
@@ -30,7 +29,6 @@ export function resolveFileTabAbsPath(tab: {
 }
 
 export function openFilesPanel(projectId: string) {
-  rememberToolsView("files");
   uiStore.set({
     filesPanel: { projectId },
     gitPanel: null,

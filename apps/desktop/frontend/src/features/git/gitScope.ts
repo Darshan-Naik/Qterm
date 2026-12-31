@@ -1,6 +1,5 @@
 import { toast } from "sonner";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
-import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { openChangesReview } from "@/features/files/open";
 import { gitFolder } from "@/lib/checkout";
 import { currentScope, isUnbound } from "@/lib/sessions";
@@ -83,7 +82,6 @@ export async function openGitToolkitAt(
     paneId: target.paneId,
     view: target.view,
   };
-  rememberToolsView("git");
   uiStore.set({
     gitPanel: next,
     filesPanel: null,

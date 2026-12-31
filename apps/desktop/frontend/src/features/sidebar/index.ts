@@ -8,7 +8,7 @@ export {
   toggleToolsSection,
   toggleToolsSidebar,
 } from "./toolsToggle";
-export { isToolsSidebarOpen, rememberToolsView } from "./toolsViewMemory";
+export { isToolsSidebarOpen } from "./toolsViewMemory";
 export { SessionsSidebarBody } from "./SessionsSidebarBody";
 export { ProjectRow } from "./ProjectRow";
 export { ProjectsSection } from "./ProjectsSection";

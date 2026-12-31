@@ -14,7 +14,7 @@ function maxWidth(): number {
   return Math.max(TOOLS_WIDTH_MIN, Math.min(TOOLS_WIDTH_MAX, Math.floor(window.innerWidth * 0.55)));
 }
 
-/** Single right tools panel (files / git / session / extensions), resizable and closed by default. */
+/** Single right tools panel (files / git / session / extensions), resizable; it comes back as it was left. */
 export function ToolSidebar() {
   const view = useUI((s) => s.sidebarView);
   const width = useUI((s) => s.toolsWidth);

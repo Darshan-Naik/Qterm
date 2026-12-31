@@ -61,6 +61,7 @@ export {
 } from "./defaults";
 
 import { isPanelTab } from "@/lib/panelTabs";
+import { toolsViewAtLaunch } from "@/features/sidebar/toolsViewMemory";
 import { NO_SELECTION } from "@/lib/selectionRules";
 import { SIDEBARS_AT_FIRST } from "@/lib/sidebarRoom";
 import {
@@ -150,7 +151,7 @@ export const uiStore = createStore<UIState>({
   sidebarLayout: SIDEBAR_LAYOUT_DEFAULT,
   projectRailWidth: PROJECT_RAIL_DEFAULT,
   barLayout: null,
-  sidebarView: "sessions",
+  sidebarView: toolsViewAtLaunch(),
   gitPanel: null,
   filesPanel: null,
   tabStates: {},

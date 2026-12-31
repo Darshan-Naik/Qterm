@@ -6,13 +6,9 @@ import { uiStore, type SidebarView } from "@/store/ui";
 import { openFilesPanel } from "@/features/files";
 import { openGitToolkitAt, projectById } from "@/features/git";
 import { openSessionInspector } from "@/features/session-inspector";
-import {
-  getLastToolsView,
-  isToolsSidebarOpen,
-  rememberToolsView,
-} from "./toolsViewMemory";
+import { getLastToolsView, isToolsSidebarOpen } from "./toolsViewMemory";
 
-export { isToolsSidebarOpen, rememberToolsView } from "./toolsViewMemory";
+export { isToolsSidebarOpen } from "./toolsViewMemory";
 
 /** Shared project resolution across toolsToggle, ToolPanelTabs, and ToolPanelHost. */
 export function resolveToolsProjectId(state = uiStore.get()): string | null {
@@ -33,8 +29,6 @@ export function resolveToolsProjectId(state = uiStore.get()): string | null {
 
 /** Close the right tools panel (nothing stays mounted on the right). */
 export function closeToolsSidebar() {
-  const s = uiStore.get();
-  if (s.sidebarView !== "sessions") rememberToolsView(s.sidebarView);
   uiStore.set({
     sidebarView: "sessions",
     gitPanel: null,
@@ -45,7 +39,6 @@ export function closeToolsSidebar() {
 /** Open a specific tools section, or the last one when omitted. */
 export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
   const next = view === "sessions" || view === "browser" ? getLastToolsView() : view;
-  rememberToolsView(next);
   if (isToolsSidebarOpen(uiStore.get().sidebarView)) revealSidebar("right");
 
   if (next === "session") {
