@@ -9,7 +9,7 @@ import { confirm } from "@/lib/confirm";
 import { isKeybindingCapturing, type KeyChord } from "@/lib/shortcuts";
 import { canSaveSnippet, snippetsEqual, type Snippet } from "@/lib/snippets";
 import { SnippetProjectPicker } from "./SnippetProjectPicker";
-import { SnippetShortcutButton } from "./SnippetShortcutButton";
+import { SnippetShortcutButton } from "../shortcuts/SnippetShortcutButton";
 
 const ESCAPE_OWNERS =
   '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-keep-escape]';

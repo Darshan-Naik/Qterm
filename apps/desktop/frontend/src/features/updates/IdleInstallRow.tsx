@@ -1,7 +1,6 @@
 import { setQueryData, useQuery } from "qortex-query-react";
-import { toast } from "sonner";
-import { Switch } from "@/components/ui/switch";
-import { SettingRow } from "@/features/settings/ui/SettingRow";
+import { SETTINGS } from "@/features/settings/settingsCatalog";
+import { SettingSwitchRow } from "@/features/settings/ui/SettingSwitchRow";
 import { InstallUpdatesWhenIdle, SaveInstallUpdatesWhenIdle } from "../../../wailsjs/go/main/App";
 
 const KEY = ["install-updates-when-idle"] as const;
@@ -15,19 +14,15 @@ export function IdleInstallRow() {
   });
   const on = q.data ?? true;
 
-  const save = (next: boolean) => {
+  const save = async (next: boolean) => {
     setQueryData(KEY, next);
-    void SaveInstallUpdatesWhenIdle(next).catch((e) => {
+    try {
+      await SaveInstallUpdatesWhenIdle(next);
+    } catch (e) {
       setQueryData(KEY, on);
-      toast.error(String((e as { message?: string })?.message || e || "Couldn't save the setting"));
-    });
+      throw e;
+    }
   };
 
-  return (
-    <SettingRow
-      title="Install when idle"
-      description="Restarts after 30 idle minutes with nothing running."
-      control={<Switch checked={on} onCheckedChange={save} aria-label="Install when idle" />}
-    />
-  );
+  return <SettingSwitchRow setting={SETTINGS.installWhenIdle} checked={on} onChange={save} />;
 }

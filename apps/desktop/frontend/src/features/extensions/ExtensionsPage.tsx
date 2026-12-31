@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { prompt } from "@/lib/prompt";
 import { cn } from "@/lib/utils";
-import { PageTitle } from "@/features/settings/ui/PageTitle";
 import { PickFolder } from "../../../wailsjs/go/main/App";
 import {
   InstallAppExtension,
@@ -135,7 +134,6 @@ export function ExtensionsPage() {
 
   return (
     <div>
-      <PageTitle>Extensions</PageTitle>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1">

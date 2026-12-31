@@ -80,7 +80,7 @@ func (a *App) themeSetting() control.Setting {
 	for _, t := range slices.Concat(builtinMenuThemes, themes.Extensions) {
 		keys, labels[t.Key] = append(keys, t.Key), t.Label
 	}
-	return choiceSetting("theme", "Color theme", "The app's theme.", keys, labels,
+	return choiceSetting("theme", "Theme", "The app's theme.", keys, labels,
 		func() string { return a.menuThemes().Current },
 		// The main window owns the theme, and an extension's is only known there.
 		func(key string) error { a.emit("app:theme", key); return nil })
@@ -114,10 +114,10 @@ func (a *App) lookSettings() []control.Setting {
 			map[string]string{config.MotionSystem: "System", config.MotionFull: "Full", config.MotionReduced: "Reduced", config.MotionOff: "Off"},
 			func() string { return config.NormalizeMotionLevel(cfg().MotionLevel) }, a.SaveMotionLevel),
 		a.activitySetting(),
-		numberSetting("uiZoom", "UI scale", "Size of the whole app, in percent, by tens.", config.MinUiZoom, config.MaxUiZoom,
+		numberSetting("uiZoom", "Window zoom", "Size of the whole app, in percent, by tens.", config.MinUiZoom, config.MaxUiZoom,
 			func() int { return config.ClampUiZoom(cfg().UiZoom) },
 			func(n int) error { return a.editConfig(func(c *config.AppConfig) { c.UiZoom = config.ClampUiZoom(n) }) }),
-		numberSetting("fontSize", "Terminal font size", "Size of the terminal text, in points.", config.MinFontSize, config.MaxFontSize,
+		numberSetting("fontSize", "Code font size", "Size of the terminal text, in points.", config.MinFontSize, config.MaxFontSize,
 			func() int { return cfg().FontSize }, a.SaveFontSize),
 		choiceSetting("sidebarGroupBy", "Group sessions by", "What the sidebar groups sessions by.",
 			[]string{config.SidebarGroupByProject, config.SidebarGroupByStatus, config.SidebarGroupByRecent},
@@ -131,9 +131,9 @@ func (a *App) lookSettings() []control.Setting {
 			func(v string) error { return a.editConfig(func(c *config.AppConfig) { c.SidebarLayout = v }) }),
 		switchSetting("composerGlow", "Chat box glow", "Light the chat box while the agent works.",
 			func() bool { return config.BoolOr(cfg().ComposerGlow, config.DefaultComposerGlow) }, a.SaveComposerGlow),
-		switchSetting("showLiveUsage", "Live usage in title bar", "How close each agent is to its limits, in the title bar.",
+		switchSetting("showLiveUsage", "Live usage", "How close each agent is to its limits, in the title bar.",
 			func() bool { return config.BoolOr(cfg().ShowLiveUsage, config.DefaultShowLiveUsage) }, a.SaveShowLiveUsage),
-		switchSetting("menuBarIcon", "Menu bar icon", "Agent activity in the macOS menu bar.",
+		switchSetting("menuBarIcon", "Show agent activity in the menu bar", "Agent activity in the macOS menu bar.",
 			func() bool { return config.MenuBarIconEnabled(cfg()) }, a.SaveMenuBarIcon),
 		choiceSetting("notchMode", "Notch", "What the MacBook notch shows.",
 			[]string{config.NotchAlways, config.NotchNotifications, config.NotchOff},
@@ -158,21 +158,21 @@ func (a *App) behaviourSettings() []control.Setting {
 			a.defaultSessionView, a.SaveDefaultSessionView),
 		switchSetting("openLinksInApp", "Open links in the built-in browser", "Links in chat and terminals open here; off, in the system's browser.",
 			a.GetOpenLinksInApp, a.SetOpenLinksInApp),
-		switchSetting("confirmQuitWhileWorking", "Confirm before quitting", "Ask before quitting while an agent works.",
+		switchSetting("confirmQuitWhileWorking", "Ask before quitting while agents work", "Ask before quitting while an agent works.",
 			a.confirmQuitEnabled, a.SaveConfirmQuitWhileWorking),
-		switchSetting("notifyAgent", "Agent status alerts", "Notify when an agent finishes or needs input in the background.",
+		switchSetting("notifyAgent", "Agent alerts", "Notify when an agent finishes or needs input in the background.",
 			func() bool { return config.NotifyAgentEnabled(cfg()) },
 			func(on bool) error { return notify(func(agent, _ *bool, _ *int) { *agent = on }) }),
 		switchSetting("notifyCommand", "Command finished", "Notify when a long terminal command finishes in the background.",
 			func() bool { return config.NotifyCommandEnabled(cfg()) },
 			func(on bool) error { return notify(func(_, command *bool, _ *int) { *command = on }) }),
-		numberSetting("notifyCommandMinSec", "Minimum runtime", "Seconds a command must run before it notifies.",
+		numberSetting("notifyCommandMinSec", "Long command", "Seconds a command must run before it notifies.",
 			config.MinNotifyCommandMinSec, config.MaxNotifyCommandMinSec,
 			func() int { return config.ClampNotifyCommandMinSec(cfg().NotifyCommandMinSec) },
 			func(n int) error { return notify(func(_, _ *bool, minSec *int) { *minSec = n }) }),
 	}
 	if _, ok := a.windowSettings.get(windowAutoSave); ok {
-		out = append(out, switchSetting(windowAutoSave, "Editor auto-save", "Save file edits after a short pause.",
+		out = append(out, switchSetting(windowAutoSave, "Auto save", "Save file edits after a short pause.",
 			func() bool { on, _ := a.windowSettings.get(windowAutoSave); return on },
 			func(on bool) error {
 				a.windowSettings.set(windowAutoSave, on)
@@ -303,7 +303,7 @@ func (a *App) updateSettings() []control.Setting {
 		return err
 	}
 	out := []control.Setting{
-		switchSetting("updates.installWhenIdle", "Install when idle", "Restart into app updates once nothing has run for a while.",
+		switchSetting("updates.installWhenIdle", "Install app updates when idle", "Restart into app updates once nothing has run for a while.",
 			a.InstallUpdatesWhenIdle, a.SaveInstallUpdatesWhenIdle),
 		choiceSetting("updates.releaseChannel", "Release channel", "Which releases of the app to follow.",
 			[]string{update.ChannelStable, update.ChannelPre}, map[string]string{update.ChannelStable: "Stable", update.ChannelPre: "Pre-release"},

@@ -36,7 +36,7 @@ export function ProviderUpdateRow({
   const manualBehind = p.installed && behind && !p.canAutoUpdate;
 
   return (
-    <div className={cn("px-4 py-3.5", !p.enabled && "opacity-60")}>
+    <div className={cn("px-5 py-3.5", !p.enabled && "opacity-60")}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted/60">

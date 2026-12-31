@@ -43,6 +43,13 @@ export function updateBadge(update: UpdateView | null, now: { installing: boolea
   return { label: "Up to date", tone: "ok" };
 }
 
+/** The line over everything on Settings › Updates. */
+export function updatesSummary(providersReady: number, appReady: boolean, lastChecked: string): string {
+  if (providersReady > 0) return `${providersReady} provider ${providersReady === 1 ? "update" : "updates"} ready`;
+  if (appReady) return "App update ready to install";
+  return lastChecked ? `Last checked: ${lastChecked}` : "App and providers, checked together.";
+}
+
 /** What the button's tooltip and the ready toast promise a restart does. */
 export function readyHint(version: string, providers: number): string {
   return providers > 0

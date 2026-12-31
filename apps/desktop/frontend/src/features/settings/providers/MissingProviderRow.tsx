@@ -13,7 +13,7 @@ export function MissingProviderRow({ cli }: { cli: AgentCLI }) {
   const { homepage, installCommand } = cli;
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
+    <div className="flex items-center gap-3 px-5 py-2.5">
       <AgentIcon agent={cli.id} className="size-4" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">

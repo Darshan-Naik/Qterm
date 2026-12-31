@@ -2,9 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PluginAutoUpdateRows } from "@/features/plugin-updates";
 import { ProviderUpdatesSection } from "@/features/provider-updates";
-import { PageTitle } from "@/features/settings/ui/PageTitle";
-import { SectionLabel } from "@/features/settings/ui/SectionLabel";
-import { SettingCard } from "@/features/settings/ui/SettingCard";
+import { SettingsGroup } from "@/features/settings/ui/SettingsGroup";
 import { errorMessage } from "@/lib/errorMessage";
 import { CheckForAppUpdate, StartAppUpdateDownload } from "../../../wailsjs/go/main/App";
 import { installAppUpdate } from "./appUpdate";
@@ -12,6 +10,7 @@ import { AppUpdateCard } from "./AppUpdateCard";
 import { useAppUpdate } from "./appUpdateStore";
 import { IdleInstallRow } from "./IdleInstallRow";
 import { ReleaseChannelRow } from "./ReleaseChannelRow";
+import { UpdatesToolbar } from "./UpdatesToolbar";
 
 export function UpdatesPage() {
   const update = useAppUpdate();
@@ -37,10 +36,9 @@ export function UpdatesPage() {
   };
 
   return (
-    <div>
-      <PageTitle>Updates</PageTitle>
-      <SectionLabel>Qterm</SectionLabel>
-      <SettingCard>
+    <>
+      <UpdatesToolbar onCheckApp={check} onInstallApp={install} />
+      <SettingsGroup title="Qterm">
         <AppUpdateCard
           update={update}
           checkError={checkError}
@@ -51,10 +49,10 @@ export function UpdatesPage() {
         />
         <ReleaseChannelRow onChanged={() => void check()} />
         <IdleInstallRow />
-      </SettingCard>
+      </SettingsGroup>
 
       <ProviderUpdatesSection />
       <PluginAutoUpdateRows />
-    </div>
+    </>
   );
 }

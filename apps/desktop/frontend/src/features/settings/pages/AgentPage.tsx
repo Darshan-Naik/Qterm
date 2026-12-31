@@ -1,29 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Segmented } from "@/components/ui/segmented";
 import { rescanAgents, useAgentCatalog } from "@/hooks/useAgentAdapters";
 import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { cn } from "@/lib/utils";
-import { saveNotifyPrefs, uiStore, useUI } from "@/store/ui";
 import { DefaultAdapterID } from "../../../../wailsjs/go/main/App";
 import { MissingProviderRow } from "../providers/MissingProviderRow";
 import { ProviderCard } from "../providers/ProviderCard";
 import { ProviderDefaults } from "../providers/ProviderDefaults";
-import { isHere, splitProviders, type ProviderFilter } from "../providers/providerList";
-import { ProviderSearch } from "../providers/ProviderSearch";
+import { isHere, PROVIDER_FILTERS, splitProviders, type ProviderFilter } from "../providers/providerList";
 import { useProviderActions } from "../providers/useProviderActions";
 import { AgentToolsPanel } from "../ui/AgentToolsPanel";
-import { PageTitle } from "../ui/PageTitle";
-import { SectionLabel } from "../ui/SectionLabel";
-import { SettingCard } from "../ui/SettingCard";
-import { SettingRow } from "../ui/SettingRow";
+import { SettingsToolbar } from "../ui/SettingsToolbar";
+import { SettingsGroup } from "../ui/SettingsGroup";
 
 const NONE: Record<string, boolean> = {};
 
 /** Settings › Providers: the agents here, their shared defaults, and the ones to add. */
 export function AgentPage() {
-  const notifyAgent = useUI((s) => s.notifyAgent);
   const { clis, disabled = NONE, installs } = useAgentCatalog();
   const [defaultId, setDefaultId] = useState("");
   const [query, setQuery] = useState("");
@@ -60,29 +55,19 @@ export function AgentPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="mb-0 flex items-start justify-between gap-4">
-        <PageTitle>Providers</PageTitle>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-7 gap-1.5 text-xs text-muted-foreground"
-          disabled={rescanning}
-          onClick={() => void rescan()}
-        >
+    <>
+      <ProviderDefaults />
+
+      <SettingsToolbar search={{ value: query, onChange: setQuery, placeholder: "Search providers" }}>
+        <Segmented label="Show" value={filter} options={PROVIDER_FILTERS} onChange={setFilter} />
+        <Button variant="outline" disabled={rescanning} onClick={() => void rescan()}>
           <RefreshCw className={cn("size-3.5", rescanning && "animate-spin")} />
           Rescan
         </Button>
-      </div>
-
-      <ProviderDefaults />
-
-      <ProviderSearch query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} />
+      </SettingsToolbar>
 
       {here.length > 0 ? (
-        <div>
-          <SectionLabel>Detected</SectionLabel>
-          <SettingCard>
+        <SettingsGroup title="Detected">
             {here.map((cli) => (
               <ProviderCard
                 key={cli.id}
@@ -95,49 +80,26 @@ export function AgentPage() {
                 onOpenTools={() => setToolsFor(cli.id)}
               />
             ))}
-          </SettingCard>
-        </div>
+          </SettingsGroup>
       ) : null}
 
       {missing.length > 0 ? (
-        <div>
-          <SectionLabel>More agents</SectionLabel>
-          <SettingCard>
+        <SettingsGroup title="More agents">
             {missing.map((cli) => (
               <MissingProviderRow key={cli.id} cli={cli} />
             ))}
-          </SettingCard>
-        </div>
+          </SettingsGroup>
       ) : null}
 
       {here.length + missing.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border/60 px-4 py-6 text-center text-sm text-muted-foreground">
-          {clis ? "No agents match." : "Looking for agents…"}
+        <p className="rounded-lg border border-dashed border-border/60 px-5 py-6 text-center text-xs text-muted-foreground">
+          {clis ? "No matching providers." : "Looking for agents…"}
         </p>
       ) : null}
-
-      <div>
-        <SectionLabel>Notifications</SectionLabel>
-        <SettingCard>
-          <SettingRow
-            title="Agent status alerts"
-            description="Notify when an agent finishes or needs input in the background."
-            control={
-              <Switch
-                checked={notifyAgent}
-                onCheckedChange={(on) => {
-                  const s = uiStore.get();
-                  void saveNotifyPrefs(on, s.notifyCommand, s.notifyCommandMinSec);
-                }}
-              />
-            }
-          />
-        </SettingCard>
-      </div>
 
       {toolsFor ? (
         <AgentToolsPanel cliID={toolsFor} open onPick={setToolsFor} onOpenChange={(open) => !open && setToolsFor(null)} />
       ) : null}
-    </div>
+    </>
   );
 }

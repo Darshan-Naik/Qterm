@@ -374,9 +374,10 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "toggleZenMode",
-    label: "Toggle zen mode",    description: "Hide sidebar and chrome for a focus layout",
+    label: "Toggle zen mode",
+    description: "Hide sidebar and chrome for a focus layout",
     group: "View",
-    whenSettings: "allow",
+    whenSettings: "block",
   },
   {
     id: "openUsage",

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import { useSettingsChanged } from "@/hooks/useSettingsChanged";
+import { errorMessage } from "@/lib/errorMessage";
+import { cn } from "@/lib/utils";
 import {
   getDictationStatus,
   requestDictationAccess,
   type DictationStatus,
 } from "@/features/dictation/api";
-import { KEEP_AWAKE_OPTIONS, setKeepAwakeLid, setKeepAwakeMode, useKeepAwake } from "@/features/keep-awake";
+import { setKeepAwakeLid } from "@/features/keep-awake";
 import {
   AuthorizeKeepAwakeLid,
   GetComputerUse,
@@ -17,11 +17,10 @@ import {
   RequestSystemPermission,
   SaveComputerUse,
 } from "../../../../wailsjs/go/main/App";
-import { PageTitle } from "../ui/PageTitle";
-import { SectionLabel } from "../ui/SectionLabel";
-import { SettingCard } from "../ui/SettingCard";
+import { SETTINGS } from "../settingsCatalog";
+import { SettingsGroup } from "../ui/SettingsGroup";
 import { SettingRow } from "../ui/SettingRow";
-import { PillSelect } from "../ui/PillSelect";
+import { SettingSwitchRow } from "../ui/SettingSwitchRow";
 
 type PermState = "granted" | "denied" | "unset" | "unsupported";
 type Snapshot = {
@@ -53,15 +52,14 @@ function StateBadge({ state }: { state: PermState }) {
     >
       <span
         aria-hidden
-        className="h-1.5 w-1.5 rounded-full"
-        style={{
-          backgroundColor:
-            state === "granted"
-              ? "var(--color-status-success, #3d9a6a)"
-              : state === "denied"
-                ? "var(--color-status-waiting, #e08c3a)"
-                : "var(--color-status-idle, #6b7c93)",
-        }}
+        className={cn(
+          "size-1.5 rounded-full",
+          state === "granted"
+            ? "bg-status-success"
+            : state === "denied"
+              ? "bg-status-waiting"
+              : "bg-status-idle",
+        )}
       />
       {STATE_LABEL[state]}
     </span>
@@ -81,7 +79,6 @@ export function PermissionsPage() {
   const [computerUse, setComputerUse] = useState(false);
   const [busyLid, setBusyLid] = useState(false);
   const [busyDictation, setBusyDictation] = useState(false);
-  const keepAwake = useKeepAwake();
 
   const refresh = useCallback(async () => {
     try {
@@ -95,7 +92,7 @@ export function PermissionsPage() {
       setDictation(nextDictation);
       setError(null);
     } catch (e) {
-      setError(String((e as { message?: string })?.message || e || "Could not read system permissions."));
+      setError(errorMessage(e, "Couldn't read system permissions."));
     }
   }, []);
 
@@ -113,11 +110,7 @@ export function PermissionsPage() {
 
   if (!perms) {
     return (
-      <div>
-        <PageTitle>Permissions</PageTitle>
-        <p className="mb-6 text-sm leading-snug text-muted-foreground">
-          What this Mac must allow for each feature.
-        </p>
+      <>
         {error ? (
           <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
             <p>{error}</p>
@@ -126,9 +119,9 @@ export function PermissionsPage() {
             </Button>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Checking system permissions…</p>
+          <p className="text-xs text-muted-foreground">Reading what is allowed…</p>
         )}
-      </div>
+      </>
     );
   }
 
@@ -147,7 +140,7 @@ export function PermissionsPage() {
     void RequestSystemPermission(id)
       .then((next) => setPerms(next as Snapshot))
       .catch((e) =>
-        toast.error(String((e as { message?: string })?.message || e || "Could not request permission"))
+        toast.error(errorMessage(e, "Couldn't request permission"))
       );
   };
 
@@ -156,13 +149,13 @@ export function PermissionsPage() {
     try {
       const result = (await AuthorizeKeepAwakeLid()) as { ok: boolean; message?: string };
       if (!result.ok) {
-        toast.error("Could not allow it", { description: result.message });
+        toast.error("Couldn't allow it", { description: result.message });
       } else {
         await setKeepAwakeLid(true);
       }
       await refresh();
     } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Could not authorize"));
+      toast.error(errorMessage(e, "Couldn't authorize"));
     } finally {
       setBusyLid(false);
     }
@@ -176,7 +169,7 @@ export function PermissionsPage() {
       await refresh();
     } catch (e) {
       toast.error(
-        String((e as { message?: string })?.message || e || "Could not request dictation access"),
+        errorMessage(e, "Couldn't request dictation access"),
       );
     } finally {
       setBusyDictation(false);
@@ -186,143 +179,83 @@ export function PermissionsPage() {
   const computerUseReady = perms.accessibility === "granted";
 
   return (
-    <div>
-      <PageTitle>Permissions</PageTitle>
-      <p className="mb-6 text-sm leading-snug text-muted-foreground">
-        What this Mac must allow for each feature.
-      </p>
-
-      <SectionLabel>Computer use</SectionLabel>
-      <SettingCard>
-        <SettingRow
-          title="Let agents use other apps on this Mac"
+    <>
+      <SettingsGroup title="Computer use">
+        <SettingSwitchRow
+          setting={SETTINGS.computerUse}
           description={
             !perms.computerUseAvailable
-              ? "Not available in this build yet."
+              ? "Not available in this build."
               : computerUse && !computerUseReady
                 ? "On, but waiting for Accessibility below."
-                : "Agents can open apps and click, type, and scroll in them."
+                : undefined
           }
-          control={
-            <Switch
-              checked={computerUse}
-              disabled={!perms.computerUseAvailable}
-              onCheckedChange={(on) => {
-                setComputerUse(on);
-                void SaveComputerUse(on).catch((e) => {
-                  setComputerUse(!on);
-                  toast.error(String((e as { message?: string })?.message || e || "Save failed"));
-                });
-              }}
-            />
-          }
+          checked={computerUse}
+          disabled={!perms.computerUseAvailable}
+          onChange={async (on) => {
+            setComputerUse(on);
+            try {
+              await SaveComputerUse(on);
+            } catch (e) {
+              setComputerUse(!on);
+              throw e;
+            }
+          }}
         />
         <SettingRow
-          title="Accessibility"
-          description="Required. Lets the agent read and operate other apps' windows."
+          setting={SETTINGS.accessibility}
           control={control(perms.accessibility, () => request("accessibility"))}
         />
         <SettingRow
-          title="Screen Recording"
-          description="Optional. Lets the agent see windows and attach a screenshot."
+          setting={SETTINGS.screenRecording}
           control={control(perms.screenRecording, () => request("screenRecording"))}
         />
-      </SettingCard>
+      </SettingsGroup>
 
-      <div className="mt-6">
-        <SectionLabel>Microphone and camera</SectionLabel>
-        <SettingCard>
-          <SettingRow
-            title="Microphone"
-            description="For dictation, agents' voice input, and pages you allow in the browser."
-            control={control(perms.microphone, () => request("microphone"))}
-          />
-          <SettingRow
-            title="Camera"
-            description="For pages you allow in the built-in browser."
-            control={control(perms.camera, () => request("camera"))}
-          />
-        </SettingCard>
-      </div>
+      <SettingsGroup title="Microphone and camera">
+        <SettingRow
+          setting={SETTINGS.microphone}
+          control={control(perms.microphone, () => request("microphone"))}
+        />
+        <SettingRow setting={SETTINGS.camera} control={control(perms.camera, () => request("camera"))} />
+      </SettingsGroup>
 
       {perms.notifications && perms.notifications !== "unsupported" ? (
-        <div className="mt-6">
-          <SectionLabel>Notifications</SectionLabel>
-          <SettingCard>
-            <SettingRow
-              title="Notifications"
-              description="Alerts when an agent finishes or needs you."
-              control={control(perms.notifications, () => request("notifications"))}
-            />
-          </SettingCard>
-        </div>
+        <SettingsGroup title="Notifications">
+          <SettingRow
+            setting={SETTINGS.notifications}
+            control={control(perms.notifications, () => request("notifications"))}
+          />
+        </SettingsGroup>
       ) : null}
 
-      <div className="mt-6">
-        <SectionLabel>Dictation &amp; Speech Recognition</SectionLabel>
-        <SettingCard>
-          {dictation && !dictation.available ? (
+      {dictation?.available ? (
+        <SettingsGroup title="Dictation">
+          {dictation.supported ? (
             <SettingRow
-              title="Dictation"
-              description="Not available in this build."
-              control={<StateBadge state="unsupported" />}
-            />
-          ) : dictation && !dictation.supported ? (
-            <SettingRow
-              title="Dictation"
-              description="Works in the installed app, not in a development build."
-              control={<StateBadge state="unsupported" />}
+              setting={SETTINGS.speechRecognition}
+              description={
+                dictation.onDevice
+                  ? "Turns what you say into text, on this Mac."
+                  : "Turns what you say into text, using Apple's servers."
+              }
+              control={control(toPermState(dictation.speech), () => void allowDictation(), busyDictation)}
             />
           ) : (
-            <>
-              <SettingRow
-                title="Microphone"
-                description="Needed to hear your voice while dictating."
-                control={control(
-                  toPermState(dictation?.microphone ?? perms.microphone),
-                  () => void allowDictation(),
-                  busyDictation,
-                )}
-              />
-              <SettingRow
-                title="Speech Recognition"
-                description={
-                  dictation?.onDevice
-                    ? "Turns what you say into text, on this Mac."
-                    : "Turns what you say into text, using Apple's servers."
-                }
-                control={control(
-                  toPermState(dictation?.speech ?? "not-asked"),
-                  () => void allowDictation(),
-                  busyDictation,
-                )}
-              />
-            </>
+            <SettingRow
+              setting={SETTINGS.speechRecognition}
+              description="Works in the installed app, not in a development build."
+            />
           )}
-        </SettingCard>
-      </div>
+        </SettingsGroup>
+      ) : null}
 
-      <div className="mt-6">
-        <SectionLabel>Power</SectionLabel>
-        <SettingCard>
-          <SettingRow
-            title="Keep awake"
-            description="Stop this Mac from sleeping."
-            control={
-              <PillSelect
-                value={keepAwake.mode}
-                onChange={(v) => void setKeepAwakeMode(v as typeof keepAwake.mode)}
-                options={KEEP_AWAKE_OPTIONS.map(({ value, label }) => ({ value, label }))}
-              />
-            }
-          />
-          <SettingRow
-            title="Stay awake with the lid closed"
-            description="Lets Keep awake hold with the lid closed. Asks for your admin password once."
-            control={control(perms.keepAwakeLidClosed, () => void allowLid(), busyLid)}
-          />
-        </SettingCard>
-      </div>
-    </div>
+      <SettingsGroup title="Power">
+        <SettingRow
+          setting={SETTINGS.keepAwakeLid}
+          control={control(perms.keepAwakeLidClosed, () => void allowLid(), busyLid)}
+        />
+      </SettingsGroup>
+    </>
   );
 }

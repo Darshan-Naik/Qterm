@@ -50,6 +50,7 @@ export type SessionState = {
   lastEventAt: number;
 };
 export type SettingsPage =
+  | "general"
   | "appearance"
   | "terminal"
   | "browser"

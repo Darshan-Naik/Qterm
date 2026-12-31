@@ -57,7 +57,7 @@ export function ProviderCard({
   const stale = Boolean(cli.integrated && cli.installed && cli.outdated);
 
   return (
-    <div className={cn("px-4 py-3.5", isDefault && "bg-primary/[0.04]")}>
+    <div className={cn("px-5 py-3.5", isDefault && "bg-primary/[0.04]")}>
       <div className="flex items-start gap-3">
         <AgentIcon agent={cli.id} className={cn("mt-0.5 size-5", !enabled && "opacity-50")} />
         <div className={cn("min-w-0 flex-1", !enabled && "opacity-55")}>

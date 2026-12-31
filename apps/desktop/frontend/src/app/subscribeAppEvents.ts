@@ -218,7 +218,7 @@ export function subscribeAppEvents(): () => void {
     }),
 
     on("app:open-settings", (page?: string) => {
-      openSettings(NAV.find((n) => n.id === page)?.id ?? "appearance");
+      openSettings(NAV.find((n) => n.id === page)?.id);
     }),
 
     on("browser:open-panel", (payload?: { projectId?: string; tabId?: string }) => {

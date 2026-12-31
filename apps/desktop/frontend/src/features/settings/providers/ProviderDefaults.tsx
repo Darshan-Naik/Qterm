@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Segmented } from "@/components/ui/segmented";
 import { CHANNEL_OPTIONS, useReleaseChannel } from "@/features/provider-updates";
 import { useSettingsChanged } from "@/hooks/useSettingsChanged";
-import { errorMessage } from "@/lib/errorMessage";
 import { GetConfig, SaveDefaultSessionView } from "../../../../wailsjs/go/main/App";
-import { SectionLabel } from "../ui/SectionLabel";
-import { SettingCard } from "../ui/SettingCard";
+import { SETTINGS } from "../settingsCatalog";
+import { SettingsGroup } from "../ui/SettingsGroup";
 import { SettingRow } from "../ui/SettingRow";
+import { SettingSegmented } from "../ui/SettingSegmented";
 
 type SessionView = "chat" | "cli";
 
@@ -29,40 +27,38 @@ export function ProviderDefaults() {
   useEffect(refresh, [refresh]);
   useSettingsChanged(refresh);
 
-  const changeView = (next: SessionView) => {
-    const before = view;
+  const changeView = async (next: SessionView) => {
     setView(next);
-    void SaveDefaultSessionView(next).catch((e) => {
-      setView(before);
-      toast.error(errorMessage(e, "Couldn't save that"));
-    });
+    try {
+      await SaveDefaultSessionView(next);
+    } catch (e) {
+      setView(view);
+      throw e;
+    }
   };
 
   return (
-    <div>
-      <SectionLabel>Defaults</SectionLabel>
-      <SettingCard>
+    <SettingsGroup title="Defaults">
+      <SettingRow
+        setting={SETTINGS.defaultSessionView}
+        control={
+          <SettingSegmented setting={SETTINGS.defaultSessionView} value={view} options={VIEWS} onChange={changeView} />
+        }
+      />
+      {release ? (
         <SettingRow
-          title="New sessions open as"
-          description="Agents without a chat view always open in the terminal."
-          control={<Segmented label="New sessions open as" value={view} options={VIEWS} onChange={changeView} />}
+          setting={SETTINGS.cliReleaseChannel}
+          control={
+            <SettingSegmented
+              setting={SETTINGS.cliReleaseChannel}
+              value={release.channel}
+              options={CHANNEL_OPTIONS}
+              disabled={release.busy}
+              onChange={release.change}
+            />
+          }
         />
-        {release ? (
-          <SettingRow
-            title="CLI release channel"
-            description="Stable trails the newest release by a few days."
-            control={
-              <Segmented
-                label="CLI release channel"
-                value={release.channel}
-                options={CHANNEL_OPTIONS}
-                disabled={release.busy}
-                onChange={(next) => void release.change(next)}
-              />
-            }
-          />
-        ) : null}
-      </SettingCard>
-    </div>
+      ) : null}
+    </SettingsGroup>
   );
 }

@@ -144,7 +144,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   },
   findInTerminal: () => routeAppFind(),
   sidebarSearch: () => void focusSidebarSearch(),
-  openSettings: () => openSettings(),
+  openSettings: () => (uiStore.get().appMode === "settings" ? closeSettings() : openSettings()),
   toggleTheme: () => {
     const current = uiStore.get().theme;
     const next = current !== "system" && isDarkTheme(current) ? "light" : "dark";
@@ -290,7 +290,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     window.dispatchEvent(new CustomEvent("qterm:new-schedule"));
   },
   toggleZenMode: () => {
-    toggleZenMode();
+    // It moves what is around the panes, which can't be seen behind a dialog.
+    if (!document.querySelector('[role="dialog"][data-state="open"]')) toggleZenMode();
   },
   openUsage: () => {
     uiStore.set({ usageModalOpen: true });

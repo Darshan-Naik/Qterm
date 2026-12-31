@@ -15,8 +15,10 @@ import { useActivityChoices } from "@/features/orb/activityChoices";
 import { errorMessage } from "@/lib/errorMessage";
 import type { ActivityStyle } from "@/store/defaults";
 import { DEFAULT_SCOPE, useUI } from "@/store/ui";
+import { SETTINGS } from "../settingsCatalog";
 import { PillSelect } from "../ui/PillSelect";
 import { SettingRow } from "../ui/SettingRow";
+import { SettingSegmented } from "../ui/SettingSegmented";
 
 const PREVIEW: { look: AgentOrbLook; label: string }[] = [
   { look: LOOK_THINKING, label: "Working" },
@@ -34,12 +36,12 @@ export function ActivityRow() {
   const color = useUI((s) =>
     s.activeScope === DEFAULT_SCOPE ? undefined : s.projects.find((p) => p.id === s.activeScope)?.color,
   );
-  const save = (style: string) =>
-    void saveActivityStyle(style as ActivityStyle).catch((e) => toast.error(errorMessage(e, "Could not save the setting")));
+  const save = (style: ActivityStyle) =>
+    saveActivityStyle(style).catch((e) => toast.error(errorMessage(e, "Couldn't save the setting")));
 
   return (
     <SettingRow
-      title="Activity"
+      setting={SETTINGS.activity}
       description={choices.find((c) => c.value === current)?.hint}
       control={
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
@@ -50,7 +52,11 @@ export function ActivityRow() {
               </span>
             ))}
           </span>
-          <PillSelect value={current} options={choices} onChange={save} />
+          {choices.length > 4 ? (
+            <PillSelect value={current} options={choices} onChange={(style) => void save(style as ActivityStyle)} />
+          ) : (
+            <SettingSegmented setting={SETTINGS.activity} value={current} options={choices} onChange={saveActivityStyle} />
+          )}
         </div>
       }
     />

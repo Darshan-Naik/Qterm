@@ -114,7 +114,7 @@ export const uiStore = createStore<UIState>({
   snippetsOpen: false,
   aboutOpen: false,
   appMode: "workspace",
-  settingsPage: "appearance",
+  settingsPage: "general",
   splitTree: null,
   previewSessionId: null,
   sessions: [],
@@ -172,7 +172,7 @@ uiStore.subscribe((s, prev) => {
 });
 
 /** Settings lies over the workspace: panels, tabs and open files stay as they were. */
-export function openSettings(page: SettingsPage = "appearance") {
+export function openSettings(page: SettingsPage = "general") {
   if (uiStore.get().appMode === "setup") return;
   uiStore.set({
     appMode: "settings",

@@ -38,7 +38,7 @@ export function AppUpdateCard({ update, checkError, installing, onCheck, onDownl
           : "Not checked yet.";
 
   return (
-    <div className="px-4 py-3.5">
+    <div className="px-5 py-3.5">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -83,18 +83,13 @@ export function AppUpdateCard({ update, checkError, installing, onCheck, onDownl
             <Download />
             {status === "error" ? "Try again" : "Download"}
           </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="outline"
-           
-            disabled={update?.checking || status === "downloading"}
-            onClick={onCheck}
-          >
+        ) : // The page's own button checks; this one is for a check that failed.
+        problem ? (
+          <Button size="sm" variant="outline" disabled={update?.checking} onClick={onCheck}>
             <RefreshCw className={cn(update?.checking && "animate-spin")} />
-            {problem ? "Retry" : "Check"}
+            Retry
           </Button>
-        )}
+        ) : null}
       </div>
 
       {status === "downloading" ? (

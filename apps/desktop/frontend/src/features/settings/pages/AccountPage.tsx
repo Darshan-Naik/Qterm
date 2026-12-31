@@ -16,7 +16,6 @@ import {
   RemoveAccountPhoto,
   SetAccountName,
 } from "../../../../wailsjs/go/main/App";
-import { PageTitle } from "../ui/PageTitle";
 
 type Profile = {
   id?: string;
@@ -103,11 +102,7 @@ export function AccountPage() {
   };
 
   return (
-    <div>
-      <PageTitle>Account</PageTitle>
-      <p className="mb-6 text-sm leading-snug text-muted-foreground">Your name and photo.</p>
-
-      <section className="flex flex-col items-center gap-4 rounded-xl border border-border/60 bg-card/40 px-6 py-8">
+      <section className="flex flex-col items-center gap-4 rounded-lg border border-border/60 bg-card/40 px-6 py-8">
         <div className="relative">
           <div
             className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full text-xl font-semibold text-white"
@@ -140,7 +135,7 @@ export function AccountPage() {
                     })();
                   }}
                 >
-                  Choose a photo…
+                  Choose a photo
                 </DropdownMenuItem>
                 {hasMacPhoto ? (
                   <DropdownMenuItem
@@ -244,6 +239,5 @@ export function AccountPage() {
           </div>
         )}
       </section>
-    </div>
   );
 }

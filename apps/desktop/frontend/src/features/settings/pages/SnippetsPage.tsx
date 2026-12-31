@@ -6,7 +6,7 @@ import { confirm } from "@/lib/confirm";
 import { shortcutLabelFor } from "@/lib/shortcuts";
 import { canSaveSnippet, MAX_SNIPPETS, snippetCardTitle, type Snippet } from "@/lib/snippets";
 import { newSnippet, removeSnippet, saveSnippet, useUI } from "@/store/ui";
-import { SettingCard } from "../ui/SettingCard";
+import { SettingsGroup } from "../ui/SettingsGroup";
 import { SnippetCard } from "./SnippetCard";
 import { SnippetInlineEditor } from "./SnippetInlineEditor";
 
@@ -83,21 +83,16 @@ export function SnippetsPage() {
   const showHeaderAdd = snippets.length > 0 || editor !== null;
 
   return (
-    <div ref={sectionRef}>
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-medium tracking-tight">Snippets</h1>
-          <p className="mt-1 text-sm leading-snug text-muted-foreground">
-            Saved commands and prompts. Palette: {paletteLabel}.
-          </p>
-        </div>
-        {showHeaderAdd ? (
+    <div ref={sectionRef} className="flex flex-col gap-6">
+      {showHeaderAdd ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">Pick one from anywhere with {paletteLabel}.</span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             data-snippet-trigger="add"
-            className="mt-1 shrink-0"
+            className="shrink-0"
             disabled={atCap || editor !== null}
             title={atCap ? "Snippet limit reached" : "Add snippet"}
             onClick={startNew}
@@ -105,10 +100,10 @@ export function SnippetsPage() {
             <Plus className="size-3.5" />
             Add
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
-      <SettingCard>
+      <SettingsGroup>
         {snippets.length === 0 && !editor ? (
           <div className="px-4 py-3" data-snippet-empty="">
             <EmptyState
@@ -158,7 +153,7 @@ export function SnippetsPage() {
             onCancel={closeEditor}
           />
         ) : null}
-      </SettingCard>
+      </SettingsGroup>
     </div>
   );
 }

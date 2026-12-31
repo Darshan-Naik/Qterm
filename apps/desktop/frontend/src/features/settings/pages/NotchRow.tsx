@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/lib/errorMessage";
 import { DEFAULT_NOTCH_MODE, type NotchMode } from "@/store/defaults";
 import { GetNotchSettings, PreviewNotch, SaveNotchMode } from "../../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
-import { PillSelect } from "../ui/PillSelect";
+import { SETTINGS } from "../settingsCatalog";
 import { SettingRow } from "../ui/SettingRow";
+import { SettingSegmented } from "../ui/SettingSegmented";
 
 const MODES: { value: NotchMode; label: string }[] = [
   { value: "always", label: "Always" },
@@ -39,28 +38,28 @@ export function NotchRow() {
 
   if (!available) return null;
 
-  const save = (next: NotchMode) => {
-    const before = mode;
+  const save = async (next: NotchMode) => {
     setMode(next);
-    void SaveNotchMode(next).catch((e) => {
-      setMode(before);
-      toast.error(errorMessage(e, "Could not save the notch setting"));
-    });
+    try {
+      await SaveNotchMode(next);
+    } catch (e) {
+      setMode(mode);
+      throw e;
+    }
   };
 
   return (
     <SettingRow
-      title="Notch"
-      description="Agent alerts and status in the MacBook notch."
+      setting={SETTINGS.notch}
       control={
-        <div className="flex items-center gap-2">
+        <>
           {mode !== "off" ? (
             <Button type="button" size="sm" variant="outline" onClick={() => void PreviewNotch().catch(() => undefined)}>
               Preview
             </Button>
           ) : null}
-          <PillSelect value={mode} options={MODES} onChange={(v) => save(v as NotchMode)} />
-        </div>
+          <SettingSegmented setting={SETTINGS.notch} value={mode} options={MODES} onChange={save} />
+        </>
       }
     />
   );

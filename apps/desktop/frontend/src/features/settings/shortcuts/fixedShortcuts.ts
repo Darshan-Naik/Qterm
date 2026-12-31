@@ -1,6 +1,6 @@
-import { IS_MAC } from "@/lib/platform";
-import type { ShortcutGroup } from "@/lib/shortcuts";
-import { formatShortcutKey } from "@/lib/shortcutLabel";
+import { IS_MAC } from "../../../lib/platform.ts";
+import type { ShortcutGroup } from "../../../lib/shortcuts/types.ts";
+import { formatShortcutKey } from "../../../lib/shortcutLabel.ts";
 
 // Keys that are the same for everyone: the system's own, the editor's, and the
 // ones a list handles while it has focus. Listed so they can be found.
@@ -17,6 +17,8 @@ export type InfoRow = {
 const mod = formatShortcutKey("mod");
 const alt = formatShortcutKey("alt");
 const shift = formatShortcutKey("shift");
+const tab = "Tab";
+const esc = "Esc";
 
 /** Beside the rebindable shortcuts of a group. */
 export const GROUP_ROWS: Partial<Record<ShortcutGroup, InfoRow[]>> = {
@@ -51,8 +53,38 @@ export const GROUP_ROWS: Partial<Record<ShortcutGroup, InfoRow[]>> = {
 /** Groups with nothing to rebind. */
 export const FIXED_GROUPS: { title: string; rows: InfoRow[] }[] = [
   {
-    title: "Chat",
+    title: "Chat box",
     rows: [
+      { id: "chat-send", label: "Send", description: "Mid-turn, the agent takes it after its current step", keys: ["↵"], searchExtra: "enter" },
+      { id: "chat-queue", label: "Queue for after the turn", description: "While the agent works", keys: [tab] },
+      { id: "chat-newline", label: "New line", keys: [shift, "↵"], searchExtra: "enter" },
+      { id: "chat-send-queued", label: "Send the oldest queued message now", description: "With the box empty", keys: ["↵"], searchExtra: "enter" },
+      { id: "chat-stop", label: "Stop the agent", description: "Brings back the last message if it wasn't used yet", keys: [esc], searchExtra: "retract undo interrupt" },
+      { id: "chat-stash", label: "Stash the prompt", description: "With the box empty, brings one back", keys: [mod, "S"] },
+      {
+        id: "chat-focus-approval",
+        label: "Go to the waiting request",
+        description: "With one waiting and the box empty; Esc returns to the box",
+        keys: [mod, "↵"],
+        searchExtra: "enter approval allow waiting request",
+      },
+      {
+        id: "chat-deny-approval",
+        label: "Deny the waiting request",
+        description: "With one waiting and the box empty",
+        keys: [mod, "⌫"],
+        searchExtra: "backspace approval deny waiting request",
+      },
+      {
+        id: "chat-answer-question",
+        label: "Submit answer",
+        description: "On a question card",
+        keys: ["↵"],
+        searchExtra: "enter question answer",
+      },
+      { id: "chat-menu", label: "Close the /, @ or # menu", description: "Keeps what you typed", keys: [esc] },
+      { id: "chat-suggestion", label: "Use the suggestion", description: "With the box empty", keys: [tab] },
+      { id: "chat-history", label: "Earlier messages", keys: ["↑"], altKeys: ["↓"], searchExtra: "recall history arrow" },
       {
         id: "chat-recommended",
         label: "Send the recommended answer",
@@ -66,6 +98,8 @@ export const FIXED_GROUPS: { title: string; rows: InfoRow[] }[] = [
     title: "Editor",
     rows: [
       { id: "editor-save", label: "Save file", keys: [mod, "S"], searchExtra: "Mod+S" },
+      { id: "editor-preview", label: "Toggle preview", keys: [mod, shift, "V"], searchExtra: "Mod+Shift+V markdown preview" },
+      { id: "editor-word-wrap", label: "Toggle word wrap", keys: [alt, "Z"], searchExtra: "Alt+Z wrap lines" },
       { id: "editor-find", label: "Find", keys: [mod, "F"], searchExtra: "Mod+F" },
       { id: "editor-replace", label: "Replace", keys: [mod, alt, "F"], searchExtra: "Mod+Alt+F" },
       { id: "editor-find-next", label: "Find next", keys: [mod, "G"], searchExtra: "Mod+G" },
@@ -79,17 +113,17 @@ export const FIXED_GROUPS: { title: string; rows: InfoRow[] }[] = [
       {
         id: "editor-definition",
         label: "Go to definition",
-        description: "On a declaration, its usages",
+        description: "On a declaration, its references",
         keys: ["F12"],
         altKeys: [mod, "Click"],
         searchExtra: "F12 Cmd+Click definition jump",
       },
       {
         id: "editor-usages",
-        label: "Find usages",
+        label: "Go to / peek references",
         keys: [shift, "F12"],
         altKeys: [alt, "F7"],
-        searchExtra: "Shift+F12 Alt+F7 references",
+        searchExtra: "Shift+F12 Alt+F7 references usages",
       },
     ],
   },

@@ -183,7 +183,9 @@ html[data-chat-replies="card"] [data-chat-reply] {
   border-bottom-left-radius: 0;
 }
 
-:root {
+/* `.light` draws a piece of the app in the light theme inside a dark one (the theme cards). */
+:root,
+.light {
   --ui-zoom: 1;
   --titlebar: #eeeef0;
   --rail: #eeeef0;

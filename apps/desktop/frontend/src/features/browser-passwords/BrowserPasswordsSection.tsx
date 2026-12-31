@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { SectionLabel } from "@/features/settings/ui/SectionLabel";
-import { SettingCard } from "@/features/settings/ui/SettingCard";
+import { SETTINGS } from "@/features/settings/settingsCatalog";
+import { SettingsGroup } from "@/features/settings/ui/SettingsGroup";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
+import { SettingSwitchRow } from "@/features/settings/ui/SettingSwitchRow";
 import { NeverSiteRow } from "./NeverSiteRow";
 import { SavedPasswordRow } from "./SavedPasswordRow";
 import { filterAccounts } from "./passwordsModel";
 import { setOfferToSavePasswords } from "./passwordsApi";
 import { useBrowserPasswords } from "./useBrowserPasswords";
+
+const SAVED = "Saved passwords";
 
 // A search box once the list is long enough to need one.
 const SEARCH_FROM = 8;
@@ -23,34 +25,26 @@ export function BrowserPasswordsSection() {
   if (!data.available) {
     return (
       <>
-        <SectionLabel>Passwords</SectionLabel>
-        <SettingCard>
-          <SettingRow title="Saved passwords" description="Needs the macOS keychain." control={null} />
-        </SettingCard>
+        <SettingsGroup title="Passwords">
+          <SettingRow title={SAVED} description="Needs the macOS keychain." />
+        </SettingsGroup>
       </>
     );
   }
 
   return (
     <>
-      <SectionLabel>Passwords</SectionLabel>
-      <SettingCard>
-        <SettingRow
-          title="Offer to save passwords"
-          description="Ask after signing in to a site."
-          control={
-            <Switch
-              checked={data.offerToSave}
-              onCheckedChange={(on) => void setOfferToSavePasswords(on)}
-            />
-          }
+      <SettingsGroup title="Passwords">
+        <SettingSwitchRow
+          setting={SETTINGS.offerToSavePasswords}
+          checked={data.offerToSave}
+          onChange={setOfferToSavePasswords}
         />
-      </SettingCard>
+      </SettingsGroup>
 
       {data.accounts.length > 0 ? (
         <>
-          <SectionLabel>Saved passwords</SectionLabel>
-          <SettingCard>
+          <SettingsGroup title="Saved passwords">
             {data.accounts.length >= SEARCH_FROM ? (
               <div className="px-4 pb-1 pt-3">
                 <Input
@@ -70,20 +64,19 @@ export function BrowserPasswordsSection() {
                 <div className="px-4 py-3 text-xs text-muted-foreground">No matches</div>
               ) : null}
             </div>
-          </SettingCard>
+          </SettingsGroup>
         </>
       ) : null}
 
       {data.neverSites.length > 0 ? (
         <>
-          <SectionLabel>Never saved</SectionLabel>
-          <SettingCard>
+          <SettingsGroup title="Never saved">
             <div className="divide-y divide-border/40">
               {data.neverSites.map((o) => (
                 <NeverSiteRow key={o} origin={o} />
               ))}
             </div>
-          </SettingCard>
+          </SettingsGroup>
         </>
       ) : null}
     </>

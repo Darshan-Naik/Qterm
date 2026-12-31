@@ -4,48 +4,14 @@ import {
   GetAgentInstructions,
   SaveAgentInstructions,
 } from "../../../../wailsjs/go/main/App";
-import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { errorMessage } from "@/lib/errorMessage";
-import { PageTitle } from "../ui/PageTitle";
-import { SectionLabel } from "../ui/SectionLabel";
-import { SettingCard } from "../ui/SettingCard";
+import { SettingsGroup } from "../ui/SettingsGroup";
+import { InstructionBox } from "./InstructionBox";
 
 type Instructions = { shared?: string; byAgent?: Record<string, string> };
-
-const TEXTAREA =
-  "block min-h-28 w-full resize-y border-0 bg-transparent px-4 py-3.5 text-sm leading-relaxed placeholder:text-muted-foreground/70 focus-visible:outline-none";
-
-function InstructionBox({
-  label,
-  value,
-  placeholder,
-  onSave,
-}: {
-  label: string;
-  value: string;
-  placeholder: string;
-  onSave: (next: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  useUnsavedWork(`instructions:${label}`, draft !== value);
-  return (
-    <textarea
-      value={draft}
-      aria-label={label}
-      placeholder={placeholder}
-      spellCheck={false}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (draft !== value) onSave(draft);
-      }}
-      className={TEXTAREA}
-    />
-  );
-}
 
 export function InstructionsPage() {
   const [spec, setSpec] = useState<Instructions>({});
@@ -89,26 +55,20 @@ export function InstructionsPage() {
   const agentId = agent?.id ?? "";
 
   return (
-    <div>
-      <PageTitle>Instructions</PageTitle>
-      <p className="mb-6 text-sm leading-snug text-muted-foreground">
-        Standing notes added to every new agent session. Changes save automatically when you leave a field.
-      </p>
-
-      <SectionLabel>For every agent</SectionLabel>
-      <SettingCard>
+    <>
+      <SettingsGroup title="For every agent">
         <InstructionBox
           label="Instructions for every agent"
           value={spec.shared || ""}
           placeholder="e.g. Keep answers short. Never push without asking."
           onSave={(text) => void save({ shared: text })}
         />
-      </SettingCard>
+      </SettingsGroup>
 
       {agentId ? (
-        <div className="mt-6">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <SectionLabel>For one agent</SectionLabel>
+        <SettingsGroup
+          title="For one agent"
+          action={
             <ProviderPicker
               align="end"
               providers={agents}
@@ -119,30 +79,29 @@ export function InstructionsPage() {
                 spec.byAgent?.[a.id] ? <span className="text-meta text-muted-foreground">Written</span> : null
               }
             />
-          </div>
-          <SettingCard>
-            <InstructionBox
-              key={agentId}
-              label={`Instructions for ${agent?.name ?? agentId}`}
-              value={spec.byAgent?.[agentId] || ""}
-              placeholder="Anything only this agent needs to be told."
-              onSave={(text) => {
-                const byAgent = { ...(spec.byAgent || {}) };
-                if (text.trim()) byAgent[agentId] = text;
-                else delete byAgent[agentId];
-                void save({ byAgent });
-              }}
-            />
-          </SettingCard>
+          }
+        >
+          <InstructionBox
+            key={agentId}
+            label={`Instructions for ${agent?.name ?? agentId}`}
+            value={spec.byAgent?.[agentId] || ""}
+            placeholder="Anything only this agent needs to be told."
+            onSave={(text) => {
+              const byAgent = { ...(spec.byAgent || {}) };
+              if (text.trim()) byAgent[agentId] = text;
+              else delete byAgent[agentId];
+              void save({ byAgent });
+            }}
+          />
           {agent && !agent.terminalInstructions ? (
-            <p className="mt-2 px-1 text-xs text-muted-foreground">
+            <p className="px-5 py-2.5 text-xs text-muted-foreground">
               {agent.chat
                 ? `${agent.name} takes instructions in chats, not in terminal sessions.`
                 : `${agent.name} can’t take instructions from here.`}
             </p>
           ) : null}
-        </div>
+        </SettingsGroup>
       ) : null}
-    </div>
+    </>
   );
 }

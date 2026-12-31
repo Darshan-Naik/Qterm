@@ -1,55 +1,113 @@
+import { useMemo, useState, type RefObject } from "react";
+import { motion } from "motion/react";
+import { useProviderUpdates } from "@/features/provider-updates";
+import { updatable } from "@/features/provider-updates/providerUpdateModel";
+import { useAppUpdate } from "@/features/updates";
+import { onArrowRowNav } from "@/lib/arrowRowNav";
+import { follow } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { uiStore, useUI, type SettingsPage } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
+import { goToSetting } from "./goToSetting";
 import { NAV, type SettingsNavGroup } from "./nav";
+import { searchSettings, type SettingHit } from "./searchSettings";
+import { SettingsSearch } from "./SettingsSearch";
+import { useSettingNeeds } from "./useSettingNeeds";
 
 const GROUPS: { id: SettingsNavGroup; heading?: string }[] = [
-  { id: "general", heading: "General" },
+  { id: "app" },
   { id: "agents", heading: "Agents" },
-  { id: "tools", heading: "Extensions & App" },
+  { id: "tools", heading: "Tools" },
 ];
 
+const HAS_UPDATE = new Set(["available", "downloading", "ready"]);
+
+function useUpdateCount(): number {
+  const app = useAppUpdate();
+  const providers = useProviderUpdates().data?.providers ?? [];
+  return (app && HAS_UPDATE.has(app.status) ? 1 : 0) + updatable(providers).length;
+}
+
+/** The pages, and the search that finds any setting on them. */
 export function SettingsSidebar({
-  filteredNav,
+  searchRef,
+  scroller,
 }: {
-  filteredNav: typeof NAV;
+  searchRef: RefObject<HTMLInputElement | null>;
+  scroller: RefObject<HTMLElement | null>;
 }) {
   const page = useUI((s) => s.settingsPage);
+  const updates = useUpdateCount();
+  const has = useSettingNeeds();
+  const [query, setQuery] = useState("");
+  const [at, setAt] = useState(0);
+  const hits = useMemo(() => searchSettings(query, has), [query, has]);
+
+  const search = (next: string) => {
+    setQuery(next);
+    setAt(0);
+  };
+  const pick = (hit: SettingHit) => {
+    search("");
+    goToSetting(hit, () => scroller.current);
+  };
 
   return (
-    <aside className="flex w-52 shrink-0 flex-col select-none border-r border-border/60 bg-sidebar/50 px-2 py-3 text-sidebar-foreground titlebar-no-drag">
-      <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" aria-label="Settings sections">
-        {filteredNav.length === 0 ? (
-          <p className="px-2.5 py-2 text-xs text-muted-foreground">No matches</p>
-        ) : (
-          GROUPS.map((group) => {
-            const items = filteredNav.filter((item) => item.group === group.id);
-            if (items.length === 0) return null;
-            return (
-              <div key={group.id} className="space-y-0.5">
-                {group.heading ? (
-                  <div className="px-2.5 pb-1 pt-1 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground/70">
-                    {group.heading}
-                  </div>
-                ) : null}
-                {items.map(({ id, label, icon: Icon }) => (
+    <nav
+      aria-label="Settings pages"
+      onKeyDown={onArrowRowNav}
+      className="w-56 shrink-0 select-none overflow-y-auto border-r border-border/60 bg-sidebar/50 px-2 py-3 titlebar-no-drag"
+    >
+      <SettingsSearch
+        inputRef={searchRef}
+        query={query}
+        onQuery={search}
+        hits={hits}
+        at={Math.min(at, Math.max(0, hits.length - 1))}
+        onAt={setAt}
+        onPick={pick}
+      />
+      {query.trim()
+        ? null
+        : GROUPS.map((group) => (
+            <div key={group.id} className="mb-4 space-y-0.5 last:mb-0">
+              {group.heading ? (
+                <div className="px-2.5 pb-1 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                  {group.heading}
+                </div>
+              ) : null}
+              {NAV.filter((item) => item.group === group.id).map(({ id, label, icon: Icon }) => {
+                const active = page === id;
+                return (
                   <button
                     key={id}
                     type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => uiStore.set({ settingsPage: id })}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                      page === id && "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                      "relative isolate flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm font-medium transition-colors focus-ring",
+                      active ? "text-accent-foreground" : "text-foreground/85 hover:bg-hover",
                     )}
-                    onClick={() => uiStore.set({ settingsPage: id as SettingsPage })}
                   >
-                    <Icon className="size-3.5 shrink-0 opacity-70" />
-                    <span className="truncate">{label}</span>
+                    {/* One highlight that slides to the picked page. */}
+                    {active ? (
+                      <motion.span
+                        layoutId="settings-nav-active"
+                        transition={follow}
+                        className="absolute inset-0 -z-10 rounded-md bg-accent"
+                      />
+                    ) : null}
+                    <Icon className={cn("size-3.5 shrink-0", active ? "text-foreground" : "text-muted-foreground")} />
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    {id === "updates" && updates > 0 ? (
+                      <span className="rounded-full bg-primary/15 px-1.5 py-px text-micro font-semibold tabular-nums text-primary">
+                        {updates}
+                      </span>
+                    ) : null}
                   </button>
-                ))}
-              </div>
-            );
-          })
-        )}
-      </nav>
-    </aside>
+                );
+              })}
+            </div>
+          ))}
+    </nav>
   );
 }

@@ -1,9 +1,7 @@
 import { setQueryData, useQuery } from "qortex-query-react";
-import { toast } from "sonner";
-import { Switch } from "@/components/ui/switch";
-import { SectionLabel } from "@/features/settings/ui/SectionLabel";
-import { SettingCard } from "@/features/settings/ui/SettingCard";
-import { SettingRow } from "@/features/settings/ui/SettingRow";
+import { SETTINGS } from "@/features/settings/settingsCatalog";
+import { SettingsGroup } from "@/features/settings/ui/SettingsGroup";
+import { SettingSwitchRow } from "@/features/settings/ui/SettingSwitchRow";
 import { PluginAutoUpdate, SavePluginAutoUpdate } from "../../../wailsjs/go/main/App";
 import type { PluginAutoUpdateSettings } from "./types";
 
@@ -19,43 +17,28 @@ export function PluginAutoUpdateRows() {
   });
   const settings = q.data ?? OFF;
 
-  const save = (next: PluginAutoUpdateSettings) => {
+  const save = async (next: PluginAutoUpdateSettings) => {
     setQueryData(KEY, next);
-    void SavePluginAutoUpdate(next)
-      .then((saved) => setQueryData(KEY, saved as PluginAutoUpdateSettings))
-      .catch((e) => {
-        setQueryData(KEY, settings);
-        toast.error(String((e as { message?: string })?.message || e || "Couldn't save the setting"));
-      });
+    try {
+      setQueryData(KEY, (await SavePluginAutoUpdate(next)) as PluginAutoUpdateSettings);
+    } catch (e) {
+      setQueryData(KEY, settings);
+      throw e;
+    }
   };
 
   return (
-    <div className="mt-6">
-      <SectionLabel>Plugins</SectionLabel>
-      <SettingCard>
-        <SettingRow
-          title="Refresh marketplaces automatically"
-          description="Keeps each agent's plugin catalogs current."
-          control={
-            <Switch
-              checked={settings.refreshMarketplaces}
-              onCheckedChange={(on) => save({ ...settings, refreshMarketplaces: on })}
-              aria-label="Refresh marketplaces automatically"
-            />
-          }
-        />
-        <SettingRow
-          title="Update plugins automatically"
-          description="New sessions get the update; running ones keep theirs."
-          control={
-            <Switch
-              checked={settings.updatePlugins}
-              onCheckedChange={(on) => save({ ...settings, updatePlugins: on })}
-              aria-label="Update plugins automatically"
-            />
-          }
-        />
-      </SettingCard>
-    </div>
+    <SettingsGroup title="Plugins">
+      <SettingSwitchRow
+        setting={SETTINGS.refreshMarketplaces}
+        checked={settings.refreshMarketplaces}
+        onChange={(on) => save({ ...settings, refreshMarketplaces: on })}
+      />
+      <SettingSwitchRow
+        setting={SETTINGS.updatePlugins}
+        checked={settings.updatePlugins}
+        onChange={(on) => save({ ...settings, updatePlugins: on })}
+      />
+    </SettingsGroup>
   );
 }

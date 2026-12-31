@@ -1,9 +1,5 @@
-import { useEffect, useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import {
-  clampFontSize,
-  clampNotifyCommandMinSec,
+  FONT_SIZE_DEFAULT,
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   NOTIFY_COMMAND_MIN_MAX,
@@ -13,146 +9,93 @@ import {
   useUI,
 } from "@/store/ui";
 import { SaveFontSize, SaveShell } from "../../../../wailsjs/go/main/App";
-import { PageTitle } from "../ui/PageTitle";
-import { SectionLabel } from "../ui/SectionLabel";
-import { SettingCard } from "../ui/SettingCard";
+import { SETTINGS } from "../settingsCatalog";
+import { PillSelect } from "../ui/PillSelect";
 import { SettingRow } from "../ui/SettingRow";
+import { SettingsGroup } from "../ui/SettingsGroup";
+import { SettingSwitchRow } from "../ui/SettingSwitchRow";
+import { SettingTextInput } from "../ui/SettingTextInput";
+import { Stepper } from "../ui/Stepper";
 
+const saveFontSize = (fontSize: number) => {
+  uiStore.set({ fontSize });
+  void SaveFontSize(fontSize);
+};
+
+const saveNotify = (on: boolean, minSec: number) => saveNotifyPrefs(uiStore.get().notifyAgent, on, minSec);
+
+/** The lengths to pick from, with one saved some other way among them. */
+const secondsWith = (current: number) =>
+  [...new Set([NOTIFY_COMMAND_MIN_MIN, 5, 8, 15, 30, 60, NOTIFY_COMMAND_MIN_MAX, current])]
+    .sort((a, b) => a - b)
+    .map((sec) => ({ value: String(sec), label: `${sec} seconds` }));
+
+/** Settings › Terminal. */
 export function TerminalPage() {
   const fontSize = useUI((s) => s.fontSize);
   const shell = useUI((s) => s.shell);
   const notifyCommand = useUI((s) => s.notifyCommand);
-  const notifyCommandMinSec = useUI((s) => s.notifyCommandMinSec);
-  const [fontDraft, setFontDraft] = useState(String(fontSize));
-  const [minSecDraft, setMinSecDraft] = useState(String(notifyCommandMinSec));
-  const [shellDraft, setShellDraft] = useState(shell);
-
-  useEffect(() => {
-    setFontDraft(String(fontSize));
-  }, [fontSize]);
-
-  useEffect(() => {
-    setMinSecDraft(String(notifyCommandMinSec));
-  }, [notifyCommandMinSec]);
-
-  useEffect(() => {
-    setShellDraft(shell);
-  }, [shell]);
-
-  const commitFontSize = async () => {
-    const raw = Number(fontDraft);
-    if (!fontDraft.trim() || !Number.isFinite(raw)) {
-      setFontDraft(String(fontSize));
-      return;
-    }
-    const n = clampFontSize(raw);
-    setFontDraft(String(n));
-    if (n !== fontSize) {
-      uiStore.set({ fontSize: n });
-      await SaveFontSize(n);
-    }
-  };
-
-  const commitMinSec = () => {
-    const raw = Number(minSecDraft);
-    if (!minSecDraft.trim() || !Number.isFinite(raw)) {
-      setMinSecDraft(String(notifyCommandMinSec));
-      return;
-    }
-    const n = clampNotifyCommandMinSec(raw);
-    setMinSecDraft(String(n));
-    if (n !== notifyCommandMinSec) {
-      const s = uiStore.get();
-      void saveNotifyPrefs(s.notifyAgent, s.notifyCommand, n);
-    }
-  };
+  const minSec = useUI((s) => s.notifyCommandMinSec);
 
   return (
-    <div>
-      <PageTitle>Terminal</PageTitle>
-
-      <SectionLabel>Display</SectionLabel>
-      <SettingCard>
+    <>
+      <SettingsGroup>
         <SettingRow
-          title="Font size"
-          description={`Size of the terminal text in points (${FONT_SIZE_MIN}–${FONT_SIZE_MAX}).`}
+          setting={SETTINGS.codeFontSize}
+          description={
+            <>
+              {SETTINGS.codeFontSize.description}{" "}
+              <span className="font-mono text-foreground/80" style={{ fontSize }}>
+                const preview = 1;
+              </span>
+            </>
+          }
           control={
-            <Input
-              inputMode="numeric"
-              className="w-20 text-center"
-              value={fontDraft}
-              onChange={(e) => setFontDraft(e.target.value)}
-              onBlur={() => void commitFontSize()}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-              }}
-              aria-label="Terminal font size"
+            <Stepper
+              label={SETTINGS.codeFontSize.label}
+              value={fontSize}
+              step={1}
+              min={FONT_SIZE_MIN}
+              max={FONT_SIZE_MAX}
+              start={FONT_SIZE_DEFAULT}
+              format={(size) => `${size}px`}
+              onChange={saveFontSize}
             />
           }
         />
-      </SettingCard>
+        <SettingRow
+          setting={SETTINGS.shell}
+          control={
+            <SettingTextInput
+              label={SETTINGS.shell.label}
+              value={shell}
+              placeholder="/bin/zsh"
+              onSave={async (next) => {
+                await SaveShell(next);
+                uiStore.set({ shell: next });
+              }}
+            />
+          }
+        />
+      </SettingsGroup>
 
-      <div className="mt-6">
-        <SectionLabel>Shell</SectionLabel>
-        <SettingCard>
-          <SettingRow
-            title="Default shell"
-            description="Leave empty to use the system default shell."
-            control={
-              <Input
-                className="w-52"
-                placeholder="/bin/zsh"
-                value={shellDraft}
-                onChange={(e) => setShellDraft(e.target.value)}
-                onBlur={async () => {
-                  const next = shellDraft.trim();
-                  uiStore.set({ shell: next });
-                  await SaveShell(next);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-              />
-            }
-          />
-        </SettingCard>
-      </div>
-
-      <div className="mt-6">
-        <SectionLabel>Notifications</SectionLabel>
-        <SettingCard>
-          <SettingRow
-            title="Command finished"
-            description="Notify when a command longer than the threshold finishes while Qterm is in the background."
-            control={
-              <Switch
-                checked={notifyCommand}
-                onCheckedChange={(on) => {
-                  const s = uiStore.get();
-                  void saveNotifyPrefs(s.notifyAgent, on, s.notifyCommandMinSec);
-                }}
-              />
-            }
-          />
-          <SettingRow
-            title="Minimum runtime"
-            description={`Seconds a command must run before Qterm notifies (${NOTIFY_COMMAND_MIN_MIN}–${NOTIFY_COMMAND_MIN_MAX}).`}
-            control={
-              <Input
-                inputMode="numeric"
-                className="w-20 text-center"
-                value={minSecDraft}
-                onChange={(e) => setMinSecDraft(e.target.value)}
-                onBlur={commitMinSec}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-                aria-label="Minimum runtime in seconds"
-              />
-            }
-          />
-        </SettingCard>
-      </div>
-    </div>
+      <SettingsGroup title="Alerts">
+        <SettingSwitchRow
+          setting={SETTINGS.notifyCommand}
+          checked={notifyCommand}
+          onChange={(on) => saveNotify(on, minSec)}
+        />
+        <SettingRow
+          setting={SETTINGS.notifyCommandMinSec}
+          control={
+            <PillSelect
+              value={String(minSec)}
+              options={secondsWith(minSec)}
+              onChange={(sec) => void saveNotify(notifyCommand, Number(sec))}
+            />
+          }
+        />
+      </SettingsGroup>
+    </>
   );
 }
