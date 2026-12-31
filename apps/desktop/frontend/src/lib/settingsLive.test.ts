@@ -107,6 +107,34 @@ describe("createSettingsLive", () => {
     follower.dispose();
   });
 
+  it("reads again after a superseded read, so a change from elsewhere isn't lost", async () => {
+    const live = createSettingsLive(5);
+    let saved = { fontSize: 13, glow: false };
+    let store = { fontSize: 12, glow: true };
+    const first = deferred<typeof saved>();
+    let reads = 0;
+    const follower = live.follow({
+      read: () => (++reads === 1 ? first.promise : Promise.resolve(saved)),
+      apply: (cfg) => {
+        store = cfg;
+      },
+    });
+    follower.notifyChanged();
+    await sleep(15);
+
+    // A save of the window's own that brings no event back.
+    const old = saved;
+    await live.trackWrite(async () => {
+      saved = { ...saved, fontSize: 14 };
+      store = { ...store, fontSize: 14 };
+    });
+    first.resolve(old);
+    await sleep(25);
+
+    assert.deepEqual(store, { fontSize: 14, glow: false });
+    follower.dispose();
+  });
+
   it("holds two different back-to-back toggles without reverting the second", async () => {
     const live = createSettingsLive(10);
     let backend = { composerGlow: true, showLiveUsage: true };

@@ -110,8 +110,10 @@ export function createSettingsLive(defaultCoalesceMs = 50) {
       const genAtStart = localGen;
       void read()
         .then((cfg) => {
-          if (stopped || inFlight > 0 || localGen !== genAtStart) return;
-          apply(cfg);
+          if (stopped) return;
+          // Superseded: read again once the window's own saves are through.
+          if (inFlight > 0 || localGen !== genAtStart) pending = true;
+          else apply(cfg);
         })
         .catch(() => undefined)
         .finally(() => {
