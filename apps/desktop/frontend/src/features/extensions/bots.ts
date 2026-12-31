@@ -1,5 +1,6 @@
 import type { ExtensionBotFace, ExtensionInfo } from "./types";
 import { getAssetBase } from "./store";
+import { faceFile } from "./faceFile";
 import { extensionAssetUrl } from "./themeTokens";
 
 /** A face with the extension it comes from, at the revision its images are read at. */
@@ -25,6 +26,5 @@ export function resolveBotFaceImage(
   face: OwnedFace,
   mood?: string,
 ): string {
-  const stateFile = mood && face.states?.[mood] ? face.states[mood] : face.image;
-  return extensionAssetURL(face.extensionId, stateFile, face.rev);
+  return extensionAssetURL(face.extensionId, faceFile(face, mood), face.rev);
 }
