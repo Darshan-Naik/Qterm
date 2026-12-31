@@ -1,16 +1,10 @@
 import {
   ApprovalModeField,
-  DEFAULT_ROSTER,
   OrchestratorRosterField,
-  type OrchestratorApprovalMode,
   type OrchestratorRoleOpt,
-  type OrchestratorRoster,
 } from "@/features/orchestrators";
 import { FormRow } from "@/components/form/FormRow";
-
-export type OrchestratorSetupState = { roster: OrchestratorRoster; approvalMode: OrchestratorApprovalMode };
-
-export const DEFAULT_ORCHESTRATOR_SETUP: OrchestratorSetupState = { roster: DEFAULT_ROSTER, approvalMode: "autonomous" };
+import type { OrchestratorSetupState } from "./setupDefaults";
 
 type OrchestratorSetupProps = {
   roles: OrchestratorRoleOpt[];

@@ -13,11 +13,9 @@ import { revealSessionInSidebar } from "@/lib/revealSession";
 import { createAgentChat } from "@/lib/sessions";
 import { scheduleTabId, orchestratorTabId } from "@/lib/workspaceTabs";
 import { invalidateSchedules, invalidateBots } from "@/queries";
-import type { ScheduleSetupState } from "./ScheduleSetup";
-import type { BotSetupState } from "./BotSetup";
 import { titleFromText } from "./newChatMemory";
 import { closeNewChat, NEW_CHAT_TAB_ID, replaceNewChatTab } from "./newChatTab";
-import type { OrchestratorSetupState } from "./OrchestratorSetup";
+import type { BotSetupState, OrchestratorSetupState, ScheduleSetupState } from "./setupDefaults";
 
 /** Model and effort only: what an orchestrator or bot takes (each runs its own mode). */
 function modelAndEffort(choices: ChatChoices): ChatChoices {

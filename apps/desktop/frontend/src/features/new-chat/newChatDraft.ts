@@ -3,11 +3,16 @@ import type { ChatBoosts } from "@/features/agent-choices";
 import type { ChatChoices } from "@/features/chat";
 import { useSyncExternalStore } from "react";
 import { setUnsaved } from "@/lib/unsavedWork";
-import { DEFAULT_SCHEDULE_SETUP, type ScheduleSetupState } from "./ScheduleSetup";
-import { DEFAULT_BOT_SETUP, type BotSetupState } from "./BotSetup";
 import type { NewChatKind } from "./newChatMemory";
 import { NO_NEW_WORKTREE, type NewWorktree } from "./newWorktree";
-import { DEFAULT_ORCHESTRATOR_SETUP, type OrchestratorSetupState } from "./OrchestratorSetup";
+import {
+  DEFAULT_BOT_SETUP,
+  DEFAULT_ORCHESTRATOR_SETUP,
+  DEFAULT_SCHEDULE_SETUP,
+  type BotSetupState,
+  type OrchestratorSetupState,
+  type ScheduleSetupState,
+} from "./setupDefaults";
 
 /** What is set up in the New tab but not sent yet. */
 export type NewChatDraft = {

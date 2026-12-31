@@ -1,34 +1,15 @@
 import { Input } from "@/components/ui/input";
 import {
-  DEFAULT_EXPIRY,
-  DEFAULT_TIMING_DRAFT,
   ExpirySelect,
   NotifySelect,
   ScheduleAccessHint,
   SessionModeField,
   TimingFields,
-  type ExpiryChoice,
   type ScheduleExecution,
-  type TimingDraft,
   type TimingPreview,
 } from "@/features/schedules";
 import { FormRow } from "@/components/form/FormRow";
-
-export type ScheduleSetupState = {
-  name: string;
-  timing: TimingDraft;
-  sessionMode: string;
-  notify: string;
-  expiry: ExpiryChoice;
-};
-
-export const DEFAULT_SCHEDULE_SETUP: ScheduleSetupState = {
-  name: "",
-  timing: DEFAULT_TIMING_DRAFT,
-  sessionMode: "same",
-  notify: "on-alert",
-  expiry: DEFAULT_EXPIRY,
-};
+import type { ScheduleSetupState } from "./setupDefaults";
 
 type ScheduleSetupProps = {
   value: ScheduleSetupState;

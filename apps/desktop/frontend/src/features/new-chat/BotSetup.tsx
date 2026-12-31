@@ -4,27 +4,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { BOT_TEMPLATES } from "@/features/bots";
 import { FormRow } from "@/components/form/FormRow";
+import type { BotSetupState } from "./setupDefaults";
 
 // Loads with the face renderer, when the bot kind is first picked.
 const BotFacePicker = lazy(() => import("@/features/bots/BotFacePicker"));
-
-export type BotSetupState = {
-  templateId: string;
-  name: string;
-  purpose: string;
-  /** Chosen face, or null for the one the name picks. */
-  icon: string | null;
-  faceColor?: string;
-  showBubble: boolean;
-};
-
-export const DEFAULT_BOT_SETUP: BotSetupState = {
-  templateId: "blank",
-  name: "",
-  purpose: "",
-  icon: null,
-  showBubble: true,
-};
 
 type BotSetupProps = {
   value: BotSetupState;
