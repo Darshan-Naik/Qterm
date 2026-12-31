@@ -73,7 +73,7 @@ export function Doodle({ place = "full" }: { place?: DoodlePlace }) {
         // What scrolls behind it, softened towards the box.
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-chat/80 to-chat/20 backdrop-blur-[2px] [mask-image:linear-gradient(to_top,black_65%,transparent)]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-chat via-chat/75 to-transparent"
           style={{ height: STRIP_PX }}
         />
       )}

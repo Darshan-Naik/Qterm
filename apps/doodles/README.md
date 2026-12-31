@@ -60,5 +60,21 @@ People work under this all day.
 - The opening is 6 seconds at most. After it, only small, slow movement: a blink, a
   twinkle, a few flakes. Nothing that flashes or loops quickly.
 - No sound.
-- 30 frames a second is plenty once it has settled. Stop when `document.hidden`.
+- 30 frames a second is plenty once it has settled, and none once nobody has pointed at it
+  for 20 seconds. Start nothing new by then, let what is moving finish, and wake on the
+  pointer. Wait with a timer and then ask for one frame; asking for every frame and
+  skipping most still wakes the Mac 120 times a second:
+
+  ```js
+  let woke = performance.now(), timer = 0, resting = false, last = 0;
+  const tired = () => performance.now() - woke > 20_000;
+  const soon = (ms) => { clearTimeout(timer); timer = setTimeout(() => requestAnimationFrame(frame), ms); };
+  const wake = () => { woke = performance.now(); if (resting) { resting = false; soon(0); } };
+  const frame = (now) => {
+    const dt = Math.min(.05, (now - last) / 1000); last = now; draw(dt);
+    resting = tired() && nothingIsMoving(); if (!resting) soon(25);
+  };
+  addEventListener('pointermove', wake);
+  if (doodle.still) draw(0); else soon(0);
+  ```
 - Few colours, softer than the app's own text.
