@@ -16,7 +16,7 @@ void document.fonts.load('13px "JetBrains Mono"');
 reportUnsavedWork();
 
 const overlayWin = new URLSearchParams(window.location.search).get("window");
-const seeThrough = overlayWin?.startsWith("bot-") ?? false;
+const seeThrough = overlayWin === "prompt" || (overlayWin?.startsWith("bot-") ?? false);
 const clearWindow = overlayWin === "extension" && new URLSearchParams(window.location.search).has("transparent");
 if (seeThrough || clearWindow) {
   document.documentElement.dataset.transparent = "";

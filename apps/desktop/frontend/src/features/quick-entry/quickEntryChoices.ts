@@ -36,6 +36,9 @@ export type QuickEntryOption = {
   disabled?: boolean;
   /** Belongs to the row above it: a project's worktree. */
   nested?: boolean;
+  /** The parent project's id and name, when `nested`. */
+  parentId?: string;
+  parentName?: string;
 };
 
 export type QuickEntryWorktree = { path: string; branch: string };
@@ -75,10 +78,22 @@ export function placeOptions(
     ...(known?.[p.id] ?? []).map((w) => ({
       id: placeId(p.id, w.path),
       label: worktreeLabel(w),
+      color: p.color,
       nested: true,
+      parentId: p.id,
+      parentName: p.name,
       checked: p.id === place.projectId && w.path === worktree,
     })),
   ]);
+}
+
+/** Filters projects and worktrees by project or worktree name. */
+export function filterPlaceOptions(options: readonly QuickEntryOption[], query: string): QuickEntryOption[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...options];
+  return options.filter(
+    (o) => o.label.toLowerCase().includes(needle) || (o.parentName?.toLowerCase().includes(needle) ?? false)
+  );
 }
 
 /** Reads a pick from `placeOptions`. */

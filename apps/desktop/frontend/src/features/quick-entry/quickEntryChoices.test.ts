@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   currentWorktree,
+  filterPlaceOptions,
   pickPlace,
   placeOptions,
   resolveQuickEntryAgent,
@@ -59,5 +60,18 @@ describe("projects and their worktrees", () => {
     assert.equal(currentWorktree(known, place), null);
     assert.equal(currentWorktree(null, place)?.path, "/w/removed");
     assert.equal(placeOptions(projects, known, place)[0]!.checked, true);
+  });
+
+  it("filters projects and worktrees by either name", () => {
+    const options = placeOptions(projects, known, { projectId: "p", worktree: "" });
+    assert.deepEqual(
+      filterPlaceOptions(options, "login").map((o) => [o.label, o.parentName]),
+      [["fix/login", "App"]]
+    );
+    assert.deepEqual(
+      filterPlaceOptions(options, "app").map((o) => o.label),
+      ["App", "fix/login", "loose"]
+    );
+    assert.equal(filterPlaceOptions(options, "").length, options.length);
   });
 });

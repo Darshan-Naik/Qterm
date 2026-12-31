@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Call } from "@wailsio/runtime";
-import { ArrowUp, Camera, ChevronDown, Loader2, X } from "lucide-react";
-import { ProjectDot } from "@/components/project";
-import { Button } from "@/components/ui/button";
+import { ArrowUp, Camera, ChevronDown, Folder, Loader2, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { AgentModelPicker, useModelPicker, type AgentPick, type ChatBoosts } from "@/features/agent-choices";
 import type { ChatChoices } from "@/features/chat/chatChoices";
 import { MODE_LOOKS, modeOptions } from "@/features/chat/composer/modeLooks";
@@ -21,6 +20,7 @@ import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
 import { checkoutId } from "@/lib/checkout";
 import { fetchAgentInstalls } from "@/lib/agentInstalls";
 import { modeInForce } from "@/lib/permissionModes";
+import { projectAccent } from "@/lib/projectColors";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
 import { readDevice, readDeviceJSON, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ import {
   ResizeQuickEntry,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { QuickEntryModePicker } from "./QuickEntryModePicker";
 import { QuickEntryOptions } from "./QuickEntryOptions";
 import {
   currentWorktree,
@@ -43,7 +44,6 @@ import {
   resolveQuickEntryProject,
   storedAgent,
   worktreeLabel,
-  type QuickEntryOption,
   type QuickEntryWorktrees as Worktrees,
 } from "./quickEntryChoices";
 
@@ -83,7 +83,13 @@ const LAST_PROJECT_KEY = "qterm.quickEntryProject";
 const LAST_WORKTREE_KEY = "qterm.quickEntryWorktree";
 const MEMORY_KEY = "qterm.quickEntry";
 
-/** Floating prompt box. No PTY / session React state — submit goes straight to Go. */
+// The New tab's chip and picker looks, so the two boxes read as one.
+const CHIP_CLASS =
+  "inline-flex h-7 max-w-[20rem] items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring aria-expanded:bg-accent aria-expanded:text-foreground disabled:opacity-50";
+const TRIGGER_CLASS =
+  "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-sm transition-colors hover:bg-hover focus-ring aria-expanded:bg-accent";
+
+/** Floating prompt box. No PTY / session React state; submit goes straight to Go. */
 export function QuickEntry() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -105,14 +111,54 @@ export function QuickEntry() {
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<Picker | null>(null);
   useUnsavedWork("quick-entry", text.trim() !== "" || screenshot !== null);
-  const [pickerIdx, setPickerIdx] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const projectTriggerRef = useRef<HTMLButtonElement>(null);
+  const modeTriggerRef = useRef<HTMLButtonElement>(null);
+  const inlinePickerRef = useRef<HTMLDivElement>(null);
   const { inputRef, elementRef } = usePromptInput();
   // Where the agent and model picker opens: under the box, which grows.
   const [pickerHost, setPickerHost] = useState<HTMLDivElement | null>(null);
   const modelPicker = useModelPicker(inputRef);
-  const { setSearch: setModelSearch } = modelPicker.control;
+  const { search: modelSearch, setSearch: setModelSearch } = modelPicker.control;
   const known = useAgentModels();
+
+  // Only one inline picker at a time: opening the agent/model picker closes project or mode.
+  useEffect(() => {
+    if (modelSearch !== null) setPicker(null);
+  }, [modelSearch]);
+
+  // Clicking anywhere else in the box dismisses an open inline picker.
+  useEffect(() => {
+    if (!picker) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (
+        inlinePickerRef.current?.contains(target) ||
+        projectTriggerRef.current?.contains(target) ||
+        modeTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setPicker(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [picker]);
+
+  const togglePicker = (next: Picker) => {
+    setModelSearch(null);
+    if (picker === next) {
+      setPicker(null);
+      inputRef.current?.focus();
+    } else {
+      setPicker(next);
+    }
+  };
+
+  const closePicker = () => {
+    setPicker(null);
+    inputRef.current?.focus();
+  };
 
   const refresh = useCallback(async () => {
     // On its own: git is asked about every project, and the box needn't wait.
@@ -231,55 +277,10 @@ export function QuickEntry() {
     if (agentId) setChoices((current) => ({ ...current, [agentId]: next }));
   };
 
-  const options: QuickEntryOption[] = useMemo(() => {
-    switch (picker) {
-      case "project":
-        return placeOptions(projects, worktrees, { projectId, worktree: worktreePath });
-      case "mode":
-        return modeOptions(agent?.permissionModes, model).map(({ id, label, hint, disabled }) => ({
-          id,
-          label,
-          hint,
-          disabled,
-          checked: id === mode,
-        }));
-      default:
-        return [];
-    }
-  }, [picker, projects, projectId, worktrees, worktreePath, agent, mode, model]);
-
-  const openPicker = (next: Picker) => {
-    if (picker === next) {
-      setPicker(null);
-      return;
-    }
-    setPicker(next);
-    setModelSearch(null);
-    // Starts on the current pick; the list is rebuilt for the new picker on render.
-    setPickerIdx(-1);
-  };
-
-  useEffect(() => {
-    if (!picker || pickerIdx >= 0) return;
-    const idx = options.findIndex((o) => o.checked);
-    setPickerIdx(idx >= 0 ? idx : 0);
-  }, [picker, pickerIdx, options]);
-
-  const pick = (id: string) => {
-    switch (picker) {
-      case "project": {
-        const place = pickPlace(id);
-        setProjectId(place.projectId);
-        setWorktreePath(place.worktree);
-        break;
-      }
-      case "mode":
-        choose({ ...picked, permissionMode: id });
-        break;
-    }
-    setPicker(null);
-    inputRef.current?.focus();
-  };
+  const projectOptions = useMemo(
+    () => placeOptions(projects, worktrees, { projectId, worktree: worktreePath }),
+    [projects, worktrees, projectId, worktreePath]
+  );
 
   const captureScreenshot = async () => {
     if (capturing || busy) return;
@@ -334,116 +335,69 @@ export function QuickEntry() {
     }
   };
 
-  const chip =
-    "inline-flex min-w-0 items-center gap-1 truncate rounded-md px-2 py-1 text-sm hover:bg-secondary/60";
+  const projectText = project
+    ? worktree
+      ? `${project.name} · ${worktreeLabel(worktree)}`
+      : project.name
+    : "Pick a project";
+
+  // The New tab's composer, compact: the project it runs in on top, then a
+  // prompt box with screenshot and agent/model/effort on the left and mode and
+  // send on the right. Every picker opens inline under the box (which grows to fit).
   return (
     <div
-      className="flex min-h-full items-start justify-center bg-transparent p-0 text-foreground"
+      ref={rootRef}
+      className="flex w-[640px] flex-col overflow-hidden rounded-2xl border border-border bg-rail p-1.5 text-foreground"
       onKeyDown={(e) => {
-        if (picker && options.length > 0) {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            setPickerIdx((i) => (i + 1) % options.length);
-            return;
-          }
-          if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setPickerIdx((i) => (i - 1 + options.length) % options.length);
-            return;
-          }
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            const chosen = options[pickerIdx];
-            if (chosen && !chosen.disabled) pick(chosen.id);
-            return;
-          }
-        }
         if (e.key === "Escape") {
           e.preventDefault();
           if (picker) {
-            setPicker(null);
-            inputRef.current?.focus();
+            closePicker();
           } else {
             void HideQuickEntry();
           }
         }
       }}
     >
-      <div
-        ref={rootRef}
-        className="w-[640px] overflow-hidden rounded-xl border border-border/60 bg-background/95 shadow-lg backdrop-blur-md"
-      >
-        <div className="flex items-center gap-1 border-b border-border/40 px-3 py-2">
-          <button
-            type="button"
-            className={cn(chip, "max-w-[45%] font-medium text-foreground/90")}
-            onClick={() => openPicker("project")}
-            disabled={projects.length === 0}
-            aria-expanded={picker === "project"}
-          >
-            {project ? <ProjectDot color={project.color} className="mr-0.5 size-2" /> : null}
-            <span className="truncate">{project?.name || "Pick a project"}</span>
-            {project && worktree ? (
-              <span className="min-w-0 truncate font-normal text-muted-foreground">{worktreeLabel(worktree)}</span>
-            ) : null}
-            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-          </button>
-          <button
-            type="button"
-            className="ml-auto inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-            onClick={() => void HideQuickEntry()}
-            aria-label="Close"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-
-        {picker ? (
-          <QuickEntryOptions
-            label={picker}
-            options={options}
-            activeIdx={pickerIdx}
-            empty={picker === "project" ? "Add a project in Qterm first." : undefined}
-            onHover={setPickerIdx}
-            onPick={pick}
+      {/* Where it will run. */}
+      <div className="flex h-9 shrink-0 items-center gap-1 px-1.5">
+        <button
+          ref={projectTriggerRef}
+          type="button"
+          aria-label="Project"
+          aria-expanded={picker === "project"}
+          className={CHIP_CLASS}
+          onClick={() => togglePicker("project")}
+          disabled={projects.length === 0}
+        >
+          <Folder
+            className="size-3.5 shrink-0"
+            style={project?.color ? { color: projectAccent(project.color) } : undefined}
           />
-        ) : null}
+          <span className="truncate">{projectText}</span>
+          <ChevronDown className="size-3 shrink-0" />
+        </button>
+        <IconButton
+          label="Close"
+          size="md"
+          className="ml-auto"
+          onClick={() => void HideQuickEntry()}
+        >
+          <X />
+        </IconButton>
+      </div>
 
-        <div className="px-3 py-2">
-          {dictating && dictation.phase !== "idle" ? (
-            <DictationView phase={dictation.phase} text={dictation.text} before={text} />
-          ) : null}
-          <div className={cn("flex", dictating && "sr-only")}>
-            <PromptInput
-              {...menu.inputProps}
-              ref={inputRef}
-              rows={2}
-              value={text}
-              disabled={busy || noProjects}
-              ariaLabel="Prompt"
-              placeholder={noProjects ? "Add a project in Qterm first" : "Ask an agent…"}
-              onChange={(next, field) => {
-                setText(next);
-                menu.track(field);
-              }}
-              onSelect={menu.track}
-              onKeyDown={(e) => {
-                if (picker || menu.handleKey(e)) return;
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void submit();
-                }
-              }}
-              className={cn("max-h-40 text-read leading-relaxed", (busy || noProjects) && "opacity-60")}
-            />
-          </div>
-          {picker ? null : menu.popup}
-          {screenshot ? (
-            <div className="relative mt-2 w-fit">
+      <div
+        onClick={() => inputRef.current?.focus()}
+        className="relative flex cursor-text flex-col gap-1.5 rounded-2xl border border-border/60 bg-card px-3.5 pb-2 pt-3 transition-colors focus-within:border-border"
+      >
+        {screenshot ? (
+          <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+            <div className="group/image relative size-14 overflow-hidden rounded-lg border border-border/60">
               <img
                 src={screenshot}
                 alt="Attached screenshot"
-                className="h-20 rounded-md border border-border/70 bg-muted/30 object-cover"
+                className="size-full object-cover"
               />
               <button
                 type="button"
@@ -453,86 +407,143 @@ export function QuickEntry() {
                   setScreenshot(null);
                   inputRef.current?.focus();
                 }}
-                className="absolute -right-1.5 -top-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground"
+                className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover/image:opacity-100"
               >
-                <X className="size-3" />
+                <X className="size-2.5" />
               </button>
             </div>
-          ) : null}
-          {notInstalled && agent ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              {agent.name} isn't installed. Install it from Settings.
-            </p>
-          ) : null}
-          {error ? <p className="mt-1 text-xs text-destructive">{error}</p> : null}
-          <div className="mt-2 flex items-center gap-1">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy || capturing}
-              onClick={() => void captureScreenshot()}
-              aria-label="Capture screenshot"
-              className={cn(
-                "h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground",
-                screenshot && "text-foreground"
-              )}
-            >
-              {capturing ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Camera className="size-3.5" />
-              )}
-              Screenshot
-            </Button>
-            {agents.length ? (
-              <AgentModelPicker
-                control={modelPicker.control}
-                inlineIn={pickerHost}
-                agents={agents}
-                value={agentPick}
-                emptyLabel="Pick an agent"
-                inTerminal={inTerminal}
-                onChange={({ adapterId: id, model, effort }) => {
-                  setAgentId(id);
-                  setChoices((current) => ({ ...current, [id]: { ...(current[id] ?? defaults[id]), model, effort } }));
-                }}
-                boosts={agentId ? boosts[agentId] : undefined}
-                onBoosts={(next) => {
-                  if (agentId) setBoosts((current) => ({ ...current, [agentId]: next }));
-                }}
-              />
-            ) : null}
-            <div className="ml-auto flex items-center gap-1">
-              {inChat ? (
-                <button
-                  type="button"
-                  className={cn(chip, "h-7 text-xs font-medium", modeLook.tone)}
-                  onClick={() => openPicker("mode")}
-                  aria-expanded={picker === "mode"}
-                  title={modeLook.hint}
-                >
-                  <modeLook.Icon className="size-3.5 shrink-0" />
-                  <span className="truncate">{modeLook.label}</span>
-                  <ChevronDown className="size-3 shrink-0" />
-                </button>
-              ) : null}
-              <DictateButton inputRef={elementRef} disabled={busy} />
-              <Button
-                type="button"
-                size="icon"
-                className="size-8 rounded-full"
-                disabled={!canSend}
-                onClick={() => void submit()}
-                aria-label="Send"
-              >
-                {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
-              </Button>
-            </div>
           </div>
+        ) : null}
+
+        {dictating && dictation.phase !== "idle" ? (
+          <DictationView phase={dictation.phase} text={dictation.text} before={text} />
+        ) : null}
+        <div className={cn("flex", dictating && "sr-only")}>
+          <PromptInput
+            {...menu.inputProps}
+            ref={inputRef}
+            rows={2}
+            value={text}
+            disabled={busy || noProjects}
+            ariaLabel="Prompt"
+            placeholder={noProjects ? "Add a project in Qterm first" : "Ask the agent to start on something…"}
+            onChange={(next, field) => {
+              setText(next);
+              menu.track(field);
+            }}
+            onSelect={menu.track}
+            onKeyDown={(e) => {
+              if (picker || menu.handleKey(e)) return;
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+            className={cn("max-h-56 px-0.5 text-sm leading-relaxed", (busy || noProjects) && "opacity-60")}
+          />
         </div>
-        <div ref={setPickerHost} />
+
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <IconButton
+            label="Attach a screenshot of the screen"
+            size="md"
+            active={Boolean(screenshot)}
+            disabled={busy || capturing}
+            className="-ml-1"
+            onClick={() => void captureScreenshot()}
+          >
+            {capturing ? <Loader2 className="animate-spin" /> : <Camera />}
+          </IconButton>
+
+          {agents.length > 0 ? (
+            <AgentModelPicker
+              control={modelPicker.control}
+              inlineIn={pickerHost}
+              agents={agents}
+              value={agentPick}
+              emptyLabel="Agent"
+              inTerminal={inTerminal}
+              onChange={({ adapterId: id, model, effort }) => {
+                setAgentId(id);
+                setChoices((current) => ({ ...current, [id]: { ...(current[id] ?? defaults[id]), model, effort } }));
+              }}
+              boosts={agentId ? boosts[agentId] : undefined}
+              onBoosts={(next) => {
+                if (agentId) setBoosts((current) => ({ ...current, [agentId]: next }));
+              }}
+            />
+          ) : null}
+
+          <span className="flex-1" />
+
+          {inChat ? (
+            <button
+              ref={modeTriggerRef}
+              type="button"
+              aria-label="How much the agent may do without asking"
+              aria-expanded={picker === "mode"}
+              title={modeLook.hint}
+              onClick={() => togglePicker("mode")}
+              className={cn(TRIGGER_CLASS, modeLook.tone)}
+            >
+              <modeLook.Icon className="size-3.5 shrink-0" />
+              <span>{modeLook.label}</span>
+              <ChevronDown className="size-3 shrink-0" />
+            </button>
+          ) : null}
+
+          <DictateButton inputRef={elementRef} disabled={busy} />
+
+          <button
+            type="button"
+            onClick={() => void submit()}
+            disabled={!canSend}
+            aria-label="Start a new session with this prompt"
+            title="Send"
+            className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] hover:opacity-85 active:scale-[0.96] focus-ring disabled:opacity-30"
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
+          </button>
+        </div>
       </div>
+
+      {picker ? null : menu.popup}
+      <div ref={setPickerHost} />
+
+      {picker ? (
+        <div ref={inlinePickerRef}>
+          {picker === "project" ? (
+            <QuickEntryOptions
+              options={projectOptions}
+              empty="Add a project in Qterm first."
+              onPick={(id) => {
+                const place = pickPlace(id);
+                setProjectId(place.projectId);
+                setWorktreePath(place.worktree);
+                closePicker();
+              }}
+              onClose={closePicker}
+            />
+          ) : inChat ? (
+            <QuickEntryModePicker
+              options={modeOptions(agent?.permissionModes, model)}
+              selected={mode}
+              onSelect={(next) => {
+                choose({ ...picked, permissionMode: next });
+                closePicker();
+              }}
+              onClose={closePicker}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {error ? <p className="px-2.5 pt-1.5 text-xs text-destructive">{error}</p> : null}
+      {notInstalled && agent ? (
+        <p className="px-2.5 pt-1.5 text-xs text-status-waiting">
+          {agent.name} isn't installed. Install it from Settings › Providers.
+        </p>
+      ) : null}
     </div>
   );
 }

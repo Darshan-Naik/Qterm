@@ -94,13 +94,14 @@ func (a *App) ensureQuickEntryWindow() (application.Window, error) {
 		Frameless:        true,
 		AlwaysOnTop:      true,
 		DisableResize:    true,
-		BackgroundColour: application.NewRGB(28, 28, 28),
+		BackgroundType:   application.BackgroundTypeTransparent,
+		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
 		URL:              "/?window=prompt",
 		Hidden:           true,
 		Mac: application.MacWindow{
 			Backdrop:   application.MacBackdropTransparent,
+			CornerType: application.MacWindowCornerTypeSquare,
 			TitleBar:   application.MacTitleBarHidden,
-			Appearance: application.NSAppearanceNameDarkAqua,
 		},
 		Windows: application.WindowsWindow{
 			HiddenOnTaskbar: true,
