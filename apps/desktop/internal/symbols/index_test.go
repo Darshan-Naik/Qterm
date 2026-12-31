@@ -40,3 +40,23 @@ func TestInSaysTheLineADeclarationIsOn(t *testing.T) {
 		t.Error("a language it doesn't read")
 	}
 }
+
+func TestInSkipsIndentedLocalVariables(t *testing.T) {
+	src := "export function start() {\n  const localUrl = 'x';\n  let count = 0;\n  return localUrl;\n}\nconst topLevel = 1;\n"
+	got := map[string]Kind{}
+	for _, s := range In("src/app.ts", src) {
+		got[s.Name] = s.Kind
+	}
+	if got["start"] != KindFunction {
+		t.Fatalf("missing start: %+v", got)
+	}
+	if got["topLevel"] != KindConst {
+		t.Fatalf("missing topLevel: %+v", got)
+	}
+	if _, ok := got["localUrl"]; ok {
+		t.Errorf("indented local const should not be indexed: %+v", got)
+	}
+	if _, ok := got["count"]; ok {
+		t.Errorf("indented local let should not be indexed: %+v", got)
+	}
+}

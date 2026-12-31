@@ -58,7 +58,8 @@ var (
 		{KindInterface, regexp.MustCompile(`(?m)^\s*(?:export\s+)?interface\s+([A-Za-z_$][\w$]*)`), 1},
 		{KindType, regexp.MustCompile(`(?m)^\s*(?:export\s+)?type\s+([A-Za-z_$][\w$]*)\s*=`), 1},
 		{KindEnum, regexp.MustCompile(`(?m)^\s*(?:export\s+)?(?:const\s+)?enum\s+([A-Za-z_$][\w$]*)`), 1},
-		{KindConst, regexp.MustCompile(`(?m)^\s*(?:export\s+(?:default\s+)?)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=`), 1},
+		// Match top-level (or exported) variables only so indented locals inside functions stay out of symbol search and outlines.
+		{KindConst, regexp.MustCompile(`(?m)^(?:\s*export\s+(?:default\s+)?|)(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=`), 1},
 	}
 	pyPatterns = []pattern{
 		{KindFunction, regexp.MustCompile(`(?m)^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)`), 1},
