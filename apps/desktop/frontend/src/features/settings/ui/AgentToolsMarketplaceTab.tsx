@@ -11,16 +11,18 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
+import { InstalledPluginMenu } from "./InstalledPluginMenu";
 import { revealTool } from "./revealTool";
 import { useCollapsedSections } from "./useCollapsedSections";
-import { isToolInstalled, type MarketplaceSection, type ToolsCaps } from "./agentToolsModel";
+import { type MarketplaceSection, type ToolsCaps } from "./agentToolsModel";
 
 export type AgentToolsMarketplaceTabProps = {
   caps: ToolsCaps;
   loading: boolean;
   busy: boolean;
   sections: MarketplaceSection[];
-  installedIDs: Set<string>;
+  /** The newer version of an installed plugin, when there is one. */
+  latestOf: (pluginId: string) => string | undefined;
   searching: boolean;
   showAddMarketplace: boolean;
   marketplaceSource: string;
@@ -44,7 +46,7 @@ export function AgentToolsMarketplaceTab({
   loading,
   busy,
   sections,
-  installedIDs,
+  latestOf,
   searching,
   showAddMarketplace,
   marketplaceSource,
@@ -152,6 +154,9 @@ export function AgentToolsMarketplaceTab({
         <div className="space-y-2">
           {shown.map((section) => {
             const openSection = !isCollapsed(section.name);
+            // Where it comes from. Its folder on this Mac says nothing of that.
+            const { source: origin, path: folder } = section.meta ?? {};
+            const own = section.items.filter((tool) => !tool.available).length;
             return (
               <div
                 key={section.name}
@@ -171,7 +176,15 @@ export function AgentToolsMarketplaceTab({
                       )}
                     />
                     <span className="truncate text-sm font-medium">{section.name}</span>
-                    <span className="text-meta text-muted-foreground">{section.items.length}</span>
+                    {origin && origin !== section.name && origin !== folder ? (
+                      <span className="min-w-0 truncate text-meta text-muted-foreground">{origin}</span>
+                    ) : null}
+                    <span
+                      className="ml-0.5 shrink-0 rounded-full bg-muted px-1.5 text-micro tabular-nums text-muted-foreground"
+                      title={`${own} of ${section.items.length} installed`}
+                    >
+                      {own}/{section.items.length}
+                    </span>
                   </button>
                   {section.meta && (caps.update || caps.uninstall || section.meta.path) ? (
                     <DropdownMenu modal={false}>
@@ -224,8 +237,18 @@ export function AgentToolsMarketplaceTab({
                           tool={tool}
                           canInstall={!!caps.install}
                           busy={busy}
-                          installed={isToolInstalled(installedIDs, tool)}
                           onInstall={() => onInstallPlugin(tool.id)}
+                          action={
+                            tool.available || tool.system ? undefined : (
+                              <InstalledPluginMenu
+                                name={tool.name}
+                                latestVersion={latestOf(tool.id)}
+                                busy={busy}
+                                onUpdate={caps.update ? () => onUpdate(tool) : undefined}
+                                onUninstall={caps.uninstall ? () => onUninstall(tool) : undefined}
+                              />
+                            )
+                          }
                         />
                       ))}
                       {section.items.length > 60 ? (

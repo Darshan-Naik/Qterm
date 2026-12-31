@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -451,6 +452,7 @@ type claudeMarketplaceJSON struct {
 	Name            string `json:"name"`
 	Source          string `json:"source"`
 	Repo            string `json:"repo"`
+	URL             string `json:"url"`
 	Path            string `json:"path"`
 	InstallLocation string `json:"installLocation"`
 }
@@ -480,21 +482,13 @@ func listMarketplacesCLI() []core.ToolItem {
 		if name == "" {
 			continue
 		}
-		src := m.InstallLocation
-		if src == "" {
-			src = m.Path
-		}
-		if src == "" && m.Repo != "" {
-			src = m.Repo
-		}
-		if src == "" {
-			src = m.Source
-		}
+		folder := cmp.Or(m.InstallLocation, m.Path)
 		out = append(out, core.ToolItem{
 			ID:      name,
 			Name:    name,
 			Kind:    core.ToolKindMarketplace,
-			Source:  src,
+			Source:  cmp.Or(m.Repo, m.URL, folder, m.Source),
+			Path:    folder,
 			Enabled: true,
 		})
 	}

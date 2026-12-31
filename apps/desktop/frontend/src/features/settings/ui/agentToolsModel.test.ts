@@ -5,7 +5,6 @@ import {
   deriveAgentToolsView,
   editMcpDraft,
   firstTab,
-  isToolInstalled,
   normalizeServerConfig,
   type ToolsCaps,
 } from "./agentToolsModel.ts";
@@ -60,15 +59,15 @@ describe("agentToolsModel", () => {
     assert.equal(view.skillRows.length, 1);
     assert.equal(view.skillRows[0].managedBy, "Alpha");
     assert.equal(view.mcpRows.length, 1);
-    assert.equal(view.catalogCount, 1);
+    assert.equal(view.catalogCount, 2);
     assert.equal(view.marketplaceSections.length, 1);
-    assert.equal(isToolInstalled(view.installedIDs, { id: "alpha@other", name: "Alpha", kind: "plugin" }), true);
-    assert.equal(isToolInstalled(view.installedIDs, { id: "beta@official", name: "Beta", kind: "plugin" }), false);
+    // The installed one is listed with what else its marketplace has.
+    assert.deepEqual(view.marketplaceSections[0].items.map((t) => [t.name, !!t.available]), [["Alpha", false], ["Beta", true]]);
 
     const filtered = deriveAgentToolsView(tools, caps, "linter");
     assert.equal(filtered.plugins.length, 1);
     assert.equal(filtered.skillRows.length, 1);
-    assert.equal(filtered.catalogCount, 0);
+    assert.deepEqual(filtered.marketplaceSections[0].items.map((t) => t.name), ["Alpha"]);
   });
 
   it("offers only the changes an agent's configuration takes", () => {

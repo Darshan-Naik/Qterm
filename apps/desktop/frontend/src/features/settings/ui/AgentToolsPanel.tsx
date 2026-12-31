@@ -541,7 +541,7 @@ export function AgentToolsPanel({
                   loading={loading}
                   busy={busy}
                   sections={view.marketplaceSections}
-                  installedIDs={view.installedIDs}
+                  latestOf={(id) => latestFor(pluginUpdates.data, id)}
                   searching={query.trim() !== ""}
                   showAddMarketplace={showAddMarketplace}
                   marketplaceSource={marketplaceSource}

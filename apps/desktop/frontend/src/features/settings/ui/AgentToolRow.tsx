@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +42,7 @@ export type AgentToolItem = {
   mcp?: unknown;
 };
 
-function Chip({ children }: { children: React.ReactNode }) {
+function Chip({ children }: { children: ReactNode }) {
   return (
     <span className="rounded-md bg-secondary/80 px-1.5 py-0.5 text-meta text-muted-foreground">
       {children}
@@ -90,8 +91,8 @@ export function AgentToolRow({
   onUninstall,
   onInstall,
   onEdit,
-  installed,
   latestVersion,
+  action,
 }: {
   tool: AgentToolItem;
   canEnable?: boolean;
@@ -106,9 +107,10 @@ export function AgentToolRow({
   onUninstall?: () => void;
   onInstall?: () => void;
   onEdit?: () => void;
-  installed?: boolean;
   /** A newer version the marketplace offers. */
   latestVersion?: string;
+  /** The list's own control, in place of the menu. */
+  action?: ReactNode;
 }) {
   const managed = !!tool.managedBy;
   const nestedCount =
@@ -119,7 +121,7 @@ export function AgentToolRow({
   const expandable = !!onToggleExpand && nestedCount > 0;
   const changeable = !tool.system && !managed && !tool.available;
   const showChanges = changeable && !!(canUpdate || canUninstall || onEdit);
-  const showMenu = showChanges || !!tool.path;
+  const showMenu = !action && (showChanges || !!tool.path);
 
   return (
     <div className="px-4 py-3.5">
@@ -165,11 +167,6 @@ export function AgentToolRow({
                 v{latestVersion.replace(/^v/i, "")} available
               </span>
             ) : null}
-            {installed ? (
-              <span className="rounded-md bg-status-success/12 px-1.5 py-0.5 text-micro font-medium text-status-success">
-                Installed
-              </span>
-            ) : null}
           </div>
 
           {tool.description && !expanded ? (
@@ -204,7 +201,9 @@ export function AgentToolRow({
             </Button>
           ) : null}
 
-          {canInstall && tool.available && !installed && onInstall ? (
+          {action}
+
+          {canInstall && tool.available && onInstall ? (
             <Button size="sm" variant="secondary" disabled={busy} onClick={onInstall}>
               Install
             </Button>

@@ -21,6 +21,7 @@ export type AgentToolsTab = "plugins" | "skills" | "mcp" | "marketplace";
 export type MarketplaceSection = {
   name: string;
   meta?: AgentToolItem;
+  /** Its plugins: the installed ones, then what else it has. */
   items: AgentToolItem[];
 };
 
@@ -31,7 +32,6 @@ export type AgentToolsView = {
   marketplaces: AgentToolItem[];
   marketplaceSections: MarketplaceSection[];
   catalogCount: number;
-  installedIDs: Set<string>;
   hasPlugins: boolean;
   hasSkills: boolean;
   hasMCP: boolean;
@@ -103,13 +103,8 @@ export function pluginLabel(plugin: AgentToolItem): string {
   return plugin.name || plugin.id.split("@")[0] || plugin.id;
 }
 
-export function isToolInstalled(installedIDs: Set<string>, tool: AgentToolItem): boolean {
-  const id = tool.id.toLowerCase();
-  const name = tool.name.toLowerCase();
-  if (installedIDs.has(id) || installedIDs.has(name)) return true;
-  const before = id.split("@")[0];
-  return Boolean(before && installedIDs.has(before));
-}
+const namesOf = (tool: AgentToolItem): string[] =>
+  [tool.id, tool.name, tool.id.split("@")[0]].filter(Boolean).map((name) => name.toLowerCase());
 
 /** Pure projection from raw backend tools + search query into tabbed sections. */
 export function deriveAgentToolsView(
@@ -124,15 +119,9 @@ export function deriveAgentToolsView(
     (t) => (t.kind === "plugin" || t.kind === "extension") && !t.available && matchesToolQuery(t, q),
   );
 
-  const installedIDs = new Set<string>();
-  for (const t of tools) {
-    if ((t.kind === "plugin" || t.kind === "extension") && !t.available) {
-      installedIDs.add(t.id.toLowerCase());
-      installedIDs.add(t.name.toLowerCase());
-      const before = t.id.split("@")[0];
-      if (before) installedIDs.add(before.toLowerCase());
-    }
-  }
+  const isPlugin = (t: AgentToolItem) => t.kind === "plugin" || t.kind === "extension";
+  const installed = tools.filter((t) => isPlugin(t) && !t.available);
+  const installedNames = new Set(installed.flatMap(namesOf));
 
   const skillRows: AgentToolItem[] = [];
   for (const t of tools) {
@@ -178,29 +167,20 @@ export function deriveAgentToolsView(
   }
 
   const marketplaces = tools.filter((t) => t.kind === "marketplace");
-  const availableByMarketplace = new Map<string, AgentToolItem[]>();
-  for (const t of tools) {
-    if (!(t.kind === "plugin" || t.kind === "extension") || !t.available) continue;
-    if (!matchesToolQuery(t, q)) continue;
-    const key = t.source || "Other";
-    const list = availableByMarketplace.get(key) || [];
-    list.push(t);
-    availableByMarketplace.set(key, list);
+  const byMarketplace = new Map<string, AgentToolItem[]>(marketplaces.map((m) => [m.name, []]));
+  const offers = tools.filter((t) => isPlugin(t) && t.available && !namesOf(t).some((name) => installedNames.has(name)));
+  for (const t of offers) byMarketplace.set(t.source || "Other", []);
+  // An installed one is listed where it came from, which its id says.
+  for (const t of installed) {
+    if (matchesToolQuery(t, q)) byMarketplace.get(t.id.slice(t.id.lastIndexOf("@") + 1))?.push(t);
   }
+  for (const t of offers) if (matchesToolQuery(t, q)) byMarketplace.get(t.source || "Other")?.push(t);
 
-  const names = new Set<string>();
-  for (const mp of marketplaces) names.add(mp.name);
-  for (const key of availableByMarketplace.keys()) names.add(key);
+  const marketplaceSections: MarketplaceSection[] = [...byMarketplace]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, items]) => ({ name, meta: marketplaces.find((m) => m.name === name), items }));
 
-  const marketplaceSections: MarketplaceSection[] = [...names]
-    .sort((a, b) => a.localeCompare(b))
-    .map((name) => ({
-      name,
-      meta: marketplaces.find((m) => m.name === name),
-      items: availableByMarketplace.get(name) || [],
-    }));
-
-  const catalogCount = [...availableByMarketplace.values()].reduce((n, items) => n + items.length, 0);
+  const catalogCount = marketplaceSections.reduce((n, section) => n + section.items.length, 0);
 
   return {
     plugins,
@@ -209,7 +189,6 @@ export function deriveAgentToolsView(
     marketplaces,
     marketplaceSections,
     catalogCount,
-    installedIDs,
     hasPlugins: kinds.includes("plugin") || kinds.includes("extension") || plugins.length > 0,
     hasSkills: kinds.includes("skill") || skillRows.length > 0 || plugins.some((p) => (p.skills?.length || 0) > 0),
     hasMCP:
