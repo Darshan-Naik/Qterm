@@ -3,8 +3,10 @@ import { GitBranch, TerminalSquare } from "lucide-react";
 import { PaletteEmpty, PaletteShell, type PaletteHint } from "@/components/palette";
 import { ProjectDot } from "@/components/project";
 import { MatchText } from "@/components/ui/match-text";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { asWorktrees } from "@/features/git/types";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { formatAge } from "@/features/sidebar/sidebarStatus";
 import { checkoutId, checkoutInFront, pickedCheckout } from "@/lib/checkout";
 import { basename, fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
 import { goToProject, goToWorktree } from "@/lib/goToProject";
@@ -17,6 +19,7 @@ import { uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 
 const MAX_RESULTS = 50;
 const ACTIVE_PROJECT_BOOST = 0.02;
+const NO_TIMES: Record<string, number> = {};
 
 const PROJECT_HINTS: readonly PaletteHint[] = [
   { keys: "↑↓", label: "Navigate" },
@@ -48,6 +51,8 @@ const PLACE_KEYS: readonly FuzzyKey<PlaceEntry>[] = [
 type SessionEntry = {
   session: SessionInfo;
   project: ProjectInfo | null;
+  /** When it was last active, or 0. */
+  at: number;
 };
 
 const SESSION_KEYS: readonly FuzzyKey<SessionEntry>[] = [
@@ -73,6 +78,8 @@ export function ProjectPicker() {
   const sessionAgents = useUI((s) => s.sessionAgents);
   const activeScope = useUI((s) => s.activeScope);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
+  // Nothing follows the times while it is closed.
+  const activityAt = useUI((s) => (s.projectPickerOpen ? s.sessionActivityAt : NO_TIMES));
   const [q, setQ] = useState("");
 
   const activeProjectId = useMemo(() => {
@@ -118,8 +125,9 @@ export function ProjectPicker() {
         .map((session) => ({
           session,
           project: !isUnbound(session.projectId) ? projectById.get(session.projectId) ?? null : null,
+          at: activityAt[session.id] || Date.parse(session.createdAt ?? "") || 0,
         })),
-    [sessions, projectById],
+    [sessions, projectById, activityAt],
   );
 
   const sessionHits = useMemo(() => {
@@ -129,9 +137,7 @@ export function ProjectPicker() {
         const aHere = a.session.projectId === activeProjectId ? 0 : 1;
         const bHere = b.session.projectId === activeProjectId ? 0 : 1;
         if (aHere !== bHere) return aHere - bHere;
-        const aTime = a.session.createdAt ? Date.parse(a.session.createdAt) : 0;
-        const bTime = b.session.createdAt ? Date.parse(b.session.createdAt) : 0;
-        return bTime - aTime;
+        return b.at - a.at;
       });
       return sorted.slice(0, MAX_RESULTS).map((item) => ({
         item,
@@ -235,6 +241,13 @@ export function ProjectPicker() {
                       "Home"
                     )}
                   </span>
+                  {item.at ? (
+                    <RelativeTime
+                      at={item.at}
+                      format={formatAge}
+                      className="min-w-7 shrink-0 text-right text-meta tabular-nums text-muted-foreground"
+                    />
+                  ) : null}
                 </button>
               );
             })
