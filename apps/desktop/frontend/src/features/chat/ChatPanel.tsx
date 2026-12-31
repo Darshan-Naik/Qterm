@@ -806,6 +806,7 @@ export function ChatPanel({
             sessionId={sessionId}
             paneId={paneId}
             state={state}
+            approvals={approvals}
             loaded={loaded}
             readOnly={readOnly}
             adapterId={ownAdapterId}

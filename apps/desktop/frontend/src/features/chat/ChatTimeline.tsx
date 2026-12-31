@@ -58,6 +58,7 @@ export function ChatTimeline({
   sessionId,
   paneId,
   state,
+  approvals: liveApprovals,
   loaded,
   readOnly,
   adapterId,
@@ -85,6 +86,8 @@ export function ChatTimeline({
   sessionId: string;
   paneId?: string;
   state: ChatState;
+  /** Pending approvals after optimistic dismissal, so waiting lines clear at once. */
+  approvals?: ChatApproval[];
   loaded: boolean;
   readOnly: boolean;
   adapterId: string;
@@ -280,7 +283,7 @@ export function ChatTimeline({
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [scrollToEndToken, setFollow]);
 
-  const approvals = state.approvals ?? NO_APPROVALS;
+  const approvals = liveApprovals ?? state.approvals ?? NO_APPROVALS;
   const waitingCalls = useWaitingCalls(approvals, state.items);
 
   const sinceLeft = useMemo(() => {
