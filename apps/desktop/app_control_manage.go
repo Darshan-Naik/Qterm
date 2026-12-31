@@ -221,9 +221,9 @@ func (h *controlHost) ManageOrchestrator(caller string, args map[string]any) (an
 		if orchestratorEnded(o.Status) {
 			return nil, control.Fail(fmt.Sprintf("%q has already ended.", o.Title))
 		}
-		err = h.app.CancelOrchestrator(id)
+		err = h.app.cancelOrchestrator(id, "Cancelled by an agent.")
 	case "archive", "restore":
-		err = h.app.SetOrchestratorArchived(id, action == "archive")
+		err = h.app.setOrchestratorArchived(id, action == "archive", "Archived by an agent.")
 	default:
 		return nil, control.Fail(fmt.Sprintf(`"action" has to be one of: %s.`, strings.Trim(fmt.Sprint(control.OrchestratorActions), "[]")))
 	}

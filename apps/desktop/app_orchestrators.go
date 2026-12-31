@@ -310,6 +310,14 @@ func (a *App) addOrchestratorSeat(orchestrator config.OrchestratorMeta, leadID s
 // stay readable (read-only) until the orchestrator is deleted.
 func (a *App) SetOrchestratorMemberState(orchestratorID, sessionID, state string) error {
 	orchestratorID = strings.TrimSpace(orchestratorID)
+	if err := a.guardUserTeam(orchestratorID); err != nil {
+		return err
+	}
+	return a.setOrchestratorMemberState(orchestratorID, sessionID, state)
+}
+
+func (a *App) setOrchestratorMemberState(orchestratorID, sessionID, state string) error {
+	orchestratorID = strings.TrimSpace(orchestratorID)
 	sessionID = strings.TrimSpace(sessionID)
 	state = strings.TrimSpace(state)
 	if orchestratorID == "" || sessionID == "" || state == "" {
@@ -803,6 +811,11 @@ func (a *App) SendOrchestratorMessage(orchestratorID, toSessionID, body, relayTo
 
 	if err := a.submitPrompt(target.SessionID, prompt); err != nil {
 		return err
+	}
+	if orchestrator.Status == orchestrators.StatusPaused {
+		if meta, ok := a.orchestratorMeta(orchestrator.ID); ok {
+			a.unpauseOrchestrator(meta, "Resumed by the user.")
+		}
 	}
 	a.recordOrchestratorMessage(orchestrators.MessageRecord{
 		OrchestratorID:   orchestrator.ID,

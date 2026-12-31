@@ -493,7 +493,7 @@ func (h *controlHost) SetOrchestratorMemberState(caller string, args map[string]
 	default:
 		return nil, control.Fail("State must be active, waiting, done, or dismissed.")
 	}
-	if err := h.app.SetOrchestratorMemberState(orchestratorID, sessionID, state); err != nil {
+	if err := h.app.setOrchestratorMemberState(orchestratorID, sessionID, state); err != nil {
 		return nil, control.Fail(err.Error())
 	}
 	return map[string]any{"ok": true, "orchestratorId": orchestratorID, "sessionId": sessionID, "state": state}, nil

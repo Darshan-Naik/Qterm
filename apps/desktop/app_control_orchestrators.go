@@ -151,9 +151,9 @@ func (h *controlHost) TeamReport(caller string, args map[string]any) (any, error
 	}
 	if me.Role != managed.LeadRoleName {
 		if kind == "result" {
-			_ = h.app.SetOrchestratorMemberState(t.ID, me.SessionID, "done")
+			_ = h.app.setOrchestratorMemberState(t.ID, me.SessionID, "done")
 		} else if kind == "blocked" {
-			_ = h.app.SetOrchestratorMemberState(t.ID, me.SessionID, "blocked")
+			_ = h.app.setOrchestratorMemberState(t.ID, me.SessionID, "blocked")
 		}
 	}
 	recipientID := strings.TrimSpace(me.ReportsTo)

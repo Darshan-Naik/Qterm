@@ -187,6 +187,34 @@ func TestAnAgentManagesOrchestrators(t *testing.T) {
 	if got := run(t, h, "manage_orchestrator", "bot-s", map[string]any{"orchestratorId": "t1", "action": "pause"}); got["status"] != orchestrators.StatusPaused {
 		t.Fatalf("own bot paused: %v", got)
 	}
+	if err := a.SetOrchestratorMemberState("t1", "builder-s", "dismissed"); err == nil {
+		t.Fatal("user SetOrchestratorMemberState must refuse a bot-kept team")
+	}
+	if got := run(t, h, "manage_orchestrator", "bot-s", map[string]any{"orchestratorId": "t1", "action": "resume"}); got["status"] != orchestrators.StatusActive {
+		t.Fatalf("own bot resumed: %v", got)
+	}
+	if got := run(t, h, "manage_orchestrator", "bot-s", map[string]any{"orchestratorId": "t1", "action": "cancel"}); got["status"] != orchestrators.StatusCancelled {
+		t.Fatalf("own bot cancelled: %v", got)
+	}
+	if got := run(t, h, "manage_orchestrator", "bot-s", map[string]any{"orchestratorId": "t1", "action": "archive"}); got["archived"] != true {
+		t.Fatalf("own bot archived: %v", got)
+	}
+	if got := run(t, h, "manage_orchestrator", "bot-s", map[string]any{"orchestratorId": "t1", "action": "restore"}); got["archived"] != false {
+		t.Fatalf("own bot restored: %v", got)
+	}
+}
+
+func TestSendOrchestratorMessageUnpausesPausedOrchestrator(t *testing.T) {
+	a, _, _ := newTestControl(t)
+	if err := a.PauseOrchestrator("t1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SendOrchestratorMessage("t1", "lead-s", "Pick up from step 2.", ""); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ := a.orchestratorMeta("t1"); o.Status != orchestrators.StatusActive {
+		t.Fatalf("status after SendOrchestratorMessage = %q, want %q", o.Status, orchestrators.StatusActive)
+	}
 }
 
 func TestAnAgentChangesSettings(t *testing.T) {
