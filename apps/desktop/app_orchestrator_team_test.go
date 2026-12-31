@@ -246,10 +246,10 @@ func TestALeadWaitsOutItsLimitAcrossARestart(t *testing.T) {
 	_ = a.submitPrompt("lead", "carry on")
 	runOut(a, "lead", &chat.UsageLimit{ResetsAt: time.Now().Add(time.Hour).UnixMilli()})
 	waitFor(t, "the wait", func() bool { return resumeOf(a, "lead") != nil })
-	log := a.ListOrchestratorMessages(oid)
-	if last := log[len(log)-1]; last.Kind != orchestrators.MessageKindBlocked {
-		t.Fatalf("on the record: %+v", last)
-	}
+	waitFor(t, "the wait on the record", func() bool {
+		log := a.ListOrchestratorMessages(oid)
+		return log[len(log)-1].Kind == orchestrators.MessageKindBlocked
+	})
 
 	_ = a.store.Update(func(cfg *config.AppConfig) { orchestrators.PauseAtLaunch(cfg) })
 	if due := a.limitsDue(time.Now().Add(2 * time.Hour)); len(due) != 1 {
