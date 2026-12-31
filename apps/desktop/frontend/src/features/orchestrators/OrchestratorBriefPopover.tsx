@@ -56,7 +56,7 @@ export function OrchestratorBriefPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[26rem] space-y-3 overflow-y-auto overscroll-contain p-3">
-        <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">
+        <p className="max-h-60 select-text overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">
           {orchestrator.brief || "No brief."}
         </p>
         <div className="space-y-1.5 border-t border-border/60 pt-2.5">

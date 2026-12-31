@@ -421,6 +421,8 @@ body {
   font-variation-settings: "opsz" 14;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Subtle custom scrollbars for app chrome and timelines */
@@ -463,6 +465,21 @@ body {
   input,
   textarea {
     font-weight: 400;
+  }
+
+  /* The app's own words aren't text to select; what is written, said or logged
+     is. A place with more of that says `select-text`. */
+  input,
+  textarea,
+  [contenteditable="true"],
+  pre,
+  code,
+  .markdown-view,
+  .diff-code,
+  :is(p, div, span).text-destructive,
+  [data-sonner-toast] [data-content] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* Columns of digits don't dance. */
@@ -1104,8 +1121,6 @@ html[data-transparent] #root {
   color: var(--foreground);
   line-height: 1.6;
   overflow-wrap: break-word;
-  -webkit-user-select: text;
-  user-select: text;
 }
 .markdown-view > :first-child {
   margin-top: 0;

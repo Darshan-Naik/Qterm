@@ -36,7 +36,7 @@ export function NetworkRequestDetails({ tabId, entry }: { tabId: string; entry: 
     ["At", entry.at ? formatClock(entry.at) : ""],
   ];
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3 text-muted-foreground">
+    <div className="flex min-h-0 flex-1 select-text flex-col gap-3 overflow-auto p-3 text-muted-foreground">
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {facts.map(([label, value]) =>
           value ? (

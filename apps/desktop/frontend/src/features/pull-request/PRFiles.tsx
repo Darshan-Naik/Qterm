@@ -338,7 +338,7 @@ export function PRFiles({
       />
       <div className="flex min-h-0 flex-1">
         {listOpen ? fileList(jumpTo, "hidden @2xl:flex") : null}
-        <div ref={scrollRef} tabIndex={-1} className="selectable min-h-0 min-w-0 flex-1 overflow-auto outline-none [container-type:inline-size]">
+        <div ref={scrollRef} tabIndex={-1} className="select-text min-h-0 min-w-0 flex-1 overflow-auto outline-none [container-type:inline-size]">
           <div
             className="relative min-w-full font-mono text-xs"
             style={{ height: virtualizer.getTotalSize(), width: wrap ? undefined : rowWidth(columns, 2) }}

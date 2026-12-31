@@ -315,7 +315,7 @@ export function PullRequestPanel({
       <div className="shrink-0 border-b border-border/70 px-4 pt-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
           {pr ? <PRStateIcon state={pr.state} className="size-4" /> : <GitPullRequest className="size-4 text-muted-foreground" />}
-          <h2 className="selectable min-w-32 flex-1 truncate text-sm font-medium">
+          <h2 className="min-w-32 select-text flex-1 truncate text-sm font-medium">
             {pr ? `#${pr.number} ${pr.title}` : ownNumber ? `Pull request #${ownNumber}` : "Pull requests"}
           </h2>
           <div className="ml-auto flex shrink-0 items-center gap-0.5">

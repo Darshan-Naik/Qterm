@@ -63,7 +63,7 @@ export function PRCheckLog({
             <DelayedLoading label="Loading log…" />
           )
         ) : log.data ? (
-          <pre className="selectable px-3 py-2 font-mono text-meta leading-[1.5] whitespace-pre-wrap break-all">
+          <pre className="px-3 py-2 font-mono text-meta leading-[1.5] whitespace-pre-wrap break-all">
             {log.data.split("\n").map((line, i) => (
               <div key={i} className={line.startsWith("── ") ? "pt-1.5 font-semibold text-muted-foreground" : undefined}>
                 {line || " "}

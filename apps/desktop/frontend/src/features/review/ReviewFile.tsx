@@ -230,7 +230,7 @@ export const ReviewFile = memo(function ReviewFile({
       {!expanded ? null : empty ? (
         <p className="px-3 py-3 text-xs text-muted-foreground">{empty}</p>
       ) : (
-        <div ref={bodyRef} className="selectable relative" onMouseUp={readSelection}>
+        <div ref={bodyRef} className="relative select-text" onMouseUp={readSelection}>
           {selection ? (
             <button
               type="button"

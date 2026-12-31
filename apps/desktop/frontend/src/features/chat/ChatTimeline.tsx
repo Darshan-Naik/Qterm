@@ -495,7 +495,7 @@ export function ChatTimeline({
   return (
     <ChatTimelineContext.Provider value={actions}>
       <div className="@container/chat-body relative min-h-0 flex-1">
-        <div ref={scrollRef} onScroll={onTimelineScroll} className="relative h-full overflow-y-auto">
+        <div ref={scrollRef} onScroll={onTimelineScroll} className="relative h-full select-text overflow-y-auto">
           {!loaded && state.items.length === 0 ? (
             <div className="flex h-full items-center justify-center gap-2 px-6 py-10 text-sm text-muted-foreground">
               <ChatOrb size={18} />

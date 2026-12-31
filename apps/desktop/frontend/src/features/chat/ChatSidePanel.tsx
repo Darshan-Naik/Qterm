@@ -170,7 +170,7 @@ export function ChatSidePanel({
             const el = e.currentTarget;
             followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
           }}
-          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3"
+          className="flex min-h-0 flex-1 select-text flex-col gap-2 overflow-y-auto px-4 py-3"
         >
           {state.items.length === 0 && !state.error && !state.working ? (
             <p className="text-sm leading-relaxed text-muted-foreground">

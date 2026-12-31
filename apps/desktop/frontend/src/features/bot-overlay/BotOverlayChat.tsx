@@ -347,7 +347,7 @@ export function BotOverlayChat() {
 
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3"
+        className="min-h-0 flex-1 select-text space-y-2.5 overflow-y-auto px-3 py-3"
         onScroll={(e) => {
           const el = e.currentTarget;
           reading.scrolled();

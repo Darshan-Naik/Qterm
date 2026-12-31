@@ -42,7 +42,7 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
       {detail.body ? (
         <li className="flex text-meta text-muted-foreground">
           <GitGraphLanes row={row} height={FILE_ROW} continuation />
-          <p className="min-w-0 flex-1 whitespace-pre-wrap break-words py-1 pl-2 pr-2">{detail.body}</p>
+          <p className="min-w-0 flex-1 select-text whitespace-pre-wrap break-words py-1 pl-2 pr-2">{detail.body}</p>
         </li>
       ) : null}
       {files.map((file) => {

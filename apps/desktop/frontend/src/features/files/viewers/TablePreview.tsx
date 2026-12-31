@@ -72,7 +72,7 @@ export function TablePreview({
     });
 
   return (
-    <div ref={scrollRef} className="h-full w-full overflow-auto text-xs">
+    <div ref={scrollRef} className="h-full w-full select-text overflow-auto text-xs">
       <div className="w-max min-w-full">
         <div
           className="sticky top-0 z-10 flex border-b border-border/60 bg-sidebar font-medium"
