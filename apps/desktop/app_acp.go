@@ -210,9 +210,14 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 }
 
 // applyChoicesMadeWhileStarting: the pickers are usable while the agent comes
-// up, and a choice made in that window reached no one.
+// up, and a choice made in that window reached no one. Once a later pick has
+// started syncing, it already carries the full state, so this must not bump
+// syncSeq and cancel it mid-flight.
 func (a *App) applyChoicesMadeWhileStarting(sessionID string, sess *acpSession) {
-	_ = a.syncConnChoices(sessionID, sess, "")
+	if sess == nil || !sess.syncSeq.CompareAndSwap(0, 1) {
+		return
+	}
+	_ = a.syncConnChoicesWithSeq(sessionID, sess, "", 1)
 }
 
 // keepModels records the models an agent lists, and returns them with what is
@@ -541,7 +546,13 @@ func (a *App) syncConnChoices(sessionID string, s *acpSession, prevMode string) 
 	if s == nil || s.conn == nil || a.chat == nil {
 		return nil
 	}
-	seq := s.syncSeq.Add(1)
+	return a.syncConnChoicesWithSeq(sessionID, s, prevMode, s.syncSeq.Add(1))
+}
+
+func (a *App) syncConnChoicesWithSeq(sessionID string, s *acpSession, prevMode string, seq int64) error {
+	if s == nil || s.conn == nil || a.chat == nil {
+		return nil
+	}
 	s.syncMu.Lock()
 	defer s.syncMu.Unlock()
 	if s.syncSeq.Load() != seq {
