@@ -53,7 +53,7 @@ export function SidebarThemeMenu() {
             variant="ghost"
             className={cn(
               "size-7 shrink-0 text-muted-foreground",
-              open && "bg-sidebar-accent text-sidebar-foreground"
+              open && "bg-accent text-foreground"
             )}
             aria-label={`Theme: ${current}`}
             {...tipTriggerProps}

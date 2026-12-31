@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/context-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { confirm } from "@/lib/confirm";
+import { CHEVRON_TURN } from "@/lib/motion";
 import { isWorkingState } from "@/lib/workingStates";
 import { focusSession } from "@/lib/sessions";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
@@ -131,10 +132,10 @@ function OrchestratorMemberItem({
     <div
       data-session-row={member.sessionId}
       className={cn(
-        "group/member relative flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors",
+        "group/member relative flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors",
         focused
-          ? "bg-sidebar-accent text-sidebar-foreground font-medium"
-          : "text-muted-foreground hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+          ? "bg-primary/10 font-medium text-foreground"
+          : "text-muted-foreground hover:bg-hover hover:text-foreground"
       )}
     >
       <span
@@ -255,15 +256,16 @@ export function OrchestratorRow({
             className={cn(
               "group/orchestrator flex h-8 min-w-0 items-center gap-1 rounded-md px-1.5 transition-colors",
               leadFocused
-                ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-sidebar-foreground hover:bg-sidebar-accent/45"
+                ? "bg-primary/10 font-medium text-foreground"
+                : "text-foreground/80 hover:bg-hover hover:text-foreground"
             )}
           >
             <button
               type="button"
               aria-label={expanded ? `Collapse ${orchestrator.title}` : `Expand ${orchestrator.title}`}
+              title={expanded ? "Collapse team" : "Expand team"}
               aria-expanded={expanded}
-              className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-sidebar-foreground"
+              className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
               onClick={(e) => {
                 e.stopPropagation();
                 const scope = scopeOf(e.currentTarget);
@@ -271,13 +273,13 @@ export function OrchestratorRow({
               }}
             >
               <ChevronRight
-                className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-90")}
+                className={cn("size-3.5", CHEVRON_TURN, expanded && "rotate-90")}
               />
             </button>
             <button
               type="button"
               data-nav-row=""
-              className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-sm", NAV_ROW_FOCUS)}
+              className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-xs", NAV_ROW_FOCUS)}
               onClick={() => {
                 if (orchestrator.leadSessionId) void focusSession(orchestrator.leadSessionId);
                 else setExpanded((v) => !v);
@@ -300,7 +302,7 @@ export function OrchestratorRow({
               <button
                 type="button"
                 aria-label={`Open orchestrator view for ${orchestrator.title}`}
-                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
+                className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
                   openOrchestratorView(orchestrator.id, orchestrator.projectId || "");
@@ -313,7 +315,7 @@ export function OrchestratorRow({
               <button
                 type="button"
                 aria-label={`Archive ${orchestrator.title}`}
-                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
+                className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
                   void onArchive();
@@ -364,7 +366,7 @@ export function OrchestratorRow({
               onClick={() => openHoldOrchestratorGate(orchestrator.id, orchestrator.title, orchestrator.leadSessionId!)}
             >
               <Hand className="size-3.5 opacity-70" />
-              Hold approval gate…
+              Hold approval gate
             </ContextMenuItem>
           ) : null}
           <ContextMenuSeparator />

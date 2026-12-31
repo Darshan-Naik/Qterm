@@ -15,7 +15,7 @@ export function PullRequestRow({ pr, onOpen, meta }: Props) {
       type="button"
       onClick={onOpen}
       title={pr.title || undefined}
-      className="-mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-start gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent/60"
+      className="focus-ring-inset -mx-1.5 flex w-[calc(100%+0.75rem)] min-w-0 items-start gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-hover"
     >
       <PRStateIcon state={pr.state} className="mt-0.5 size-3.5" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

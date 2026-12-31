@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, SquarePen } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { Kbd } from "@/components/ui/kbd";
 import { NEW_CHAT_TAB_ID, openNewChat } from "@/features/new-chat/newChatTab";
 import { shortcutLabelFor } from "@/lib/shortcuts";
@@ -9,9 +10,6 @@ import { AppMenuButton } from "./AppMenuButton";
 import { useSidebarQueryRaw } from "./SidebarFilter";
 import { SidebarSearch } from "./SidebarSearch";
 import { FOCUS_SIDEBAR_SEARCH_EVENT } from "./sidebarSearchFocus";
-
-const ICON_BUTTON =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-muted/40 focus-visible:outline-none";
 
 /** New, search folded to an icon until wanted, and the app menu. */
 export function SidebarHeader() {
@@ -48,7 +46,7 @@ export function SidebarHeader() {
         type="button"
         onClick={openNewChat}
         className={cn(
-          "group/new flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-sm text-sidebar-foreground/90 transition-colors hover:bg-hover focus-visible:bg-muted/40 focus-visible:outline-none",
+          "group/new focus-ring flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-sm text-sidebar-foreground/90 transition-colors hover:bg-hover",
           newChatActive && "bg-muted/50 text-sidebar-foreground"
         )}
       >
@@ -58,15 +56,9 @@ export function SidebarHeader() {
           {shortcutLabelFor("newChat", keybindings)}
         </Kbd>
       </button>
-      <button
-        type="button"
-        aria-label="Search sessions"
-        title="Search sessions"
-        onClick={() => setSearchOpen(true)}
-        className={ICON_BUTTON}
-      >
-        <Search className="size-4" />
-      </button>
+      <IconButton size="lg" label="Search sessions" onClick={() => setSearchOpen(true)}>
+        <Search />
+      </IconButton>
       <AppMenuButton />
     </div>
   );

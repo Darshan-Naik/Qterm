@@ -29,7 +29,7 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
             return (
               <li
                 key={a.id}
-                className="group/row -mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-sidebar-accent/50"
+                className="group/row -mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-hover"
               >
                 <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                 <button
@@ -66,7 +66,7 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
       )}
       <button
         type="button"
-        className="-mx-1.5 mt-1 inline-flex items-center gap-1 self-start rounded px-1.5 py-0.5 text-meta text-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
+        className="-mx-1.5 mt-1 inline-flex items-center gap-1 self-start rounded px-1.5 py-0.5 text-meta text-foreground/80 hover:bg-hover hover:text-foreground"
         onClick={() => openSessionSchedule({ sessionId, fresh: true })}
       >
         <Plus className="size-3" /> Add schedule

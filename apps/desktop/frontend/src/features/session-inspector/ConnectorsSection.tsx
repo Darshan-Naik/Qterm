@@ -172,7 +172,7 @@ export function ConnectorsSection({
           return (
             <li
               key={`${s.kind}:${reconnectKey}`}
-              className="rounded-md bg-sidebar-accent/35 px-2 py-1.5"
+              className="rounded-md bg-card/40 px-2 py-1.5"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">

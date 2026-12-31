@@ -72,8 +72,8 @@ export function ScheduleRow({
               active
                 ? "bg-primary/10 font-medium text-foreground"
                 : state === "waiting"
-                  ? "text-status-waiting"
-                  : "text-foreground/75 hover:text-foreground",
+                  ? "text-status-waiting hover:bg-hover"
+                  : "text-foreground/75 hover:bg-hover hover:text-foreground",
               (state === "paused" || state === "done" || state === "expired") && !active && "opacity-65",
               className
             )}
@@ -128,7 +128,7 @@ export function ScheduleRow({
         )}
         <ContextMenuItem onClick={() => editSchedule(schedule)}>
           <Pencil className="size-3.5 opacity-70" />
-          Edit…
+          Edit
         </ContextMenuItem>
         <ContextMenuItem onClick={() => void scheduleActions.archive(schedule)}>
           <Archive className="size-3.5 opacity-70" />
@@ -140,7 +140,7 @@ export function ScheduleRow({
           onClick={() => void scheduleActions.remove(schedule)}
         >
           <Trash2 className="size-3.5 opacity-70" />
-          Delete…
+          Delete
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

@@ -67,7 +67,7 @@ export function BotFilesSection({
             return (
               <li
                 key={file.relPath}
-                className="group/row flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-sidebar-accent/50"
+                className="group/row flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-hover"
               >
                 <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                 <button

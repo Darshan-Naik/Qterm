@@ -11,6 +11,7 @@ import {
 import { useSessionBeside } from "@/features/chat/useSessionBeside";
 import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
+import { inkOf } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { useBotJobs } from "@/queries";
 import { ArchivedBotJobs } from "./ArchivedBotJobs";
@@ -34,7 +35,7 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
             return (
               <li
                 key={job.id}
-                className="group/row flex items-start gap-1 rounded-md px-1.5 py-1 hover:bg-sidebar-accent/50"
+                className="group/row flex items-start gap-1 rounded-md px-1.5 py-1 hover:bg-hover"
               >
                 <button
                   type="button"
@@ -46,7 +47,7 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
                   <span className="flex min-w-0 items-baseline gap-1.5 text-meta">
                     <span
                       className={cn("shrink-0", !look.color && "text-muted-foreground")}
-                      style={look.color ? { color: look.color } : undefined}
+                      style={look.color ? { color: inkOf(look.color) } : undefined}
                     >
                       {look.label}
                     </span>

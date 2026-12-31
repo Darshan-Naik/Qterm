@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { CHEVRON_TURN } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -14,14 +15,14 @@ type Props = {
 /** Foldable inspector block. One job per section. */
 export function InspectorSection({ id, title, open, onToggle, children, summary }: Props) {
   return (
-    <section className="border-b border-sidebar-border/50 last:border-b-0" data-section={id}>
+    <section className="border-b border-border/60 last:border-b-0" data-section={id}>
       <button
         type="button"
-        className="flex w-full items-center gap-1.5 px-3 py-2 text-left hover:bg-sidebar-accent/40"
+        className="focus-ring-inset flex w-full items-center gap-1.5 px-3 py-2 text-left transition-colors hover:bg-hover"
         onClick={onToggle}
         aria-expanded={open}
       >
-        {open ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
+        <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground", CHEVRON_TURN, open && "rotate-90")} />
         <span className="flex-1 text-sm font-medium text-sidebar-foreground">{title}</span>
         {summary ? (
           <span className={cn("max-w-[45%] truncate text-meta text-muted-foreground")}>{summary}</span>

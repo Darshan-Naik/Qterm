@@ -39,12 +39,13 @@ export function SidebarSearch({ inputRef, onFold }: SidebarSearchProps) {
         <button
           type="button"
           aria-label="Clear search"
+          title="Clear search"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             setRaw("");
             onFold();
           }}
-          className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+          className="focus-ring absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
         >
           <X className="size-3.5" />
         </button>

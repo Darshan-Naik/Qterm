@@ -42,8 +42,8 @@ export function AppMenuButton() {
           aria-label="Menu"
           title="Menu"
           className={cn(
-            "flex h-8 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-muted/40 focus-visible:outline-none",
-            open && "bg-muted/40 text-foreground"
+            "focus-ring flex h-8 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
+            open && "bg-hover text-foreground"
           )}
         >
           <MoreVertical className="size-4" />

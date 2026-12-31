@@ -1,3 +1,4 @@
+import { inkOf } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 
 export type ProjectLineInfo = {
@@ -12,7 +13,7 @@ export function SessionProjectLine({ line, className }: { line: ProjectLineInfo;
   return (
     <span
       className={cn("block min-w-0 truncate text-meta font-normal leading-4 opacity-80", className)}
-      style={{ color: line.color }}
+      style={line.color ? { color: inkOf(line.color) } : undefined}
     >
       {line.label}
     </span>
