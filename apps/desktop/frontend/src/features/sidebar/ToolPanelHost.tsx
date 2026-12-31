@@ -1,5 +1,9 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { Files, GitBranch, Puzzle } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useBotSpace } from "@/hooks/useBotSpace";
+import { botOfTab } from "@/lib/botSpace";
 import { quick } from "@/lib/motion";
 import { gitFolder, projectCheckout, splitCheckoutId } from "@/lib/checkout";
 import { workingSessionId } from "@/lib/workingSession";
@@ -24,8 +28,13 @@ export function ToolPanelHost() {
   const gitPanelProjectId = useUI((s) => s.gitPanel?.projectId ?? null);
   const filesPanelProjectId = useUI((s) => s.filesPanel?.projectId ?? null);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const workingId = useUI(workingSessionId);
-  const fallbackProjectId = useUI((s) => resolveToolsProjectId(s));
+  const focusedIsSession = useUI((s) => s.sessions.some((x) => x.id === s.focusedSessionId));
+  const space = useBotSpace();
+  const tabBot = useMemo(() => botOfTab(focusedSessionId, space), [focusedSessionId, space]);
+  const workingId = useUI(workingSessionId) || tabBot?.sessionId || null;
+  const resolvedProjectId = useUI((s) => resolveToolsProjectId(s));
+  // A bot's file or schedule belongs to the bot, not the active project.
+  const fallbackProjectId = tabBot && !focusedIsSession ? null : resolvedProjectId;
   const gitProjectId = focusedSessionId ? fallbackProjectId : gitPanelProjectId || fallbackProjectId;
   const gitPath = useUI((s) => (gitProjectId ? gitFolder(s, gitProjectId, s.focusedSessionId) : ""));
   const gitWorktree = useUI((s) => (gitProjectId ? splitCheckoutId(projectCheckout(s, gitProjectId)).worktree : ""));
@@ -40,8 +49,8 @@ export function ToolPanelHost() {
     content = <SessionInspector />;
   } else if (view === "files") {
     content = !filesCheckout ? (
-      <div className="px-3 py-4 text-sm text-muted-foreground">
-        Select a project to browse files.
+      <div className="p-3">
+        <EmptyState look="compact" icon={Files} title="No project selected" description="Pick a project to browse its files." />
       </div>
     ) : (
       <FilesPanel embedded checkout={filesCheckout} />
@@ -49,8 +58,8 @@ export function ToolPanelHost() {
   } else if (view === "git") {
     const project = gitProjectId ? projectById(gitProjectId) : undefined;
     content = !project || !gitPath ? (
-      <div className="px-3 py-4 text-sm text-muted-foreground">
-        Select a project with Git to use this panel.
+      <div className="p-3">
+        <EmptyState look="compact" icon={GitBranch} title="No Git repository" description="Pick a Git project to view changes." />
       </div>
     ) : (
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
@@ -72,8 +81,8 @@ export function ToolPanelHost() {
     const slot = ext?.contributes?.sidebar?.find((s) => s.id === viewId);
     const project = fallbackProjectId ? projectById(fallbackProjectId) : undefined;
     content = !ext || !slot || !project ? (
-      <div className="px-3 py-4 text-sm text-muted-foreground">
-        Extension panel unavailable.
+      <div className="p-3">
+        <EmptyState look="compact" icon={Puzzle} title="Panel unavailable" description="Pick a project to open this view." />
       </div>
     ) : (
       <div className="min-h-0 flex-1" data-extension-section={`${extId}:${viewId}`}>

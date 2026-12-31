@@ -48,7 +48,7 @@ export function ArchiveDeleteAllMenu({
           onClick={() => void requestEmptyArchive(items, { withHistory: false, scope })}
         >
           <Trash2 className="size-3.5 opacity-70" />
-          Delete all…
+          Delete all
         </DropdownMenuItem>
         {/* History is the sessions' own: nothing to clear without them. */}
         {items.sessions.length > 0 ? (
@@ -57,7 +57,7 @@ export function ArchiveDeleteAllMenu({
             onClick={() => void requestEmptyArchive(items, { withHistory: true, scope })}
           >
             <Trash2 className="size-3.5 opacity-70" />
-            Delete all & history…
+            Delete all & history
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

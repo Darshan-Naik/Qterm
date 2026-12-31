@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Archive, ChevronRight } from "lucide-react";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { readDeviceRecord, writeDeviceJSON } from "@/lib/deviceStore";
+import { CHEVRON_TURN, fold } from "@/lib/motion";
 import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
@@ -11,6 +13,8 @@ import { ArchiveDeleteAllMenu } from "./ArchiveDeleteAllMenu";
 import { ArchivedSessionRow } from "./ArchivedSessionRow";
 import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
 import { textMatchesQuery } from "./sidebarQuery";
+
+const ARCHIVED_COLLAPSED_KEY = "qterm.sidebar.archivedCollapsedProjects";
 
 type ArchiveGroup = {
   key: string;
@@ -30,7 +34,20 @@ export function ArchivedSessionsSection() {
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
   const [open, setOpen] = useState(false);
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() =>
+    readDeviceRecord<boolean>(ARCHIVED_COLLAPSED_KEY)
+  );
+
+  const toggleGroup = useCallback((groupKey: string, nextOpen?: boolean) => {
+    setCollapsedGroups((prev) => {
+      const collapsed = nextOpen === undefined ? !prev[groupKey] : !nextOpen;
+      const next = { ...prev };
+      if (collapsed) next[groupKey] = true;
+      else delete next[groupKey];
+      writeDeviceJSON(ARCHIVED_COLLAPSED_KEY, next);
+      return next;
+    });
+  }, []);
 
   const groups = useMemo(() => {
     const byProject = new Map<string, ArchiveGroup>();
@@ -86,87 +103,115 @@ export function ArchivedSessionsSection() {
 
   return (
     <div className="shrink-0 border-t border-border/60 bg-sidebar px-2 py-1">
-      <Collapsible open={shown} onOpenChange={setOpen}>
-        <div className="group/archive flex items-center gap-0.5">
-          <button
-            type="button"
-            aria-expanded={shown}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
-            onClick={() => setOpen((v) => !v)}
+      <div className="group/archive relative flex items-center">
+        <button
+          type="button"
+          data-nav-row=""
+          aria-expanded={shown}
+          className="focus-ring-inset flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          onClick={() => setOpen((v) => !v)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight" && !shown) {
+              event.preventDefault();
+              setOpen(true);
+            } else if (event.key === "ArrowLeft" && shown) {
+              event.preventDefault();
+              setOpen(false);
+            }
+          }}
+        >
+          <ChevronRight className={cn("size-3 shrink-0", CHEVRON_TURN, shown && "rotate-90")} />
+          <Archive className="size-3 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">Archived</span>
+          <span
+            className={cn(
+              "tabular-nums text-muted-foreground/70 transition-opacity",
+              shown &&
+                !query &&
+                "group-hover/archive:opacity-0 group-has-[[data-state=open]]/archive:opacity-0 group-has-[[aria-label]:focus-visible]/archive:opacity-0"
+            )}
           >
-            <ChevronRight className={cn("size-3 shrink-0 transition-transform", shown && "rotate-90")} />
-            <Archive className="size-3 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">Archived</span>
-            <span className="tabular-nums text-muted-foreground/70">{total}</span>
-          </button>
-          {/* Only with the list open, so what it empties is in view. */}
-          {shown && !query ? (
-            <ArchiveDeleteAllMenu
-              items={everything}
-              className="mr-0.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archive:opacity-100 data-[state=open]:opacity-100"
-            />
-          ) : null}
-        </div>
-        <CollapsibleContent>
-          <div className="max-h-[38vh] overflow-y-auto pb-1">
-            {groups.map((group) => {
-              const groupKey = group.key || "home";
-              const groupOpen = !!query || !collapsedGroups[groupKey];
-              const toggleGroup = () =>
-                setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
-              return (
-                <Collapsible
-                  key={groupKey}
-                  open={groupOpen}
-                  onOpenChange={(next) => setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !next }))}
-                  className="pt-1"
-                >
-                  <div className="group/archgrp flex h-6 items-center gap-0.5 pr-1">
-                    <button
-                      type="button"
-                      aria-expanded={groupOpen}
-                      onClick={toggleGroup}
-                      className="flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left text-meta font-medium uppercase tracking-wider text-muted-foreground/80 transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
-                    >
-                      <ChevronRight
-                        className={cn("size-3 shrink-0 transition-transform", groupOpen && "rotate-90")}
-                      />
-                      <span
-                        aria-hidden
-                        className="size-2 shrink-0 rounded-[3px]"
-                        style={{
-                          backgroundColor: group.color || "var(--muted-foreground)",
-                          opacity: group.color ? 1 : 0.4,
+            {total}
+          </span>
+        </button>
+        {/* Only with the list open, so what it empties is in view. */}
+        {shown && !query ? (
+          <ArchiveDeleteAllMenu
+            items={everything}
+            className="absolute right-1 top-1/2 z-10 -translate-y-1/2 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archive:opacity-100 data-[state=open]:opacity-100"
+          />
+        ) : null}
+      </div>
+      <AnimatePresence initial={false}>
+        {shown ? (
+          <motion.div key="archived" {...fold} className="overflow-hidden">
+            <div className="flex max-h-[38vh] flex-col gap-0.5 overflow-y-auto pt-0.5">
+              {groups.map((group) => {
+                const groupKey = group.key || "home";
+                const groupOpen = !!query || !collapsedGroups[groupKey];
+                return (
+                  <div key={groupKey}>
+                    <div className="group/archgrp relative flex h-6 items-center">
+                      <button
+                        type="button"
+                        data-nav-row=""
+                        aria-expanded={groupOpen}
+                        onClick={() => toggleGroup(groupKey)}
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowRight" && !groupOpen) {
+                            event.preventDefault();
+                            toggleGroup(groupKey, true);
+                          } else if (event.key === "ArrowLeft" && groupOpen) {
+                            event.preventDefault();
+                            toggleGroup(groupKey, false);
+                          }
                         }}
+                        className="focus-ring-inset flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-meta font-medium text-muted-foreground/80 transition-colors hover:bg-hover hover:text-foreground"
+                      >
+                        <ChevronRight
+                          className={cn("size-3 shrink-0", CHEVRON_TURN, groupOpen && "rotate-90")}
+                        />
+                        <span
+                          aria-hidden
+                          className="size-2 shrink-0 rounded-[3px]"
+                          style={{
+                            backgroundColor: group.color || "var(--muted-foreground)",
+                            opacity: group.color ? 1 : 0.4,
+                          }}
+                        />
+                        <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                        <span className="tabular-nums text-muted-foreground/70 transition-opacity group-hover/archgrp:opacity-0 group-has-[[data-state=open]]/archgrp:opacity-0 group-has-[[aria-label]:focus-visible]/archgrp:opacity-0">
+                          {size(group)}
+                        </span>
+                      </button>
+                      <ArchiveDeleteAllMenu
+                        items={group}
+                        scope={group.name}
+                        className="absolute right-1 top-1/2 z-10 -translate-y-1/2 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archgrp:opacity-100 data-[state=open]:opacity-100"
                       />
-                      <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                      <span className="tabular-nums text-muted-foreground/70 group-hover/archgrp:hidden">
-                        {size(group)}
-                      </span>
-                    </button>
-                    <ArchiveDeleteAllMenu
-                      items={group}
-                      scope={group.name}
-                      className="hidden group-hover/archgrp:flex data-[state=open]:flex"
-                    />
+                    </div>
+                    <AnimatePresence initial={false}>
+                      {groupOpen ? (
+                        <motion.div key={`archived-group:${groupKey}`} {...fold} className="overflow-hidden">
+                          {group.sessions.map((session) => (
+                            <ArchivedSessionRow key={session.id} session={session} />
+                          ))}
+                          {group.orchestrators.map((orchestrator) => (
+                            <ArchivedOrchestratorRow key={orchestrator.id} orchestrator={orchestrator} />
+                          ))}
+                          {group.schedules.map((schedule) => (
+                            <ArchivedScheduleRow key={schedule.id} schedule={schedule} />
+                          ))}
+                        </motion.div>
+                      ) : null}
+                    </AnimatePresence>
                   </div>
-                  <CollapsibleContent>
-                    {group.sessions.map((session) => (
-                      <ArchivedSessionRow key={session.id} session={session} />
-                    ))}
-                    {group.orchestrators.map((orchestrator) => (
-                      <ArchivedOrchestratorRow key={orchestrator.id} orchestrator={orchestrator} />
-                    ))}
-                    {group.schedules.map((schedule) => (
-                      <ArchivedScheduleRow key={schedule.id} schedule={schedule} />
-                    ))}
-                  </CollapsibleContent>
-                </Collapsible>
-              );
-            })}
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+                );
+              })}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

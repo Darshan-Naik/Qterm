@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SquareStack } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useBotSpace } from "@/hooks/useBotSpace";
+import { botOfTab } from "@/lib/botSpace";
 import { readDeviceRecord, writeDeviceJSON } from "@/lib/deviceStore";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { uiStore, useUI } from "@/store/ui";
@@ -35,9 +39,21 @@ function loadCollapsed(): Record<string, boolean> {
 
 /** Focused-session details: env, context, usage, changes, connectors. */
 export function SessionInspector() {
-  const focusedSessionId = useUI(workingSessionId);
+  const focusedTabId = useUI((s) => s.focusedSessionId);
+  const workingId = useUI(workingSessionId);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
+  const space = useBotSpace();
+  const tabBot = useMemo(() => botOfTab(focusedTabId, space), [focusedTabId, space]);
+  // With a bot's file or schedule in front, keep the inspector on that bot.
+  const focusedSessionId = useMemo(() => {
+    if (tabBot && !sessions.some((s) => s.id === focusedTabId)) {
+      const workingBelongsToBot =
+        workingId && botOfTab(workingId, space)?.id === tabBot.id;
+      return workingBelongsToBot ? workingId : (tabBot.sessionId ?? workingId);
+    }
+    return workingId;
+  }, [tabBot, focusedTabId, workingId, sessions, space]);
 
   const session = useMemo(
     () => sessions.find((s) => s.id === focusedSessionId) ?? null,
@@ -189,8 +205,13 @@ export function SessionInspector() {
 
   if (!session) {
     return (
-      <div className="px-3 py-4 text-sm text-muted-foreground">
-        Focus a session to inspect environment, changes, and connectors.
+      <div className="p-3">
+        <EmptyState
+          look="compact"
+          icon={SquareStack}
+          title="No session focused"
+          description="Focus a session to inspect its details."
+        />
       </div>
     );
   }

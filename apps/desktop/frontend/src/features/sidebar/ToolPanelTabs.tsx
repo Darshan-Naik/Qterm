@@ -2,11 +2,13 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "reac
 import { motion } from "motion/react";
 import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { useBotSpace } from "@/hooks/useBotSpace";
+import { botOfTab } from "@/lib/botSpace";
 import { follow } from "@/lib/motion";
 import { gitFolder } from "@/lib/checkout";
 import { cn } from "@/lib/utils";
 import { workingSessionId } from "@/lib/workingSession";
-import { useGitStatus } from "@/queries";
+import { useGitSnapshot, useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
 import {
   APP_TAB_ORDER,
@@ -25,6 +27,7 @@ type OrderedTab = {
   active: boolean;
   onClick: () => void;
   icon: ReactNode;
+  badge?: number;
   disabled?: boolean;
 };
 
@@ -34,14 +37,22 @@ type OrderedTab = {
  */
 export function ToolPanelTabs() {
   const view = useUI((s) => s.sidebarView);
-  const sessionId = useUI(workingSessionId);
-  const projectId = useUI((s) => resolveToolsProjectId(s));
+  const focusedTabId = useUI((s) => s.focusedSessionId);
+  const focusedIsSession = useUI((s) => s.sessions.some((x) => x.id === s.focusedSessionId));
+  const space = useBotSpace();
+  const tabBot = useMemo(() => botOfTab(focusedTabId, space), [focusedTabId, space]);
+  const sessionId = useUI(workingSessionId) || tabBot?.sessionId || null;
+  const resolvedProjectId = useUI((s) => resolveToolsProjectId(s));
+  // A bot's file or schedule belongs to the bot, not the active project.
+  const projectId = tabBot && !focusedIsSession ? null : resolvedProjectId;
   const gitPath = useUI((s) => {
-    const pid = resolveToolsProjectId(s);
-    return pid ? gitFolder(s, pid, s.focusedSessionId) : "";
+    if (!projectId) return "";
+    return gitFolder(s, projectId, s.focusedSessionId);
   });
   const { data: gitData } = useGitStatus(gitPath || undefined);
   const isGit = !!(gitData as { isRepo?: boolean } | undefined)?.isRepo;
+  const { data: gitSnapshot } = useGitSnapshot(gitPath || undefined, isGit);
+  const gitChangeCount = isGit ? ((gitSnapshot as { files?: unknown[] } | undefined)?.files?.length ?? 0) : 0;
   const rightViews = useExtensionSidebarViews("right", isGit);
 
   const extTabs = useMemo(
@@ -75,6 +86,7 @@ export function ToolPanelTabs() {
         active: view === "git",
         onClick: () => selectToolsSection("git"),
         icon: <GitBranch className="size-3.5 shrink-0" />,
+        badge: gitChangeCount > 0 ? gitChangeCount : undefined,
         disabled: (!projectId || !isGit) && view !== "git",
       },
       {
@@ -109,7 +121,7 @@ export function ToolPanelTabs() {
       }),
     ];
     return items.sort((a, b) => a.order - b.order);
-  }, [extTabs, sessionId, gitTooltip, isGit, projectId, view]);
+  }, [extTabs, sessionId, gitTooltip, gitChangeCount, isGit, projectId, view]);
 
   const navRef = useRef<HTMLElement>(null);
   const namesRef = useRef<HTMLDivElement>(null);
@@ -131,7 +143,8 @@ export function ToolPanelTabs() {
   return (
     <nav
       ref={navRef}
-      className="relative flex h-8 shrink-0 items-stretch gap-0.5 overflow-hidden border-b border-border/60 px-1"
+      role="tablist"
+      className="relative flex h-[35px] shrink-0 items-stretch gap-0.5 overflow-hidden border-b border-border/60 px-1"
       aria-label="Tool sections"
     >
       <div ref={namesRef} aria-hidden className="pointer-events-none invisible absolute left-0 flex gap-0.5 px-1">
@@ -139,6 +152,7 @@ export function ToolPanelTabs() {
           <span key={item.id} className="flex items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium">
             <span className="size-3.5" />
             {item.label}
+            {item.badge ? <span className="text-micro tabular-nums">{item.badge}</span> : null}
           </span>
         ))}
       </div>
@@ -146,11 +160,12 @@ export function ToolPanelTabs() {
         <WithTooltip key={item.id} label={item.tooltip} side="bottom">
           <button
             type="button"
+            role="tab"
             disabled={item.disabled}
-            aria-pressed={item.active}
+            aria-selected={item.active}
             aria-label={item.label}
             className={cn(
-              "relative flex h-full min-w-0 items-center justify-center gap-1.5 px-2 text-xs font-medium transition-colors",
+              "focus-ring-inset relative flex h-full min-w-0 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors",
               item.active
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -160,6 +175,9 @@ export function ToolPanelTabs() {
           >
             {item.icon}
             {!iconOnly ? <span className="whitespace-nowrap">{item.label}</span> : null}
+            {item.badge ? (
+              <span className="text-micro tabular-nums text-muted-foreground">{item.badge}</span>
+            ) : null}
             {item.active ? (
               <motion.span
                 layoutId="tool-panel-tab-indicator"
