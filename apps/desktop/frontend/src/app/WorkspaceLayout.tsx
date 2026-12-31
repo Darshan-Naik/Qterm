@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
-import { BrowserSurface } from "@/features/browser";
 import { BarsProvider } from "@/features/bars";
 import { SidebarDrawer, TitleBarSlot, WorkspaceBottomBar } from "@/features/chrome";
 import { RunScriptPaletteHost } from "@/features/run-script/RunScriptPaletteHost";
@@ -46,9 +45,6 @@ export function WorkspaceLayout() {
               <ExtensionPanelHost />
             </div>
             {zenMode ? null : <TerminalDrawer />}
-          </div>
-          <div className={zenMode ? "hidden" : "contents"}>
-            <BrowserSurface />
           </div>
           <div className={zenMode ? "hidden" : "contents"}>
             <ErrorBoundary name="The tools panel">

@@ -27,7 +27,6 @@ const state = {
   sidebarView: "files",
   gitPanel: null,
   filesPanel: { projectId: "p" },
-  browserPanel: null,
   terminalDrawerOpen: true,
   terminalDrawerActiveId: "t1",
   terminalDrawerSplitId: "t2",

@@ -2,7 +2,7 @@ import {
   TERMINAL_DRAWER_PANE_ID,
   TERMINAL_DRAWER_SPLIT_PANE_ID,
 } from "@/lib/terminalDrawerState";
-import { isPanelTab } from "@/lib/panelTabs";
+import { parsePanelTab } from "@/lib/panelTabs";
 import { findFirstLeaf, uiStore } from "@/store/ui";
 import { FindHandlerRegistry, type FindSurface } from "./findControllerCore";
 
@@ -41,8 +41,11 @@ export function triggerAppFind(opts?: { dedupMs?: number }): boolean {
   const cur = uiStore.get();
   if (cur.appMode !== "workspace") return false;
 
-  // 2. The file, diff, review or pull request in front.
-  if (isPanelTab(cur.focusedSessionId)) return registry.trySurface("editor", true);
+  // 2. The file, diff, review, pull request or browser tab in front.
+  const frontPanel = parsePanelTab(cur.focusedSessionId);
+  if (frontPanel) {
+    return registry.trySurface(frontPanel.kind === "browser" ? "browser" : "editor", true);
+  }
 
   // 3. Built-in browser when the user is interacting with it.
   if (registry.trySurface("browser", true)) return true;

@@ -10,10 +10,11 @@ import {
   BrowserStopPick,
 } from "../../../wailsjs/go/main/App";
 import { registerFindHandler } from "@/lib/findController";
-import { projectAccent } from "@/lib/projectColors";
-import { isUnbound, scopeKey } from "@/lib/sessions";
+import { replaceTabId } from "@/lib/panelTabs";
+import { currentScope, scopeKey } from "@/lib/sessions";
 import { redockPanel } from "@/features/panels/undock";
-import { useUI } from "@/store/ui";
+import { uiStore } from "@/store/ui";
+import { SaveLayout } from "../../../wailsjs/go/main/App";
 import { AnnotationComposer } from "./AnnotationComposer";
 import { AnnotationTray } from "./AnnotationTray";
 import { BrowserFindBar } from "./BrowserFindBar";
@@ -21,7 +22,6 @@ import { PasswordOfferBar } from "@/features/browser-passwords";
 import { BrowserInspector } from "./BrowserInspector";
 import { BrowserPageHost } from "./BrowserPageHost";
 import { BrowserProgressBar } from "./BrowserProgressBar";
-import { BrowserTabStrip } from "./BrowserTabStrip";
 import { BrowserToolbar } from "./BrowserToolbar";
 import { PermissionBar } from "./PermissionBar";
 import {
@@ -36,9 +36,9 @@ import {
   type SketchTool,
 } from "./PageSketch";
 import { errorText } from "./address";
-import { closeTab, navigateTab, openBlankTab, openInBrowserTab, selectTab } from "./actions";
+import { navigateTab, openInBrowserTab, selectTab } from "./actions";
 import { focusAddress } from "./addressFocus";
-import { closeBrowserPanel, openNewBrowserTab } from "./open";
+import { browserTabId, openNewBrowserTab } from "./open";
 import { captureTabSnapshot, getCachedTabSnapshot } from "./snapshot";
 import { activeTabOf, useBrowserTabs } from "./tabsStore";
 import type { BrowserNote, BrowserNoteElement } from "./types";
@@ -46,9 +46,9 @@ import type { BrowserNote, BrowserNoteElement } from "./types";
 type BrowserPanelProps = {
   embedded?: boolean;
   undocked?: boolean;
-  inTab?: boolean;
-  projectId?: string;
+  projectId: string;
   tabId?: string;
+  panelTabId?: string;
   shown?: boolean;
   onClose?: () => void;
 };
@@ -57,28 +57,22 @@ type BrowserPanelProps = {
 export function BrowserPanel({
   embedded = false,
   undocked = false,
-  inTab = false,
-  projectId: propProjectId,
+  projectId,
   tabId: propTabId,
+  panelTabId: workspaceTabId,
   shown = true,
   onClose,
 }: BrowserPanelProps) {
-  const storeProjectId = useUI((s) => s.browserPanel?.projectId);
-  const projectId = propProjectId ?? storeProjectId;
-  const projects = useUI((s) => s.projects);
   const tabs = useBrowserTabs(projectId);
   const active = propTabId ? (tabs.find((t) => t.id === propTabId) ?? null) : activeTabOf(tabs);
   const activeId = active?.id ?? null;
 
   const currentActiveId = activeTabOf(tabs)?.id ?? null;
   useEffect(() => {
-    if (inTab && shown && propTabId && active && currentActiveId !== propTabId) {
+    if (shown && propTabId && active && currentActiveId !== propTabId) {
       selectTab(propTabId);
     }
-  }, [inTab, shown, propTabId, active, currentActiveId]);
-  const project =
-    projectId && !isUnbound(projectId) ? projects.find((p) => p.id === projectId) : undefined;
-  const accentColor = project?.color ? projectAccent(project.color) : null;
+  }, [shown, propTabId, active, currentActiveId]);
 
   const [findOpen, setFindOpen] = useState(false);
   const [findFocusToken, setFindFocusToken] = useState(0);
@@ -133,8 +127,8 @@ export function BrowserPanel({
 
   const blank = !!active && active.url === "about:blank" && !active.loading;
   useEffect(() => {
-    if (blank) focusAddress();
-  }, [activeId, blank]);
+    if (blank && shown && activeId) focusAddress(activeId);
+  }, [activeId, blank, shown]);
 
   useEffect(() => {
     setFindOpen(false);
@@ -224,7 +218,7 @@ export function BrowserPanel({
   }, [shapes.length, exitAnnotation]);
 
   useEffect(() => {
-    if (!activeId) return;
+    if (!activeId || !shown) return;
     return registerFindHandler(
       "browser",
       () => {
@@ -238,19 +232,39 @@ export function BrowserPanel({
         if (!el) return false;
         const activeEl = document.activeElement;
         if (activeEl && el.contains(activeEl)) return true;
+        if (workspaceTabId) return uiStore.get().focusedSessionId === workspaceTabId;
         // When the native child webview holds focus, document.hasFocus() is false
-        // on the host webview while the browser panel is open.
+        // on the host webview while the browser tab is focused.
         if (!document.hasFocus()) return true;
         return false;
       },
     );
-  }, [activeId, undocked]);
+  }, [activeId, shown, undocked, workspaceTabId]);
 
   if (!projectId) return null;
 
   const submitAddress = (input: string) => {
-    if (active) void navigateTab(active.id, input);
-    else void openInBrowserTab(projectId, input);
+    if (active) {
+      void navigateTab(active.id, input);
+      return;
+    }
+    void openInBrowserTab(projectId, input).then((created) => {
+      if (!created?.id) return;
+      if (workspaceTabId) {
+        const nextId = browserTabId(projectId, created.id);
+        const s = uiStore.get();
+        if (s.splitTree) {
+          const nextTree = replaceTabId(s.splitTree, workspaceTabId, nextId);
+          uiStore.set({
+            splitTree: nextTree,
+            focusedSessionId: s.focusedSessionId === workspaceTabId ? nextId : s.focusedSessionId,
+          });
+          void SaveLayout(currentScope(), nextTree as never);
+          return;
+        }
+      }
+      void openNewBrowserTab(projectId, input);
+    });
   };
 
   const toggleAnnotate = () => {
@@ -317,15 +331,7 @@ export function BrowserPanel({
   const closeBrowser = () => {
     if (onClose) onClose();
     else if (undocked) void redockPanel("browser");
-    else closeBrowserPanel();
   };
-
-  const handleCloseTab = (tabId: string) => {
-    const wasLast = tabs.length <= 1;
-    closeTab(tabId);
-    if (wasLast) closeBrowser();
-  };
-
 
   const composer = picked && picked.tabId === activeId ? picked : null;
 
@@ -346,28 +352,18 @@ export function BrowserPanel({
           setFindFocusToken((n) => n + 1);
         } else if (mod && e.key.toLowerCase() === "l") {
           e.preventDefault();
-          focusAddress();
+          focusAddress(activeId ?? undefined);
         }
       }}
     >
-      {!inTab ? (
-        <BrowserTabStrip
-          tabs={tabs}
-          activeId={activeId}
-          accentColor={accentColor}
-          undocked={undocked}
-          onSelect={selectTab}
-          onClose={handleCloseTab}
-          onCloseEmpty={closeBrowser}
-        />
-      ) : null}
       <BrowserToolbar
         tab={active}
+        shown={shown}
         annotating={annotating}
         inspecting={inspecting}
         undocked={undocked}
         onSubmit={submitAddress}
-        onNewTab={() => void (inTab ? openNewBrowserTab(projectId) : openBlankTab(projectId))}
+        onNewTab={() => void openNewBrowserTab(projectId)}
         onFind={() => {
           setFindOpen(true);
           setFindFocusToken((n) => n + 1);

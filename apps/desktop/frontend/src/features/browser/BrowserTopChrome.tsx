@@ -16,7 +16,6 @@ import { useBrowserTabs } from "./tabsStore";
 export function BrowserTopChrome() {
   const projectId = useUI(browserProjectOf);
   const open = useUI((s) => {
-    if (s.browserPanel?.projectId === projectId) return true;
     const tab = parsePanelTab(s.focusedSessionId);
     return tab?.kind === "browser" && tab.projectId === projectId;
   });

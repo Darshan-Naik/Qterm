@@ -137,7 +137,7 @@ export function BrowserMenu({
           {tab?.poppedOut ? (
             <DropdownMenuItem onSelect={() => dockTab(tab.id)}>
               <PanelRightOpen className="size-3.5" />
-              Bring back to panel
+              Bring back to tab
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem disabled={!tab} onSelect={() => tab && popOutTab(tab.id)}>
@@ -205,7 +205,7 @@ export function BrowserMenu({
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={onCloseBrowser}>
             <X className="size-3.5" />
-            {undocked ? "Dock browser" : "Close browser"}
+            {undocked ? "Dock tab" : "Close tab"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {live && hasPermissions ? (

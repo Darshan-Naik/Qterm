@@ -153,7 +153,6 @@ export const uiStore = createStore<UIState>({
   sidebarView: "sessions",
   gitPanel: null,
   filesPanel: null,
-  browserPanel: null,
   tabStates: {},
   lastSessionId: null,
   undockedPanels: {},

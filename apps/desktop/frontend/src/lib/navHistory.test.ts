@@ -11,7 +11,6 @@ function snap(partial: Partial<NavSnapshot>): NavSnapshot {
     reveal: null,
     gitPanel: null,
     filesPanel: null,
-    browserPanel: null,
     appMode: "workspace",
     settingsPage: "appearance",
     ...partial,

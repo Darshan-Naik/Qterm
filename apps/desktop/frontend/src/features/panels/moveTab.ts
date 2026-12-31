@@ -38,6 +38,15 @@ export async function receiveTab(tabId: string) {
 export async function undockTab(tabId: string) {
   const tab = parsePanelTab(tabId);
   if (!tab && !parseWorkspaceTab(tabId)) return;
+  if (tab?.kind === "browser") {
+    if (!tab.tabId) {
+      toast.message("No page to open in a window");
+      return;
+    }
+    const { popOutTab } = await import("@/features/browser/actions");
+    popOutTab(tab.tabId);
+    return;
+  }
   const state = uiStore.get();
   const key = tabWindowKey(tabId);
   const root = state.projects.find((p) => p.id === tab?.projectId)?.path;

@@ -7,6 +7,7 @@ import type { BrowserTab } from "./types";
 
 type BrowserToolbarProps = {
   tab: BrowserTab | null;
+  shown?: boolean;
   annotating: boolean;
   inspecting: boolean;
   undocked: boolean;
@@ -21,6 +22,7 @@ type BrowserToolbarProps = {
 /** Back, forward, reload or stop, the address, annotate and the menu. */
 export function BrowserToolbar({
   tab,
+  shown = true,
   annotating,
   inspecting,
   undocked,
@@ -60,7 +62,7 @@ export function BrowserToolbar({
       >
         {tab?.loading ? <X /> : <RotateCw />}
       </IconButton>
-      <BrowserAddressBar url={tab?.url ?? ""} onSubmit={onSubmit} />
+      <BrowserAddressBar tabId={tab?.id} shown={shown} url={tab?.url ?? ""} onSubmit={onSubmit} />
       <IconButton
         label={annotating ? "Stop annotating" : "Annotate for the agent"}
         aria-pressed={annotating}

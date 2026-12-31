@@ -39,11 +39,6 @@ function PanelWindowShell({ kind }: { kind: Exclude<PanelWindowKind, "prompt" | 
   usePanelFind(panelKey);
 
   useEffect(() => {
-    if (kind === "browser" && params.projectId) {
-      uiStore.set({
-        browserPanel: { projectId: params.projectId },
-      });
-    }
     if (kind === "session" && params.sessionId) {
       uiStore.set({
         focusedPaneId: `undock-session:${params.sessionId}`,
@@ -120,7 +115,7 @@ function PanelBody({
   }
 
   if (kind === "browser") {
-    return <BrowserPanel embedded undocked />;
+    return params.projectId ? <BrowserPanel embedded undocked projectId={params.projectId} /> : <Empty message="No project selected." />;
   }
 
   if (kind === "session") {

@@ -41,7 +41,6 @@ export function snapshotFromState(s: UIState): NavSnapshot {
     reveal: (s.focusedSessionId && s.tabStates[s.focusedSessionId]?.reveal) || null,
     gitPanel: s.gitPanel,
     filesPanel: s.filesPanel,
-    browserPanel: s.browserPanel,
     appMode: s.appMode,
     settingsPage: s.settingsPage,
   };
@@ -130,7 +129,6 @@ async function applySnapshot(snap: NavSnapshot) {
       sidebarView: snap.sidebarView,
       gitPanel: snap.gitPanel,
       filesPanel: snap.filesPanel,
-      browserPanel: snap.browserPanel,
       appMode: mode,
       settingsPage: snap.settingsPage,
     });

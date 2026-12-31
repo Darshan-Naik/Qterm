@@ -1,6 +1,5 @@
 import type {
   AppMode,
-  BrowserPanelState,
   FilesPanelState,
   GitPanelTarget,
   SettingsPage,
@@ -20,7 +19,6 @@ export type NavSnapshot = {
   reveal: TabReveal | null;
   gitPanel: GitPanelTarget | null;
   filesPanel: FilesPanelState | null;
-  browserPanel: BrowserPanelState | null;
   appMode: AppMode;
   settingsPage: SettingsPage;
 };
@@ -38,8 +36,7 @@ export function navSnapshotsEqual(a: NavSnapshot, b: NavSnapshot): boolean {
     a.settingsPage === b.settingsPage &&
     stableStringify(a.reveal) === stableStringify(b.reveal) &&
     stableStringify(a.gitPanel) === stableStringify(b.gitPanel) &&
-    stableStringify(a.filesPanel) === stableStringify(b.filesPanel) &&
-    stableStringify(a.browserPanel) === stableStringify(b.browserPanel)
+    stableStringify(a.filesPanel) === stableStringify(b.filesPanel)
   );
 }
 

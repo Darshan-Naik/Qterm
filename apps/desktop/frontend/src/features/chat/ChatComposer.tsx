@@ -394,9 +394,8 @@ export function ChatComposer({
       savedDraftRef.current = "";
       inputRef.current?.focus();
       const targetProjectId = projectId || browserProjectOf(uiStore.get());
-      const wasOpen = uiStore.get().browserPanel?.projectId === targetProjectId;
-      toggleBrowserPanel(targetProjectId);
-      toast.info(wasOpen ? "Browser closed" : "Browser opened");
+      const opened = toggleBrowserPanel(targetProjectId);
+      toast.info(opened ? "Browser opened" : "Browser closed");
       return;
     }
     if (onSideChat) {

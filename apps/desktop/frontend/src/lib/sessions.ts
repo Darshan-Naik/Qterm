@@ -48,16 +48,15 @@ export function scopeKey(projectId: string) {
   return isUnbound(projectId) ? DEFAULT_SCOPE : projectId;
 }
 
-/** Synchronize open right/browser panels whenever the active project scope changes. */
+/** Synchronize open right panels whenever the active project scope changes. */
 export function panelUpdatesForScope(
-  state: Pick<ReturnType<typeof uiStore.get>, "filesPanel" | "gitPanel" | "browserPanel">,
+  state: Pick<ReturnType<typeof uiStore.get>, "filesPanel" | "gitPanel">,
   nextScope: string
 ) {
   const home = isUnbound(nextScope);
   return {
     filesPanel: home ? null : state.filesPanel ? { projectId: nextScope } : null,
     gitPanel: home ? null : state.gitPanel ? { ...state.gitPanel, projectId: nextScope } : null,
-    browserPanel: state.browserPanel ? { projectId: home ? DEFAULT_SCOPE : nextScope } : null,
   };
 }
 

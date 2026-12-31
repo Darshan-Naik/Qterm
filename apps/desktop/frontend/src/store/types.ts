@@ -294,8 +294,6 @@ export type UIState = {
   gitPanel: GitPanelTarget | null;
   /** Project for the right files panel. */
   filesPanel: FilesPanelState | null;
-  /** Project for the dedicated browser surface (independent of the right tools panel). */
-  browserPanel: BrowserPanelState | null;
   /** Tab id → what is known of an open file, diff, review or pull request tab beyond its id. */
   tabStates: Record<string, TabState>;
   /** The session that was last in front: still the one worked with while a file or diff is. */
@@ -308,8 +306,6 @@ export type UIState = {
 };
 
 export type FilesPanelState = { projectId: string };
-
-export type BrowserPanelState = { projectId: string };
 
 /** Where a file was asked to open; a new token asks for the same place again. */
 export type TabReveal = { line: number; column?: number; token?: number };

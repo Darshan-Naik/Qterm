@@ -324,14 +324,10 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   },
   undockPanel: () => {
     void import("@/features/panels").then(
-      async ({ undockBrowserPanel, undockSession, undockTab }) => {
+      async ({ undockSession, undockTab }) => {
         const front = uiStore.get().focusedSessionId;
         if (front && isPanelTab(front)) {
           await undockTab(front);
-          return;
-        }
-        if (uiStore.get().browserPanel) {
-          await undockBrowserPanel();
           return;
         }
         // Orchestrator and schedule tabs stay in the panes.

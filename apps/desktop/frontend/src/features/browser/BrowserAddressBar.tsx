@@ -8,19 +8,21 @@ import { HistoryRow } from "./HistoryRow";
 import { notifyOcclusionChange } from "./occlusion";
 
 type BrowserAddressBarProps = {
+  tabId?: string;
+  shown?: boolean;
   url: string;
   onSubmit: (input: string) => void;
 };
 
 /** The address field: a URL or words to search, with pages visited to pick from. */
-export function BrowserAddressBar({ url, onSubmit }: BrowserAddressBarProps) {
+export function BrowserAddressBar({ tabId, shown = true, url, onSubmit }: BrowserAddressBarProps) {
   const address = url === "about:blank" ? "" : url;
   const [draft, setDraft] = useState(address);
   const [editing, setEditing] = useState(false);
   const [pick, setPick] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const history = useBrowserHistory(editing);
-  useAddressFocus(inputRef);
+  useAddressFocus(inputRef, tabId, shown);
 
   useEffect(() => {
     if (!editing) setDraft(address);

@@ -15,14 +15,6 @@ export function isSessionUndocked(
   return id ? Boolean(undockedPanels[sessionUndockKey(id)]) : false;
 }
 
-/** Move the browser's current page into its own window (the page keeps its state). */
-export async function undockBrowserPanel() {
-  const panel = uiStore.get().browserPanel;
-  if (!panel?.projectId) return;
-  const { popOutActiveTab } = await import("@/features/browser/actions");
-  await popOutActiveTab(panel.projectId);
-}
-
 /** Undock a session into its own window, keyed per session so multiple can stay open. */
 export async function undockSession(sessionId: string) {
   const id = sessionId.trim();
