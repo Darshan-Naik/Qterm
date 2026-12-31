@@ -222,7 +222,7 @@ export function ChatTimeline({
     if (sinceLeft?.target !== "approval") return;
     // The request stands above the message box, outside the conversation.
     const panel = scrollRef.current?.closest('[data-chat="panel"]');
-    panel?.querySelector<HTMLElement>("[data-approval-card]")?.focus();
+    panel?.querySelector<HTMLElement>('[data-chat="approval-card"]')?.focus();
   };
   useEffect(() => {
     if (!revealId) return;
