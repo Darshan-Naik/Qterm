@@ -43,24 +43,22 @@ export function ViewerToolbar({
 
   return (
     <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/40 px-3 text-xs">
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        <div className="group/path relative flex min-w-0 items-center overflow-hidden">
-          <span className="flex min-w-0 items-baseline overflow-hidden font-mono text-meta" title={path}>
-            <span className="min-w-0 truncate text-muted-foreground">{dir}</span>
-          </span>
-          <div className="pointer-events-none absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md border border-border/50 bg-popover px-0.5 opacity-0 shadow-menu transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/path:pointer-events-auto group-hover/path:opacity-100">
-            <IconButton size="sm" label="Copy path" onClick={copyPath}>
-              <Copy />
+      <div className="group/path relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        <span className="flex min-w-0 items-baseline overflow-hidden font-mono text-meta" title={path}>
+          <span className="min-w-0 truncate text-muted-foreground">{dir}</span>
+        </span>
+        <div className="pointer-events-none flex shrink-0 items-center gap-0.5 rounded-md border border-border/50 bg-popover px-0.5 opacity-0 shadow-menu transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/path:pointer-events-auto group-hover/path:opacity-100">
+          <IconButton size="sm" label="Copy path" onClick={copyPath}>
+            <Copy />
+          </IconButton>
+          <IconButton size="sm" label="Reveal in Finder" onClick={reveal}>
+            <ExternalLink />
+          </IconButton>
+          {showHistory && effectivePath ? (
+            <IconButton size="sm" label="File history" onClick={() => setHistoryOpen(true)}>
+              <History />
             </IconButton>
-            <IconButton size="sm" label="Reveal in Finder" onClick={reveal}>
-              <ExternalLink />
-            </IconButton>
-            {showHistory && effectivePath ? (
-              <IconButton size="sm" label="File history" onClick={() => setHistoryOpen(true)}>
-                <History />
-              </IconButton>
-            ) : null}
-          </div>
+          ) : null}
         </div>
       </div>
       {children ? <div className="flex shrink-0 items-center gap-1">{children}</div> : null}
