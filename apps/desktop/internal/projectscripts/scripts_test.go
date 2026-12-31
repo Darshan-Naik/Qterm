@@ -226,3 +226,23 @@ includes:
 		t.Fatalf("got %s", got)
 	}
 }
+
+func TestCustomScriptsComeFirstAndWinTheirName(t *testing.T) {
+	found := &Scripts{Kind: "nodejs", Scripts: []Script{{Name: "dev", Command: "pnpm dev"}, {Name: "build", Command: "pnpm build"}}}
+	got := WithCustom(found, []Script{
+		{CustomID: "c1", Name: "deploy", Command: "./deploy.sh"},
+		{CustomID: "c2", Name: "dev", Command: "pnpm dev --port 3001"},
+	})
+	if strings.Join(names(got), ",") != "deploy,dev,build" || command(got, "dev") != "pnpm dev --port 3001" {
+		t.Fatalf("got %+v", got.Scripts)
+	}
+	if got.Scripts[1].CustomID != "c2" || got.Scripts[2].CustomID != "" {
+		t.Fatalf("custom ids %+v", got.Scripts)
+	}
+	if only := WithCustom(nil, []Script{{CustomID: "c1", Name: "start", Command: "python3 server.py"}}); command(only, "start") == "" {
+		t.Fatal("a folder with nothing else to run has the user's own")
+	}
+	if WithCustom(nil, nil) != nil {
+		t.Fatal("nothing to run is nil")
+	}
+}

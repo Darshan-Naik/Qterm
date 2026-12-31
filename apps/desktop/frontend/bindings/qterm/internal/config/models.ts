@@ -557,6 +557,15 @@ export interface ChatChoices {
 }
 
 /**
+ * CustomScript is a command the user saved for a project and its worktrees.
+ */
+export interface CustomScript {
+    "id": string;
+    "name": string;
+    "command": string;
+}
+
+/**
  * DelegatedTask is work one session handed another, kept on the one that does it
  * so what became of it can be shown wherever it was asked for.
  */
@@ -823,6 +832,11 @@ export interface ProjectMeta {
      * its scripts. Empty uses the detected one.
      */
     "packageManager"?: string;
+
+    /**
+     * CustomScripts are the user's own, beside the ones its files hold.
+     */
+    "customScripts"?: CustomScript[] | null;
 }
 
 /**

@@ -3,6 +3,8 @@ package project
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -128,6 +130,60 @@ func (s *Service) SetPackageManager(id, pm string) error {
 			}
 		}
 	})
+}
+
+// SaveCustomScript adds a script to the project, or changes the one with its
+// id. Two of its own can't share a name.
+func (s *Service) SaveCustomScript(id string, script config.CustomScript) error {
+	script.Name, script.Command = strings.TrimSpace(script.Name), strings.TrimSpace(script.Command)
+	if script.Name == "" || script.Command == "" {
+		return errEmptyScript
+	}
+	return s.editScripts(id, func(scripts []config.CustomScript) ([]config.CustomScript, error) {
+		at := -1
+		for i, c := range scripts {
+			switch {
+			case script.ID != "" && c.ID == script.ID:
+				at = i
+			case c.Name == script.Name:
+				return nil, errScriptNameTaken
+			}
+		}
+		if at >= 0 {
+			scripts[at] = script
+			return scripts, nil
+		}
+		script.ID = uuid.NewString()
+		return append(scripts, script), nil
+	})
+}
+
+// RemoveCustomScript forgets one of the project's own scripts.
+func (s *Service) RemoveCustomScript(id, scriptID string) error {
+	return s.editScripts(id, func(scripts []config.CustomScript) ([]config.CustomScript, error) {
+		return slices.DeleteFunc(scripts, func(c config.CustomScript) bool { return c.ID == scriptID }), nil
+	})
+}
+
+func (s *Service) editScripts(id string, edit func([]config.CustomScript) ([]config.CustomScript, error)) error {
+	failed := errNoProject
+	err := s.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Projects {
+			if cfg.Projects[i].ID != id {
+				continue
+			}
+			var next []config.CustomScript
+			// Its own copy: readers may still hold the list as it was.
+			if next, failed = edit(slices.Clone(cfg.Projects[i].CustomScripts)); failed == nil {
+				cfg.Projects[i].CustomScripts = next
+			}
+			return
+		}
+	})
+	if failed != nil {
+		return failed
+	}
+	return err
 }
 
 func (s *Service) Get(id string) (config.ProjectMeta, bool) {

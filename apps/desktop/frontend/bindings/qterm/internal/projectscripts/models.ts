@@ -30,6 +30,11 @@ export interface Runtime {
 export interface Script {
     "name": string;
     "command": string;
+
+    /**
+     * CustomID is set on one the user added, which can be edited or removed.
+     */
+    "customId"?: string;
 }
 
 /**

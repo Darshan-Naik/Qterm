@@ -2572,7 +2572,7 @@ export function PreviewScheduleTiming(timing: schedules$0.Timing): $CancellableP
 /**
  * ProjectScripts returns what the project can run, read from dir (a
  * worktree or subfolder the user is working in) or the project's own folder
- * when dir is empty. Nil when there is nothing the runner knows.
+ * when dir is empty, with the user's own scripts for it. Nil when there is none.
  */
 export function ProjectScripts(projectID: string, dir: string): $CancellablePromise<projectscripts$0.Scripts | null> {
     return $Call.ByID(2128543250, projectID, dir);
@@ -2686,6 +2686,13 @@ export function RemoveAccountPhoto(): $CancellablePromise<account$0.Result> {
 
 export function RemoveBotFollowedSession(botID: string, sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(70218286, botID, sessionID);
+}
+
+/**
+ * RemoveCustomScript forgets one of the user's own scripts of a project.
+ */
+export function RemoveCustomScript(projectID: string, scriptID: string): $CancellablePromise<void> {
+    return $Call.ByID(4158040285, projectID, scriptID);
 }
 
 export function RemoveMcpServer(cliID: string, name: string, scope: string, projectPath: string): $CancellablePromise<void> {
@@ -3046,6 +3053,14 @@ export function SaveConfirmQuitWhileWorking(enabled: boolean): $CancellablePromi
  */
 export function SaveCustomOrchestratorRole(role: orchestrators$0.Role): $CancellablePromise<orchestrators$0.Role> {
     return $Call.ByID(2570203583, role);
+}
+
+/**
+ * SaveCustomScript adds one of the user's own scripts to a project, or changes
+ * the one with that id.
+ */
+export function SaveCustomScript(projectID: string, script: config$0.CustomScript): $CancellablePromise<void> {
+    return $Call.ByID(2963806172, projectID, script);
 }
 
 /**

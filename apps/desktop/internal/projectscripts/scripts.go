@@ -14,6 +14,8 @@ import (
 type Script struct {
 	Name    string `json:"name"`
 	Command string `json:"command"`
+	// CustomID is set on one the user added, which can be edited or removed.
+	CustomID string `json:"customId,omitempty"`
 }
 
 // Action is a maintenance command (install, clean) with its label.
@@ -77,6 +79,19 @@ func Read(dir, pmOverride string) *Scripts {
 		return &Scripts{Kind: "task", Badge: "task", Scripts: tasks}
 	}
 	return nil
+}
+
+// WithCustom puts the user's own scripts for the project first. One named like
+// a script the project has stands in for it.
+func WithCustom(s *Scripts, custom []Script) *Scripts {
+	if len(custom) == 0 {
+		return s
+	}
+	if s == nil {
+		s = &Scripts{}
+	}
+	s.Scripts = merge(custom, s.Scripts)
+	return s
 }
 
 func readToolchain(dir, pmOverride string) *Scripts {

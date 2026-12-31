@@ -531,6 +531,15 @@ type ProjectMeta struct {
 	// PackageManager overrides the one the project's lock files imply for
 	// its scripts. Empty uses the detected one.
 	PackageManager string `json:"packageManager,omitempty"`
+	// CustomScripts are the user's own, beside the ones its files hold.
+	CustomScripts []CustomScript `json:"customScripts,omitempty"`
+}
+
+// CustomScript is a command the user saved for a project and its worktrees.
+type CustomScript struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Command string `json:"command"`
 }
 
 // ProjectGroup is a calm sidebar bucket for related projects.

@@ -7,10 +7,10 @@ import (
 )
 
 var goStandard = []Script{
-	{"run", "go run ./..."},
-	{"build", "go build ./..."},
-	{"test", "go test ./..."},
-	{"vet", "go vet ./..."},
+	{Name: "run", Command: "go run ./..."},
+	{Name: "build", Command: "go build ./..."},
+	{Name: "test", Command: "go test ./..."},
+	{Name: "vet", Command: "go vet ./..."},
 }
 
 // readGo: a module's launch configurations, then its Makefile targets, then

@@ -36,11 +36,11 @@ func readJava(dir string) *Scripts {
 			mvn = "./mvnw"
 		}
 		tasks := []Script{
-			{"run", mvn + " spring-boot:run"},
-			{"compile", mvn + " compile"},
-			{"test", mvn + " test"},
-			{"package", mvn + " package"},
-			{"verify", mvn + " verify"},
+			{Name: "run", Command: mvn + " spring-boot:run"},
+			{Name: "compile", Command: mvn + " compile"},
+			{Name: "test", Command: mvn + " test"},
+			{Name: "package", Command: mvn + " package"},
+			{Name: "verify", Command: mvn + " verify"},
 		}
 		return &Scripts{
 			Kind:    "java",
@@ -56,10 +56,10 @@ func readJava(dir string) *Scripts {
 		gradle = "./gradlew"
 	}
 	tasks := []Script{
-		{"bootRun", gradle + " bootRun"},
-		{"build", gradle + " build"},
-		{"test", gradle + " test"},
-		{"assemble", gradle + " assemble"},
+		{Name: "bootRun", Command: gradle + " bootRun"},
+		{Name: "build", Command: gradle + " build"},
+		{Name: "test", Command: gradle + " test"},
+		{Name: "assemble", Command: gradle + " assemble"},
 	}
 	return &Scripts{
 		Kind:    "java",
