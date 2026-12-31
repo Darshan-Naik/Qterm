@@ -29,13 +29,13 @@ type announcement struct {
 	silent bool
 }
 
-func (a *App) announce(n announcement) {
+func (a *App) announce(n announcement) bool {
 	if a.notch != nil && a.notch.Show(a.noticeFor(n)) {
 		if a.poster != nil {
 			// An older banner about the same thing is out of date now.
 			a.poster.Remove(n.tag)
 		}
-		return
+		return true
 	}
 	if a.poster != nil && !a.appIsFront() {
 		note := notify.Note{ID: n.tag, Title: n.title, From: n.from, Body: n.body, SessionID: n.sessionID, Silent: n.silent}
@@ -43,7 +43,9 @@ func (a *App) announce(n announcement) {
 			note.ApprovalID, note.Answers = n.approval.ID, bannerAnswers(n.approval)
 		}
 		a.poster.Post(note)
+		return true
 	}
+	return false
 }
 
 // withdraw takes an announcement down wherever it was shown.

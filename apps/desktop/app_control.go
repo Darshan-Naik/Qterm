@@ -247,6 +247,19 @@ func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool
 	if strings.TrimSpace(body) == "" {
 		body = "An agent needs you in Qterm."
 	}
+	// A hired team member or bot worker answers to its lead or bot, not the user.
+	if _, kept := h.app.owners().Keeper(callerSessionID); kept {
+		return control.Delivery{
+			OK:     true,
+			Reason: "You are working for a bot, so the user is not watching you directly. Report to your bot in your reply.",
+		}, nil
+	}
+	if h.app.notifyRuleFor(callerSessionID) == notifyNothing {
+		return control.Delivery{
+			OK:     true,
+			Reason: "You are on an orchestrator team, so the user is not watching you directly. Tell your lead with team_report, or call team_request_gate if you genuinely cannot continue without a human.",
+		}, nil
+	}
 	// A bot's reply is announced as its turn ends: with this line, once, rather
 	// than here and then again.
 	if h.app.owners().IsBotSession(callerSessionID) && h.app.noteBotAlert(callerSessionID, body) {
@@ -257,14 +270,18 @@ func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool
 		h.app.revealWindow()
 		h.app.emit("app:focus-session", callerSessionID)
 	}
-	if h.app.appIsFront() && h.app.focusedSession() == callerSessionID {
-		return control.Delivery{OK: true, Reason: "the user is already looking at this session"}, nil
+	if h.app.appIsFront() {
+		reason := "the user is already in the app"
+		if h.app.focusedSession() == callerSessionID {
+			reason = "the user is already looking at this session"
+		}
+		return control.Delivery{OK: true, Reason: reason}, nil
 	}
-	h.app.announce(announcement{
+	delivered := h.app.announce(announcement{
 		tag: "control-" + callerSessionID, kind: notch.KindInput,
 		title: title, body: body, sessionID: callerSessionID, reply: true,
 	})
-	return control.Delivery{OK: true, Delivered: true}, nil
+	return control.Delivery{OK: true, Delivered: delivered}, nil
 }
 
 func (h *controlHost) ReadHandoff(callerSessionID, handoffID string) (string, error) {

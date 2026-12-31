@@ -101,6 +101,8 @@ type sessionNews struct {
 	failed   bool
 	// silent: a reminder, not news.
 	silent bool
+	// noReply: answered in the session rather than in a text reply box.
+	noReply bool
 }
 
 // alertKind is how the notch shows it.
@@ -168,9 +170,9 @@ func (a *App) notifyNews(n sessionNews) {
 		sessionID: n.sessionID,
 		approval:  n.approval,
 		silent:    n.silent,
-		// Waiting or done, words answer it. An approval wants a yes or no, and a
-		// finished command has nobody to read them.
-		reply: n.kind != notify.KindCommandDone && n.approval == nil,
+		// Waiting or done, words answer it. An approval, permission prompt,
+		// browser step, or finished command has no plain text reply box.
+		reply: !n.noReply && n.kind != notify.KindCommandDone && n.approval == nil,
 	})
 	if n.kind == notify.KindNeedsInput {
 		a.waitingMu.Lock()
@@ -242,6 +244,8 @@ func (a *App) removeSessionBanners(sessionID string) {
 		notificationTag(notify.KindNeedsInput, sessionID),
 		notificationTag(notify.KindTaskComplete, sessionID),
 		notificationTag(notify.KindCommandDone, sessionID),
+		"control-"+sessionID,
+		"mcp-"+sessionID,
 	)
 }
 

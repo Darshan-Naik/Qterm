@@ -171,7 +171,13 @@ func (a *App) announceActivity(c activity.Change) {
 	id := c.After.SessionID
 	switch {
 	case !c.Before.Blocked && c.After.Blocked && !a.chatRouted(id):
-		a.notifyKind(notify.KindNeedsInput, id, c.After.Ask.Headline(), titleOr(c.After.Notice, "An agent is waiting in this terminal."))
+		a.notifyNews(sessionNews{
+			kind:      notify.KindNeedsInput,
+			sessionID: id,
+			suffix:    c.After.Ask.Headline(),
+			body:      titleOr(c.After.Notice, "An agent is waiting in this terminal."),
+			noReply:   c.After.Ask == activity.AskApproval || c.After.Ask == activity.AskLink,
+		})
 	case c.Before.Unread || !c.After.Unread:
 	case c.After.Failed:
 		a.notifyNews(sessionNews{

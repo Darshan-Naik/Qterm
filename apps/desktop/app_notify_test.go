@@ -2,13 +2,16 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"qterm/internal/activity"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/notify"
+	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 )
 
@@ -222,5 +225,71 @@ func TestApprovalBannerAnswersPlainPermissionsOnly(t *testing.T) {
 	a.approvalAdded("s1", chat.Approval{ID: "a2", Title: "Plan", Plan: &chat.Plan{Text: "x"}})
 	if len(p.posted) != 2 || p.posted[1].Answers != notify.AnswersInApp {
 		t.Fatalf("a plan banner opens the app or turns it down: %+v", p.posted)
+	}
+}
+
+func TestNotifyUserGuardsAndBannerRemoval(t *testing.T) {
+	store := config.NewTestStore(filepath.Join(t.TempDir(), "config.json"))
+	defer store.Close()
+	_ = store.Update(func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{
+			{ID: "s1", Name: "Builder", View: "chat", AdapterID: "claude"},
+			{ID: "w1", Name: "Worker", View: "chat", AdapterID: "claude"},
+			{ID: "m1", Name: "Member", View: "chat", AdapterID: "claude"},
+			{ID: "lead", Name: "Lead", View: "chat", AdapterID: "claude"},
+		}
+		cfg.Bots = []config.BotMeta{{ID: "b1", Name: "Scout", SessionID: "bot-s1"}}
+		cfg.BotJobs = []config.BotJobMeta{{ID: "j1", BotID: "b1", SessionID: "w1", Status: "running"}}
+		cfg.Orchestrators = []config.OrchestratorMeta{{ID: "t1", Title: "Ship", Status: orchestrators.StatusActive, LeadSessionID: "lead"}}
+		cfg.OrchestratorMembers = []config.OrchestratorMemberMeta{
+			{OrchestratorID: "t1", SessionID: "lead", Role: "lead", State: "active"},
+			{OrchestratorID: "t1", SessionID: "m1", Role: "member", State: "active"},
+		}
+	})
+
+	p := &badgePoster{active: false}
+	a := trackActivity(&App{store: store, poster: p})
+	h := &controlHost{app: a}
+
+	// Bot workers and hired orchestrator members must not notify the user directly.
+	if got, err := h.NotifyUser("w1", "", "Help", false); err != nil || got.Delivered || len(p.sent()) != 0 {
+		t.Fatalf("bot worker notify = %+v, err=%v, posted=%d", got, err, len(p.sent()))
+	}
+	if got, err := h.NotifyUser("m1", "", "Help", false); err != nil || got.Delivered || len(p.sent()) != 0 {
+		t.Fatalf("team member notify = %+v, err=%v, posted=%d", got, err, len(p.sent()))
+	}
+
+	// While the app is in front on another session, nothing is delivered.
+	p.active = true
+	a.focusedSessionID = "other"
+	if got, err := h.NotifyUser("s1", "", "Check this", false); err != nil || got.Delivered || len(p.sent()) != 0 {
+		t.Fatalf("front app notify = %+v, err=%v, posted=%d", got, err, len(p.sent()))
+	}
+
+	// In the background, notify_user posts and viewing the session removes its banner.
+	p.active = false
+	if got, err := h.NotifyUser("s1", "", "Check this", false); err != nil || !got.Delivered || len(p.sent()) != 1 {
+		t.Fatalf("background notify = %+v, err=%v, posted=%d", got, err, len(p.sent()))
+	}
+	a.seenSessionNotifications("s1")
+	if !slices.Contains(p.removed, "control-s1") || !slices.Contains(p.removed, "mcp-s1") {
+		t.Fatalf("expected control-s1 and mcp-s1 in removed, got %v", p.removed)
+	}
+}
+
+func TestTerminalPermissionPromptHasNoReplyBox(t *testing.T) {
+	a, _, p := newNotchTestApp(t)
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Sessions = append(cfg.Sessions, config.SessionMeta{ID: "cli1", Name: "CLI", View: "cli", AdapterID: "claude"})
+	})
+	a.activity.Apply("cli1", activity.Event{Kind: activity.Prompt})
+	a.activity.Apply("cli1", activity.Event{Kind: activity.Blocked, Ask: activity.AskApproval, Notice: "Allow bash?"})
+	if al := p.shown.Alert; al == nil || al.Reply != nil {
+		t.Fatalf("terminal approval should not offer plain text reply: %+v", al)
+	}
+	a.activity.Apply("cli1", activity.Event{Kind: activity.Answered})
+	a.activity.Apply("cli1", activity.Event{Kind: activity.Blocked, Ask: activity.AskQuestion, Notice: "Which port?"})
+	if al := p.shown.Alert; al == nil || al.Reply == nil {
+		t.Fatalf("terminal question should offer reply: %+v", al)
 	}
 }
