@@ -108,9 +108,9 @@ export const FileTreeNode = memo(function FileTreeNode({
           title={entry.ignored ? `${entry.path} (ignored)` : entry.path}
           className={cn(
             "flex w-full cursor-pointer select-none items-center gap-1 py-0.5 pr-2 text-left text-xs leading-tight",
-            "hover:bg-sidebar-accent/50",
-            opened && "bg-sidebar-accent/60",
-            active && "bg-sidebar-accent/80 text-sidebar-foreground",
+            "hover:bg-hover",
+            opened && "bg-accent/60",
+            active && "bg-accent text-accent-foreground",
             dropTarget && "bg-primary/15 ring-1 ring-inset ring-primary/40",
             "[&.file-drop-target-active]:bg-primary/15 [&.file-drop-target-active]:ring-1 [&.file-drop-target-active]:ring-inset [&.file-drop-target-active]:ring-primary/40",
             (entry.ignored || cut) && "opacity-45",
@@ -163,15 +163,15 @@ export const FileTreeNode = memo(function FileTreeNode({
             </ContextMenuItem>
             <ContextMenuItem onSelect={act("findUsages")}>
               <Search className="size-3.5 opacity-70" />
-              Find Usages
+              Find usages
             </ContextMenuItem>
             <ContextMenuItem onSelect={act("toggleBlame")}>
               <UserRound className="size-3.5 opacity-70" />
-              {blameOn ? "Hide Blame" : "Show Blame"}
+              {blameOn ? "Hide blame" : "Show blame"}
             </ContextMenuItem>
             <ContextMenuItem onSelect={act("history")}>
               <History className="size-3.5 opacity-70" />
-              File History
+              File history
             </ContextMenuItem>
           </>
         )}

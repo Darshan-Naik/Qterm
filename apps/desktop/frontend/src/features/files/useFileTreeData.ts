@@ -113,6 +113,15 @@ export function useFileTreeData(checkout: string) {
     [loadDir],
   );
 
+  const collapseAll = useCallback(() => {
+    setExpandedState((prev) => {
+      if (prev.size === 0) return prev;
+      const empty = new Set<string>();
+      writeExpanded(checkoutRef.current, empty);
+      return empty;
+    });
+  }, []);
+
   /** Open every folder leading to a path (to show a file opened elsewhere). */
   const revealPath = useCallback(
     (path: string) => {
@@ -134,6 +143,7 @@ export function useFileTreeData(checkout: string) {
     children: listing.children,
     expanded,
     setExpanded,
+    collapseAll,
     revealPath,
     refresh,
   };

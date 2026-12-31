@@ -19,6 +19,7 @@ const INDENT_PX = 12;
 
 type DisplayRow =
   | { kind: "section"; id: "files" | "contents"; label: string; count: number; folded: boolean }
+  | { kind: "match-summary"; key: string; matches: number; files: number }
   | { kind: "file-folder"; key: string; path: string; label: string; depth: number; count: number; collapsed: boolean }
   | {
       kind: "file-item";
@@ -75,9 +76,18 @@ export function FilesSearchResults({
     [viewMode, files, collapsed],
   );
 
+  const normalizedMatches = useMemo(
+    () => matches.map((m) => (m.path.startsWith("./") ? { ...m, path: m.path.slice(2) } : m)),
+    [matches],
+  );
+  const matchFileCount = useMemo(
+    () => new Set(normalizedMatches.map((m) => m.path)).size,
+    [normalizedMatches],
+  );
+
   const matchTreeRows = useMemo(
-    () => (viewMode === "tree" ? flattenSearchTree(buildSearchTree(matches), collapsed) : []),
-    [viewMode, matches, collapsed],
+    () => (viewMode === "tree" ? flattenSearchTree(buildSearchTree(normalizedMatches), collapsed) : []),
+    [viewMode, normalizedMatches, collapsed],
   );
 
   const displayRows = useMemo<DisplayRow[]>(() => {
@@ -125,7 +135,7 @@ export function FilesSearchResults({
       }
     }
 
-    if (matches.length === 0) {
+    if (normalizedMatches.length === 0) {
       if (files.length > 0 && loading) {
         out.push({ kind: "loading-contents", key: "loading-contents" });
       }
@@ -137,8 +147,15 @@ export function FilesSearchResults({
         kind: "section",
         id: "contents",
         label: "In file contents",
-        count: matches.length,
+        count: normalizedMatches.length,
         folded: contentsFolded,
+      });
+    } else {
+      out.push({
+        kind: "match-summary",
+        key: "match-summary",
+        matches: normalizedMatches.length,
+        files: matchFileCount,
       });
     }
 
@@ -169,7 +186,7 @@ export function FilesSearchResults({
           }
         }
       } else {
-        for (const m of matches) {
+        for (const m of normalizedMatches) {
           out.push({
             kind: "match-flat",
             key: `${m.path}:${m.line}:${m.column}`,
@@ -179,7 +196,7 @@ export function FilesSearchResults({
       }
     }
     return out;
-  }, [files, filesFolded, viewMode, fileTreeRows, matches, loading, contentsFolded, matchTreeRows]);
+  }, [files, filesFolded, viewMode, fileTreeRows, normalizedMatches, matchFileCount, loading, contentsFolded, matchTreeRows]);
 
   const virtualizer = useVirtualizer({
     count: displayRows.length,
@@ -188,7 +205,7 @@ export function FilesSearchResults({
       const row = displayRows[index];
       if (!row) return 26;
       if (row.kind === "match-flat") return 38;
-      if (row.kind === "section") return 24;
+      if (row.kind === "section" || row.kind === "match-summary") return 24;
       return 26;
     },
     overscan: 20,
@@ -221,6 +238,14 @@ export function FilesSearchResults({
                 >
                   {row.label}
                 </SectionLabel>
+              );
+              break;
+            case "match-summary":
+              content = (
+                <div className="px-3 pb-1 pt-1 text-micro tabular-nums text-muted-foreground">
+                  {row.matches} {row.matches === 1 ? "match" : "matches"} in {row.files}{" "}
+                  {row.files === 1 ? "file" : "files"}
+                </div>
               );
               break;
             case "file-folder":
@@ -266,7 +291,7 @@ export function FilesSearchResults({
                 <button
                   type="button"
                   style={{ paddingLeft: 10 + row.depth * INDENT_PX }}
-                  className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left hover:bg-sidebar-accent/60"
+                  className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left hover:bg-hover"
                   onClick={() => onOpenMatch(row.path, row.line)}
                 >
                   <span className="w-7 shrink-0 text-right font-mono text-micro tabular-nums text-muted-foreground/70">
@@ -283,7 +308,7 @@ export function FilesSearchResults({
               content = (
                 <button
                   type="button"
-                  className="flex w-full cursor-pointer items-start gap-2 px-2.5 py-1.5 text-left hover:bg-sidebar-accent/60"
+                  className="flex w-full cursor-pointer items-start gap-2 px-2.5 py-1.5 text-left hover:bg-hover"
                   onClick={() => onOpenMatch(m.path, m.line)}
                 >
                   <FileIcon path={m.path} className="mt-0.5" />
@@ -349,7 +374,7 @@ function SidebarFileRow({
       type="button"
       style={depth > 0 ? { paddingLeft: 10 + depth * INDENT_PX } : undefined}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-2 py-1 pr-2.5 text-left text-xs hover:bg-sidebar-accent/60",
+        "flex w-full cursor-pointer items-center gap-2 py-1 pr-2.5 text-left text-xs hover:bg-hover",
         depth === 0 && "px-2.5",
       )}
       onClick={onClick}
@@ -419,7 +444,7 @@ function TreeHeaderRow({
       type="button"
       onClick={onClick}
       style={{ paddingLeft: 8 + depth * INDENT_PX }}
-      className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left text-xs hover:bg-sidebar-accent/60"
+      className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left text-xs hover:bg-hover"
     >
       {collapsed ? (
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />

@@ -11,7 +11,7 @@ import {
   type Ref,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ClipboardPaste, FilePlus, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
+import { ChevronsDownUp, ClipboardPaste, FilePlus, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -49,6 +49,7 @@ import {
 export type FileTreeHandle = {
   /** Start a new file or folder in the selected row's folder. */
   create: (kind: "file" | "dir") => void;
+  collapseAll: () => void;
   refresh: () => void;
 };
 
@@ -80,7 +81,7 @@ export function FileTree({
   filter?: string;
   handleRef?: Ref<FileTreeHandle>;
 }) {
-  const { root, children, expanded, setExpanded, revealPath, refresh } = useFileTreeData(checkout);
+  const { root, children, expanded, setExpanded, collapseAll, revealPath, refresh } = useFileTreeData(checkout);
   const [activePath, setActivePath] = useState<string | null>(selectedPath);
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [creating, setCreating] = useState<{ parent: string; kind: "file" | "dir" } | null>(null);
@@ -429,9 +430,10 @@ export function FileTree({
         const row = rows[rowIndex(rows, activePath)];
         startCreate(kind, folderFor(row?.entry));
       },
+      collapseAll,
       refresh: () => void refresh(),
     }),
-    [rows, activePath, startCreate, refresh],
+    [rows, activePath, startCreate, collapseAll, refresh],
   );
 
   const canPaste = !!clipboard && clipboard.checkout === checkout;
@@ -542,6 +544,10 @@ export function FileTree({
         <ContextMenuItem onSelect={() => startCreate("dir", "")}>
           <FolderPlus className="size-3.5 opacity-70" />
           New folder
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={collapseAll}>
+          <ChevronsDownUp className="size-3.5 opacity-70" />
+          Collapse all folders
         </ContextMenuItem>
         <ContextMenuItem disabled={!canPaste} onSelect={() => onAction("paste", ROOT_ENTRY)} shortcut="⌘V">
           <ClipboardPaste className="size-3.5 opacity-70" />

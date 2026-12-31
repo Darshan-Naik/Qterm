@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useRef, type ReactNode } from "react";
 import {
   CaseSensitive,
   Check,
+  ChevronsDownUp,
   FilePlus,
   Filter,
   FolderPlus,
@@ -14,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { ProjectDot } from "@/components/project";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { checkoutFolder, splitCheckoutId } from "@/lib/checkout";
 import { createPathIndex } from "@/lib/fuzzy";
@@ -59,7 +60,6 @@ export function FilesPanel({
   const treeRef = useRef<FileTreeHandle>(null);
   const [search, updateSearch] = useFilesSearch(checkout);
   const { query: filter, caseSensitive, wholeWord, viewMode, filtersOpen, collapsed } = search;
-  const setFilter = (query: string) => updateSearch({ query });
 
   const query = filter.trim();
   const deferredQuery = useDeferredValue(query);
@@ -68,6 +68,9 @@ export function FilesPanel({
   const exclude = useMemo(() => parseGlobs(search.exclude), [search.exclude]);
   const filtering = include.length > 0 || exclude.length > 0;
   const narrowed = caseSensitive || wholeWord || filtering;
+  const setFilter = (next: string) =>
+    // Collapse empty filter inputs when search is cleared so they stop eating tree height.
+    updateSearch(!next && filtersOpen && !filtering ? { query: next, filtersOpen: false } : { query: next });
 
   const { files } = useProjectFiles(checkout, hasQuery);
   const { data: gitStatusData } = useGitStatus(folder || undefined);
@@ -138,18 +141,9 @@ export function FilesPanel({
   };
 
   const iconButton = (label: string, onClick: () => void, icon: ReactNode) => (
-    <WithTooltip label={label}>
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        className="size-7 text-muted-foreground"
-        aria-label={label}
-        onClick={onClick}
-      >
-        {icon}
-      </Button>
-    </WithTooltip>
+    <IconButton label={label} onClick={onClick}>
+      {icon}
+    </IconButton>
   );
 
   return (
@@ -171,10 +165,11 @@ export function FilesPanel({
             </span>
           ) : null}
         </span>
-        {iconButton("New file", () => create("file"), <FilePlus className="size-3.5" />)}
-        {iconButton("New folder", () => create("dir"), <FolderPlus className="size-3.5" />)}
-        {iconButton("Refresh", () => treeRef.current?.refresh(), <RefreshCw className="size-3.5" />)}
-        {iconButton("Close", () => closeFilesPanel(), <X className="size-3.5" />)}
+        {iconButton("New file", () => create("file"), <FilePlus />)}
+        {iconButton("New folder", () => create("dir"), <FolderPlus />)}
+        {iconButton("Collapse all folders", () => treeRef.current?.collapseAll(), <ChevronsDownUp />)}
+        {iconButton("Refresh", () => treeRef.current?.refresh(), <RefreshCw />)}
+        {iconButton("Close", () => closeFilesPanel(), <X />)}
       </div>
 
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/50 px-2 pb-1.5">
