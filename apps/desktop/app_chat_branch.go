@@ -22,6 +22,11 @@ const sideChatPrompt = "This is a side conversation: a copy of the main conversa
 	"Answer what is asked, concisely, from the conversation so far and anything you can read or look up: files, the web, and the tools of connected servers. " +
 	"Do not carry on with the main task. Change something — edit a file, run a command, call a tool that writes — only when the user asks for it here; each such step is put to them to approve first, and the main conversation will not know it happened."
 
+// sideChatReminder is said again beside each message: the prompt above is far
+// behind by then, and a copy made mid-task reads as a task to finish. "hey" would
+// set it working.
+const sideChatReminder = "<system-reminder>\nThis message is in the side chat. The work in the conversation above is being done in the main conversation, not here: do not continue, finish, check or report on it unless the message asks. Reply to the message itself, and to a greeting with a greeting.\n</system-reminder>\n\n"
+
 const sideExitWait = 5 * time.Second
 
 // ChatRewindResult is returned when a conversation is rewound to a user message.
@@ -433,6 +438,10 @@ func (a *App) ChatSideSend(sessionID, prompt string) error {
 	if err != nil {
 		a.chat.FailSideTurn(sessionID, err.Error())
 		return err
+	}
+	// A command has to come first to be read as one.
+	if !strings.HasPrefix(prompt, "/") {
+		prompt = sideChatReminder + prompt
 	}
 	side.conn.Send(prompt, nil, false)
 	return nil
