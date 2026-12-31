@@ -66,7 +66,7 @@ func TestVisible_ByRole(t *testing.T) {
 		{"bot", "write_terminal", true},
 		{"bot", "create_terminal", true},
 		{"bot", "close_session", true},
-		{"bot", "delete_project", true},
+		{"bot", "remove_project", true},
 		{"bot", "move_session", true},
 		{"bot", "team_roster", false},
 		{"bot", "list_bots", true},

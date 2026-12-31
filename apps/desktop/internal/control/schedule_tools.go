@@ -1,38 +1,10 @@
 package control
 
-import (
-	"fmt"
-	"maps"
-)
+import "fmt"
 
 // ScheduleExpiryDays is how long a schedule made without an expiry runs;
 // filled by the app so the description says the real number.
 var ScheduleExpiryDays int
-
-// formerTools are the schedule tools' names from when schedules were called
-// automations. A session that began under them may still use one; none is listed.
-var formerTools = map[string]string{
-	"automations_list":    "list_schedules",
-	"automations_create":  "create_schedule",
-	"automations_update":  "update_schedule",
-	"automations_delete":  "delete_schedule",
-	"automations_run_now": "run_schedule",
-	"automations_cancel":  "cancel_schedule_run",
-}
-
-// currentTool is what a call to a tool's former name asks for today.
-func currentTool(tool string, args map[string]any) (string, map[string]any) {
-	now, ok := formerTools[tool]
-	if !ok {
-		return tool, args
-	}
-	if id, ok := args["automationId"]; ok {
-		args = maps.Clone(args)
-		args["scheduleId"] = id
-		delete(args, "automationId")
-	}
-	return now, args
-}
 
 func timingProps(props map[string]any) map[string]any {
 	props["everyMinutes"] = map[string]any{"type": "number", "description": `Run every this many minutes, counted from the last run. For "every 30 minutes" or "hourly".`}

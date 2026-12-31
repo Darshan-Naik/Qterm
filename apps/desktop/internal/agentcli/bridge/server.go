@@ -25,12 +25,7 @@ type ControlAPI interface {
 	RenameTerminal(id, name string) error
 	ListTerminals() ([]map[string]any, error)
 	GetTerminal(id string) (map[string]any, error)
-	CreateProject(path, name string) (map[string]any, error)
-	RenameProject(id, name string) error
-	DeleteProject(id string) error
 	ListProjects() ([]map[string]any, error)
-	SetTheme(theme string) error
-	GetTheme() string
 	FocusSession(id string) error
 	SplitTerminal(id, direction, name string) (map[string]any, error)
 	WriteTerminal(id, data string, submit bool) error
@@ -351,44 +346,6 @@ func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
 	case path == "projects" && r.Method == http.MethodGet:
 		list, err := s.api.ListProjects()
 		writeHTTPJSON(w, list, err)
-	case path == "projects" && r.Method == http.MethodPost:
-		var req struct {
-			Path string `json:"path"`
-			Name string `json:"name"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "invalid json", http.StatusBadRequest)
-			return
-		}
-		out, err := s.api.CreateProject(req.Path, req.Name)
-		writeHTTPJSON(w, out, err)
-	case strings.HasPrefix(path, "projects/") && strings.HasSuffix(path, "/rename") && r.Method == http.MethodPost:
-		id := strings.TrimSuffix(strings.TrimPrefix(path, "projects/"), "/rename")
-		var req struct {
-			Name string `json:"name"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "invalid json", http.StatusBadRequest)
-			return
-		}
-		writeHTTPJSON(w, map[string]any{"ok": true}, s.api.RenameProject(id, req.Name))
-	case strings.HasPrefix(path, "projects/") && strings.HasSuffix(path, "/delete") && r.Method == http.MethodPost:
-		id := strings.TrimSuffix(strings.TrimPrefix(path, "projects/"), "/delete")
-		writeHTTPJSON(w, map[string]any{"ok": true, "deleted": id}, s.api.DeleteProject(id))
-	case strings.HasPrefix(path, "projects/") && !strings.Contains(strings.TrimPrefix(path, "projects/"), "/") && r.Method == http.MethodDelete:
-		id := strings.TrimPrefix(path, "projects/")
-		writeHTTPJSON(w, map[string]any{"ok": true, "deleted": id}, s.api.DeleteProject(id))
-	case path == "theme" && r.Method == http.MethodGet:
-		writeHTTPJSON(w, map[string]any{"theme": s.api.GetTheme()}, nil)
-	case path == "theme" && r.Method == http.MethodPost:
-		var req struct {
-			Theme string `json:"theme"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "invalid json", http.StatusBadRequest)
-			return
-		}
-		writeHTTPJSON(w, map[string]any{"ok": true}, s.api.SetTheme(req.Theme))
 	default:
 		http.NotFound(w, r)
 	}

@@ -319,37 +319,6 @@ func mcpTools() []map[string]any {
 				"terminalId": map[string]any{"type": "string"},
 			},
 		}),
-		tool("create_project", "Add a project folder to Qterm", map[string]any{
-			"type":     "object",
-			"required": []any{"path"},
-			"properties": map[string]any{
-				"path": map[string]any{"type": "string"},
-				"name": map[string]any{"type": "string"},
-			},
-		}),
-		tool("rename_project", "Rename a Qterm project", map[string]any{
-			"type":     "object",
-			"required": []any{"id", "name"},
-			"properties": map[string]any{
-				"id":   map[string]any{"type": "string"},
-				"name": map[string]any{"type": "string"},
-			},
-		}),
-		tool("delete_project", "Remove a project from Qterm and stop its sessions (keeps files on disk).", map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"id":        map[string]any{"type": "string", "description": "Project id from list_projects"},
-				"projectId": map[string]any{"type": "string", "description": "Alias for id"},
-			},
-		}),
-		tool("set_theme", "Change Qterm theme (system|dark|light)", map[string]any{
-			"type":     "object",
-			"required": []any{"theme"},
-			"properties": map[string]any{
-				"theme": map[string]any{"type": "string"},
-			},
-		}),
-		tool("get_theme", "Get current Qterm theme", map[string]any{"type": "object", "properties": map[string]any{}}),
 	}
 }
 
@@ -395,21 +364,6 @@ func callTool(base, token, terminalHint, name string, args map[string]any) (stri
 		method, path = http.MethodGet, "/v1/tools/unread"
 	case "open_in_ide":
 		method, path, body = http.MethodPost, "/v1/tools/open-ide", args
-	case "create_project":
-		method, path, body = http.MethodPost, "/v1/tools/projects", args
-	case "rename_project":
-		id := argString(args, "id")
-		method, path, body = http.MethodPost, "/v1/tools/projects/"+id+"/rename", map[string]any{"name": args["name"]}
-	case "delete_project":
-		id := argString(args, "id", "projectId")
-		if id == "" {
-			return "", fmt.Errorf("project id is required")
-		}
-		method, path, body = http.MethodPost, "/v1/tools/projects/"+id+"/delete", map[string]any{}
-	case "get_theme":
-		method, path = http.MethodGet, "/v1/tools/theme"
-	case "set_theme":
-		method, path, body = http.MethodPost, "/v1/tools/theme", args
 	default:
 		return "", fmt.Errorf("unknown tool %s", name)
 	}

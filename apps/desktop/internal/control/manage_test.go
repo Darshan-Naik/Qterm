@@ -86,3 +86,20 @@ func TestSettingInWords(t *testing.T) {
 		}
 	}
 }
+
+func TestFormerNamesStillWork(t *testing.T) {
+	given := map[string]any{"id": "p1", "name": "New"}
+	if tool, args := currentTool("rename_project", given); tool != "update_project" || args["projectId"] != "p1" || args["name"] != "New" {
+		t.Fatalf("rename_project is %s %v", tool, args)
+	}
+	if given["id"] != "p1" {
+		t.Fatal("the call's own arguments changed")
+	}
+	tool, args := currentTool("set_theme", map[string]any{"theme": "light"})
+	if changes, _ := args["changes"].(map[string]any); tool != "update_settings" || changes["theme"] != "light" {
+		t.Fatalf("set_theme is %s %v", tool, args)
+	}
+	if tool, args := currentTool("automations_delete", map[string]any{"automationId": "a"}); tool != "delete_schedule" || args["scheduleId"] != "a" {
+		t.Fatalf("automations_delete is %s %v", tool, args)
+	}
+}

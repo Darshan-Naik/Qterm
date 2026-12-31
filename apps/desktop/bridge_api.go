@@ -405,29 +405,6 @@ func (b *bridgeAPI) GetTerminal(id string) (map[string]any, error) {
 	}, nil
 }
 
-func (b *bridgeAPI) CreateProject(path, name string) (map[string]any, error) {
-	p, err := b.app.AddProject(path, name)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"id": p.ID, "name": p.Name, "path": p.Path}, nil
-}
-
-func (b *bridgeAPI) RenameProject(id, name string) error {
-	return b.app.RenameProject(id, name)
-}
-
-func (b *bridgeAPI) DeleteProject(id string) error {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return fmt.Errorf("project id is required")
-	}
-	if _, ok := b.app.projects.Get(id); !ok {
-		return fmt.Errorf("project %q not found", id)
-	}
-	return b.app.RemoveProject(id)
-}
-
 func (b *bridgeAPI) ListProjects() ([]map[string]any, error) {
 	list := b.app.ListProjects()
 	out := make([]map[string]any, 0, len(list))
@@ -435,20 +412,6 @@ func (b *bridgeAPI) ListProjects() ([]map[string]any, error) {
 		out = append(out, map[string]any{"id": p.ID, "name": p.Name, "path": p.Path})
 	}
 	return out, nil
-}
-
-func (b *bridgeAPI) SetTheme(theme string) error {
-	if err := b.app.SaveTheme(theme); err != nil {
-		return err
-	}
-	if b.app.app != nil {
-		b.app.emit("app:theme", theme)
-	}
-	return nil
-}
-
-func (b *bridgeAPI) GetTheme() string {
-	return b.app.GetConfig().Theme
 }
 
 func (b *bridgeAPI) FocusSession(id string) error {

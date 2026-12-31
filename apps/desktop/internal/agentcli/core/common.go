@@ -144,7 +144,7 @@ func QtermSkillMarkdown() string {
 		"Shell hooks can also run: q-term notify \"message\" and q-term jump-unread.",
 		"open_in_ide: omit path to open this terminal's folder.",
 		"",
-		"Other tools: list_terminals, list_unread, list_projects, focus_terminal, set_theme.",
+		"Other tools: list_terminals, list_unread, list_projects, focus_terminal, update_settings (the theme and every other setting).",
 		"",
 	}, "\n")
 }

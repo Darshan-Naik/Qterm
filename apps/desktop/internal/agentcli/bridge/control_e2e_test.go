@@ -54,7 +54,7 @@ func TestControlEndToEnd(t *testing.T) {
 	for _, n := range names {
 		seen[n]++
 	}
-	for _, need := range []string{"spawn_session", "browser_open", "read_problems", "app_extension_list", "write_terminal", "list_projects", "delete_project"} {
+	for _, need := range []string{"spawn_session", "browser_open", "read_problems", "app_extension_list", "write_terminal", "list_projects", "remove_project"} {
 		if seen[need] != 1 {
 			t.Fatalf("%s listed %d times in %v", need, seen[need], names)
 		}
@@ -97,7 +97,7 @@ func TestControlEndToEnd(t *testing.T) {
 	if !strings.Contains(string(raw), `"_meta":{"anthropic/alwaysLoad":true}`) {
 		t.Fatal("bot_express isn't loaded up front")
 	}
-	if !botTools["write_terminal"] || !botTools["create_terminal"] || !botTools["delete_project"] || !botTools["bot_dispatch"] || !botTools["get_terminal_id"] || botTools["team_roster"] {
+	if !botTools["write_terminal"] || !botTools["create_terminal"] || !botTools["remove_project"] || !botTools["bot_dispatch"] || !botTools["get_terminal_id"] || botTools["team_roster"] {
 		t.Fatalf("bot tools %v", botTools)
 	}
 
