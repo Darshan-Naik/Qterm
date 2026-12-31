@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Archive,
   Bot,
@@ -15,13 +15,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  CancelOrchestrator,
   DeleteOrchestrator,
-  PauseOrchestrator,
-  ResumeOrchestrator,
-  SetOrchestratorApprovalMode,
   SetOrchestratorArchived,
-  SetOrchestratorMemberState,
 } from "../../../wailsjs/go/main/App";
 import {
   ContextMenu,
@@ -36,152 +31,43 @@ import { GiveBackMenuItem } from "@/features/bots/GiveBackMenuItem";
 import type { BotRowData } from "@/features/bots/types";
 import { confirm } from "@/lib/confirm";
 import { CHEVRON_TURN } from "@/lib/motion";
-import { isWorkingState } from "@/lib/workingStates";
 import { focusSession } from "@/lib/sessions";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
-import { vtKey } from "@/lib/viewTransition";
+import { useTransitionedList, vtKey } from "@/lib/viewTransition";
+import { orchestratorTabId } from "@/lib/workspaceTabs";
 import { glideSidebar } from "@/features/sidebar/glideSidebar";
+import { useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { useBots } from "@/queries";
 import { useUI } from "@/store/ui";
-import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
+import type { AgentCLIOption } from "./adapterLabels";
+import { STATUS_COLOR, teamTone } from "./memberStatus";
+import { orchestratorActions } from "./orchestratorActions";
 import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
 import { OrchestratorGateBar } from "./OrchestratorGateBar";
 import { openOrchestratorView } from "./openOrchestratorView";
 import { openHoldOrchestratorGate } from "./OrchestratorDialogs";
-import { refreshOrchestrators, orchestratorEnded, type OrchestratorItem, type OrchestratorMember } from "./useOrchestrators";
-
-type PaneAnim = Record<string, string | undefined>;
+import { OrchestratorMemberRow } from "./OrchestratorMemberRow";
+import { teamOf, teamRows } from "./team";
+import { refreshOrchestrators, orchestratorEnded, type OrchestratorItem } from "./useOrchestrators";
 
 const reportErr = (fallback: string) => (e: unknown) => {
   toast.error(String((e as { message?: string })?.message || e || fallback));
 };
 
-function memberStatusTone(state: string | undefined, anim: string): string {
-  if (state === "dismissed") return "bg-muted-foreground/35";
-  if (state === "blocked") return "bg-status-waiting/80";
-  if (state === "done" || anim === "task_complete") return "bg-status-success/80";
-  if (state === "waiting" || anim === "action_required") return "bg-status-waiting/80";
-  if (isWorkingState(anim)) {
-    return "bg-status-running/80";
-  }
-  return "bg-muted-foreground/45";
-}
-
-function memberStatusLabel(state: string | undefined, anim: string): string {
-  if (state === "dismissed") return "Dismissed";
-  if (state === "blocked") return "Blocked";
-  if (state === "done" || anim === "task_complete") return "Done";
-  if (state === "waiting" || anim === "action_required") return "Needs you";
-  if (isWorkingState(anim)) {
-    return "Working";
-  }
-  return state === "active" ? "Ready" : state || "Ready";
-}
-
-function orchestratorPulseKey(orchestrator: OrchestratorItem, animations: PaneAnim): string {
-  if (orchestrator.status === "paused") return "Paused|bg-muted-foreground/50";
-  if (orchestrator.status === "awaiting-approval" || orchestrator.openGate) return "Gate|bg-status-waiting/80";
-  if (orchestrator.status === "done" || orchestrator.status === "archived" || orchestrator.status === "cancelled") {
-    const label =
-      orchestrator.status === "archived" ? "Archived" : orchestrator.status === "cancelled" ? "Cancelled" : "Done";
-    return `${label}|bg-muted-foreground/40`;
-  }
-  let needs = false;
-  let working = false;
-  let done = 0;
-  let live = 0;
-  for (const m of orchestrator.members) {
-    if (m.state === "dismissed") continue;
-    live += 1;
-    const anim = animations[m.sessionId] || "none";
-    const label = memberStatusLabel(m.state, anim);
-    if (label === "Needs you" || label === "Blocked") needs = true;
-    else if (label === "Working") working = true;
-    else if (label === "Done") done += 1;
-  }
-  if (needs) return "Needs you|bg-status-waiting/80";
-  if (working) return "Working|bg-status-running/80";
-  if (live > 0 && done === live) return "Done|bg-status-success/80";
-  return "Ready|bg-muted-foreground/45";
-}
-
-function roleDisplay(member: OrchestratorMember, roles: OrchestratorRoleOpt[]): string {
-  if (member.role === "lead") return "Lead";
-  const hit = roles.find((r) => r.id === member.roleId || r.name === member.role);
-  if (hit?.label) return hit.label;
-  if (member.role && member.role !== "member") {
-    return member.role.charAt(0).toUpperCase() + member.role.slice(1);
-  }
-  return "Member";
-}
-
-function OrchestratorMemberItem({
-  orchestratorId,
-  member,
-  roles,
-  clis,
-  kept,
-}: {
-  orchestratorId: string;
-  member: OrchestratorMember;
-  roles: OrchestratorRoleOpt[];
-  clis: AgentCLIOption[];
-  kept?: boolean;
-}) {
-  const focused = useUI((s) => s.focusedSessionId === member.sessionId);
-  const anim = useUI((s) => s.paneAnimations[member.sessionId] || "none");
-  const isLead = member.role === "lead";
-  const seat = roleDisplay(member, roles);
-  const label = member.name || seat;
-  const status = memberStatusLabel(member.state, anim);
-  const adapter = member.adapterId ? adapterLabel(clis, member.adapterId) : "";
-  const meta = adapter ? `${seat} · ${adapter}` : seat;
-
-  return (
-    <div
-      data-session-row={member.sessionId}
-      className={cn(
-        "group/member relative flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors",
-        focused
-          ? "bg-primary/10 font-medium text-foreground"
-          : "text-muted-foreground hover:bg-hover hover:text-foreground"
-      )}
-    >
-      <span
-        className={cn("size-1.5 shrink-0 rounded-full", memberStatusTone(member.state, anim))}
-        title={status}
-      />
-      <button
-        type="button"
-        role="button"
-        data-nav-row=""
-        title={`${label} (${meta})`}
-        className={cn("flex min-w-0 flex-1 items-baseline gap-1.5 text-left", NAV_ROW_FOCUS)}
-        onClick={() => void focusSession(member.sessionId)}
-      >
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="max-w-[42%] shrink truncate text-meta font-normal opacity-65">
-          {seat}
-        </span>
-      </button>
-      {!kept && !isLead && member.state !== "dismissed" ? (
-        <button
-          type="button"
-          className="shrink-0 text-micro opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/member:opacity-100 group-hover/member:opacity-100 hover:text-foreground"
-          onClick={(e) => {
-            e.stopPropagation();
-            void SetOrchestratorMemberState(orchestratorId, member.sessionId, "dismissed")
-              .then(() => refreshOrchestrators())
-              .catch(reportErr("Could not dismiss member"));
-          }}
-        >
-          Dismiss
-        </button>
-      ) : null}
-    </div>
-  );
-}
+const TONE_LABEL: Record<ReturnType<typeof teamTone>, string> = {
+  waiting: "Needs you",
+  failed: "Turn failed",
+  working: "Working",
+  done: "Done",
+  idle: "Ready",
+};
+const STATUS_LABEL: Record<string, string> = {
+  paused: "Paused",
+  archived: "Archived",
+  cancelled: "Cancelled",
+  done: "Done",
+};
 
 /**
  * Orchestrated orchestrator session rendered inside its project's session list.
@@ -207,32 +93,35 @@ export function OrchestratorRow({
   const keeper = orchestrator.keptBy
     ? (bots as BotRowData[] | undefined)?.find((b) => b.id === orchestrator.keptBy)
     : undefined;
-  const pulseRaw = useUI((s) => orchestratorPulseKey(orchestrator, s.paneAnimations));
-  const leadFocused = useUI(
-    (s) => Boolean(orchestrator.leadSessionId && s.focusedSessionId === orchestrator.leadSessionId)
+  const front = useUI(
+    (s) =>
+      s.focusedSessionId === orchestratorTabId(orchestrator.id) ||
+      Boolean(orchestrator.leadSessionId && s.focusedSessionId === orchestrator.leadSessionId)
   );
-  const [pulseLabel, pulseTone] = pulseRaw.split("|");
 
   // Released members keep their chat for the orchestrator view, not the sidebar.
-  const lead = orchestrator.members.find((m) => m.role === "lead");
-  const others = orchestrator.members.filter((m) => m.role !== "lead" && m.state !== "dismissed");
-  const ordered = [lead, ...others].filter((m): m is OrchestratorMember => Boolean(m));
+  const leadId = orchestrator.leadSessionId;
+  const team = useMemo(
+    () => teamOf(orchestrator.members.filter((m) => m.role === "lead" || m.state !== "dismissed"), leadId),
+    [orchestrator.members, leadId]
+  );
+  const tone = useUI((s) => teamTone(team, s));
+  const nextRows = useMemo(() => teamRows(team, leadId), [team, leadId]);
+  const searching = useSidebarQuery().length > 0;
+  const rows = useTransitionedList(
+    nextRows,
+    nextRows.map((row) => `${row.member.sessionId}:${row.depth}`).join("|"),
+    !searching
+  );
   const gated = orchestrator.approvalMode === "gated";
   const paused = orchestrator.status === "paused";
   const active = !orchestratorEnded(orchestrator.status) && orchestrator.status !== "archived";
-
-  const onCancel = async () => {
-    const ok = await confirm({
-      title: `Cancel orchestrator "${orchestrator.title}"?`,
-      description: "Every member stops and is released.",
-      confirmLabel: "Cancel orchestrator",
-      destructive: true,
-    });
-    if (!ok) return;
-    void CancelOrchestrator(orchestrator.id)
-      .then(() => refreshOrchestrators())
-      .catch(reportErr("Could not cancel orchestrator"));
-  };
+  const waiting = !paused && (orchestrator.status === "awaiting-approval" || Boolean(orchestrator.openGate));
+  const pulse = waiting
+    ? { label: "Waiting on your approval", color: STATUS_COLOR.waiting }
+    : STATUS_LABEL[orchestrator.status]
+      ? { label: STATUS_LABEL[orchestrator.status], color: STATUS_COLOR.idle }
+      : { label: TONE_LABEL[tone], color: STATUS_COLOR[tone] };
 
   const onArchive = async () => {
     if (active) {
@@ -270,10 +159,14 @@ export function OrchestratorRow({
         <ContextMenuTrigger asChild>
           <div
             className={cn(
-              "group/orchestrator flex h-8 min-w-0 items-center gap-1 rounded-md px-1.5 transition-colors",
-              leadFocused
+              // The chevron stands over the team's guide lines.
+              "group/orchestrator flex h-8 min-w-0 items-center gap-1 rounded-md pl-[9px] pr-1.5 transition-colors",
+              front
                 ? "bg-primary/10 font-medium text-foreground"
-                : "text-foreground/80 hover:bg-hover hover:text-foreground"
+                : waiting
+                  ? "text-status-waiting hover:bg-hover"
+                  : "text-foreground/80 hover:bg-hover hover:text-foreground",
+              !active && !front && "opacity-65"
             )}
             {...vtKey(`team-${orchestrator.id}`)}
           >
@@ -295,6 +188,7 @@ export function OrchestratorRow({
             <button
               type="button"
               data-nav-row=""
+              title={`${orchestrator.title} · ${pulse.label}`}
               className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-xs", NAV_ROW_FOCUS)}
               onClick={() => {
                 if (orchestrator.leadSessionId) void focusSession(orchestrator.leadSessionId);
@@ -307,11 +201,11 @@ export function OrchestratorRow({
               />
               <span className="min-w-0 flex-1 truncate font-medium">{orchestrator.title}</span>
               <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
-                {ordered.length}
+                {rows.length}
               </span>
               <span
-                className={cn("size-1.5 shrink-0 rounded-full", pulseTone)}
-                title={pulseLabel}
+                className="size-1.5 shrink-0 rounded-full"
+                style={{ background: pulse.color }}
               />
             </button>
             <WithTooltip label="Open orchestrator view">
@@ -377,9 +271,7 @@ export function OrchestratorRow({
               {active ? (
                 <ContextMenuItem
                   onClick={() =>
-                    void (paused ? ResumeOrchestrator(orchestrator.id) : PauseOrchestrator(orchestrator.id))
-                      .then(() => refreshOrchestrators())
-                      .catch(reportErr(paused ? "Could not resume orchestrator" : "Could not pause orchestrator"))
+                    void (paused ? orchestratorActions.resume(orchestrator) : orchestratorActions.pause(orchestrator))
                   }
                 >
                   {paused ? <Play className="size-3.5 opacity-75" /> : <Pause className="size-3.5 opacity-75" />}
@@ -388,11 +280,7 @@ export function OrchestratorRow({
               ) : null}
               {active ? (
                 <ContextMenuItem
-                  onClick={() =>
-                    void SetOrchestratorApprovalMode(orchestrator.id, gated ? "autonomous" : "gated")
-                      .then(() => refreshOrchestrators())
-                      .catch(reportErr("Could not change approval mode"))
-                  }
+                  onClick={() => void orchestratorActions.setGated(orchestrator, !gated)}
                 >
                   <ShieldCheck className="size-3.5 opacity-75" />
                   {gated ? "Switch to autonomous" : "Switch to gated"}
@@ -409,7 +297,7 @@ export function OrchestratorRow({
               <GiveBackMenuItem sessionId={orchestrator.leadSessionId} />
               <ContextMenuSeparator />
               {active ? (
-                <ContextMenuItem onClick={() => void onCancel()}>
+                <ContextMenuItem onClick={() => void orchestratorActions.cancel(orchestrator)}>
                   <CircleStop className="size-3.5 opacity-75" />
                   Cancel orchestrator
                 </ContextMenuItem>
@@ -443,13 +331,17 @@ export function OrchestratorRow({
         </div>
       ) : null}
 
-      {expanded && ordered.length > 0 ? (
-        <div className="ml-3.5 mt-0.5 min-w-0 space-y-0.5 border-l border-sidebar-border/75 pl-2">
-          {ordered.map((member) => (
-            <OrchestratorMemberItem
+      {expanded && rows.length > 0 ? (
+        <div className="flex flex-col gap-1 py-0.5">
+          {rows.map(({ member, depth, trail }) => (
+            <OrchestratorMemberRow
               key={member.sessionId}
               orchestratorId={orchestrator.id}
               member={member}
+              team={team}
+              depth={depth}
+              trail={trail}
+              accent={accent}
               roles={roles}
               clis={clis}
               kept={kept}
@@ -457,7 +349,6 @@ export function OrchestratorRow({
           ))}
         </div>
       ) : null}
-
     </div>
   );
 }
