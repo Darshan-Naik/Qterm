@@ -1,9 +1,13 @@
 import type { ComponentType } from "react";
-import { Archive, ArrowUpRight, Pause, Play, Square, Trash2 } from "lucide-react";
+import { Archive, ArrowUpRight, Pause, Play, ShieldOff, Square, Trash2 } from "lucide-react";
 import { ProjectDot } from "@/components/project";
 import { IconButton } from "@/components/ui/icon-button";
-import { focusSession } from "@/lib/sessions";
+import { botOfSchedule } from "@/features/bots/schedules";
+import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
+import { unarchiveSession } from "@/lib/sessionArchive";
+import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import { useBots } from "@/queries";
 import { useUI } from "@/store/ui";
 import { isScheduleRunning, timingLabel } from "./format";
 import { openScheduleDetail } from "./openScheduleDetail";
@@ -27,14 +31,34 @@ type ScheduleManagerRowProps = {
 
 /** One schedule in the list of all of them: how it stands, and what can be done to it on hover. */
 export function ScheduleManagerRow({ schedule, now, onLeave }: ScheduleManagerRowProps) {
+  const { data: bots } = useBots();
   const project = useUI((s) => s.projects.find((p) => p.id === schedule.projectId));
+  const sessions = useUI((s) => s.sessions);
+  const archivedSessions = useUI((s) => s.archivedSessions);
+  const bot = botOfSchedule(bots ?? [], schedule);
   const lastRun = schedule.runs?.[0];
   const running = isScheduleRunning(schedule);
   const sessionId = schedule.sessionId || lastRun?.sessionId;
+  const openSession = () => {
+    if (!sessionId) return;
+    if (sessions.some((s) => s.id === sessionId)) {
+      void focusSession(sessionId);
+    } else if (archivedSessions.some((s) => s.id === sessionId)) {
+      void unarchiveSession(sessionId);
+    }
+    onLeave();
+  };
+  const owner = bot
+    ? { name: bot.name, color: bot.color }
+    : project
+      ? { name: project.name, color: project.color, isProject: true }
+      : isUnbound(schedule.projectId)
+        ? { name: "Home", color: undefined }
+        : null;
 
   const actions: RowAction[] = [
     ...(sessionId
-      ? [{ label: "Open session", Icon: ArrowUpRight, run: () => (void focusSession(sessionId), onLeave()) }]
+      ? [{ label: "Open session", Icon: ArrowUpRight, run: openSession }]
       : []),
     ...(isOver(schedule, now)
       ? []
@@ -69,15 +93,32 @@ export function ScheduleManagerRow({ schedule, now, onLeave }: ScheduleManagerRo
       >
         <span className="flex items-center gap-2">
           <span className="truncate text-sm font-medium leading-snug">{schedule.name}</span>
+          {schedule.runsWith?.permissionMode === "full-access" ? (
+            <span
+              title={MODE_LOOKS["full-access"].hint}
+              className="inline-flex shrink-0 items-center gap-1 rounded bg-status-error/10 px-1.5 py-px text-micro text-status-error"
+            >
+              <ShieldOff className="size-2.5 shrink-0" />
+              Full access
+            </span>
+          ) : null}
           {lastRun?.status === "failed" ? (
             <span className="shrink-0 rounded bg-destructive/15 px-1.5 py-px text-micro text-destructive">Failed</span>
           ) : null}
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
-          {project ? (
+          {owner ? (
             <>
-              <ProjectDot color={project.color} />
-              <span className="max-w-[40%] shrink-0 truncate">{project.name}</span>
+              {owner.isProject ? (
+                <ProjectDot color={owner.color} />
+              ) : (
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 rounded-[3px] bg-muted-foreground/40"
+                  style={owner.color ? { backgroundColor: owner.color } : undefined}
+                />
+              )}
+              <span className="max-w-[40%] shrink-0 truncate">{owner.name}</span>
               <span>·</span>
             </>
           ) : null}

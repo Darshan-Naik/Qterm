@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, CalendarClock } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArchiveRestore, ArrowUpRight, CalendarClock } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { projectAccent } from "@/lib/projectColors";
+import { unarchiveSession } from "@/lib/sessionArchive";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { scheduleTabId } from "@/lib/workspaceTabs";
 import { botOfSchedule } from "@/features/bots/schedules";
@@ -25,8 +27,10 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
   );
   const project = useUI((s) => s.projects.find((p) => p.id === schedule?.projectId));
   const sessions = useUI((s) => s.sessions);
+  const archivedSessions = useUI((s) => s.archivedSessions);
   const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
+  const sidePaneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -45,8 +49,27 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
 
   const sessionId = picked || schedule.sessionId || schedule.runs?.[0]?.sessionId || null;
   const session = sessionId ? sessions.find((s) => s.id === sessionId) : undefined;
+  const archived = !session && sessionId ? archivedSessions.find((s) => s.id === sessionId) : undefined;
   const bot = botOfSchedule(bots ?? [], schedule);
   const projectName = bot?.name || project?.name || (isUnbound(schedule.projectId) ? "Home" : "Project");
+
+  const openRunSession = (id: string) => {
+    if (sessions.some((s) => s.id === id)) {
+      void focusSession(id);
+      return;
+    }
+    if (archivedSessions.some((s) => s.id === id)) {
+      void unarchiveSession(id);
+    }
+  };
+
+  const selectRunSession = (id: string) => {
+    setPicked(id);
+    // On narrow widths the side-by-side pane is hidden, so clicking a run opens its session directly.
+    if (!sidePaneRef.current || sidePaneRef.current.offsetParent === null) {
+      openRunSession(id);
+    }
+  };
 
   return (
     <div className="@container/schedule flex size-full min-h-0 bg-panel">
@@ -57,12 +80,18 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
           projectColor={bot?.color || (project ? projectAccent(project.color) : undefined)}
           now={now}
           selectedSessionId={sessionId}
-          onSelectSession={setPicked}
-          onOpenSession={session ? () => void focusSession(session.id) : undefined}
+          onSelectSession={selectRunSession}
+          onOpenSession={
+            session
+              ? () => void focusSession(session.id)
+              : archived
+                ? () => void unarchiveSession(archived.id)
+                : undefined
+          }
         />
       </div>
       {/* Beside it only where both can be read; else its session opens in a tab. */}
-      <div className="hidden min-h-0 min-w-0 flex-1 flex-col @4xl/schedule:flex">
+      <div ref={sidePaneRef} className="hidden min-h-0 min-w-0 flex-1 flex-col @4xl/schedule:flex">
         {session ? (
           <>
             <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs">
@@ -87,6 +116,13 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
               )}
             </div>
           </>
+        ) : archived ? (
+          <div className="flex size-full flex-col items-center justify-center gap-2.5 text-xs text-muted-foreground">
+            <span>That run&apos;s session is archived.</span>
+            <Button size="sm" variant="secondary" onClick={() => void unarchiveSession(archived.id)}>
+              <ArchiveRestore className="size-3.5" /> Restore and open
+            </Button>
+          </div>
         ) : (
           <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
             {sessionId ? "That run's session is archived or gone." : "No run yet."}
