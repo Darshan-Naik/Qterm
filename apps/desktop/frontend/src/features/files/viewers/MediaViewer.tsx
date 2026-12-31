@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { FileWarning } from "lucide-react";
 import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,6 +9,9 @@ import type { FileCheckout } from "../useFileCheckout";
 import { ImageView } from "./ImageView";
 import { useMediaUrl } from "./useMediaUrl";
 import { ViewerToolbar } from "./ViewerToolbar";
+
+// The engine that draws PDFs is heavy; it loads with the first one opened.
+const PdfView = lazy(() => import("./PdfView").then((m) => ({ default: m.PdfView })));
 
 /** Images, video, audio and PDFs, shown in the viewer. */
 export function MediaViewer({
@@ -56,7 +59,11 @@ export function MediaViewer({
       </div>
     );
   } else {
-    body = <iframe title={name} src={state.url} className="h-full w-full border-0 bg-background" />;
+    body = (
+      <Suspense fallback={<DelayedLoading label="Loading…" />}>
+        <PdfView url={state.url} bar={bar} />
+      </Suspense>
+    );
   }
 
   return (
