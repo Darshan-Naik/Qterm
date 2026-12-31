@@ -3,6 +3,7 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { ChevronRight } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
+import { useExclusiveFloating } from "./exclusiveFloating"
 import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
 import {
   MENU_CHEVRON,
@@ -22,7 +23,24 @@ import {
 const PLACED = `${MENU_PLACED} max-h-[var(--radix-dropdown-menu-content-available-height)]`
 
 export { DropdownMenuSearch } from "./menu-search"
-export const DropdownMenu = DropdownMenuPrimitive.Root
+
+/** Opening any dropdown closes every other open dropdown or popover. */
+export function DropdownMenu({
+  open,
+  onOpenChange,
+  children,
+  ...props
+}: ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  const floating = useExclusiveFloating(open, onOpenChange)
+  return (
+    <floating.Provider value={floating.ancestors}>
+      <DropdownMenuPrimitive.Root open={floating.open} onOpenChange={floating.onOpenChange} {...props}>
+        {children}
+      </DropdownMenuPrimitive.Root>
+    </floating.Provider>
+  )
+}
+
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group
 export const DropdownMenuSub = DropdownMenuPrimitive.Sub

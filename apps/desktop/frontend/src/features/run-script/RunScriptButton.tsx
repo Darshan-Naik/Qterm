@@ -142,7 +142,7 @@ export function RunScriptButton() {
       <DropdownMenuContent
         side={side}
         align={align}
-        className="w-64"
+        className="flex w-64 flex-col overflow-hidden"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DropdownMenuSearch
@@ -155,6 +155,7 @@ export function RunScriptButton() {
             </IconButton>
           }
         />
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {data?.runtime || data?.packageManager || data?.badge ? (
           <DropdownMenuLabel className="flex items-center justify-between gap-1.5">
             Scripts
@@ -218,6 +219,7 @@ export function RunScriptButton() {
             </DropdownMenuItem>
           </>
         ) : null}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

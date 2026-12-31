@@ -2,9 +2,25 @@ import type { ComponentProps } from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
+import { useExclusiveFloating } from "./exclusiveFloating"
 import { FLOATING, POPOVER_PLACED } from "./surfaces"
 
-export const Popover = PopoverPrimitive.Root
+export function Popover({
+  open,
+  onOpenChange,
+  children,
+  ...props
+}: ComponentProps<typeof PopoverPrimitive.Root>) {
+  const floating = useExclusiveFloating(open, onOpenChange)
+  return (
+    <floating.Provider value={floating.ancestors}>
+      <PopoverPrimitive.Root open={floating.open} onOpenChange={floating.onOpenChange} {...props}>
+        {children}
+      </PopoverPrimitive.Root>
+    </floating.Provider>
+  )
+}
+
 export const PopoverTrigger = PopoverPrimitive.Trigger
 export const PopoverAnchor = PopoverPrimitive.Anchor
 

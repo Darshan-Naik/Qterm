@@ -110,7 +110,7 @@ export function DialogContent({
       >
         <PortalZoom
           className={cn(
-            "relative mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-dialog",
+            "relative mx-auto flex min-h-0 w-full flex-auto flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-dialog",
             className
           )}
         >
@@ -138,7 +138,7 @@ export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
 }
 
 export function DialogBody({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", className)} {...props} />
+  return <div className={cn("min-h-0 flex-auto overflow-y-auto px-5 py-4", className)} {...props} />
 }
 
 /**

@@ -44,8 +44,8 @@ export function DropdownMenuSearch({
 
   return (
     <div
-      // Over the menu's own padding too, or rows show above it as they scroll.
-      className="sticky -top-1 z-10 -mx-1 -mt-1 mb-1 flex items-center gap-1.5 border-b border-border/60 bg-popover px-2.5 py-1.5"
+      // Flush to the menu's edges; stays pinned above the scrollable list without sticky (WebKit clips sticky under zoom).
+      className="relative z-10 -mx-1 -mt-1 mb-1 flex shrink-0 items-center gap-1.5 border-b border-border/60 bg-popover px-2.5 py-1.5"
       onKeyDown={keepKeysInField}
     >
       <Search className="size-3.5 shrink-0 text-muted-foreground" />

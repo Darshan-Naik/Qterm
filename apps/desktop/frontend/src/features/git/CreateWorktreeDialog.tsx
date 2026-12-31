@@ -294,12 +294,13 @@ export function CreateWorktreeDialog({
                       <span className="ml-auto text-micro text-muted-foreground">current</span>
                     ) : null}
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-72 w-[22rem] overflow-auto">
+                  <DropdownMenuContent align="start" className="flex max-h-72 w-[22rem] flex-col overflow-hidden">
                     <DropdownMenuSearch
                       value={baseQuery}
                       onChange={setBaseQuery}
                       placeholder="Search branches…"
                     />
+                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
                     {baseOptions.local.length + baseOptions.remote.length === 0 ? (
                       <p className="px-2 py-3 text-center text-xs text-muted-foreground">No branches match</p>
                     ) : null}
@@ -330,6 +331,7 @@ export function CreateWorktreeDialog({
                         ))}
                       </>
                     ) : null}
+                    </div>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
