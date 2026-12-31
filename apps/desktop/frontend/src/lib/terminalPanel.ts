@@ -9,6 +9,7 @@ import {
   drawerScopeKey,
   drawerTerminalsForScope,
   isTerminalDrawerPaneId,
+  moveDrawerTab,
   openDrawerTabIds,
   removeDrawerTab,
   resolveActiveDrawerTabId,
@@ -200,6 +201,14 @@ export async function splitDrawerTerminal(scopeArg?: string): Promise<SessionInf
   }
   void SetFocusedSession(info.id);
   return info;
+}
+
+/** Put an open tab down beside another in its strip. */
+export function moveTerminalDrawerTab(scope: string, id: string, target: string, place: "before" | "after") {
+  const now = uiStore.get();
+  const tabs = openDrawerTabIds(now, scope);
+  const next = moveDrawerTab(tabs, id, target, place);
+  if (next !== tabs) uiStore.set({ terminalDrawerTabsByScope: { ...now.terminalDrawerTabsByScope, [scope]: next } });
 }
 
 /** Close the secondary side-by-side split pane in the bottom drawer without killing its PTY. */

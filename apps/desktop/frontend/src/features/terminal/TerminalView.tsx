@@ -27,6 +27,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import type { SessionManagerInfo } from "@/features/chat/types";
@@ -63,6 +64,7 @@ import {
   isTerminalScrolledUp,
   onTerminalExitState,
   onTerminalScrolledUp,
+  onTerminalStarted,
   pasteIntoTerminal,
   scrollTerminalToBottom,
   selectAllTerminal,
@@ -90,6 +92,8 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   const [hasSelection, setHasSelection] = useState(false);
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const [exited, setExited] = useState(() => isTerminalExited(sessionId));
+  const [starting, setStarting] = useState(false);
+  const isAgent = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.kind === "agent");
   const [restarting, setRestarting] = useState(false);
   const [scrolledUp, setScrolledUp] = useState(() => isTerminalScrolledUp(sessionId));
   const mountedFontRef = useRef(termFontSize);
@@ -131,6 +135,8 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     if (!host) return;
     mountedFontRef.current = termFontSize;
     const entry = attachTerminal(sessionId, host, { fontSize: termFontSize });
+    const offStarted = onTerminalStarted(sessionId, () => setStarting(false));
+    setStarting(!!offStarted);
 
     let resizeTimer = 0;
     const fit = () => {
@@ -154,6 +160,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     });
 
     return () => {
+      offStarted?.();
       window.clearTimeout(resizeTimer);
       ro.disconnect();
       offSlide();
@@ -295,6 +302,11 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
               className="absolute bottom-2.5 left-2.5 right-1 top-0 bg-panel"
               style={{ zoom: 100 / uiZoom }}
             />
+            {starting && !exited ? (
+              <div className="pointer-events-none absolute inset-0 z-10">
+                <DelayedLoading label={isAgent ? "Starting session…" : "Starting terminal…"} />
+              </div>
+            ) : null}
             {scrolledUp ? (
               <button
                 type="button"

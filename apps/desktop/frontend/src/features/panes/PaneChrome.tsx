@@ -18,14 +18,13 @@ import {
 } from "@/lib/sessionDrag";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { promotePreviewSession } from "@/lib/sessions";
-import { cn } from "@/lib/utils";
 import { viewportRect } from "@/lib/viewportRect";
 import { findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { promotePanelTab, togglePanelTabPin } from "@/features/files/open";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
-import { isPanelTab } from "@/lib/panelTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
+import { TabDropMark } from "./TabDropMark";
 import { TabEnd } from "./TabEnd";
 import { TabFrame } from "./TabFrame";
 import { useTabColors } from "./useTabColors";
@@ -165,19 +164,14 @@ export function PaneChrome({
                 first={index === 0}
                 color={tabColors.get(tabId) ?? (split && focused && front ? "var(--primary)" : undefined)}
                 accentId={`pane-tab-accent-${paneId}`}
-                onSelect={() => selectPaneTab(paneId, tabId)}
-                onKeep={isPanelTab(tabId) ? () => promotePanelTab(tabId) : undefined}
+                onSelect={() => {
+                  selectPaneTab(paneId, tabId);
+                  // Picked by its tab, one only being looked at stays.
+                  promotePanelTab(tabId);
+                }}
                 onMiddleClick={pinned ? undefined : close}
               >
-                {mark ? (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "pointer-events-none absolute inset-y-1 z-20 w-0.5 rounded-full bg-primary",
-                      mark === "before" ? "left-0" : "right-0"
-                    )}
-                  />
-                ) : null}
+                {mark ? <TabDropMark place={mark} /> : null}
                 <PaneTitle
                   sessionId={tabId}
                   active={menuOpen}

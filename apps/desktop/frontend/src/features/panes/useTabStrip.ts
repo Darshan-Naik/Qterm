@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { move, quick, readMotionLevel } from "@/lib/motion";
 
-const TAB = "[data-pane-tab],[data-file-tab]";
-const idOf = (tab: HTMLElement) => tab.dataset.paneTab ?? tab.dataset.fileTab ?? "";
+const TAB = "[data-pane-tab],[data-file-tab],[data-terminal-tab]";
+const idOf = ({ dataset }: HTMLElement) => dataset.paneTab ?? dataset.fileTab ?? dataset.terminalTab ?? "";
 const tabsIn = (strip: HTMLElement | null) => [...(strip?.querySelectorAll<HTMLElement>(TAB) ?? [])];
 
 /** The arrow keys go along the strip and open nothing; Return does that. */

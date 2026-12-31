@@ -25,6 +25,10 @@ function createStore<T>(key: string, empty: T) {
       for (const l of listeners) l();
     },
     use: (dir: string): T => useSyncExternalStore(subscribe, () => get(dir), () => get(dir)),
+    useSome: (test: (value: T) => boolean): boolean => {
+      const read = () => Object.values(all).some(test);
+      return useSyncExternalStore(subscribe, read, read);
+    },
   };
 }
 
@@ -35,6 +39,9 @@ const lastRuns = createStore<LastRuns>("qterm.runScript.lastRuns", {});
 export const usePinnedScripts = pins.use;
 export const useScriptTerminals = terminals.use;
 export const useLastRuns = lastRuns.use;
+
+/** Whether a terminal was opened to run a script. */
+export const useIsScriptTerminal = (id: string): boolean => terminals.useSome((byName) => Object.values(byName).includes(id));
 
 export function toggleScriptPin(dir: string, name: string) {
   pins.update(dir, (cur) => (cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]));

@@ -146,6 +146,14 @@ export function removeDrawerTab(
   return { tabs, activeId: tabs[nextIdx] ?? null };
 }
 
+/** The tabs with one put down beside another. The same list when nothing moves. */
+export function moveDrawerTab(tabs: string[], id: string, target: string, place: "before" | "after"): string[] {
+  if (id === target || !tabs.includes(id) || !tabs.includes(target)) return tabs;
+  const next = tabs.filter((x) => x !== id);
+  next.splice(next.indexOf(target) + (place === "after" ? 1 : 0), 0, id);
+  return next.every((x, i) => x === tabs[i]) ? tabs : next;
+}
+
 /** Resolve the live secondary split terminal id for the current drawer scope, or null. */
 export function resolveDrawerSplitId(opts: {
   activeId: string | null;

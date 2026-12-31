@@ -4,6 +4,7 @@ import {
   clampTerminalDrawerHeight,
   drawerTerminalsForScope,
   isPanelTerminal,
+  moveDrawerTab,
   openDrawerTabIds,
   removeDrawerTab,
   resolveActiveDrawerTabId,
@@ -25,6 +26,15 @@ function makeSession(overrides: Partial<SessionInfo> & { id: string }): SessionI
 }
 
 describe("terminalDrawerState", () => {
+  it("puts a dragged tab down beside another", () => {
+    const tabs = ["a", "b", "c"];
+    assert.deepEqual(moveDrawerTab(tabs, "a", "c", "after"), ["b", "c", "a"]);
+    assert.deepEqual(moveDrawerTab(tabs, "c", "a", "before"), ["c", "a", "b"]);
+    assert.equal(moveDrawerTab(tabs, "a", "b", "before"), tabs);
+    assert.equal(moveDrawerTab(tabs, "a", "a", "after"), tabs);
+    assert.equal(moveDrawerTab(tabs, "gone", "a", "after"), tabs);
+  });
+
   it("clamps drawer height to min, max, and viewport limits", () => {
     assert.equal(clampTerminalDrawerHeight(50), TERMINAL_DRAWER_MIN_HEIGHT);
     assert.equal(clampTerminalDrawerHeight(9999), TERMINAL_DRAWER_MAX_HEIGHT);

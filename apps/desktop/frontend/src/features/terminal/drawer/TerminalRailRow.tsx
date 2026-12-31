@@ -1,11 +1,12 @@
 import { motion } from "motion/react";
-import { Pencil, SquareTerminal, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { follow } from "@/lib/motion";
 import { selectDrawerTerminal } from "@/lib/terminalPanel";
 import { cn } from "@/lib/utils";
 import type { SessionInfo } from "@/store/ui";
 import { deleteTerminal } from "./drawerCommands";
+import { TerminalIcon } from "./TerminalIcon";
 import { TerminalNameField } from "./TerminalNameField";
 
 const ON_HOVER = "size-5 hidden group-focus-within/term:inline-flex group-hover/term:inline-flex [&_svg]:size-3";
@@ -41,7 +42,7 @@ export function TerminalRailRow({
           className="pointer-events-none absolute inset-0 rounded-md bg-accent"
         />
       ) : null}
-      <SquareTerminal className="relative size-3.5 shrink-0 text-muted-foreground" />
+      <TerminalIcon id={terminal.id} className="relative size-3.5 shrink-0 text-muted-foreground" />
       {renaming ? (
         <span className="relative flex min-w-0 flex-1">
           <TerminalNameField terminal={terminal} onDone={() => onRename(false)} />

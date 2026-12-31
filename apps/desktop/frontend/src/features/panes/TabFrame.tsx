@@ -17,7 +17,7 @@ export function TabFrame({
   color,
   accentId,
   onSelect,
-  onKeep,
+  onEdit,
   onMiddleClick,
   children,
   ...props
@@ -32,8 +32,8 @@ export function TabFrame({
   /** The front tab's line glides between the tabs that share this. */
   accentId?: string;
   onSelect: () => void;
-  /** Makes a tab only being looked at one that stays. */
-  onKeep?: () => void;
+  /** A double click, but not one on a button in it. */
+  onEdit?: () => void;
   /** Left out for a tab that isn't closed that way. */
   onMiddleClick?: () => void;
   children: ReactNode;
@@ -68,7 +68,7 @@ export function TabFrame({
         onMiddleClick?.();
       }}
       onDoubleClick={(e) => {
-        if (!onButton(e)) onKeep?.();
+        if (!onButton(e)) onEdit?.();
       }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;

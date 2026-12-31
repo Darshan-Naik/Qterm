@@ -33,8 +33,10 @@ import {
 import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
+import { onStripKeyDown, useTabStrip } from "@/features/panes/useTabStrip";
 import { DrawerActions } from "./drawer/DrawerActions";
 import { DrawerTab } from "./drawer/DrawerTab";
+import { TerminalIcon } from "./drawer/TerminalIcon";
 import { TerminalRail } from "./drawer/TerminalRail";
 import { newTerminalIn } from "./drawer/drawerCommands";
 import { railShown } from "./drawer/railShown";
@@ -139,6 +141,10 @@ export function TerminalDrawer() {
       closeTerminalDrawer();
     }
   }, [scope, scopeTerminals.length, open]);
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  useTabStrip(stripRef, open ? openTabs.join(" ") : "", activeId ?? "");
+  const [dragged, setDragged] = useState<string | null>(null);
 
   const slide = useLayoutSlide();
   // Top-edge resize drag (rAF-throttled; persists only on drag end).
@@ -260,8 +266,10 @@ export function TerminalDrawer() {
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel">
                 <div className="flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)]">
                   <div
+                    ref={stripRef}
                     role="tablist"
                     aria-label="Terminals"
+                    onKeyDown={onStripKeyDown}
                     className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
                   >
                     {openTabs.map((tabId, index) => {
@@ -285,6 +293,8 @@ export function TerminalDrawer() {
                           color={color}
                           renaming={renaming?.id === tabId && renaming.surface === "tab"}
                           onRename={(on) => setRenaming(on ? { id: tabId, surface: "tab" } : null)}
+                          dragged={dragged}
+                          onDrag={setDragged}
                         />
                       );
                     })}
@@ -356,7 +366,7 @@ export function TerminalDrawer() {
                                 splitFocused ? "text-foreground" : "text-muted-foreground"
                               )}
                             >
-                              <SquareTerminal className="size-3 shrink-0 opacity-70" />
+                              <TerminalIcon id={splitId} className="size-3 shrink-0 opacity-70" />
                               <span className="truncate">{splitSession.name}</span>
                             </div>
                             <IconButton

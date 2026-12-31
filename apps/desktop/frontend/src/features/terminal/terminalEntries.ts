@@ -175,6 +175,37 @@ export function onTerminalExitState(
   };
 }
 
+function isBlank({ term, exited }: Entry): boolean {
+  const buf = term.buffer.active;
+  if (exited || buf !== term.buffer.normal || buf.baseY > 0 || buf.cursorX > 0 || buf.cursorY > 0) return false;
+  return !buf.getLine(0)?.translateToString(true);
+}
+
+/** Past this, a program that says nothing isn't starting any more. */
+const STARTING_MS = 10_000;
+
+/**
+ * Tells once when a terminal has something to show. Null when it already does.
+ * It listens only until then, so output costs nothing after.
+ */
+export function onTerminalStarted(sessionId: string, cb: () => void): (() => void) | null {
+  const entry = entries.get(sessionId);
+  if (!entry || !isBlank(entry)) return null;
+  const stop = () => {
+    window.clearTimeout(timer);
+    sub.dispose();
+  };
+  const done = () => {
+    stop();
+    cb();
+  };
+  const timer = window.setTimeout(done, STARTING_MS);
+  const sub = entry.term.onWriteParsed(() => {
+    if (!isBlank(entry)) done();
+  });
+  return stop;
+}
+
 export function isTerminalScrolledUp(sessionId: string): boolean {
   const entry = entries.get(sessionId);
   if (!entry) return false;
