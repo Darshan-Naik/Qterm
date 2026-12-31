@@ -7,6 +7,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { splitCheckoutId } from "@/lib/checkout";
 import { formatTime } from "@/lib/formatTime";
 import { useUI } from "@/store/ui";
 import { readablePrompt } from "./readable";
@@ -57,7 +58,8 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
       >
         <DropdownMenuLabel className="text-meta font-normal text-muted-foreground">Stashed prompts</DropdownMenuLabel>
         {stashed.map((prompt) => {
-          const project = projects.find((p) => p.id === prompt.projectId);
+          const projectId = prompt.projectId ? splitCheckoutId(prompt.projectId).projectId : "";
+          const project = projectId ? projects.find((p) => p.id === projectId) : undefined;
           return (
             <DropdownMenuItem key={prompt.id} onSelect={() => onTake(prompt.id)} className="group/stash gap-2">
               <span className="flex size-2 shrink-0" title={project?.name}>
@@ -70,7 +72,7 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
                   {prompt.attachments.length}
                 </span>
               ) : null}
-              <span className="shrink-0 text-meta tabular-nums text-muted-foreground group-hover/stash:hidden">
+              <span className="shrink-0 text-meta tabular-nums text-muted-foreground group-hover/stash:hidden group-focus-within/stash:hidden">
                 {formatTime(prompt.createdAt)}
               </span>
               <button
@@ -79,11 +81,12 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
                 onPointerUp={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   onRemove(prompt.id);
                 }}
                 aria-label="Delete stashed prompt"
                 title="Delete"
-                className="hidden size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground group-hover/stash:flex"
+                className="hidden size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive group-hover/stash:flex group-focus-within/stash:flex"
               >
                 <X className="size-3" />
               </button>

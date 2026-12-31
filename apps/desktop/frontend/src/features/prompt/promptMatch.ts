@@ -77,3 +77,19 @@ export function matchPullRequests<T extends { number: number; title: string }>(q
   const typed = plain(query);
   return prs.filter((pr) => String(pr.number).startsWith(query) || plain(pr.title).includes(typed));
 }
+
+/** Status text when "#" has no matching pull requests to show; null once there are matches. */
+export function pullRequestEmptyNote(opts: {
+  folder: string;
+  query: string;
+  matchedCount: number;
+  hasData: boolean;
+  available: boolean;
+  isFetching: boolean;
+}): string | null {
+  if (!opts.folder) return "Pick a project to tag pull requests";
+  if (opts.matchedCount > 0) return null;
+  if (!opts.hasData && opts.isFetching) return "Loading pull requests…";
+  if (opts.hasData && !opts.available) return "No pull requests. This project has no GitHub remote";
+  return opts.query ? "No matching pull requests" : "No open pull requests";
+}

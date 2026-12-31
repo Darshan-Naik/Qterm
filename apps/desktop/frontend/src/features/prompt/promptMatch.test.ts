@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   fileIndex,
   matchPullRequests,
+  pullRequestEmptyNote,
   rankCommands,
   rankNamed,
   readTrigger,
@@ -92,5 +93,24 @@ describe("prompt menu matching", () => {
     assert.deepEqual(matchPullRequests("12", prs).map((p) => p.number), [12, 125, 7]);
     assert.deepEqual(matchPullRequests("log", prs).map((p) => p.number), [12]);
     assert.equal(matchPullRequests("", prs).length, 3);
+  });
+
+  it("reports empty state when an active query matches no pull requests", () => {
+    assert.equal(
+      pullRequestEmptyNote({ folder: "", query: "", matchedCount: 0, hasData: false, available: false, isFetching: false }),
+      "Pick a project to tag pull requests"
+    );
+    assert.equal(
+      pullRequestEmptyNote({ folder: "/repo", query: "", matchedCount: 0, hasData: false, available: false, isFetching: true }),
+      "Loading pull requests…"
+    );
+    assert.equal(
+      pullRequestEmptyNote({ folder: "/repo", query: "999", matchedCount: 0, hasData: true, available: true, isFetching: false }),
+      "No matching pull requests"
+    );
+    assert.equal(
+      pullRequestEmptyNote({ folder: "/repo", query: "12", matchedCount: 1, hasData: true, available: true, isFetching: false }),
+      null
+    );
   });
 });

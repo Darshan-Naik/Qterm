@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePullRequestList } from "@/features/pull-request/queries";
+import { matchPullRequests, pullRequestEmptyNote } from "./promptMatch";
 import { rememberPullRequests, type PromptPullRequest } from "./promptSources";
 
 /** Each search is a call to GitHub, so a number isn't looked up digit by digit. */
@@ -32,11 +33,15 @@ export function usePromptPullRequests(
       rememberPullRequests(projectId, data.prs);
     }
     const prs = last.current.folder === folder ? last.current.prs : NONE;
-    if (prs.length > 0) return { prs, note: null };
-    if (!data && isFetching) return { prs, note: "Loading pull requests…" };
-    if (data && !data.available) {
-      return { prs, note: "No pull requests. This project has no GitHub remote" };
-    }
-    return { prs, note: query ? "No matching pull requests" : "No open pull requests" };
+    const matched = matchPullRequests(query, prs);
+    const note = pullRequestEmptyNote({
+      folder,
+      query,
+      matchedCount: matched.length,
+      hasData: !!data,
+      available: !!data?.available,
+      isFetching,
+    });
+    return { prs: matched, note };
   }, [asking, data, isFetching, folder, projectId, query]);
 }
