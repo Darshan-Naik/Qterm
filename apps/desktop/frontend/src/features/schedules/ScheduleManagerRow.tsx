@@ -1,8 +1,7 @@
 import type { ComponentType } from "react";
 import { Archive, ArrowUpRight, Pause, Play, Square, Trash2 } from "lucide-react";
 import { ProjectDot } from "@/components/project";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { IconButton } from "@/components/ui/icon-button";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
@@ -90,17 +89,9 @@ export function ScheduleManagerRow({ schedule, now, onLeave }: ScheduleManagerRo
       </button>
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         {actions.map(({ label, Icon, run, danger }) => (
-          <WithTooltip key={label} label={label}>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={label}
-              className={cn("size-6 text-muted-foreground", danger && "hover:text-destructive")}
-              onClick={() => void run()}
-            >
-              <Icon className="size-3" />
-            </Button>
-          </WithTooltip>
+          <IconButton key={label} label={label} tone={danger ? "danger" : "default"} onClick={() => void run()}>
+            <Icon />
+          </IconButton>
         ))}
       </div>
     </li>

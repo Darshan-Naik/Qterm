@@ -23,7 +23,8 @@ export {
 export { adapterLabel } from "./adapterLabels";
 export type { OrchestratorMessageKind, OrchestratorMessageRecord } from "./graphGeometry";
 export { OrchestratorRolesField } from "./OrchestratorRolesField";
-export { ORCHESTRATOR_APPROVAL_OPTIONS, hireableRoles, type OrchestratorApprovalMode } from "./orchestratorApproval";
+export { ApprovalModeField } from "./ApprovalModeField";
+export { hireableRoles, type OrchestratorApprovalMode } from "./orchestratorApproval";
 export type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
 export { OrchestratorRosterField } from "./OrchestratorRosterField";
 export { DEFAULT_ROSTER, rosterRoleIds, type OrchestratorRoster } from "./orchestratorRoster";

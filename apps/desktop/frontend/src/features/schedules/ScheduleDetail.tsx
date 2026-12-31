@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Archive, ArchiveRestore, Copy, Loader2, Pause, Pencil, Play, ShieldOff, Square, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, ExternalLink, Loader2, Pause, Pencil, Play, ShieldOff, Square, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
@@ -23,6 +23,8 @@ type ScheduleDetailProps = {
   now: number;
   selectedSessionId: string | null;
   onSelectSession: (sessionId: string) => void;
+  /** Opens the session shown beside the page in a tab, for where there is no room beside it. */
+  onOpenSession?: () => void;
 };
 
 const copyPrompt = (text: string) =>
@@ -39,6 +41,7 @@ export function ScheduleDetail({
   now,
   selectedSessionId,
   onSelectSession,
+  onOpenSession,
 }: ScheduleDetailProps) {
   const [starting, setStarting] = useState(false);
   const runs = useMemo(() => schedule.runs || [], [schedule.runs]);
@@ -100,6 +103,11 @@ export function ScheduleDetail({
                 {starting ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />} Run now
               </Button>
             )}
+            {onOpenSession ? (
+              <Button size="sm" variant="secondary" className="@4xl/schedule:hidden" onClick={onOpenSession}>
+                <ExternalLink /> Open session
+              </Button>
+            ) : null}
             {!archived && !over ? (
               <Button size="sm" variant="secondary" onClick={() => void scheduleActions.togglePaused(schedule)}>
                 {schedule.enabled ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}

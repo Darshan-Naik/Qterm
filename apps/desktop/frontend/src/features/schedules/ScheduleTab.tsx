@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarClock } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession, isUnbound } from "@/lib/sessions";
@@ -35,13 +37,8 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
 
   if (!schedule) {
     return (
-      <div className="flex size-full flex-col items-center justify-center gap-3 bg-panel text-center">
-        {data ? (
-          <>
-            <CalendarClock className="size-7 text-muted-foreground/70" />
-            <p className="text-sm text-muted-foreground">This schedule is gone.</p>
-          </>
-        ) : null}
+      <div className="size-full bg-panel">
+        {data ? <EmptyState icon={CalendarClock} title="This schedule no longer exists" /> : null}
       </div>
     );
   }
@@ -52,8 +49,8 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
   const projectName = bot?.name || project?.name || (isUnbound(schedule.projectId) ? "Home" : "Project");
 
   return (
-    <div className="flex size-full min-h-0 bg-panel">
-      <div className="flex min-h-0 w-[min(46rem,55%)] shrink-0 flex-col border-r border-border/70">
+    <div className="@container/schedule flex size-full min-h-0 bg-panel">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col @4xl/schedule:w-[min(46rem,55%)] @4xl/schedule:flex-none @4xl/schedule:border-r @4xl/schedule:border-border/60">
         <ScheduleDetail
           schedule={schedule}
           projectName={projectName}
@@ -61,22 +58,19 @@ export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId
           now={now}
           selectedSessionId={sessionId}
           onSelectSession={setPicked}
+          onOpenSession={session ? () => void focusSession(session.id) : undefined}
         />
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* Beside it only where both can be read; else its session opens in a tab. */}
+      <div className="hidden min-h-0 min-w-0 flex-1 flex-col @4xl/schedule:flex">
         {session ? (
           <>
             <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs">
               <span className="min-w-0 truncate font-medium">{session.name}</span>
               <div className="flex-1" />
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-meta text-muted-foreground hover:text-foreground"
-                onClick={() => void focusSession(session.id)}
-              >
-                Open in tab
-                <ArrowUpRight className="size-3" />
-              </button>
+              <IconButton label="Open in its own tab" onClick={() => void focusSession(session.id)}>
+                <ArrowUpRight />
+              </IconButton>
             </div>
             <div className="min-h-0 flex-1">
               {session.view === "chat" ? (

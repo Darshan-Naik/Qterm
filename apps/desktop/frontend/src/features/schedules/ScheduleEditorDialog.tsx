@@ -4,6 +4,7 @@ import { CreateSchedule, UpdateSchedule } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormRow } from "@/components/form/FormRow";
+import { onSubmitKey } from "@/components/form/submitKey";
 import {
   Dialog,
   DialogBody,
@@ -183,12 +184,7 @@ export function ScheduleEditorDialog({
       <DialogContent
         size="lg"
         className="max-w-[600px]"
-        onKeyDown={(e) => {
-          // The prompt's own ⌘Enter comes through here too, already taken.
-          if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || e.defaultPrevented) return;
-          e.preventDefault();
-          void save();
-        }}
+        onKeyDown={onSubmitKey(() => void save())}
       >
         <DialogHeader>
           <DialogTitle>{editing ? "Edit schedule" : "New schedule"}</DialogTitle>

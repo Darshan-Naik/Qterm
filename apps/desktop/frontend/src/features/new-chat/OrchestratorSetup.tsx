@@ -1,7 +1,6 @@
-import { PillSelect } from "@/features/settings/ui/PillSelect";
 import {
+  ApprovalModeField,
   DEFAULT_ROSTER,
-  ORCHESTRATOR_APPROVAL_OPTIONS,
   OrchestratorRosterField,
   type OrchestratorApprovalMode,
   type OrchestratorRoleOpt,
@@ -24,23 +23,17 @@ type OrchestratorSetupProps = {
 /** An orchestrator's settings the prompt box doesn't cover: who the lead may hire, and gates. */
 export function OrchestratorSetup({ roles, roleIds, value, onChange }: OrchestratorSetupProps) {
   return (
-    <div className="flex flex-col gap-3.5">
-      <FormRow label="Roles">
-        <div className="pt-0.5">
-          <OrchestratorRosterField
-            roles={roles}
-            roleIds={roleIds}
-            value={value.roster}
-            onChange={(roster) => onChange({ roster })}
-          />
-        </div>
-      </FormRow>
-      <FormRow label="Approval">
-        <PillSelect
-          value={value.approvalMode}
-          options={ORCHESTRATOR_APPROVAL_OPTIONS}
-          onChange={(v) => onChange({ approvalMode: v as OrchestratorApprovalMode })}
+    <div className="flex flex-col gap-3">
+      <FormRow label="Team">
+        <OrchestratorRosterField
+          roles={roles}
+          roleIds={roleIds}
+          value={value.roster}
+          onChange={(roster) => onChange({ roster })}
         />
+      </FormRow>
+      <FormRow label="Involvement" compact>
+        <ApprovalModeField value={value.approvalMode} onChange={(approvalMode) => onChange({ approvalMode })} />
       </FormRow>
     </div>
   );

@@ -13,7 +13,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { AgentModelPicker, useModelPicker, type AgentPick } from "@/features/agent-choices";
-import { hireableRoles } from "./orchestratorApproval";
+import { FormRow } from "@/components/form/FormRow";
+import { onSubmitKey } from "@/components/form/submitKey";
+import { ApprovalModeField } from "./ApprovalModeField";
+import { hireableRoles, type OrchestratorApprovalMode } from "./orchestratorApproval";
 import { DEFAULT_ROSTER, rosterRoleIds, type OrchestratorRoster } from "./orchestratorRoster";
 import { OrchestratorRosterField } from "./OrchestratorRosterField";
 import { useOrchestratorRolesOff } from "./useOrchestratorRolesOff";
@@ -26,8 +29,6 @@ import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { openOrchestratorView } from "./openOrchestratorView";
 
 export type OrchestratorRoleOpt = { id: string; name: string; label: string; enabled: boolean };
-
-const fieldLabel = "text-xs font-medium text-muted-foreground";
 
 /**
  * New orchestrator from a brief: the lead starts on it and hires from the picked roster.
@@ -60,7 +61,7 @@ export function OrchestratorEditorDialog({
   const adapterId = picked?.adapterId ?? "";
   const modelPicker = useModelPicker();
   const [worktree, setWorktree] = useState("");
-  const [approvalMode, setApprovalMode] = useState<"autonomous" | "gated">("autonomous");
+  const [approvalMode, setApprovalMode] = useState<OrchestratorApprovalMode>("autonomous");
   const [roster, setRoster] = useState<OrchestratorRoster>(DEFAULT_ROSTER);
   const [busy, setBusy] = useState(false);
 
@@ -116,28 +117,27 @@ export function OrchestratorEditorDialog({
   };
 
   const projectOptions = [
-    { value: "", label: "Home (unbound)" },
+    { value: "", label: "Home" },
     ...projects.map((p) => ({ value: p.id, label: p.name })),
   ];
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent size="lg">
+      <DialogContent size="lg" onKeyDown={onSubmitKey(() => void submit())}>
         <DialogHeader>
           <DialogTitle>New orchestrator</DialogTitle>
           <DialogDescription>The lead reads the brief and hires the team it needs.</DialogDescription>
         </DialogHeader>
 
-        <form className="contents"
+        <form
+          className="contents"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-
-          <DialogBody className="space-y-4">
-            <div className="space-y-1.5">
-              <span className={fieldLabel}>Brief</span>
+          <DialogBody className="flex flex-col gap-3">
+            <FormRow label="Brief">
               <PromptField
                 autoFocus
                 ariaLabel="Brief"
@@ -147,15 +147,21 @@ export function OrchestratorEditorDialog({
                 projectId={isUnbound(projectId) ? undefined : projectId}
                 adapterId={adapterId || defaultAdapterId}
                 onPickModel={modelPicker.show}
-                placeholder="What should the team get done?"
+                placeholder="What needs doing? Describe the outcome, not the steps"
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3.5">
-              <label className="block space-y-1.5">
-                <span className={fieldLabel}>Project</span>
+            </FormRow>
+            <FormRow label="Name">
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="From the brief"
+                aria-label="Name"
+              />
+            </FormRow>
+            <FormRow label="In">
+              <div className="flex items-center gap-2">
                 <PillSelect
-                  className="w-full"
+                  className="min-w-0 flex-1"
                   value={projectId}
                   options={projectOptions}
                   onChange={(id) => {
@@ -163,70 +169,37 @@ export function OrchestratorEditorDialog({
                     setWorktree("");
                   }}
                 />
-              </label>
-              <label className="block space-y-1.5">
-                <span className={fieldLabel}>Name</span>
-                <Input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="From the brief"
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
-                <span className={fieldLabel}>Agent</span>
-                <AgentModelPicker
-                  control={modelPicker.control}
-                  look="field"
-                  align="start"
-                  className="w-full"
-                  agents={adapters}
-                  value={picked}
-                  withDefault
-                  onClear={() => setPicked(null)}
-                  onChange={setPicked}
-                />
+                {linked.length > 0 ? (
+                  <PillSelect
+                    className="min-w-0 flex-1"
+                    value={worktree}
+                    options={[
+                      { value: "", label: "Project folder" },
+                      ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
+                    ]}
+                    onChange={setWorktree}
+                  />
+                ) : null}
               </div>
-              <label className="block space-y-1.5">
-                <span className={fieldLabel}>Approval</span>
-                <PillSelect
-                  className="w-full"
-                  value={approvalMode}
-                  options={[
-                    { value: "autonomous", label: "Autonomous" },
-                    { value: "gated", label: "Gated checkpoints" },
-                  ]}
-                  onChange={(v) => setApprovalMode(v as "autonomous" | "gated")}
-                />
-              </label>
-            </div>
-
-            {linked.length > 0 ? (
-              <label className="block space-y-1.5">
-                <span className={fieldLabel}>Where</span>
-                <PillSelect
-                  className="w-full"
-                  value={worktree}
-                  options={[
-                    { value: "", label: "Project folder" },
-                    ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
-                  ]}
-                  onChange={setWorktree}
-                />
-              </label>
-            ) : null}
-
-            <div className="space-y-2">
-              <span className={fieldLabel}>Roster</span>
-              {hireRoles.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Turn on a role in Settings first.</p>
-              ) : (
-                <OrchestratorRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
-              )}
-            </div>
-
+            </FormRow>
+            <FormRow label="Agent">
+              <AgentModelPicker
+                control={modelPicker.control}
+                look="field"
+                align="start"
+                agents={adapters}
+                value={picked}
+                withDefault
+                onClear={() => setPicked(null)}
+                onChange={setPicked}
+              />
+            </FormRow>
+            <FormRow label="Team">
+              <OrchestratorRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
+            </FormRow>
+            <FormRow label="Involvement" compact>
+              <ApprovalModeField value={approvalMode} onChange={setApprovalMode} />
+            </FormRow>
           </DialogBody>
 
           <DialogFooter>

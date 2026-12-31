@@ -10,6 +10,7 @@ import {
 import { motion } from "motion/react";
 import { ArrowUp, Download, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { IconButton } from "@/components/ui/icon-button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentModelPicker, useModelPicker, type ChatBoosts } from "@/features/agent-choices";
 import { ChatModeChoice } from "@/features/chat";
@@ -53,9 +54,6 @@ import { useNewChatPlace } from "./useNewChatPlace";
 const INPUT_ATTRIBUTES = { "data-new-chat": "input" } as const;
 const NO_WORKTREES: GitWorktree[] = [];
 const AUTO = MODE_LOOKS.auto;
-
-const ICON_BUTTON_CLASS =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40";
 
 /**
  * The New tab: a prompt box that starts a session, orchestrator, schedule or bot
@@ -327,12 +325,12 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <look.Icon className="size-4 shrink-0 text-muted-foreground" />
-                <h1 className="shrink-0 text-base font-medium text-foreground">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <h1 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <look.Icon className="size-4 shrink-0 text-muted-foreground" />
                   New {look.label.toLowerCase()}
                 </h1>
-                <span className="truncate text-xs text-muted-foreground">{look.blurb}</span>
+                <p className="text-xs text-muted-foreground">{look.blurb}</p>
               </div>
               {kind === "orchestrator" ? (
                 <OrchestratorSetup
@@ -412,7 +410,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
         <div
           data-composer=""
           className={cn(
-            "relative flex cursor-text flex-col gap-2 rounded-2xl border border-border/70 bg-composer px-4 pb-2.5 pt-3.5 transition-colors focus-within:border-border",
+            "relative flex cursor-text flex-col gap-2 rounded-2xl border border-border/60 bg-composer px-4 pb-2.5 pt-3.5 transition-colors focus-within:border-border",
             dictating && "border-status-waiting"
           )}
           onClick={() => inputRef.current?.focus()}
@@ -447,16 +445,9 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           {/* Clicks on the controls shouldn't pull focus into the text. */}
           <div className="@container flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
             {canAttach ? (
-              <WithTooltip label="Attach images or files" side="top">
-                <button
-                  type="button"
-                  aria-label="Attach images or files"
-                  onClick={pickFiles}
-                  className={cn(ICON_BUTTON_CLASS, "-ml-1")}
-                >
-                  <Plus className="size-4" />
-                </button>
-              </WithTooltip>
+              <IconButton label="Attach images or files" size="md" className="-ml-1" onClick={pickFiles}>
+                <Plus />
+              </IconButton>
             ) : null}
             {stash.button}
             {kind === "bot" || kind === "orchestrator" ? (
@@ -488,7 +479,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                   type="button"
                   onClick={() => void install()}
                   disabled={installing}
-                  className="ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-60"
+                  className="ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-opacity focus-ring hover:opacity-85 disabled:opacity-60"
                 >
                   {installing ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
                   {installing ? "Installing…" : "Install"}
@@ -501,7 +492,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                 disabled={!canSend}
                 aria-label={kind === "session" ? "Send" : `Create ${look.label.toLowerCase()}`}
                 title={kind === "session" ? "Send" : `Create ${look.label.toLowerCase()}`}
-                className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:opacity-30"
+                className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,scale] focus-ring hover:opacity-85 active:scale-[0.96] disabled:opacity-30"
               >
                 {sending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
               </button>

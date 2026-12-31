@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -35,7 +36,6 @@ export function SchedulesManagerDialog({
   const { data } = useSchedules();
   const items = useMemo(() => ((data as Schedule[]) || []).filter((a) => !a.archivedAt), [data]);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editing, setEditing] = useState<Schedule | null>(null);
   const [now, setNow] = useState(Date.now());
   const createOnceRef = useRef(false);
   const projects = useUI((s) => s.projects);
@@ -64,7 +64,6 @@ export function SchedulesManagerDialog({
       toast.error("Add a project first.");
       return;
     }
-    setEditing(null);
     setEditorOpen(true);
   }, [projectId]);
 
@@ -72,7 +71,6 @@ export function SchedulesManagerDialog({
     if (!open) {
       createOnceRef.current = false;
       setEditorOpen(false);
-      setEditing(null);
       return;
     }
     const off = EventsOn("schedules:changed", () => refresh());
@@ -112,27 +110,21 @@ export function SchedulesManagerDialog({
             </div>
             <Button
               size="sm"
-              variant="secondary"
-              className="h-7 gap-1 px-2 text-meta"
               disabled={!projectId}
               onClick={onCreate}
             >
-              <Plus className="size-3.5" />
-              New
+              <Plus /> New schedule
             </Button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
             {visible.length === 0 ? (
-              <button
-                type="button"
-                className="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm leading-snug text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
-                onClick={onCreate}
-                disabled={!projectId}
-              >
-                <CalendarClock className="size-4 shrink-0 opacity-60" />
-                <span>New schedule</span>
-              </button>
+              <EmptyState
+                look="compact"
+                icon={CalendarClock}
+                title="Nothing scheduled"
+                description="Have the agent do something at set times, or once."
+              />
             ) : (
               <ul className="space-y-1">
                 {visible.map((item) => (
@@ -146,18 +138,14 @@ export function SchedulesManagerDialog({
 
       <ScheduleEditorDialog
         open={editorOpen}
-        projectId={editing?.projectId || projectId}
-        editing={editing}
-        onClose={() => {
-          setEditorOpen(false);
-          setEditing(null);
-        }}
+        projectId={projectId}
+        editing={null}
+        onClose={() => setEditorOpen(false)}
         onSaved={() => {
           refresh();
           setEditorOpen(false);
-          setEditing(null);
           // What was just made has opened as a tab.
-          if (!editing) onClose();
+          onClose();
         }}
       />
     </>
