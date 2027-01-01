@@ -6,6 +6,7 @@ import { useMachines } from "@/lib/machines";
 import { MachineCard } from "./MachineCard";
 import { openAddMachine } from "./machineDialogs";
 import { OpenToMachinesRow } from "./OpenToMachinesRow";
+import { UseInBrowserRow } from "./UseInBrowserRow";
 
 /** Settings › Machines. */
 export function MachinesPage() {
@@ -36,6 +37,7 @@ export function MachinesPage() {
         </SettingsGroup>
       )}
       <SettingsGroup title="This Mac">
+        <UseInBrowserRow />
         <OpenToMachinesRow />
       </SettingsGroup>
     </>

@@ -16,7 +16,8 @@ import { useSettingNeeds } from "./useSettingNeeds";
 const GROUPS: { id: SettingsNavGroup; heading?: string }[] = [
   { id: "app" },
   { id: "agents", heading: "Agents" },
-  { id: "tools", heading: "Tools" },
+  { id: "workspace", heading: "Workspace" },
+  { id: "system", heading: "System" },
 ];
 
 const HAS_UPDATE = new Set(["available", "downloading", "ready"]);

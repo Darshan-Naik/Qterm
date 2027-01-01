@@ -75,7 +75,7 @@ async function joinAgain(token: string, lost: (again: boolean) => void): Promise
     } catch (e) {
       if ((e as Error).message === "sign in") {
         localStorage.removeItem(TOKEN);
-        showLinkNote("This page was signed out.", "Open it again from Qterm: Settings, General, Use in a browser.");
+        showLinkNote("This page was signed out.", "Open it again from Qterm: Settings, Machines, Use in a browser.");
         return new Promise(() => undefined);
       }
       showLinkNote("Qterm isn't answering.", "It may be closed. This page carries on as soon as it is back.");
