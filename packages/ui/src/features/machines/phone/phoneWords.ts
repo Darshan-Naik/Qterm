@@ -14,7 +14,7 @@ const NEEDS: Record<string, PhoneNeed> = {
     action: "Check again",
   },
   "no-https": {
-    hint: "Turn on HTTPS certificates for your Tailscale network: in its admin page, under DNS.",
+    hint: "Turn on HTTPS certificates for your Tailscale network: in its admin page, under DNS. This Mac's name there is then in the public list of certificates.",
     action: "Open admin page",
     url: "https://login.tailscale.com/admin/dns",
   },
