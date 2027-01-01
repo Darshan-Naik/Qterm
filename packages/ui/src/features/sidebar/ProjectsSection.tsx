@@ -2,6 +2,7 @@ import { inBotSpace } from "@/lib/botSpace";
 import { useEffect, useMemo, useState } from "react";
 import { FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { ContextMenuItem } from "@/components/ui/context-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { uiStore, useUI, type ProjectGroupInfo } from "@/store/ui";
 import {
@@ -18,7 +19,7 @@ import { useTransitionedList, vtKey } from "@/lib/viewTransition";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useSidebarSchedules } from "@/features/schedules";
-import { MachineActions } from "@/features/machines";
+import { MachineMenuItems, MachineReconnect } from "@/features/machines";
 import { useOrchestratorsData } from "@/features/orchestrators";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { PlaceHeader } from "./PlaceHeader";
@@ -169,14 +170,18 @@ export function ProjectsSection() {
                 name={section.name}
                 folded={folded}
                 sessionIds={sessionsAt(section.key)}
+                menu={
+                  section.machine ? (
+                    <MachineMenuItems machineId={section.machine} />
+                  ) : (
+                    <ContextMenuItem onClick={() => void addProjectFolder()}>
+                      <FolderPlus className="size-3.5" />
+                      Add project
+                    </ContextMenuItem>
+                  )
+                }
               >
-                {section.machine ? (
-                  <MachineActions machineId={section.machine} name={section.name} />
-                ) : (
-                  <IconButton label="Add project on this Mac" className={GROUP_ACTION} onClick={() => void addProjectFolder()}>
-                    <FolderPlus />
-                  </IconButton>
-                )}
+                {section.machine ? <MachineReconnect machineId={section.machine} /> : null}
               </PlaceHeader>
             ) : null}
             {folded ? null : (

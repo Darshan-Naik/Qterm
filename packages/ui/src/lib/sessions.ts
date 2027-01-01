@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import {
   CreateAgentSession,
   CreateAgentSessionInDir,
@@ -27,6 +28,7 @@ import {
   type SessionInfo,
   type SplitNode,
 } from "@/store/ui";
+import { errorMessage } from "@/lib/errorMessage";
 import { requestPanelFocus } from "@/lib/panelFocus";
 import { pickedFromSidebar } from "@/lib/sidebars";
 import { inBotSpace } from "@/lib/botSpace";
@@ -277,6 +279,17 @@ export async function createAgentChat(
     accountId: sess.accountId || undefined,
     agentCli: sess.agentCli,
   }, opts);
+}
+
+/** The same for a button or a menu: one that can't be started says why. True once it is there. */
+export async function startAgentChat(...args: Parameters<typeof createAgentChat>): Promise<boolean> {
+  try {
+    await createAgentChat(...args);
+    return true;
+  } catch (e) {
+    toast.error(errorMessage(e, "Could not start a session"));
+    return false;
+  }
 }
 
 /** Agent chat on the default (user home) path. */

@@ -19,11 +19,12 @@ import { machineOfPath } from "@/lib/machineNames";
 import { useAwayMachine } from "@/lib/machines";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { removeWorktree as deleteWorktree } from "@/lib/removeWorktree";
-import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
+import { createTerminal, setActiveScope, startAgentChat } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { vtKey } from "@/lib/viewTransition";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
+import { NewSessionButton } from "./NewSessionButton";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { collectNodeIds, type WorktreeBucket } from "./groupProjectSessions";
 import { toggleFolded, useIsFolded, worktreeFoldKey } from "./foldState";
@@ -174,18 +175,13 @@ export function WorktreeGroup({
 
             {projectId && !away ? (
               <WithTooltip label="New session">
-                <button
-                  type="button"
-                  tabIndex={-1}
+                <NewSessionButton
+                  projectId={projectId}
+                  cwd={worktree.cwd}
                   aria-label={`New session in ${label}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void createAgentChat(projectId, { cwd: worktree.cwd });
-                  }}
+                  iconClass="size-3"
                   className="mr-1 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/wt:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
-                >
-                  <Plus className="size-3" />
-                </button>
+                />
               </WithTooltip>
             ) : null}
           </div>
@@ -197,7 +193,7 @@ export function WorktreeGroup({
           </ContextMenuContent>
         ) : projectId ? (
           <ContextMenuContent className="min-w-[13rem]">
-            <ContextMenuItem onClick={() => void createAgentChat(projectId, { cwd: worktree.cwd })}>
+            <ContextMenuItem onClick={() => void startAgentChat(projectId, { cwd: worktree.cwd })}>
               <Plus className="size-3.5 opacity-70" />
               New session
             </ContextMenuItem>

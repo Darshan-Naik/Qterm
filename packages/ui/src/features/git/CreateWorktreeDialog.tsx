@@ -25,7 +25,7 @@ import {
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { CHEVRON_TURN } from "@/lib/motion";
-import { createAgentChat, createTerminal } from "@/lib/sessions";
+import { createAgentChat, createTerminal, startAgentChat } from "@/lib/sessions";
 import { fuzzyRank, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
 import { invalidateGit, useGitWorktrees } from "@/queries";
@@ -225,7 +225,7 @@ export function CreateWorktreeDialog({
       ].filter(Boolean);
       toast.success(res.branch ? `Worktree ready on ${res.branch}` : "Worktree ready", {
         description: broughtOver.join(" · ") || undefined,
-        action: { label: "New session", onClick: () => void createAgentChat(projectId, { cwd: res.path }) },
+        action: { label: "New session", onClick: () => void startAgentChat(projectId, { cwd: res.path }) },
       });
       // Only open a terminal when the project configured a setup script that
       // needs a shell to run and show its output.

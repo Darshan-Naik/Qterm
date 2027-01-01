@@ -371,11 +371,11 @@ func (mc *machine) list(method string) []json.RawMessage {
 	return nil
 }
 
-// reload reads the machine's lists again.
-func (mc *machine) reload() {
+// reload reads the machine's lists again. False when it didn't answer at all.
+func (mc *machine) reload() (answered bool) {
 	client, err := mc.connected()
 	if err != nil {
-		return
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -383,14 +383,19 @@ func (mc *machine) reload() {
 	waits := make([]func(context.Context) (json.RawMessage, error), len(calls))
 	for i, method := range calls {
 		if waits[i], err = client.Start(method); err != nil {
-			return
+			return false
 		}
 	}
 	got := make([][]json.RawMessage, len(calls))
 	for i, method := range calls {
 		raw, err := waits[i](ctx)
 		if err != nil || json.Unmarshal(mc.answer(method, raw), &got[i]) != nil {
-			return
+			select {
+			case <-client.Done():
+				return false
+			default:
+				return ctx.Err() == nil
+			}
 		}
 	}
 	lists := listed{Sessions: mc.tag(got[0], false), Archived: mc.tag(got[1], false), Projects: mc.tag(got[2], true)}
@@ -417,6 +422,7 @@ func (mc *machine) reload() {
 	mc.saveLists(lists)
 	mc.m.opts.Event("projects:changed", nil)
 	mc.m.opts.Event("sessions:changed", nil)
+	return true
 }
 
 // tag says of each item which machine it is on.

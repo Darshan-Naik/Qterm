@@ -207,3 +207,35 @@ func TestAMachineMovesWithoutBecomingAnother(t *testing.T) {
 		t.Errorf("after moving: %+v", got)
 	}
 }
+
+// It took the call and says nothing: that isn't being back.
+func TestOneThatNeverAnswersIsntShownAsConnected(t *testing.T) {
+	m := New(Options{DataDir: t.TempDir(), Changed: func() {}, Event: func(string, json.RawMessage) {}})
+	mc := m.hold(config.MachineMeta{ID: "devbox", Name: "Dev box"})
+	stuck := make(chan struct{})
+	host := hostlink.NewHost(hostlink.Hello{Home: "/home/me"}, func(string, []json.RawMessage) (any, error) {
+		<-stuck
+		return nil, nil
+	})
+	near, far := net.Pipe()
+	go host.Serve(far)
+	client, err := hostlink.Dial(t.Context(), near, mc.onEvent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { close(stuck); mc.letGo(); host.Close() })
+	done := make(chan bool)
+	go func() { done <- mc.hold(client) }()
+	select {
+	case <-done:
+		t.Fatal("didn't wait for its answer")
+	case <-time.After(100 * time.Millisecond):
+	}
+	if s := m.States()[0].Status; s == Connected {
+		t.Error("shown as connected before it answered")
+	}
+	client.Close()
+	if <-done || m.States()[0].Status == Connected {
+		t.Error("lost before it answered, and shown as connected")
+	}
+}

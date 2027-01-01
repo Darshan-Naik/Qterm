@@ -141,7 +141,7 @@ func (m *Manager) hold(meta config.MachineMeta) *machine {
 		names: names{meta.ID}, m: m, meta: meta, ids: map[string]bool{}, active: map[string]json.RawMessage{},
 		state: State{ID: meta.ID, Name: meta.Name, Address: meta.Address, Status: Off, Manual: meta.Manual, Hidden: meta.Hidden},
 	}
-	mc.refresh.run = mc.reload
+	mc.refresh.run = func() { mc.reload() }
 	mc.ports.want = portsOf(meta)
 	m.mu.Lock()
 	m.machines = append(m.machines, mc)
@@ -423,9 +423,11 @@ func (mc *machine) keep(ctx context.Context) {
 			return
 		}
 		if err == nil {
-			try = -1
-			mc.hold(client)
-			again := mc.watch(ctx, client)
+			again, answered := false, mc.hold(client)
+			if answered {
+				try = -1
+				again = mc.watch(ctx, client)
+			}
 			mc.letGo()
 			if ctx.Err() != nil {
 				return
@@ -434,6 +436,9 @@ func (mc *machine) keep(ctx context.Context) {
 				continue
 			}
 			err = errors.New("The connection was lost. Trying again.")
+			if !answered {
+				err = errNoAnswer
+			}
 		}
 		var refused *Refused
 		if errors.As(err, &refused) {
@@ -524,19 +529,25 @@ func (mc *machine) dial(ctx context.Context) (*hostlink.Client, error) {
 			return nil, why
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, errors.New("The machine isn't answering. It may be off or asleep.")
+			return nil, errNoAnswer
 		}
 		return nil, err
 	}
 	return client, nil
 }
 
-func (mc *machine) hold(client *hostlink.Client) {
+var errNoAnswer = errors.New("The machine isn't answering. It may be off or asleep.")
+
+// hold takes a connection as the machine's. False when nothing came back over
+// it: one that took the call and then says nothing isn't there to be worked with.
+func (mc *machine) hold(client *hostlink.Client) bool {
 	mc.mu.Lock()
 	mc.client, mc.home = client, client.Hello.Home
 	mc.mu.Unlock()
 	// What changed while it was away, before it is shown as back.
-	mc.reload()
+	if !mc.reload() {
+		return false
+	}
 	waiting := mc.outdated(client)
 	mc.set(func(s *State) {
 		s.Status, s.Problem, s.UpdateWaiting = Connected, "", waiting
@@ -548,6 +559,7 @@ func (mc *machine) hold(client *hostlink.Client) {
 	// Whatever shows one of its sessions missed what it did meanwhile.
 	id, _ := json.Marshal(mc.id)
 	mc.m.opts.Event(BackEvent, id)
+	return true
 }
 
 // BackEvent says a machine is connected again, by its id: what was being shown

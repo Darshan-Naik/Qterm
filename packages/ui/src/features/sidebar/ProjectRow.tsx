@@ -11,7 +11,7 @@ import { isMachineHome, machineOfPath } from "@/lib/machineNames";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { projectAccent } from "@/lib/projectColors";
-import { createAgentChat, isUnbound } from "@/lib/sessions";
+import { isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { cn } from "@/lib/utils";
 import { useTransitionedList, vtKey } from "@/lib/viewTransition";
@@ -37,6 +37,7 @@ import { useBotOwnSessionIds } from "./SessionLocks";
 import { SessionRow } from "./SessionRow";
 import { SessionTree } from "./SessionTree";
 import { useSidebarContentMatches, useSidebarNow, useSidebarQuery } from "./SidebarFilter";
+import { NewSessionButton } from "./NewSessionButton";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import { ROLLUP_LABEL, animForStatus, formatAge, latestActivity, rollupStatus } from "./sidebarStatus";
@@ -340,23 +341,19 @@ export const ProjectRow = memo(function ProjectRow({
               ) : null}
             </span>
           </button>
-          {away ? null : <button
-            type="button"
-            tabIndex={-1}
-            data-no-project-drag
-            title={`New session (${ProjectShortcuts.newTerminal.label})`}
-            aria-label={`New session in ${name}`}
-            className={cn(
-              "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity focus-ring hover:bg-hover hover:text-foreground",
-              !pinnedOpen && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-            )}
-            onClick={(e) => {
-              e.stopPropagation();
-              void createAgentChat(id);
-            }}
-          >
-            <Plus className="size-3.5" />
-          </button>}
+          {away ? null : (
+            <NewSessionButton
+              projectId={id}
+              data-no-project-drag
+              title={`New session (${ProjectShortcuts.newTerminal.label})`}
+              aria-label={`New session in ${name}`}
+              iconClass="size-3.5"
+              className={cn(
+                "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity focus-ring hover:bg-hover hover:text-foreground",
+                !pinnedOpen && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+              )}
+            />
+          )}
         </div>
       </div>
 

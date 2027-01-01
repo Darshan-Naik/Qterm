@@ -21,7 +21,7 @@ import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/me
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { requestDeleteProjectSessions } from "@/lib/panes";
 import { requestArchiveSessions } from "@/lib/sessionArchive";
-import { createAgentChat, createTerminal, isUnbound } from "@/lib/sessions";
+import { createTerminal, isUnbound, startAgentChat } from "@/lib/sessions";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
 import { OpenInFinder } from "../../../wailsjs/go/main/App";
@@ -58,7 +58,7 @@ export function ProjectMenuItems({
   if (away) return <MachineAwayMenuItems machine={away} />;
   return (
     <>
-      <ContextMenuItem shortcut={ProjectShortcuts.newTerminal.label} onClick={() => void createAgentChat(id)}>
+      <ContextMenuItem shortcut={ProjectShortcuts.newTerminal.label} onClick={() => void startAgentChat(id)}>
         <Plus className="size-3.5" />
         New session
       </ContextMenuItem>

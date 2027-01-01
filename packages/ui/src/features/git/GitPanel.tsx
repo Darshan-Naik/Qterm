@@ -13,7 +13,7 @@ import { openDiffViewer } from "@/features/files";
 import { openReview } from "@/features/review/openReview";
 import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
 import { useLiveFolder } from "@/hooks/useLiveFolder";
-import { createAgentChat } from "@/lib/sessions";
+import { startAgentChat } from "@/lib/sessions";
 import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
@@ -274,7 +274,7 @@ export function GitPanel({
         onBack={() => setView("main")}
         onCreate={resolvedProjectId ? () => setCreateWtOpen(true) : undefined}
         onNewSession={
-          resolvedProjectId ? (cwd) => void createAgentChat(resolvedProjectId, { cwd }) : undefined
+          resolvedProjectId ? (cwd) => void startAgentChat(resolvedProjectId, { cwd }) : undefined
         }
         onRemove={async (wtPath) => {
           setBusy(`worktree-remove:${wtPath}`);

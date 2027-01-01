@@ -7,7 +7,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
-import { createAgentChat } from "@/lib/sessions";
+import { startAgentChat } from "@/lib/sessions";
 import { useAgentAdapters } from "@/hooks/useAgentAdapters";
 import { useUI } from "@/store/ui";
 import { AgentIcon } from "./AgentIcon";
@@ -41,7 +41,7 @@ export function NewSessionWithSubmenu({
             {cli.chat ? (
               <ContextMenuItem
                 onClick={() =>
-                  void createAgentChat(projectId, { adapterId: cli.id, view: "chat", cwd })
+                  void startAgentChat(projectId, { adapterId: cli.id, view: "chat", cwd })
                 }
               >
                 <AgentIcon agent={cli.id} className="size-3.5 shrink-0" />
@@ -51,7 +51,7 @@ export function NewSessionWithSubmenu({
             ) : null}
             <ContextMenuItem
               onClick={() =>
-                void createAgentChat(projectId, { adapterId: cli.id, view: "cli", cwd })
+                void startAgentChat(projectId, { adapterId: cli.id, view: "cli", cwd })
               }
             >
               <AgentIcon agent={cli.id} className="size-3.5 shrink-0" />
