@@ -120,15 +120,23 @@ func TestListsTogether(t *testing.T) {
 
 func TestListsSplit(t *testing.T) {
 	m, b, _, _ := withBox(t)
-	_, rest, ok := m.Split(t.Context(), "ReorderProjects", []json.RawMessage{arg([]string{"mine", "p1", "other"})})
-	if !ok || rest.Skip || string(rest.Args[0]) != `["mine","other"]` {
-		t.Errorf("left for here: %s, %v", rest.Args, rest.Skip)
+	_, rest, ok, err := m.Split(t.Context(), "ReorderProjects", []json.RawMessage{arg([]string{"mine", "p1", "other"})})
+	if err != nil || !ok || rest.Skip || string(rest.Args[0]) != `["mine","other"]` {
+		t.Errorf("left for here: %s, %v, %v", rest.Args, rest.Skip, err)
 	}
 	if got := <-b.got; got != "[p1]" {
 		t.Errorf("the machine was asked about %s", got)
 	}
-	if _, rest, _ := m.Split(t.Context(), "ReorderProjects", []json.RawMessage{arg([]string{"p1"})}); !rest.Skip {
-		t.Error("nothing was left for here, but it was asked")
+	if _, rest, _, err := m.Split(t.Context(), "ReorderProjects", []json.RawMessage{arg([]string{"p1"})}); err != nil || !rest.Skip {
+		t.Errorf("nothing was left for here, but it was asked: skip=%v err=%v", rest.Skip, err)
+	}
+	// Away: a mutating call for only that machine reports why it couldn't run; search still returns empty.
+	m.find("devbox").letGo()
+	if _, _, ok, err := m.Split(t.Context(), "DeleteSessionsWithHistory", []json.RawMessage{arg([]string{"s1"})}); !ok || err == nil {
+		t.Errorf("away delete: ok=%v err=%v", ok, err)
+	}
+	if _, rest, ok, err := m.Split(t.Context(), "SearchScrollback", []json.RawMessage{arg("hi"), arg([]string{"s1"})}); !ok || err != nil || !rest.Skip {
+		t.Errorf("away search: ok=%v skip=%v err=%v", ok, rest.Skip, err)
 	}
 }
 
@@ -237,5 +245,26 @@ func TestOneThatNeverAnswersIsntShownAsConnected(t *testing.T) {
 	client.Close()
 	if <-done || m.States()[0].Status == Connected {
 		t.Error("lost before it answered, and shown as connected")
+	}
+}
+
+func TestAFailedListDoesntMarkTheMachineConnected(t *testing.T) {
+	m := New(Options{DataDir: t.TempDir(), Changed: func() {}, Event: func(string, json.RawMessage) {}})
+	mc := m.hold(config.MachineMeta{ID: "devbox", Name: "Dev box"})
+	host := hostlink.NewHost(hostlink.Hello{Home: "/home/me"}, func(method string, _ []json.RawMessage) (any, error) {
+		if method == "ListProjects" {
+			return nil, fmt.Errorf("projects unavailable")
+		}
+		return []any{}, nil
+	})
+	near, far := net.Pipe()
+	go host.Serve(far)
+	client, err := hostlink.Dial(t.Context(), near, mc.onEvent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { mc.letGo(); host.Close() })
+	if mc.hold(client) || m.States()[0].Status == Connected {
+		t.Error("marked connected even though ListProjects failed")
 	}
 }

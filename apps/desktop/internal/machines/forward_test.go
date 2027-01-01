@@ -60,7 +60,7 @@ func TestAPortIsKeptWhileTheMachineIsConnected(t *testing.T) {
 	if first.Local <= port {
 		t.Errorf("led from %d, which is taken", first.Local)
 	}
-	if want := fmt.Sprintf("-L 127.0.0.1:%d:localhost:%d", first.Local, port); !strings.Contains(led(), want) {
+	if want := fmt.Sprintf("-L localhost:%d:localhost:%d", first.Local, port); !strings.Contains(led(), want) {
 		t.Errorf("asked ssh for %q, want %q", led(), want)
 	}
 

@@ -23,7 +23,10 @@ func (a *App) answerPage(ctx context.Context, method string, args []json.RawMess
 		}
 		return result, err
 	}
-	if answers, rest, ok := a.machines.Split(ctx, method, args); ok {
+	if answers, rest, ok, err := a.machines.Split(ctx, method, args); ok {
+		if err != nil {
+			return nil, err
+		}
 		if !rest.Skip {
 			own, err := here(rest.Args)
 			if err != nil {

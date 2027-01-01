@@ -67,7 +67,11 @@ func (n names) back(s string) string {
 		}
 		return s
 	case n.own(s):
-		return project.HomeID + s[len(n.home()):]
+		rest := s[len(n.home()):]
+		if strings.HasPrefix(rest, ":") {
+			return project.HomeID + ":" + n.back(rest[1:])
+		}
+		return project.HomeID + rest
 	}
 	// A checkout: "<project>:<folder>".
 	if id, folder, ok := strings.Cut(s, ":"); ok && n.own(folder) && folder[0] == '/' && !strings.ContainsAny(id, " \n/") {

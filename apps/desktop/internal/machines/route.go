@@ -220,14 +220,14 @@ func (m *Manager) Ask(ctx context.Context, id, method string, args ...any) (json
 
 // Split asks each machine about its own part of a list, and gives what is left
 // of the call for this computer. ok is false for a call that isn't split.
-func (m *Manager) Split(ctx context.Context, method string, args []json.RawMessage) (answers []json.RawMessage, rest Local, ok bool) {
+func (m *Manager) Split(ctx context.Context, method string, args []json.RawMessage) (answers []json.RawMessage, rest Local, ok bool, err error) {
 	at, split := splitCalls[method]
 	if !split || at >= len(args) {
-		return nil, Local{}, false
+		return nil, Local{}, false, nil
 	}
 	var items []string
 	if json.Unmarshal(args[at], &items) != nil {
-		return nil, Local{}, false
+		return nil, Local{}, false, nil
 	}
 	all := m.all()
 	parts := map[*machine][]string{}
@@ -244,15 +244,23 @@ func (m *Manager) Split(ctx context.Context, method string, args []json.RawMessa
 		out[at], _ = json.Marshal(list)
 		return out
 	}
+	var firstErr error
 	for _, mc := range all {
 		if len(parts[mc]) == 0 {
 			continue
 		}
-		if raw, err := mc.call(ctx, method, with(parts[mc])); err == nil {
+		raw, callErr := mc.call(ctx, method, with(parts[mc]))
+		if callErr == nil {
 			answers = append(answers, raw)
+		} else if firstErr == nil {
+			firstErr = callErr
 		}
 	}
-	return answers, Local{Args: with(here), Skip: len(here) == 0 && len(items) > 0}, true
+	skip := len(here) == 0 && len(items) > 0
+	if skip && len(answers) == 0 && firstErr != nil && method != "SearchScrollback" {
+		return nil, Local{}, true, firstErr
+	}
+	return answers, Local{Args: with(here), Skip: skip}, true, nil
 }
 
 // lists are the calls Together adds to.
@@ -390,12 +398,7 @@ func (mc *machine) reload() (answered bool) {
 	for i, method := range calls {
 		raw, err := waits[i](ctx)
 		if err != nil || json.Unmarshal(mc.answer(method, raw), &got[i]) != nil {
-			select {
-			case <-client.Done():
-				return false
-			default:
-				return ctx.Err() == nil
-			}
+			return false
 		}
 	}
 	lists := listed{Sessions: mc.tag(got[0], false), Archived: mc.tag(got[1], false), Projects: mc.tag(got[2], true)}

@@ -88,11 +88,11 @@ func (s shell) holding(ctx context.Context, address, socket string) *exec.Cmd {
 }
 
 // lead has a port here go to one on the machine, over a connection held open.
-// Only this computer can reach it.
+// Only this computer can reach it, on both loopback addresses.
 func (s shell) lead(ctx context.Context, socket string, local, port int) *exec.Cmd {
 	// Without the user's config, whose forwards it would ask for as well.
 	return exec.CommandContext(ctx, cmp.Or(s.program, "ssh"), "-F", "none", "-S", socket, "-O", "forward",
-		"-L", fmt.Sprintf("127.0.0.1:%d:localhost:%d", local, port), "machine")
+		"-L", fmt.Sprintf("localhost:%d:localhost:%d", local, port), "machine")
 }
 
 // asking is command for an ssh that may ask things (see allow).

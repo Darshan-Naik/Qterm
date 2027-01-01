@@ -13,7 +13,7 @@ func TestNamesThereAndBack(t *testing.T) {
 		{"home@devbox", "home"},
 		{"file:///%40devbox/home/me/a%20b.go", "file:///home/me/a%20b.go"},
 		{"file:///%40other/home", "file:///%40other/home"},
-		{"home@devbox:/@devbox/tmp", "home:/@devbox/tmp"},
+		{"home@devbox:/@devbox/tmp", "home:/tmp"},
 		{"0b1c:/@devbox/home/me/api/.worktree/x", "0b1c:/home/me/api/.worktree/x"},
 		// Somebody else's, or nobody's.
 		{"/@devbox2/home", "/@devbox2/home"},
