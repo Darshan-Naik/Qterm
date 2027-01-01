@@ -14,6 +14,8 @@ type About struct {
 	// SignInAwayCommand does when the user is at another computer, for an agent
 	// whose usual sign-in ends in a browser on its own.
 	SignInAwayCommand string
+	// SignOutCommand signs the user out, and asks nothing.
+	SignOutCommand string
 	// MemoryFile is the standing-notes file the agent reads in every project.
 	MemoryFile string
 }

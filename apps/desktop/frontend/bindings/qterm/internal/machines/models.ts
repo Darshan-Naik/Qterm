@@ -42,6 +42,12 @@ export interface State {
     "signIn"?: SignIn;
     "login"?: string;
     "os"?: string;
+    "arch"?: string;
+
+    /**
+     * Manual is set when it isn't connected to by itself at launch.
+     */
+    "manual"?: boolean;
     "version"?: string;
 
     /**

@@ -540,6 +540,8 @@ type MachineMeta struct {
 	AddedAt time.Time `json:"addedAt,omitempty"`
 	// Off keeps the app from connecting to it by itself.
 	Off bool `json:"off,omitempty"`
+	// Manual has the app wait to be told, at each launch, before connecting.
+	Manual bool `json:"manual,omitempty"`
 }
 
 type ProjectMeta struct {

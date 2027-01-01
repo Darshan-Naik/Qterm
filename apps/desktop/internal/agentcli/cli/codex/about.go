@@ -9,11 +9,12 @@ import (
 
 func (adapter) About() core.About {
 	return core.About{
-		Description:   "OpenAI Codex CLI with chat and session resume.",
-		Homepage:      "https://developers.openai.com/codex/cli",
-		Featured:      true,
-		Essential:     true,
-		SignInCommand: signInCommand,
+		Description:    "OpenAI Codex CLI with chat and session resume.",
+		Homepage:       "https://developers.openai.com/codex/cli",
+		Featured:       true,
+		Essential:      true,
+		SignInCommand:  signInCommand,
+		SignOutCommand: "codex logout",
 		// Its usual one waits for the browser on a port of its own computer.
 		SignInAwayCommand: signInCommand + " --device-auth",
 		MemoryFile:        "~/.codex/AGENTS.md",

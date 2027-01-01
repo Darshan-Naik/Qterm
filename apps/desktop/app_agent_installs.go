@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -9,8 +11,10 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/agentcli/core"
+	"qterm/internal/ansitext"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/shellenv"
 )
 
 // AgentCLIInstall is one agent's own CLI: whether it is on this machine and
@@ -81,6 +85,33 @@ func (a *App) runAgentSignIn(adapterID string, commandOf func(core.Adapter) stri
 		return "", fmt.Errorf("Sign in from the agent’s own terminal.")
 	}
 	return a.runAgentSetup("Sign in to", adapterID, command, true, func() bool { return agentcli.SignedIn(adapterID) })
+}
+
+// signOutWithin bounds a sign-out, which tells the agent's service.
+const signOutWithin = 30 * time.Second
+
+// AgentSignOut signs the user out of an agent on this computer.
+func (a *App) AgentSignOut(adapterID string) error {
+	ad, ok := agentcli.Find(strings.TrimSpace(adapterID))
+	if !ok {
+		return fmt.Errorf("Unknown agent.")
+	}
+	command := core.AboutOf(ad).SignOutCommand
+	if command == "" {
+		return fmt.Errorf("Sign out from the agent’s own terminal.")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), signOutWithin)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", command)
+	home := core.UserHomeDir()
+	cmd.Dir, cmd.Env = home, shellenv.Env(home)
+	out, err := cmd.CombinedOutput()
+	a.agentInstallsChanged()
+	if err != nil {
+		lines := strings.Split(ansitext.Plain(out), "\n")
+		return fmt.Errorf("%s couldn’t sign out. %s", ad.Name(), lines[len(lines)-1])
+	}
+	return nil
 }
 
 // runAgentSetup types a setup command into a new terminal and re-checks every

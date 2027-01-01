@@ -2,6 +2,7 @@ import { useMemo, useState, type RefObject } from "react";
 import { motion } from "motion/react";
 import { useProviderUpdates } from "@/features/provider-updates";
 import { updatable } from "@/features/provider-updates/providerUpdateModel";
+import { showMachine } from "@/features/machines/shownMachine";
 import { useAppUpdate } from "@/features/updates";
 import { onArrowRowNav } from "@/lib/arrowRowNav";
 import { follow } from "@/lib/motion";
@@ -83,7 +84,11 @@ export function SettingsSidebar({
                     key={id}
                     type="button"
                     aria-current={active ? "page" : undefined}
-                    onClick={() => uiStore.set({ settingsPage: id })}
+                    onClick={() => {
+                      // Picked again, it is the list of them.
+                      if (id === "machines") showMachine("");
+                      uiStore.set({ settingsPage: id });
+                    }}
                     className={cn(
                       "relative isolate flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm font-medium transition-colors focus-ring",
                       active ? "text-accent-foreground" : "text-foreground/85 hover:bg-hover",

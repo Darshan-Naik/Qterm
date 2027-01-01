@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -132,10 +133,11 @@ func TestAMachineCantDriveTheApp(t *testing.T) {
 	host.Publish("settings:changed", nil)
 	host.Publish("fs:changed", map[string]any{"path": "/srv/api"})
 	deadline := time.Now().Add(3 * time.Second)
-	for len(events()) == before && time.Now().Before(deadline) {
+	for len(events()) < before+2 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	got := events()[before:]
+	// All that comes of its settings changing is that its agents are read again.
+	got := slices.DeleteFunc(events()[before:], func(e string) bool { return e == `machine:agents "devbox"` })
 	if len(got) != 1 || got[0] != `fs:changed {"path":"/@devbox/srv/api"}` {
 		t.Errorf("passed on %v", got)
 	}
@@ -176,5 +178,25 @@ func TestTheSameComputerIsntListedTwice(t *testing.T) {
 	m.opts.Self = "me"
 	if got := m.already(other, "me"); got != "That is this computer." {
 		t.Errorf("this one: %q", got)
+	}
+}
+
+func TestAMachineMovesWithoutBecomingAnother(t *testing.T) {
+	m := New(Options{SSH: "/usr/bin/false", DataDir: t.TempDir(), Changed: func() {}, Event: func(string, json.RawMessage) {}})
+	m.Start([]config.MachineMeta{{ID: "a", Name: "A", Address: "a.local", Off: true}, {ID: "b", Name: "B", Address: "b.local", Manual: true}})
+	t.Cleanup(m.Stop)
+	if got := m.States(); got[1].Status != Off || !got[1].Manual {
+		t.Errorf("connected to by itself: %+v", got[1])
+	}
+	for address, want := range map[string]string{"-oProxyCommand=x": "Enter a host", "b.local": "here already, as B"} {
+		if err := m.SetAddress("a", address); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("SetAddress(%q) = %v", address, err)
+		}
+	}
+	if err := m.SetAddress("a", "me@new.local"); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.States()[0]; got.ID != "a" || got.Address != "me@new.local" || got.Status == Off {
+		t.Errorf("after moving: %+v", got)
 	}
 }

@@ -41,9 +41,12 @@ type State struct {
 	Problem string `json:"problem,omitempty"`
 	// SignIn is set when that is because the machine doesn't know this computer,
 	// and Login is who it was asked for there.
-	SignIn  SignIn `json:"signIn,omitempty"`
-	Login   string `json:"login,omitempty"`
-	OS      string `json:"os,omitempty"`
+	SignIn SignIn `json:"signIn,omitempty"`
+	Login  string `json:"login,omitempty"`
+	OS     string `json:"os,omitempty"`
+	Arch   string `json:"arch,omitempty"`
+	// Manual is set when it isn't connected to by itself at launch.
+	Manual  bool   `json:"manual,omitempty"`
 	Version string `json:"version,omitempty"`
 	// UpdateWaiting is set while the machine runs another build of the host
 	// than this app's, and is too busy to be restarted on it.
@@ -115,7 +118,7 @@ func (m *Manager) Start(saved []config.MachineMeta) {
 	for _, meta := range saved {
 		mc := m.hold(meta)
 		mc.loadLists()
-		if !meta.Off {
+		if !meta.Off && !meta.Manual {
 			mc.connect()
 		}
 	}
@@ -131,7 +134,7 @@ func (m *Manager) Stop() {
 func (m *Manager) hold(meta config.MachineMeta) *machine {
 	mc := &machine{
 		names: names{meta.ID}, m: m, meta: meta, ids: map[string]bool{}, active: map[string]json.RawMessage{},
-		state: State{ID: meta.ID, Name: meta.Name, Address: meta.Address, Status: Off},
+		state: State{ID: meta.ID, Name: meta.Name, Address: meta.Address, Status: Off, Manual: meta.Manual},
 	}
 	mc.refresh.run = mc.reload
 	m.mu.Lock()
@@ -202,6 +205,39 @@ func (m *Manager) Rename(id, name string) error {
 	mc.meta.Name, mc.state.Name = name, name
 	mc.mu.Unlock()
 	m.opts.Changed()
+	return nil
+}
+
+// SetManual has a machine wait to be told before it is connected to at launch.
+func (m *Manager) SetManual(id string, manual bool) error {
+	mc := m.find(id)
+	if mc == nil {
+		return errUnknown
+	}
+	mc.set(func(s *State) { s.Manual = manual })
+	return nil
+}
+
+// SetAddress has a machine be somewhere else from now on, and connects there.
+// It is the same one: what is on it keeps its names here.
+func (m *Manager) SetAddress(id, address string) error {
+	mc := m.find(id)
+	if mc == nil {
+		return errUnknown
+	}
+	if err := CheckAddress(address); err != nil {
+		return err
+	}
+	for _, other := range m.all() {
+		if other != mc && other.meta.Address == address {
+			return fmt.Errorf("That machine is here already, as %s.", other.name())
+		}
+	}
+	// Nothing reads the address once the connection is let go.
+	mc.disconnect(Connecting)
+	mc.meta.Address = address
+	mc.set(func(s *State) { s.Address = address })
+	mc.connect()
 	return nil
 }
 
@@ -489,6 +525,7 @@ func (mc *machine) hold(client *hostlink.Client) {
 	mc.set(func(s *State) {
 		s.Status, s.Problem, s.UpdateWaiting = Connected, "", waiting
 		s.App = client.Hello.App
+		s.Arch = client.Hello.Arch
 		s.OS, s.Version, s.Home = client.Hello.OS, client.Hello.Version, mc.path(client.Hello.Home)
 	})
 	// Whatever shows one of its sessions missed what it did meanwhile.

@@ -151,6 +151,13 @@ export function AgentCLIInstalls(fresh: boolean): $CancellablePromise<$models.Ag
 }
 
 /**
+ * AgentSignOut signs the user out of an agent on this computer.
+ */
+export function AgentSignOut(adapterID: string): $CancellablePromise<void> {
+    return $Call.ByID(864749101, adapterID);
+}
+
+/**
  * AgentUsageSnapshot is the last reading of every agent in use.
  */
 export function AgentUsageSnapshot(): $CancellablePromise<agentusage$0.Snapshot> {
@@ -2461,6 +2468,14 @@ export function MachineAllow(id: string, password: string): $CancellablePromise<
 }
 
 /**
+ * MachineCall asks a machine's own app what a page would ask this one: for the
+ * settings of that computer, which name nothing that says where it is.
+ */
+export function MachineCall(id: string, method: string, args: any[] | null): $CancellablePromise<any> {
+    return $Call.ByID(3022432970, id, method, args);
+}
+
+/**
  * MachineConnect connects to a machine now, and at every launch.
  */
 export function MachineConnect(id: string): $CancellablePromise<void> {
@@ -2518,6 +2533,20 @@ export function MachineRename(id: string, name: string): $CancellablePromise<voi
  */
 export function MachineSSHHosts(): $CancellablePromise<string[] | null> {
     return $Call.ByID(2815547215);
+}
+
+/**
+ * MachineSetAddress has a machine be at another address, and connects there.
+ */
+export function MachineSetAddress(id: string, address: string): $CancellablePromise<void> {
+    return $Call.ByID(960687382, id, address);
+}
+
+/**
+ * MachineSetManual has a machine wait for the user at each launch.
+ */
+export function MachineSetManual(id: string, manual: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2258843440, id, manual);
 }
 
 /**

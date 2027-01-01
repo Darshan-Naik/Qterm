@@ -716,6 +716,11 @@ export interface MachineMeta {
      * Off keeps the app from connecting to it by itself.
      */
     "off"?: boolean;
+
+    /**
+     * Manual has the app wait to be told, at each launch, before connecting.
+     */
+    "manual"?: boolean;
 }
 
 /**

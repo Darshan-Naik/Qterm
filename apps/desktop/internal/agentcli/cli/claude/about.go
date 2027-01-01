@@ -9,12 +9,13 @@ import (
 
 func (adapter) About() core.About {
 	return core.About{
-		Description:   "Anthropic Claude Code CLI with chat, resume, and session forking.",
-		Homepage:      "https://claude.com/claude-code",
-		Featured:      true,
-		Essential:     true,
-		SignInCommand: "claude auth login",
-		MemoryFile:    "~/.claude/CLAUDE.md",
+		Description:    "Anthropic Claude Code CLI with chat, resume, and session forking.",
+		Homepage:       "https://claude.com/claude-code",
+		Featured:       true,
+		Essential:      true,
+		SignInCommand:  "claude auth login",
+		SignOutCommand: "claude auth logout",
+		MemoryFile:     "~/.claude/CLAUDE.md",
 	}
 }
 

@@ -56,6 +56,7 @@ type CLIInfo struct {
 	Featured       bool   `json:"featured,omitempty"`
 	Essential      bool   `json:"essential,omitempty"`
 	SignInCommand  string `json:"signInCommand,omitempty"`
+	SignOutCommand string `json:"signOutCommand,omitempty"`
 	InstallCommand string `json:"installCommand,omitempty"`
 }
 
@@ -67,7 +68,7 @@ func InfoOf(a Adapter) CLIInfo {
 		Features: AdapterFeatures(a), Installed: a.Installed(), Integrated: a.RelayPath() != "",
 		Description: about.Description, Homepage: about.Homepage,
 		Featured: about.Featured, Essential: about.Essential,
-		SignInCommand: about.SignInCommand, InstallCommand: CLIInstallCommand(a),
+		SignInCommand: about.SignInCommand, SignOutCommand: about.SignOutCommand, InstallCommand: CLIInstallCommand(a),
 	}
 	info.Path, info.Available = a.Available()
 	_, info.Features.History = AsHistoryDeleter(a)

@@ -1,19 +1,14 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { runAgentSignIn } from "@/features/agent-installs";
+import type { ProviderUpdate } from "@/features/provider-updates";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
+import { callOn } from "@/lib/onMachine";
 import { providerLabel, type AgentCLI } from "@/lib/providers";
-import { invalidateAgentCLIs } from "@/queries";
+import { uiStore } from "@/store/ui";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
-import {
-  DefaultAdapterID,
-  GetScrollback,
-  InstallAgentCLI,
-  RunAgentSignIn,
-  SaveDefaultAdapterID,
-  SetProviderEnabled,
-  UninstallAgentCLI,
-} from "../../../../wailsjs/go/main/App";
+import { GetScrollback, RunAgentSignIn } from "../../../../wailsjs/go/main/App";
 
 export type ProviderSignInRun = {
   sessionId: string;
@@ -36,8 +31,8 @@ function decodeOutput(data: string): string {
   }
 }
 
-/** Changing a provider: which one is busy, and what can be done to it. */
-export function useProviderActions(onChanged: () => void) {
+/** Changing a provider, here or on a machine: which one is busy, and what can be done to it. */
+export function useProviderActions(onChanged: () => void, machineId = "") {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [signIns, setSignIns] = useState<Record<string, ProviderSignInRun>>({});
 
@@ -61,7 +56,6 @@ export function useProviderActions(onChanged: () => void) {
         const [adapterId, run] = hit;
         return { ...current, [adapterId]: { ...run, done: true, code: event.code } };
       });
-      invalidateAgentCLIs();
       onChanged();
     });
     return () => {
@@ -78,7 +72,6 @@ export function useProviderActions(onChanged: () => void) {
       toast.error(errorMessage(e, failed));
     } finally {
       setBusyId(null);
-      invalidateAgentCLIs();
       onChanged();
     }
   };
@@ -88,20 +81,40 @@ export function useProviderActions(onChanged: () => void) {
     signIns,
     setEnabled: (cli: AgentCLI, enabled: boolean) =>
       run(cli, "Couldn't update the provider", async () => {
-        const before = await DefaultAdapterID();
-        await SetProviderEnabled(cli.id, enabled);
-        const after = await DefaultAdapterID();
+        const before = await callOn<string>(machineId, "DefaultAdapterID");
+        await callOn(machineId, "SetProviderEnabled", cli.id, enabled);
+        const after = await callOn<string>(machineId, "DefaultAdapterID");
         // Turned off, the default passes to another agent.
         if (!enabled && after && after !== before) toast.message(`${providerLabel(after)} is now the default`);
       }),
     makeDefault: (cli: AgentCLI) =>
-      run(cli, "Couldn't change the default", () => SaveDefaultAdapterID(cli.id)),
+      run(cli, "Couldn't change the default", () => callOn(machineId, "SaveDefaultAdapterID", cli.id)),
     connect: (cli: AgentCLI) =>
       run(cli, "Couldn't connect", async () => {
-        await InstallAgentCLI(cli.id);
+        await callOn(machineId, "InstallAgentCLI", cli.id);
         toast.success(`${cli.name} connected`);
       }),
+    update: (cli: AgentCLI) =>
+      run(cli, "Couldn't update", async () => {
+        const after = await callOn<ProviderUpdate>(machineId, "RunProviderUpdate", cli.id);
+        if (after?.run?.status === "failed") throw new Error(after.run.message || `${cli.name} wasn't updated`);
+        toast.success(`${cli.name} is up to date`);
+      }),
+    signOut: async (cli: AgentCLI) => {
+      const ok = await confirm({
+        title: `Sign out of ${cli.name}?`,
+        description: "Its sessions on that computer can't go on until you sign in again.",
+        confirmLabel: "Sign out",
+        destructive: true,
+      });
+      if (ok) await run(cli, "Couldn't sign out", () => callOn(machineId, "AgentSignOut", cli.id));
+    },
     signIn: async (cli: AgentCLI) => {
+      if (machineId) {
+        // It is answered in its own terminal there: a link to open, a code to paste.
+        if (await runAgentSignIn(cli.id, undefined, machineId)) uiStore.set({ appMode: "workspace" });
+        return;
+      }
       if (signIns[cli.id] && !signIns[cli.id].done) return;
       setSignIns((current) => ({ ...current, [cli.id]: { sessionId: "", output: "Starting sign-in…", done: false } }));
       try {
@@ -133,7 +146,7 @@ export function useProviderActions(onChanged: () => void) {
         confirmLabel: "Disconnect",
         destructive: true,
       });
-      if (ok) await run(cli, "Couldn't disconnect", () => UninstallAgentCLI(cli.id));
+      if (ok) await run(cli, "Couldn't disconnect", () => callOn(machineId, "UninstallAgentCLI", cli.id));
     },
   };
 }

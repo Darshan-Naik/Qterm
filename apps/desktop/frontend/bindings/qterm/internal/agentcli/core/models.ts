@@ -42,6 +42,7 @@ export interface CLIInfo {
     "featured"?: boolean;
     "essential"?: boolean;
     "signInCommand"?: string;
+    "signOutCommand"?: string;
     "installCommand"?: string;
 }
 

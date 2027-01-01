@@ -1,3 +1,4 @@
+import { callOn } from "@/lib/onMachine";
 import { useEffect } from "react";
 import { Call } from "@/engine/runtime";
 import { invalidateQuery, useQuery } from "qortex-query-react";
@@ -149,6 +150,9 @@ export function useAppConfig() {
 
 const MACHINE_AGENTS = "machine-agents";
 const MACHINE_INSTALLS = "machine-agent-installs";
+const MACHINE_ASKED = "machine-asked";
+/** What `useOnMachine` is asked of a machine's agents. */
+const MACHINE_AGENT_CALLS = ["DisabledProviders", "DefaultAdapterID", "ProviderUpdates"];
 
 export function useAgentCLIs(enabled = true) {
   return useQueryWhen(["agent-clis"], {
@@ -199,7 +203,18 @@ export function useMachineAgentInstalls(machineId: string) {
   });
 }
 
+/** Something a machine's own app says of its agents, read again when they change there. */
+export function useOnMachine<T>(machineId: string, method: string) {
+  return useQueryWhen([MACHINE_ASKED, machineId, method], {
+    fetcher: () => callOn<T>(machineId, method),
+    enabled: !!machineId,
+    staleTime: 10_000,
+    refetchOnSubscribe: "always",
+  });
+}
+
 export function invalidateMachineAgents(machineId: string) {
+  for (const method of MACHINE_AGENT_CALLS) invalidateQuery([MACHINE_ASKED, machineId, method]);
   invalidateQuery([MACHINE_AGENTS, machineId]);
   invalidateQuery([MACHINE_INSTALLS, machineId]);
 }

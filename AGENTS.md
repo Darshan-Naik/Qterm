@@ -153,6 +153,9 @@ apps/desktop/internal/machines/, app_machines.go, packages/ui/src/features/machi
   # over a terminal made for it (allow.go): never in an argument, the environment or a file.
   # The sidebar, the rail and pickers list projects by computer (projectSections), this Mac
   # first; nothing starts on another machine unless it was picked.
+  # A machine's page in Settings is the same panels this Mac's pages are, told which computer
+  # to ask (callOn in lib/onMachine.ts, MachineCall): ProvidersPanel does both. A call that
+  # names a session or project finds its way by itself and needs none of that.
   # Hosts are published with the release and downloaded when first needed (hosts.go); the
   # app carries only their checksums.
 

@@ -18,6 +18,9 @@ export type Machine = {
   /** Who it was asked for there, as user@host. */
   login?: string;
   os?: string;
+  arch?: string;
+  /** It isn't connected to by itself at launch. */
+  manual?: boolean;
   version?: string;
   /** It runs another build of Qterm, and is too busy to be restarted on this one. */
   updateWaiting?: boolean;
@@ -61,6 +64,13 @@ export function machineStatusLine(m: Pick<Machine, "status" | "problem" | "updat
     default:
       return m.problem || "Can't connect";
   }
+}
+
+/** What kind of computer it is, in words; "" until it has said. */
+export function machineSystem(m: Pick<Machine, "os" | "arch">): string {
+  const system = { darwin: "macOS", linux: "Linux" }[m.os ?? ""] ?? m.os;
+  const chip = m.os === "darwin" ? { arm64: "Apple silicon", amd64: "Intel" }[m.arch ?? ""] : { arm64: "ARM", amd64: "Intel or AMD" }[m.arch ?? ""];
+  return system ? (chip ? `${system}, ${chip}` : system) : "";
 }
 
 export type MachineTone = "ok" | "busy" | "bad" | "off";

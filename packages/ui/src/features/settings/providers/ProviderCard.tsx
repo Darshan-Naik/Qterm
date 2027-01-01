@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, LogIn, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
+import { Copy, ExternalLink, LogIn, LogOut, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -10,14 +10,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
-import { useProviderUpdate } from "@/features/provider-updates";
-import { formatVersion, isBehind } from "@/features/provider-updates/providerUpdateModel";
+import type { ProviderUpdate } from "@/features/provider-updates";
+import { formatVersion, isBehind, isRunning } from "@/features/provider-updates/providerUpdateModel";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { agentStatus, type AgentStatusTone } from "@/lib/agentStatus";
+import { pathOnMachine } from "@/lib/machineNames";
 import type { AgentInstall } from "@/lib/agentInstalls";
 import type { AgentCLI } from "@/lib/providers";
 import { cn } from "@/lib/utils";
-import { openSettings } from "@/store/ui";
 import { BrowserOpenURL } from "../../../../wailsjs/runtime/runtime";
 import { isHere, providerAbilities } from "./providerList";
 import { ProviderSignInLog } from "./ProviderSignInLog";
@@ -31,7 +31,11 @@ type ProviderCardProps = {
   /** Off for the last agent still switched on. */
   canDisable: boolean;
   actions: ProviderActions;
-  onOpenTools: () => void;
+  update: ProviderUpdate | undefined;
+  /** False while its sign-in is still being looked up. */
+  checked?: boolean;
+  /** Its tools are only shown for this computer's agents. */
+  onOpenTools?: () => void;
 };
 
 const TONE: Record<AgentStatusTone, string> = {
@@ -40,7 +44,7 @@ const TONE: Record<AgentStatusTone, string> = {
   muted: "text-muted-foreground",
 };
 
-/** An agent on this machine: its state, and everything that can be done to it. */
+/** An agent on a computer: its state, and everything that can be done to it. */
 export function ProviderCard({
   cli,
   install,
@@ -48,9 +52,10 @@ export function ProviderCard({
   isDefault,
   canDisable,
   actions,
+  update,
+  checked = true,
   onOpenTools,
 }: ProviderCardProps) {
-  const update = useProviderUpdate(cli.id);
   const busy = actions.busyId === cli.id;
   const status = agentStatus(true, install);
   const signedOut = install?.authStatus === "not-signed-in";
@@ -74,14 +79,16 @@ export function ProviderCard({
                 Default
               </span>
             ) : null}
-            <span className={cn("max-w-56 truncate text-xs", TONE[status.tone])}>{status.label}</span>
+            <span className={cn("max-w-56 truncate text-xs", TONE[status.tone])}>{checked ? status.label : "Checking…"}</span>
             {enabled && update && isBehind(update) ? (
               <button
                 type="button"
                 className="cursor-pointer text-xs font-medium text-primary hover:underline"
-                onClick={() => openSettings("updates")}
+                disabled={busy || isRunning(update)}
+                title={update.latestVersion ? `To ${formatVersion(update.latestVersion)}` : undefined}
+                onClick={() => void actions.update(cli)}
               >
-                Update
+                {isRunning(update) || busy ? "Updating…" : "Update"}
               </button>
             ) : null}
           </div>
@@ -138,14 +145,22 @@ export function ProviderCard({
                 </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[11rem]">
-                <DropdownMenuItem disabled={!isHere(cli)} onSelect={onOpenTools}>
-                  <Wrench className="size-3.5 opacity-70" />
-                  Tools
-                </DropdownMenuItem>
+                {onOpenTools ? (
+                  <DropdownMenuItem disabled={!isHere(cli)} onSelect={onOpenTools}>
+                    <Wrench className="size-3.5 opacity-70" />
+                    Tools
+                  </DropdownMenuItem>
+                ) : null}
                 {cli.signInCommand && !signedOut ? (
                   <DropdownMenuItem onSelect={() => void actions.signIn(cli)}>
                     <LogIn className="size-3.5 opacity-70" />
-                    Sign in again
+                    {install?.authStatus === "connected" ? "Use another account" : "Sign in"}
+                  </DropdownMenuItem>
+                ) : null}
+                {cli.signOutCommand && install?.authStatus === "connected" ? (
+                  <DropdownMenuItem onSelect={() => void actions.signOut(cli)}>
+                    <LogOut className="size-3.5 opacity-70" />
+                    Sign out
                   </DropdownMenuItem>
                 ) : null}
                 {cli.homepage ? (
@@ -157,7 +172,7 @@ export function ProviderCard({
                 {cli.path ? (
                   <DropdownMenuItem
                     onSelect={() =>
-                      void navigator.clipboard.writeText(cli.path ?? "").then(
+                      void navigator.clipboard.writeText(pathOnMachine(cli.path ?? "")).then(
                         () => toast.success("CLI path copied"),
                         () => toast.error("Couldn't copy the path")
                       )

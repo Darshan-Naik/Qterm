@@ -148,6 +148,34 @@ func (a *App) MachineRename(id, name string) error {
 	return a.saveMachine(id, func(m *config.MachineMeta) { m.Name = name })
 }
 
+// MachineSetAddress has a machine be at another address, and connects there.
+func (a *App) MachineSetAddress(id, address string) error {
+	address = strings.TrimSpace(address)
+	if err := a.machines.SetAddress(id, address); err != nil {
+		return err
+	}
+	return a.saveMachine(id, func(m *config.MachineMeta) { m.Address, m.Off = address, false })
+}
+
+// MachineSetManual has a machine wait for the user at each launch.
+func (a *App) MachineSetManual(id string, manual bool) error {
+	if err := a.machines.SetManual(id, manual); err != nil {
+		return err
+	}
+	return a.saveMachine(id, func(m *config.MachineMeta) { m.Manual = manual })
+}
+
+// MachineCall asks a machine's own app what a page would ask this one: for the
+// settings of that computer, which name nothing that says where it is.
+func (a *App) MachineCall(id, method string, args []any) (any, error) {
+	raw, err := a.machines.Ask(context.Background(), id, method, args...)
+	if err != nil || len(raw) == 0 {
+		return nil, err
+	}
+	var out any
+	return out, json.Unmarshal(raw, &out)
+}
+
 // MachineConnect connects to a machine now, and at every launch.
 func (a *App) MachineConnect(id string) error {
 	if err := a.machines.Connect(id); err != nil {

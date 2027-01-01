@@ -5,12 +5,17 @@ import { SettingsGroup } from "@/features/settings/ui/SettingsGroup";
 import { useMachines } from "@/lib/machines";
 import { MachineCard } from "./MachineCard";
 import { openAddMachine } from "./machineDialogs";
+import { MachinePage } from "./MachinePage";
 import { OpenToMachinesRow } from "./OpenToMachinesRow";
+import { useShownMachine } from "./shownMachine";
 import { UseInBrowserRow } from "./UseInBrowserRow";
 
 /** Settings › Machines. */
 export function MachinesPage() {
   const machines = useMachines();
+  const shownId = useShownMachine();
+  const shown = machines.find((m) => m.id === shownId);
+  if (shown) return <MachinePage machine={shown} />;
   return (
     <>
       {machines.length === 0 ? (

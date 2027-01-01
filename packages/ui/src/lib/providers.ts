@@ -86,6 +86,8 @@ export type AgentCLI = {
   /** Offered even on a machine with no agent installed. */
   essential?: boolean;
   signInCommand?: string;
+  /** Set when it can be signed out without asking anything. */
+  signOutCommand?: string;
   installCommand?: string;
   /** The permission modes its chats can be in. Absent for all. */
   permissionModes?: string[] | null;
