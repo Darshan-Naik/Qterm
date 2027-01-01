@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -57,10 +58,23 @@ func (m *Manager) SetBackgroundTasks(sessionID string, tasks []BackgroundTask) {
 	}
 	m.mu.Lock()
 	c := m.get(sessionID)
-	c.bgTasks = append([]BackgroundTask(nil), tasks...)
+	c.bgTasks = datedTasks(c.bgTasks, tasks)
 	st := m.metaLocked(c)
 	m.mu.Unlock()
 	m.emitMeta(sessionID, st)
+}
+
+// datedTasks is next, each task with the time it was first heard of.
+func datedTasks(known, next []BackgroundTask) []BackgroundTask {
+	out := slices.Clone(next)
+	for i := range out {
+		if at := slices.IndexFunc(known, func(t BackgroundTask) bool { return t.ID == out[i].ID }); at >= 0 {
+			out[i].StartedAt = known[at].StartedAt
+		} else if out[i].StartedAt == 0 {
+			out[i].StartedAt = time.Now().UnixMilli()
+		}
+	}
+	return out
 }
 
 // Rewind drops the last incomplete turn (last user prompt and everything after it).

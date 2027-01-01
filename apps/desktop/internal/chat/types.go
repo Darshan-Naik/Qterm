@@ -105,6 +105,8 @@ type BackgroundTask struct {
 	Description string     `json:"description"`
 	AgentType   string     `json:"agentType,omitempty"`
 	Usage       *TaskUsage `json:"usage,omitempty"`
+	// StartedAt is when the app was first told of it, epoch milliseconds.
+	StartedAt int64 `json:"startedAt,omitempty"`
 }
 
 // TaskUsage is what a background task has spent so far.

@@ -2,19 +2,13 @@ import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ChatOrb } from "@/features/orb";
 import { errorMessage } from "@/lib/errorMessage";
+import { formatElapsed } from "@/lib/formatTime";
 import { taskStats } from "./taskStats";
 import type { ChatBackgroundTask } from "./types";
 
-function formatElapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  return s % 60 ? `${m}m ${s % 60}s` : `${m}m`;
-}
-
 /**
  * What the agent left running in the background: one minimal clickable line
- * per task. Timed from when this view first saw each task.
+ * per task, and how long it has run.
  */
 export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
   tasks,
@@ -28,7 +22,8 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
   onStop?: (task: ChatBackgroundTask) => Promise<void>;
 }) {
   const [stopping, setStopping] = useState<ReadonlySet<string>>(() => new Set());
-  const starts = useRef(new Map<string, number>());
+  // For one from a machine with an older Qterm, which doesn't say when it began.
+  const seen = useRef(new Map<string, number>());
   const [now, setNow] = useState(() => Date.now());
   const running = tasks.length > 0;
 
@@ -55,13 +50,16 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
   };
 
   if (!running) return null;
-  const live = new Set(tasks.map((t) => t.id));
-  for (const id of starts.current.keys()) if (!live.has(id)) starts.current.delete(id);
+  const began = (task: ChatBackgroundTask) => {
+    if (task.startedAt) return task.startedAt;
+    // Not `now`: it stands still while nothing runs.
+    if (!seen.current.has(task.id)) seen.current.set(task.id, Date.now());
+    return seen.current.get(task.id) ?? now;
+  };
 
   return (
     <div className="flex flex-col gap-0.5 py-0.5" aria-label="Running in the background">
       {tasks.map((task) => {
-        if (!starts.current.has(task.id)) starts.current.set(task.id, now);
         const orbKind = task.kind === "agent" ? "agent" : task.kind === "command" ? "command" : "working";
         const stats = taskStats({ agentType: task.agentType, usage: task.usage });
         return (
@@ -84,7 +82,7 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
                 </span>
               ))}
               <span className="shrink-0 tabular-nums">
-                · {formatElapsed(now - (starts.current.get(task.id) ?? now))}
+                · {formatElapsed(now - began(task))}
               </span>
             </button>
             {onStop ? (

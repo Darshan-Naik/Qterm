@@ -110,6 +110,8 @@ export type ChatBackgroundTask = {
   description: string;
   agentType?: string;
   usage?: ChatTaskUsage;
+  /** When it began, unix ms. */
+  startedAt?: number;
 };
 
 /** What a background task has done so far: a sub-agent's own timeline, or a command's output. */

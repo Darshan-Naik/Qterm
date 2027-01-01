@@ -1,6 +1,9 @@
 package chat
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestActivityFollowsTheMainTimeline(t *testing.T) {
 	m := NewManager(nil, func(string, string, Delivery) error { return nil })
@@ -49,5 +52,22 @@ func TestStoppedTurnIsNotAFinishedOne(t *testing.T) {
 	m.SetWorking("s1", false)
 	if last.Interrupted {
 		t.Fatalf("the next turn finished: %+v", last)
+	}
+}
+
+func TestABackgroundTaskIsTimedFromWhenItWasFirstHeardOf(t *testing.T) {
+	m := NewManager(nil, nil)
+	before := time.Now().UnixMilli()
+	m.SetBackgroundTasks("s1", []BackgroundTask{{ID: "a"}})
+	first := m.Snapshot("s1").BackgroundTasks[0].StartedAt
+	if first < before {
+		t.Fatalf("began %d, before it was heard of", first)
+	}
+	time.Sleep(5 * time.Millisecond)
+	// Told again, with one more.
+	m.SetBackgroundTasks("s1", []BackgroundTask{{ID: "a"}, {ID: "b"}})
+	tasks := m.Snapshot("s1").BackgroundTasks
+	if tasks[0].StartedAt != first || tasks[1].StartedAt <= first {
+		t.Errorf("times moved: %+v", tasks)
 	}
 }
