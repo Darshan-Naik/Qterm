@@ -577,7 +577,7 @@ func (a *App) AddBotFollowedSession(botID, sessionID string) error {
 	if !found {
 		return fmt.Errorf("bot not found")
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("bots:changed")
 	}
 	return nil
@@ -605,7 +605,7 @@ func (a *App) RemoveBotFollowedSession(botID, sessionID string) error {
 			return
 		}
 	})
-	if a.app != nil {
+	if a.running() {
 		a.emit("bots:changed")
 	}
 	return nil

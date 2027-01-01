@@ -108,6 +108,16 @@ func NewStore() (*Store, error) {
 	return s, nil
 }
 
+// ReadFrom reads the config saved in another data folder, as this version has it.
+func ReadFrom(dataDir string) (AppConfig, error) {
+	s := &Store{path: filepath.Join(dataDir, fileName), cfg: DefaultConfig()}
+	if _, err := os.Stat(s.path); err != nil {
+		return AppConfig{}, err
+	}
+	err := s.Load()
+	return s.cfg, err
+}
+
 func (s *Store) startPersistLoop() {
 	s.wg.Add(1)
 	go func() {

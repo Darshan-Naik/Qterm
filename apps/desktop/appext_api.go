@@ -224,7 +224,7 @@ func (c *appextCallbacks) SetKeepAwake(mode string) error {
 }
 
 func (c *appextCallbacks) RevealSession(sessionID string) error {
-	if c.app.app == nil {
+	if !c.app.running() {
 		return fmt.Errorf("The app is not ready.")
 	}
 	c.app.emit("app:focus-session", sessionID)
@@ -254,10 +254,10 @@ func (c *appextCallbacks) UIRequest(extensionID, action string, params map[strin
 }
 
 func (c *appextCallbacks) OpenURL(url string) error {
-	if c.app.app == nil {
+	if !c.app.running() {
 		return fmt.Errorf("The app is not ready.")
 	}
-	_ = c.app.app.Browser.OpenURL(url)
+	_ = c.app.openURL(url)
 	return nil
 }
 
@@ -321,7 +321,7 @@ func (c *appextCallbacks) OpenPullRequest(projectID string, number int) error {
 	if err != nil {
 		return err
 	}
-	if c.app.app == nil {
+	if !c.app.running() {
 		return fmt.Errorf("The app is not ready.")
 	}
 	res := pullrequest.Default().GetDetail(path, number, false)
@@ -354,14 +354,14 @@ func (a *App) startAppExtensions() {
 	}
 	mgr.Confirm = a.confirmAppExtensionInstall
 	mgr.OnChanged = func(list []appext.Info) {
-		if a.app == nil || a.shuttingDown {
+		if !a.running() || a.shuttingDown {
 			return
 		}
 		a.emit("appext:changed", list)
 		a.emitActivityLook()
 	}
 	mgr.OnPageEvent = func(ids []string, name string, payload any) {
-		if a.app == nil || a.shuttingDown {
+		if !a.running() || a.shuttingDown {
 			return
 		}
 		a.emit("appext:event", map[string]any{"extensionIds": ids, "name": name, "payload": payload})
@@ -391,7 +391,7 @@ func (a *App) SearchMcpDirectory(query string) mcp.DirectorySearchResult {
 }
 
 func (a *App) InstallMcpExtension() mcp.ExtensionInstallResult {
-	if a.app == nil {
+	if !a.running() {
 		return mcp.ExtensionInstallResult{OK: false, Error: "The app is not ready."}
 	}
 	path, err := a.openFileDialog("Install MCP extension", []fileDialogFilter{
@@ -463,7 +463,7 @@ func (a *App) SetAppExtensionsPaused(on bool) {
 // gets here has the next one start with extensions held off, and that one
 // says so here.
 func (a *App) AppExtensionsWindowReady() {
-	if a.appext == nil || a.app == nil {
+	if a.appext == nil || !a.running() {
 		return
 	}
 	for _, said := range a.appextBars.all() {
@@ -476,12 +476,14 @@ func (a *App) AppExtensionsWindowReady() {
 	if !a.appext.WindowReady() {
 		return
 	}
-	dlg := a.app.Dialog.Question().
-		SetTitle("Extensions are off").
-		SetMessage(appmode.AppTitle + " didn't finish starting last time.")
-	dlg.AddButton("Keep Off").SetAsDefault().SetAsCancel()
-	dlg.AddButton("Turn On").OnClick(func() { go a.SetAppExtensionsPaused(false) })
-	dlg.Show()
+	a.askSystem(systemAsk{
+		title: "Extensions are off", message: appmode.AppTitle + " didn't finish starting last time.",
+		yes: "Turn On", no: "Keep Off",
+	}, func(on bool) {
+		if on {
+			go a.SetAppExtensionsPaused(false)
+		}
+	})
 }
 
 func (a *App) ReloadAppExtension(id string) error {
@@ -529,7 +531,7 @@ func (a *App) installAppExtension(req appext.InstallRequest) map[string]any {
 // confirmAppExtensionInstall asks before an install, naming the source and
 // everything the extension will be able to do.
 func (a *App) confirmAppExtensionInstall(req appext.ConsentRequest) bool {
-	if a.app == nil {
+	if !a.running() {
 		return false
 	}
 	c := appext.ConsentText(req)
@@ -540,10 +542,7 @@ func (a *App) confirmAppExtensionInstall(req appext.ConsentRequest) bool {
 		a.poster.BringToFront()
 	}
 	answer := make(chan bool, 1)
-	dlg := a.app.Dialog.Question().SetTitle(c.Title).SetMessage(c.Message)
-	dlg.AddButton("Cancel").SetAsDefault().SetAsCancel().OnClick(func() { answer <- false })
-	dlg.AddButton(c.Accept).OnClick(func() { answer <- true })
-	dlg.Show()
+	a.askSystem(systemAsk{title: c.Title, message: c.Message, yes: c.Accept, no: "Cancel"}, func(ok bool) { answer <- ok })
 	select {
 	case ok := <-answer:
 		return ok
@@ -553,7 +552,7 @@ func (a *App) confirmAppExtensionInstall(req appext.ConsentRequest) bool {
 }
 
 func (a *App) InstallAppExtension() map[string]any {
-	if a.appext == nil || a.app == nil {
+	if a.appext == nil || !a.running() {
 		return map[string]any{"ok": false, "error": "Extensions are not ready."}
 	}
 	path, err := a.openFileDialog("Install extension", []fileDialogFilter{

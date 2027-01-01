@@ -174,8 +174,8 @@ func (a *App) restartInto(version, path string, after update.After, as relaunch.
 		return err
 	}
 	a.markQuitConfirmed()
-	if a.app != nil {
-		a.app.Quit()
+	if a.running() {
+		a.quitApp()
 	}
 	return nil
 }

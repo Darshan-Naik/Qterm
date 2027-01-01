@@ -101,6 +101,49 @@ apps/desktop/app_orchestrator_*.go, internal/orchestrators/
   # one can't go on (the team deals with it, not the user), _move.go a change of
   # checkout, _promote.go a chat becoming a lead.
 
+apps/desktop/*.go: the engine, and its windows
+  # The engine is the app: sessions, agents, terminals, git, files, dictation, computer use.
+  # It never touches a window. What only a screen can do is in native_*.go (!engine), the
+  # one part that uses Wails: windows, menus, the notch, bots' faces, global keys and the
+  # built-in browser. The engine asks for it through the few calls in app_shell.go, each
+  # written twice: native_*.go does it, native_none.go (engine) does nothing.
+  # A launch nobody clicked (a dev build, a restart into an update) never comes to the front,
+  # and waits in the Dock while another app is full screen (native_window_place.go).
+  # -tags engine builds it alone: for the user's other machines, and with "pages" too it
+  # serves the page to a browser (`pnpm engine`). TestTheEngineKnowsNoWindows fails if it
+  # comes to need Wails. Run `go test -tags engine .` beside the usual.
+
+apps/desktop/frontend/src/engine/
+  # How the page reaches the engine, and the only place that differs between the app's
+  # window and a browser: wailsLink.ts or webLink.ts, picked by the entry (window.ts,
+  # browser.ts). Everything else calls through the bindings and EventsOn and can't tell.
+  # Never import Wails elsewhere (engine.test.ts). What only the window can show asks
+  # inMacApp() and has something else to offer, or isn't drawn.
+
+apps/desktop/internal/hostlink/, app_door.go, app_web.go, app_calls.go
+  # Driving the engine from outside. hostlink is the protocol and both its ends (frames.ts
+  # is the page's), and knows nothing of what carries it. Two doors use it: app_door.go for
+  # the user's other computers, over ssh, and app_web.go for a browser on this one
+  # (internal/webdoor: a key for one opening, this computer only). Whoever gets in can do
+  # all the user can, approvals included, so neither lets in a program that just happens to
+  # run here: internal/sshdoor takes only what came over ssh.
+  # Every page's calls go through answerPage (app_calls.go), which adds what the machines
+  # have. a.emit reaches pages and other computers; what came from one of those goes out
+  # with emitHere, or two that show each other echo for ever.
+  # A machine without the app gets the engine alone. Installing the app there takes over
+  # its sessions and removes it (takeInHost).
+
+apps/desktop/internal/machines/, app_machines.go, frontend/src/features/machines/
+  # The user's other computers over their own ssh: installing the host, staying connected,
+  # and sending each window call to where its session or project is (route.go). Neither the
+  # page nor the app's code asks where that is: ids are unique, a path there is
+  # "/@devbox/home/me/api" and its Home is "home@devbox" (names.go, lib/machineNames.ts).
+  # A new call that lists everything joins the lists in Together; one that answers with a
+  # path under a new field name gets it in pathFields; a new event a session raises gets a
+  # place in passedOn. Out of reach never means stopped: don't restart its work here.
+  # Hosts are published with the release and downloaded when first needed (hosts.go); the
+  # app carries only their checksums.
+
 apps/desktop/internal/browser/
   # The built-in browser: tabs, logs, notes, passwords; webkit/ is its native pages.
   # What an agent does in a tab is drawn over the page (presence.go), never into it.
@@ -150,7 +193,7 @@ apps/web/
 
 App code talks to **agentcli** (not CLI paths). Resume = `adapter.Resume(id)` → open PTY → type command.
 
-Install with `pnpm install` at the repo root. Desktop: `pnpm dev` (sets `WAILS_EXP_USE_WAKE=1` and runs `wails3 dev` in `apps/desktop`) or `cd apps/desktop && WAILS_EXP_USE_WAKE=1 wails3 dev`. Marketing site: `pnpm dev:web` from the repo root.
+Install with `pnpm install` at the repo root. Desktop: `pnpm dev` (sets `WAILS_EXP_USE_WAKE=1` and runs `wails3 dev` in `apps/desktop`) or `cd apps/desktop && WAILS_EXP_USE_WAKE=1 wails3 dev`. The engine with the page in a browser, no app: `pnpm engine`. Marketing site: `pnpm dev:web` from the repo root.
 
 ## Releases
 

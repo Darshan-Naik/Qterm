@@ -120,7 +120,7 @@ func (c *appextCallbacks) CreateSession(req appext.CreateSessionRequest) (appext
 	}
 	if req.Background {
 		a.watchBackgroundSessions()
-	} else if req.Reveal && a.app != nil {
+	} else if req.Reveal && a.running() {
 		a.emit("app:focus-session", dto.ID)
 	}
 	if strings.TrimSpace(req.Prompt) != "" {
@@ -201,7 +201,7 @@ func (c *appextCallbacks) ResetSession(sessionID string) error {
 			a.typeAgentCommand(sessionID, adapter, cmd, 0)
 		}
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 	}
 	return nil
@@ -293,7 +293,7 @@ func (c *appextCallbacks) PullRequestForCommit(projectID, hash string) (any, err
 
 // RefreshEditor has every file viewer ask extensions for line notes again.
 func (c *appextCallbacks) RefreshEditor() {
-	if c.app.app != nil {
+	if c.app.running() {
 		c.app.emit("appext:line-notes-changed")
 	}
 }

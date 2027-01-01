@@ -1,10 +1,11 @@
 import { useEffect } from "react";
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { invalidateQuery, useQuery } from "qortex-query-react";
 import {
   ListProjects,
   ListSessions,
   ListAgentCLIs,
+  MachineAgents,
   ListArchivedBotJobs,
   ListSchedules,
   ListBots,
@@ -145,6 +146,8 @@ export function useAppConfig() {
   });
 }
 
+const MACHINE_AGENTS = "machine-agents";
+
 export function useAgentCLIs(enabled = true) {
   return useQueryWhen(["agent-clis"], {
     fetcher: async () => {
@@ -172,6 +175,20 @@ export function useDisabledProviders(enabled = true) {
     staleTime: 10_000,
     persist: false,
   });
+}
+
+/** The agents on one of the user's machines. */
+export function useMachineAgents(machineId: string) {
+  return useQueryWhen([MACHINE_AGENTS, machineId], {
+    fetcher: () => MachineAgents(machineId),
+    enabled: !!machineId,
+    staleTime: 10_000,
+    refetchOnSubscribe: "always",
+  });
+}
+
+export function invalidateMachineAgents(machineId: string) {
+  invalidateQuery([MACHINE_AGENTS, machineId]);
 }
 
 export function invalidateAgentCLIs() {

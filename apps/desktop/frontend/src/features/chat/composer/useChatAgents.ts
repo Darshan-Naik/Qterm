@@ -7,8 +7,8 @@ import { providerLabel } from "@/lib/providers";
  * or not as the chat still runs on it, and those it can be moved to. A session
  * the app manages keeps the agent it was given.
  */
-export function useChatAgents(adapterId: string, locked: boolean): AgentAdapter[] {
-  const inUse = useAgentAdapters();
+export function useChatAgents(adapterId: string, locked: boolean, machineId = ""): AgentAdapter[] {
+  const inUse = useAgentAdapters(true, machineId);
   return useMemo(() => {
     const offered = inUse.filter((a) => a.id === adapterId || (!locked && a.chat));
     if (!adapterId || adapterId === "plain" || offered.some((a) => a.id === adapterId)) return offered;

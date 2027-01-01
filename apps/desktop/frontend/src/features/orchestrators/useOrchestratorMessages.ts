@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ORCHESTRATOR_MESSAGE_KINDS, type OrchestratorMessageKind, type OrchestratorMessageRecord } from "./graphGeometry";

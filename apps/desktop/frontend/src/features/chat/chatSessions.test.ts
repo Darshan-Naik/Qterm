@@ -133,3 +133,29 @@ test("optimistic choices apply immediately, survive stale meta events, coalesce 
   settleFail();
   assert.equal(chats.view("a").state.permissionMode, "ask");
 });
+
+test("a chat whose events were missed is read again whole, over what was there", async () => {
+  let answer = { sessionId: "a", seq: 90, items: [user("a-1", "old")], working: true } as ChatState;
+  let reads = 0;
+  const chats = createChatSessions({
+    state: async () => {
+      reads += 1;
+      return answer;
+    },
+    side: async () => null,
+    models: async () => null,
+  });
+  chats.subscribe("a", () => undefined);
+  chats.open("a");
+  await settle();
+  // Its host started over: it counts from the beginning again.
+  answer = { sessionId: "a", seq: 2, items: [user("a-1", "new"), user("a-2")], working: false } as ChatState;
+  chats.reread(["a", "never-shown"]);
+  assert.equal(chats.view("a").state.items[0].text, "old", "stays on screen until the answer");
+  chats.apply({ type: "item", sessionId: "a", item: user("a-3") });
+  await settle();
+  const { state } = chats.view("a");
+  assert.deepEqual(state.items.map((i) => i.text), ["new", "a-2", "a-3"]);
+  assert.equal(state.working, false);
+  assert.equal(reads, 2);
+});

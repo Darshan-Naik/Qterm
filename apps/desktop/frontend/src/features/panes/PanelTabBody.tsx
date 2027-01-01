@@ -1,3 +1,4 @@
+import { inMacApp } from "@/engine/link";
 import { lazy, Suspense } from "react";
 import { FilePanel } from "@/features/files/FilePanel";
 import { undockTab } from "@/features/panels/moveTab";
@@ -70,7 +71,7 @@ function Panel({
   undocked: boolean;
 }) {
   const isFront = () => uiStore.get().focusedSessionId === tabId;
-  const onOpenWindow = undocked ? undefined : () => void undockTab(tabId);
+  const onOpenWindow = undocked || !inMacApp() ? undefined : () => void undockTab(tabId);
   switch (tab.kind) {
     case "file":
       return <FilePanel tabId={tabId} tab={tab} shown={shown} />;

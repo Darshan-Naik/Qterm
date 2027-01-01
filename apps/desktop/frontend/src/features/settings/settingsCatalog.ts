@@ -43,6 +43,12 @@ export const SETTINGS = {
     description: "Chats a limit stopped carry on when it resets.",
     terms: ["rate", "resume", "quota"],
   },
+  useInBrowser: {
+    page: "general",
+    label: "Use in a browser",
+    description: "Opens this same Qterm in your browser, on this Mac only.",
+    terms: ["web", "chrome", "safari", "page"],
+  },
   notifyAgent: {
     page: "general",
     label: "Agent alerts",
@@ -222,6 +228,12 @@ export const SETTINGS = {
     label: "Open links in the built-in browser",
     description: "Shift-click a link to open it the other way.",
     terms: ["external", "urls", "web"],
+  },
+  openToMachines: {
+    page: "machines",
+    label: "Use this Mac from your other computers",
+    description: "Add it in Qterm there to see and run the sessions here. Needs Remote Login in System Settings, under Sharing.",
+    terms: ["remote", "ssh", "share", "laptop", "connect"],
   },
   importBrowser: {
     page: "browser",

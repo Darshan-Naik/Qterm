@@ -67,7 +67,7 @@ func asking(settings ...control.Setting) []control.Setting {
 
 // agentSettings is every setting an agent can read, the ones that ask last.
 func (a *App) agentSettings() []control.Setting {
-	return slices.Concat(a.lookSettings(), a.behaviourSettings(), asking(a.askedSettings()...),
+	return slices.Concat(a.lookSettings(), a.screenSettings(), a.behaviourSettings(), asking(a.askedSettings()...),
 		asking(a.providerSettings()...), asking(a.updateSettings()...))
 }
 
@@ -142,13 +142,6 @@ func (a *App) lookSettings() []control.Setting {
 			func() bool { return config.BoolOr(cfg().ComposerGlow, config.DefaultComposerGlow) }, a.SaveComposerGlow),
 		switchSetting("showLiveUsage", "Live usage", "How close each agent is to its limits, in the title bar.",
 			func() bool { return config.BoolOr(cfg().ShowLiveUsage, config.DefaultShowLiveUsage) }, a.SaveShowLiveUsage),
-		switchSetting("menuBarIcon", "Show agent activity in the menu bar", "Agent activity in the macOS menu bar.",
-			func() bool { return config.MenuBarIconEnabled(cfg()) }, a.SaveMenuBarIcon),
-		choiceSetting("notchMode", "Notch", "What the MacBook notch shows.",
-			[]string{config.NotchAlways, config.NotchNotifications, config.NotchOff},
-			map[string]string{config.NotchAlways: "Always", config.NotchNotifications: "Notifications", config.NotchOff: "Off"},
-			a.notchMode, a.SaveNotchMode),
-		switchSetting("botBubbles", "Show bot bubbles", "Bots floating over other apps.", a.botBubblesOn, a.SaveBotBubbles),
 	}
 }
 
@@ -165,8 +158,6 @@ func (a *App) behaviourSettings() []control.Setting {
 			[]string{sessionlaunch.ViewChat, sessionlaunch.ViewCLI},
 			map[string]string{sessionlaunch.ViewChat: "Chat", sessionlaunch.ViewCLI: "Terminal"},
 			a.defaultSessionView, a.SaveDefaultSessionView),
-		switchSetting("openLinksInApp", "Open links in the built-in browser", "Links in chat and terminals open here; off, in the system's browser.",
-			a.GetOpenLinksInApp, a.SetOpenLinksInApp),
 		switchSetting("confirmQuitWhileWorking", "Ask before quitting while agents work", "Ask before quitting while an agent works.",
 			a.confirmQuitEnabled, a.SaveConfirmQuitWhileWorking),
 		switchSetting("notifyAgent", "Agent alerts", "Notify when an agent finishes or needs input in the background.",
@@ -195,6 +186,9 @@ func (a *App) behaviourSettings() []control.Setting {
 func (a *App) askedSettings() []control.Setting {
 	cfg := a.store.Get
 	var out []control.Setting
+	// Who may drive this computer's sessions.
+	out = append(out, switchSetting("openToMachines", "Use this Mac from your other computers", "The user's other computers can see and run the sessions here, over SSH.",
+		a.OpenToMachines, a.SaveOpenToMachines))
 	if a.GetOpenAtLogin().Supported {
 		out = append(out, switchSetting("openAtLogin", "Launch at login", "Start the app when the user signs in to the Mac.",
 			func() bool { return a.GetOpenAtLogin().Enabled },

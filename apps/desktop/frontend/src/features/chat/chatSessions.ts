@@ -40,6 +40,8 @@ type Entry = {
   loading: boolean;
   /** How often it was cleared: a read from before that is out of date. */
   cleared: number;
+  /** Set while the whole chat is read anew: what has happened since it was asked for. */
+  since: ChatState | null;
 };
 
 // Chats kept after their tab is left. One that isn't is read again when shown.
@@ -90,6 +92,7 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
         whole: false,
         loading: false,
         cleared: 0,
+        since: null,
       };
       entries.set(id, entry);
     }
@@ -139,12 +142,17 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
       .then((raw) => {
         if (entry.cleared !== cleared) raw = null;
         else entry.whole = true;
+        const { since } = entry;
+        entry.since = null;
         update(id, (_, cur) => ({
           loaded: true,
-          state: raw ? applyLoadedState(cur.baseState, id, raw) : cur.baseState,
+          state: raw ? applyLoadedState(since ?? cur.baseState, id, raw) : cur.baseState,
         }));
       })
-      .catch(() => update(id, () => ({ loaded: true })))
+      .catch(() => {
+        entry.since = null;
+        update(id, () => ({ loaded: true }));
+      })
       .finally(() => {
         entry.loading = false;
       });
@@ -181,6 +189,25 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
     /** What this chat says is shown somewhere else: read it, without starting its agent. */
     follow(id: string) {
       if (id) load(id, entryOf(id));
+    },
+
+    /**
+     * Events of these chats were missed: they are read again whole. What is on
+     * screen stays until that lands, and is then replaced, not added to.
+     */
+    reread(ids: Iterable<string>) {
+      for (const id of ids) {
+        const entry = entries.get(id);
+        if (!entry) continue;
+        if (entry.listeners.size === 0) {
+          entries.delete(id);
+          continue;
+        }
+        entry.whole = false;
+        entry.since = emptyChatState(id);
+        load(id, entry);
+        loadModels(id);
+      }
     },
 
     /** Agents were added, removed or updated. A hidden chat asks when it is shown. */
@@ -290,6 +317,10 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
       update(id, (view, cur) => {
         const side = applySideEvent(view.side, id, ev);
         if (side) return { side };
+        if (cur.since) {
+          cur.since = applyChatEvent(cur.since, id, ev);
+          return {};
+        }
         return {
           state: applyChatEvent(cur.baseState, id, ev),
           loaded: view.loaded || (ev.type === "state" && !!ev.state),

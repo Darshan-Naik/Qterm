@@ -18,6 +18,7 @@ const PAGES: Record<SettingsPage, LazyPart<object>> = {
   agent: page(() => import("./pages/AgentPage"), "AgentPage"),
   instructions: page(() => import("./pages/InstructionsPage"), "InstructionsPage"),
   memory: page(() => import("./pages/MemoryPage"), "MemoryPage"),
+  machines: page(() => import("@/features/machines/MachinesPage"), "MachinesPage"),
   orchestrators: page(() => import("./pages/OrchestratorsPage"), "OrchestratorsPage"),
   browser: page(() => import("./pages/BrowserPage"), "BrowserPage"),
   terminal: page(() => import("./pages/TerminalPage"), "TerminalPage"),

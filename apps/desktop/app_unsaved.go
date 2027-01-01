@@ -278,7 +278,7 @@ func (a *App) askUnsaved(files []UnsavedFile) string {
 	if answer, asked := a.askInWindow(AppQuestion{Unsaved: files}); asked {
 		return answer.Unsaved
 	}
-	if a.app == nil {
+	if !a.running() {
 		return unsavedCancel
 	}
 	if a.poster != nil {
@@ -286,10 +286,15 @@ func (a *App) askUnsaved(files []UnsavedFile) string {
 	}
 	answer := make(chan string, 1)
 	title, message := unsavedQuestion(files)
-	dlg := a.app.Dialog.Warning().SetTitle(title).SetMessage(message)
-	dlg.AddButton("Save").SetAsDefault().OnClick(func() { answer <- unsavedSave })
-	dlg.AddButton("Don’t Save").OnClick(func() { answer <- unsavedDiscard })
-	dlg.AddButton("Cancel").SetAsCancel().OnClick(func() { answer <- unsavedCancel })
-	dlg.Show()
+	a.askSystem(systemAsk{
+		title: title, message: message, yes: "Save", other: "Don’t Save", no: "Cancel", warning: true, yesIsDefault: true,
+		onOther: func() { answer <- unsavedDiscard },
+	}, func(save bool) {
+		if save {
+			answer <- unsavedSave
+		} else {
+			answer <- unsavedCancel
+		}
+	})
 	return <-answer
 }

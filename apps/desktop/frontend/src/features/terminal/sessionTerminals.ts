@@ -13,7 +13,7 @@ import { Terminal, type ILinkHandler, type ITerminalOptions, type ITheme } from 
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from "../../../wailsjs/go/main/App";
 import { isAppShortcut } from "@/app/appShortcuts";
@@ -34,6 +34,8 @@ import { openTerminalLink } from "@/features/terminal/openTerminalLink";
 import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
 import { acquireGpuRenderer } from "@/features/terminal/gpuRenderer";
 import { SESSION_LINK_IN_TEXT } from "@/features/terminal/terminalLink";
+import { sessionsOnMachine } from "@/lib/machines";
+import { createInputQueue } from "@/features/terminal/inputQueue";
 import { entries, notifyExitState, pendingFindListeners, syncScrolledUp, type Entry } from "@/features/terminal/terminalEntries";
 
 const textEncoder = new TextEncoder();
@@ -145,6 +147,9 @@ function tryExpandSnippetKeyword(term: Terminal, sessionId: string): boolean {
   return true;
 }
 
+// Two calls under way at once can land the wrong way round.
+const typed = createInputQueue((sessionId, bytes) => WriteSessionBytes(sessionId, b64encode(bytes)));
+
 /**
  * Forward xterm→PTY bytes.
  *
@@ -160,7 +165,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
     // During seed, don't forward anything to PTY. An exited shell has none.
     if (entry.seeding || entry.exited) return;
     const bytes = textEncoder.encode(data);
-    void WriteSessionBytes(sessionId, b64encode(bytes)).catch(() => {});
+    typed.send(sessionId, bytes);
   });
 
   entry.binaryDisposable = entry.term.onBinary((data) => {
@@ -168,7 +173,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
     if (entry.seeding || entry.exited) return;
     const bytes = new Uint8Array(data.length);
     for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i) & 0xff;
-    void WriteSessionBytes(sessionId, b64encode(bytes)).catch(() => {});
+    typed.send(sessionId, bytes);
   });
 }
 
@@ -180,6 +185,12 @@ function ensurePtyWriters(entry: Entry, sessionId: string) {
 }
 
 let listening = false;
+
+/** Reads a terminal's output again. Its count may have started over with the host. */
+function rereadOutput(sessionId: string, entry: Entry) {
+  entry.appliedSeq = 0;
+  void restoreScrollback(sessionId, entry);
+}
 
 const MAX_MARKS = 80;
 
@@ -232,6 +243,20 @@ function ensureListeners() {
     }
     applyChunk(entry, payload.data, seq);
   });
+  // The link to its machine was too slow to keep up, or was lost for a while.
+  (EventsOn as any)("pty:behind", (payload: { sessionId: string }) => {
+    const entry = entries.get(payload.sessionId);
+    if (entry && !entry.seeding) rereadOutput(payload.sessionId, entry);
+  });
+  EventsOn("machine:back", (machineId: string) => {
+    for (const id of sessionsOnMachine(machineId)) {
+      const entry = entries.get(id);
+      if (!entry || entry.seeding) continue;
+      rereadOutput(id, entry);
+      // Its host may have started over, with terminals of no size in particular.
+      resizeTerminalPty(id, entry.term.cols, entry.term.rows);
+    }
+  });
   (EventsOn as any)("pty:exit", (payload: { sessionId: string; code?: number }) => {
     const entry = entries.get(payload.sessionId);
     if (!entry || entry.exited || entry.restarting) return;
@@ -240,6 +265,58 @@ function ensureListeners() {
     entry.term.write(`\r\n\x1b[2m[process exited${code}]\x1b[0m\r\n`);
     notifyExitState(payload.sessionId, true);
   });
+}
+
+/**
+ * Shows a session's output as it is kept: when its terminal is made, and again
+ * when some of it was missed. What was typed on top meanwhile waits its turn.
+ */
+async function restoreScrollback(sessionId: string, entry: Entry) {
+  entry.seeding = true;
+  try {
+    const snap = (await GetScrollback(sessionId)) as { data?: string; seq?: number };
+    const cur = entries.get(sessionId);
+    if (!cur) return;
+    const seq = Number(snap?.seq || 0);
+
+    // Reset parser state so incomplete sequences from prior session
+    // don't corrupt the restore
+    cur.term.reset();
+    ensurePtyWriters(cur, sessionId);
+    installOsc133(cur);
+
+    const finishSeed = () => {
+      cur.appliedSeq = Math.max(cur.appliedSeq, seq);
+      cur.seeding = false;
+      // Flush any PTY data that arrived during restore
+      const pending = cur.pending;
+      cur.pending = [];
+      for (const p of pending) applyChunk(cur, p.data, p.seq);
+      // Scroll to bottom so user sees the prompt
+      cur.term.scrollToBottom();
+      syncScrolledUp(sessionId, cur);
+    };
+
+    if (snap?.data) {
+      const bytes = b64decode(snap.data);
+      if (bytes.length) {
+        // Write scrollback, then finish
+        cur.term.write(bytes, finishSeed);
+        return;
+      }
+    }
+    finishSeed();
+  } catch {
+    // On error, just finish seeding so terminal is usable
+    const cur = entries.get(sessionId);
+    if (!cur) return;
+    cur.seeding = false;
+    const pending = cur.pending;
+    cur.pending = [];
+    for (const p of pending) applyChunk(cur, p.data, p.seq);
+    cur.term.scrollToBottom();
+    syncScrolledUp(sessionId, cur);
+  }
 }
 
 let holder: HTMLDivElement | null = null;
@@ -448,54 +525,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
     pendingFindListeners.delete(sessionId);
   }
 
-  // Restore scrollback asynchronously
-  // Following VS Code/Hyper: simple write without state manipulation
-  void (async () => {
-    try {
-      const snap = (await GetScrollback(sessionId)) as { data?: string; seq?: number };
-      const cur = entries.get(sessionId);
-      if (!cur) return;
-      const seq = Number(snap?.seq || 0);
-
-      // Reset parser state so incomplete sequences from prior session
-      // don't corrupt the restore
-      cur.term.reset();
-      ensurePtyWriters(cur, sessionId);
-      installOsc133(cur);
-
-      const finishSeed = () => {
-        cur.appliedSeq = Math.max(cur.appliedSeq, seq);
-        cur.seeding = false;
-        // Flush any PTY data that arrived during restore
-        const pending = cur.pending;
-        cur.pending = [];
-        for (const p of pending) applyChunk(cur, p.data, p.seq);
-        // Scroll to bottom so user sees the prompt
-        cur.term.scrollToBottom();
-        syncScrolledUp(sessionId, cur);
-      };
-
-      if (snap?.data) {
-        const bytes = b64decode(snap.data);
-        if (bytes.length) {
-          // Write scrollback, then finish
-          cur.term.write(bytes, finishSeed);
-          return;
-        }
-      }
-      finishSeed();
-    } catch {
-      // On error, just finish seeding so terminal is usable
-      const cur = entries.get(sessionId);
-      if (!cur) return;
-      cur.seeding = false;
-      const pending = cur.pending;
-      cur.pending = [];
-      for (const p of pending) applyChunk(cur, p.data, p.seq);
-      cur.term.scrollToBottom();
-      syncScrolledUp(sessionId, cur);
-    }
-  })();
+  void restoreScrollback(sessionId, entry);
 
   return entry;
 }

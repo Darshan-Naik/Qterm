@@ -1,6 +1,6 @@
 import { inBotSpace } from "@/lib/botSpace";
 import { useEffect, useMemo, useState } from "react";
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { ChatSend, SendPromptToSession } from "../../../wailsjs/go/main/App";

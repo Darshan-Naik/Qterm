@@ -295,7 +295,7 @@ func (h *controlHost) TeamUpdatePlan(caller string, args map[string]any) (any, e
 	if !found {
 		return nil, control.Fail("Orchestrator not found.")
 	}
-	if h.app.app != nil {
+	if h.app.running() {
 		h.app.emit("orchestrators:changed")
 	}
 	return map[string]any{

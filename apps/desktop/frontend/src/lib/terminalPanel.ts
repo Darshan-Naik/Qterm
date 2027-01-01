@@ -1,4 +1,4 @@
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { shellFolder } from "@/lib/checkout";
 import { deleteSession } from "@/lib/panes";

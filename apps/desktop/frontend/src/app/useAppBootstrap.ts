@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useExtensionRuntime, useExtensionWindowEvents } from "@/features/extensions";
 import { startNavHistory } from "@/lib/navHistory";
+import { followMachines } from "@/lib/machines";
 import { followAppQuestions } from "@/lib/appQuestions";
 import { useThemeReport, useThemeSync } from "@/features/themes";
 import { followSettings } from "./followSettings";
@@ -31,6 +32,8 @@ export function useAppBootstrap() {
     let cancelled = false;
     let offNav: (() => void) | undefined;
     void hydrateWorkspace().then(restoreTabsAfterRestart).then(() => {
+      // After the sidebar has its own, which these are added to.
+      followMachines();
       if (cancelled) return;
       offNav = startNavHistory();
     });

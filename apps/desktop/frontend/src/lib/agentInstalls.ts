@@ -1,4 +1,4 @@
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 
 /** Whether an agent's own command-line tool is on this machine, and signed in. */
 export type AgentInstall = {

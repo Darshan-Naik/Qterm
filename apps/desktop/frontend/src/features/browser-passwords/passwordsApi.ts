@@ -1,4 +1,4 @@
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import type { PasswordAnswer, PasswordImportResult, PasswordList } from "./types";
 
 export async function listBrowserPasswords(): Promise<PasswordList> {

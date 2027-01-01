@@ -57,7 +57,9 @@ jobs:
             exit 1
           fi
           SKIP=false
-          if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF_TYPE}" == "branch" ]]; then
+          # Published already, by an earlier run or from somebody's own Mac: built
+          # again, its hosts would no longer be the ones that app has the sums of.
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
             if gh release view "$TAG" >/dev/null 2>&1; then
               echo "Release $TAG already exists; skip build."
               SKIP=true
@@ -134,6 +136,15 @@ jobs:
           path: apps/desktop/build/bin/Qterm-macos-arm64.dmg
           if-no-files-found: error
 
+      # For the user's other machines. The app downloads the one it needs by
+      # name from this release, and checks it against the list it was built with.
+      - name: Upload hosts
+        uses: actions/upload-artifact@v7
+        with:
+          name: qterm-hosts
+          path: apps/desktop/build/bin/hosts/qterm-host-*.gz
+          if-no-files-found: error
+
   publish:
     needs: [meta, build-macos]
     if: needs.meta.outputs.skip != 'true'
@@ -155,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -la
-          sha256sum *.dmg | tee SHA256SUMS
+          sha256sum *.dmg qterm-host-*.gz | tee SHA256SUMS
 
       - name: Publish GitHub Release
         env:
@@ -173,10 +184,10 @@ jobs:
             echo "Contributor release notes failed; publishing the changelog without them." >&2
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.dmg dist/SHA256SUMS install.sh --clobber
+            gh release upload "$TAG" dist/*.dmg dist/qterm-host-*.gz dist/SHA256SUMS install.sh --clobber
             gh release edit "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" dist/*.dmg dist/SHA256SUMS install.sh \
+            gh release create "$TAG" dist/*.dmg dist/qterm-host-*.gz dist/SHA256SUMS install.sh \
               --title "Qterm ${VERSION}" \
               --notes-file release-notes.md \
               --target "$TARGET"

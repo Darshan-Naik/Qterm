@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 	"os"
 	"path/filepath"
 	"qterm/internal/account"
@@ -15,7 +13,6 @@ import (
 	"qterm/internal/agentpick"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
-	"qterm/internal/appwin"
 	"qterm/internal/bots"
 	"qterm/internal/browser"
 	"qterm/internal/chat"
@@ -28,11 +25,12 @@ import (
 	"qterm/internal/git"
 	"qterm/internal/globhotkey"
 	"qterm/internal/hooks"
+	"qterm/internal/hostlink"
 	"qterm/internal/keepawake"
 	"qterm/internal/localmedia"
 	"qterm/internal/lsp"
+	"qterm/internal/machines"
 	"qterm/internal/notch"
-	"qterm/internal/notch/panel"
 	"qterm/internal/notify"
 	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
@@ -48,9 +46,9 @@ import (
 	"qterm/internal/sessionlaunch"
 	"qterm/internal/shellint"
 	"qterm/internal/symbols"
-	"qterm/internal/sysperm"
 	"qterm/internal/termquery"
 	"qterm/internal/update"
+	"qterm/internal/webdoor"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -58,8 +56,14 @@ import (
 )
 
 type App struct {
-	app              *application.App
-	windows          *appwin.Registry
+	nativeShell // the windows and all that is this computer's own, when there are any
+	// host is how the user's other computers drive this one: all there is of it
+	// in the build with no window, and beside the windows in the app.
+	host             *hostlink.Host
+	releaseDoor      atomic.Pointer[func()]
+	web              *hostlink.Host // pages in a browser on this computer
+	webDoor          webdoor.Server
+	machines         *machines.Manager // the user's other computers
 	store            *config.Store
 	pty              *ptymgr.Manager
 	projects         *project.Service
@@ -70,7 +74,6 @@ type App struct {
 	plugins          *pluginGate // agents whose plugin is being updated
 	control          *control.Server
 	activity         *activity.Tracker // what every session's agent is doing
-	trayLater        trayTimer
 	handoffs         *control.HandoffStore
 	follows          *control.FollowRegistry
 	chat             *chat.Manager
@@ -137,7 +140,6 @@ type App struct {
 	upd                    *update.Service
 	updates                updateClock
 	unsaved                unsavedWork
-	opening                windowOpening
 	relaunchMu             sync.Mutex
 	relaunchTabs           chan json.RawMessage // waiting for the window's open tabs
 	relaunched             relaunch.Note        // what the last run left for this one
@@ -147,18 +149,11 @@ type App struct {
 	lastNeeds              map[string]time.Time
 	shells                 *osc133.Tracker
 	oscNotes               *oscnotify.Tracker
-	windowMu               sync.Mutex
-	windowHidden           bool
-	hideAfterFullscreen    bool
 	lsp                    *lsp.Manager
 	appext                 *appext.Manager
 	activityLook           atomic.Pointer[ActivityLook]
 	appextBars             appextBarState
 	browser                *browser.Manager
-	browserHist            *browser.History
-	browserExt             *browser.ExtensionManager
-	browserLogs            logNews
-	browserPerms           *browser.Permissions
 	schedules              *schedules.Service
 	accounts               *account.Store
 	orchestratorMessagesMu sync.Mutex
@@ -180,7 +175,6 @@ type App struct {
 	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
 	newRoles         sync.Map // sessionID → struct{} whose standing instructions changed since its conversation began
 	namesShared      sync.Map // sessionID → conversation and name its agent was last given
-	tray             *appTray
 	quitMu           sync.Mutex
 	quitConfirmed    bool
 	quitPromptOpen   bool
@@ -188,30 +182,18 @@ type App struct {
 	questions        appQuestions
 	windowSettings   windowSettings
 	shutdownOnce     sync.Once
-	menuSetup        bool
-	botDragMu        sync.Mutex
-	botDrag          *botBubbleDrag
-	botResize        *botChatResize
 	botChatDismissMu sync.Mutex
 	botChatDismissed map[string]time.Time
 	botChatAnchors   map[string]BotOverlayChatAnchor
 	botPutAwayMu     sync.Mutex
 	botPutAway       map[string]bool
-	botMenuMu        sync.Mutex
-	botMenuBotID     string
 	botLiveNoteMu    sync.Mutex
 	botLiveNotes     map[string]BotOverlayNote
-	botFrontMu       sync.Mutex
-	botFrontTimer    *time.Timer
-	botScreensTimer  *time.Timer
-	appInFront       bool
 	notch            *notch.Controller
-	notchDesk        *panel.Desk
 	notchSyncMu      sync.Mutex
 	notchFrontMu     sync.Mutex
 	notchFrontTimer  *time.Timer
 	themes           themeMenuState
-	hotkeysTaken     hotkeyTaken
 }
 
 func NewApp() *App {
@@ -245,7 +227,9 @@ func (a *App) startup() {
 		a.pty.SetIntegrationDir(intDir)
 	}
 	fsx.OnChange(func(path string) { a.emit("fs:changed", map[string]any{"path": path}) })
-	a.initNotify()
+	if !hosted {
+		a.initNotify()
+	}
 	a.initNotch()
 	a.initShellTracker()
 	a.initSystemHotkeys()
@@ -256,24 +240,17 @@ func (a *App) startup() {
 	a.activity = a.newActivity()
 	a.startAgentBridge()
 	a.startHarness()
-	a.startBrowser()
 	a.startSchedules()
 	a.startComputerUse()
 	a.startDictation()
-	sysperm.ConfigureTCC(store.DataDir(), appmode.AppVersion)
-	go sysperm.ClearStaleTCC(func() bool {
-		if a.dictation == nil {
-			return false
-		}
-		st := a.dictation.Status()
-		if !st.Supported {
-			return false
-		}
-		return st.Speech == "granted"
-	})
-	a.startAppExtensions()
-	a.startDoodles()
+	if builtPages() != nil {
+		// What they add is to the page.
+		a.startAppExtensions()
+		a.startDoodles()
+	}
 	a.startKeepAwake()
+	a.startMachines()
+	a.startDesktop()
 
 	a.loadBotPutAway()
 
@@ -282,18 +259,12 @@ func (a *App) startup() {
 	a.startDelegation()
 	a.startBots()
 	a.startOrchestrators()
-	// Menu.Update no-ops while app.running is false, and Menu.Set then panics
-	// on a nil macosMenu. ServiceStartup runs before that flag flips, so wire
-	// the menu on ApplicationStarted (after the native loop is live).
-	a.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
-		application.InvokeAsync(a.setupMenu)
-		a.startNotch()
-		a.followScreens()
-	})
 	a.ready = true
 	a.noteLaunchVersion()
 	a.startProviderUpdates()
-	a.startAppUpdates()
+	if !hosted {
+		a.startAppUpdates()
+	}
 	a.startPluginUpkeep()
 	a.startUsage()
 	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
@@ -303,6 +274,9 @@ func (a *App) startup() {
 	a.startTalkIndex()
 	go a.runLimitClock()
 	a.startModelLooks()
+	if !hosted {
+		go a.takeInHost()
+	}
 }
 
 // prewarmWorkspace populates file indexes, FSEvents watchers, git status,
@@ -349,6 +323,10 @@ func (a *App) shutdown() {
 	a.shutdownOnce.Do(func() {
 		a.applyUpdateOnQuit()
 		a.shuttingDown = true
+		if a.machines != nil {
+			a.machines.Stop()
+		}
+		a.closeDoor()
 		// Lid-closed sleep is a system-wide pmset flag; never leave it set behind us.
 		_ = keepawake.Set(false)
 		globhotkey.UnregisterAll()
@@ -408,45 +386,49 @@ func (a *App) shutdown() {
 func (a *App) restoreSessions() {
 	cfg := a.store.Get()
 	for i, meta := range cfg.Sessions {
-		if meta.Archived {
-			continue
-		}
-		resumeAgent := meta.AgentCLI != "" && meta.AgentSessionID != ""
-		if a.scrollback != nil {
-			// Always Load scrollback - it applies restoreFilter to strip TUI
-			// content (alt-screen, fullscreen clears) while preserving shell
-			// history. Agent sessions benefit from keeping prior context.
-			a.scrollback.Load(meta.ID)
-		}
-		cwd := a.usableCwd(meta.Cwd, meta.ProjectID)
-		created := meta.CreatedAt
-		if created.IsZero() {
-			// Older configs: preserve prior config order as start time.
-			created = time.Unix(0, int64(i+1)*int64(time.Millisecond))
-		}
-		_, err := a.pty.Create(ptymgr.CreateOpts{
-			ID:        meta.ID,
-			Name:      meta.Name,
-			ProjectID: meta.ProjectID,
-			Cwd:       cwd,
-			Pinned:    meta.Pinned,
-			CreatedAt: created,
-		})
-		if err != nil {
-			println("restore session failed:", meta.ID, err.Error())
-			continue
-		}
-		if resumeAgent {
-			a.bindAgentSession(meta.AgentSessionID, meta.ID)
-			// A chat-view session continues in its chat, not in the hidden shell.
-			if meta.View != sessionlaunch.ViewChat {
-				a.writeResumeCommand(meta.ID, meta.AgentCLI, meta.AgentSessionID)
-			}
+		if !meta.Archived {
+			a.restoreSession(i, meta)
 		}
 	}
 	// Tell the UI restore finished — bootstrap may have raced ListSessions.
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
+	}
+}
+
+// restoreSession brings back one saved session, the i-th in the config.
+func (a *App) restoreSession(i int, meta config.SessionMeta) {
+	resumeAgent := meta.AgentCLI != "" && meta.AgentSessionID != ""
+	if a.scrollback != nil {
+		// Always Load scrollback - it applies restoreFilter to strip TUI
+		// content (alt-screen, fullscreen clears) while preserving shell
+		// history. Agent sessions benefit from keeping prior context.
+		a.scrollback.Load(meta.ID)
+	}
+	cwd := a.usableCwd(meta.Cwd, meta.ProjectID)
+	created := meta.CreatedAt
+	if created.IsZero() {
+		// Older configs: preserve prior config order as start time.
+		created = time.Unix(0, int64(i+1)*int64(time.Millisecond))
+	}
+	_, err := a.pty.Create(ptymgr.CreateOpts{
+		ID:        meta.ID,
+		Name:      meta.Name,
+		ProjectID: meta.ProjectID,
+		Cwd:       cwd,
+		Pinned:    meta.Pinned,
+		CreatedAt: created,
+	})
+	if err != nil {
+		println("restore session failed:", meta.ID, err.Error())
+		return
+	}
+	if resumeAgent {
+		a.bindAgentSession(meta.AgentSessionID, meta.ID)
+		// A chat-view session continues in its chat, not in the hidden shell.
+		if meta.View != sessionlaunch.ViewChat {
+			a.writeResumeCommand(meta.ID, meta.AgentCLI, meta.AgentSessionID)
+		}
 	}
 }
 

@@ -10,10 +10,10 @@ export function OnboardingWelcomeTitle() {
         stepMs={92}
       />
       <OnboardingWelcomeLine
-        text="The Smartest Terminal"
-        className="mt-2.5 text-base font-medium tracking-[0.06em] text-white/50"
+        text="One place for all your agentic development"
+        className="mt-2.5 whitespace-nowrap text-base font-medium tracking-[0.02em] text-white/50"
         delayMs={1500}
-        stepMs={52}
+        stepMs={27}
       />
     </h1>
   );

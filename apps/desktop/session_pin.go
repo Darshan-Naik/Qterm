@@ -20,7 +20,7 @@ func (a *App) SetSessionPinned(id string, pinned bool) bool {
 			}
 		}
 	})
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 	}
 	return true

@@ -1,3 +1,4 @@
+import { inMacApp } from "@/engine/link";
 import { AppWindow, Pin, PinOff } from "lucide-react";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { togglePanelTabPin } from "@/features/files/open";
@@ -11,10 +12,12 @@ export function TabPlaceItems({ paneId, tabId, strip }: { paneId: string; tabId:
   return (
     <>
       <SplitTabItems paneId={paneId} tabId={tabId} />
-      <ContextMenuItem onSelect={() => void undockTab(tabId)}>
-        <AppWindow className="size-3.5" />
-        Open in new window
-      </ContextMenuItem>
+      {inMacApp() ? (
+        <ContextMenuItem onSelect={() => void undockTab(tabId)}>
+          <AppWindow className="size-3.5" />
+          Open in new window
+        </ContextMenuItem>
+      ) : null}
       <ContextMenuItem onSelect={() => togglePanelTabPin(tabId)}>
         {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
         {pinned ? "Unpin tab" : "Pin tab"}

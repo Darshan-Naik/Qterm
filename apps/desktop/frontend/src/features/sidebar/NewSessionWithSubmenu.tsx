@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/context-menu";
 import { createAgentChat } from "@/lib/sessions";
 import { useAgentAdapters } from "@/hooks/useAgentAdapters";
+import { useUI } from "@/store/ui";
 import { AgentIcon } from "./AgentIcon";
 
 /**
@@ -22,7 +23,8 @@ export function NewSessionWithSubmenu({
   projectId: string;
   cwd?: string;
 }) {
-  const providers = useAgentAdapters().filter((a) => a.installed);
+  const machineId = useUI((s) => s.projects.find((p) => p.id === projectId)?.machine ?? "");
+  const providers = useAgentAdapters(true, machineId).filter((a) => a.installed);
 
   if (providers.length === 0) return null;
 

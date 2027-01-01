@@ -1,4 +1,4 @@
-import { Call as $Call } from "@wailsio/runtime";
+import { Call as $Call } from "@/engine/runtime";
 import type { BotOverlaySnapshot } from "./types";
 
 /** Overlay IPC via Wails v3 service FQN (`main.App.<Method>`). */

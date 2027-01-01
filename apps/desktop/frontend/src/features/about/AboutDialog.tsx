@@ -10,7 +10,7 @@ type AboutData = Awaited<ReturnType<typeof AboutInfo>>;
 
 const aboutFallback: AboutData = {
   title: "Qterm",
-  description: "A fast terminal with project groups and agent hooks.",
+  description: "One place for all your agentic development.",
   version: "",
   author: "",
 };

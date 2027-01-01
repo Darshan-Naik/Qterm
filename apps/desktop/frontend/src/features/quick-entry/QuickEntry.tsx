@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { ArrowUp, Camera, ChevronDown, Folder, Loader2, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { AgentModelPicker, useModelPicker, type AgentPick, type ChatBoosts } from "@/features/agent-choices";

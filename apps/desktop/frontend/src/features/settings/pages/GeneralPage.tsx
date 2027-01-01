@@ -10,6 +10,7 @@ import {
   useUI,
 } from "@/store/ui";
 import { SETTINGS } from "../settingsCatalog";
+import { UseInBrowserRow } from "./UseInBrowserRow";
 import { SettingRow } from "../ui/SettingRow";
 import { SettingsGroup } from "../ui/SettingsGroup";
 import { SettingSegmented } from "../ui/SettingSegmented";
@@ -33,6 +34,7 @@ export function GeneralPage() {
         <SettingSwitchRow setting={SETTINGS.confirmQuit} checked={confirmQuit} onChange={saveConfirmQuitWhileWorking} />
         <SettingSwitchRow setting={SETTINGS.resumeAfterLimit} checked={resumeAfterLimit} onChange={saveResumeAfterLimit} />
         <SettingSwitchRow setting={SETTINGS.autoSave} checked={autoSave} onChange={editorAutoSave.set} />
+        <UseInBrowserRow />
         <OpenAtLoginRow />
         <SettingRow
           setting={SETTINGS.keepAwake}

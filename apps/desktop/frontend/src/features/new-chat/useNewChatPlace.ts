@@ -23,13 +23,15 @@ export type NewChatPlace = {
 
 /** Where the New tab's work will run: the place picked in it while that exists, else the sidebar's. */
 export function useNewChatPlace(draft: NewChatDraft): NewChatPlace {
-  const projects = useUI((s) => s.projects);
+  const all = useUI((s) => s.projects);
+  // Only sessions run on other machines for now.
+  const projects = useMemo(() => (draft.kind === "session" ? all : all.filter((p) => !p.machine)), [all, draft.kind]);
   const picked = useUI(pickedCheckout);
   const known = (id: string) => projects.some((p) => p.id === id);
   const sidebar = splitCheckoutId(picked ?? "");
   const own = draft.projectId !== null && (draft.projectId === "" || known(draft.projectId));
-  const projectId = own && draft.projectId !== null ? draft.projectId : sidebar.projectId;
-  const wanted = own ? draft.worktree : sidebar.worktree;
+  const projectId = own && draft.projectId !== null ? draft.projectId : known(sidebar.projectId) ? sidebar.projectId : "";
+  const wanted = own ? draft.worktree : projectId ? sidebar.worktree : "";
   const project = projects.find((p) => p.id === projectId);
 
   const { data: listed } = useGitWorktrees(project?.path, !!project);

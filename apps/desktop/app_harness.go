@@ -123,7 +123,7 @@ func (a *App) startHarness() {
 	a.chat = chat.NewManager(
 		func(ev chat.Event) {
 			a.noteChatEvent(ev)
-			if a.app == nil || a.shuttingDown {
+			if !a.running() || a.shuttingDown {
 				return
 			}
 			a.emit("chat:event", ev)
@@ -313,7 +313,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 	}
 	a.enqueueConnectNudgeChecks(sess.ID)
@@ -375,7 +375,7 @@ func (a *App) SetSessionView(sessionID, view string) error {
 			}
 		}
 	})
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 	}
 	if !a.adapterSupportsChat(sessionID) {
@@ -859,7 +859,7 @@ func (a *App) SaveDefaultAdapterID(id string) error {
 	}); err != nil {
 		return err
 	}
-	if a.app != nil && !a.shuttingDown {
+	if a.running() && !a.shuttingDown {
 		a.providersChanged()
 	}
 	return nil

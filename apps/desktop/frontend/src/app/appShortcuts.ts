@@ -1,3 +1,4 @@
+import { inMacApp } from "@/engine/link";
 import { toast } from "sonner";
 import {
   createDefaultAgentChat,
@@ -291,6 +292,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     window.dispatchEvent(new CustomEvent(OPEN_RUN_SCRIPT_EVENT));
   },
   browserPanel: () => {
+    if (!inMacApp()) return;
     void import("@/features/browser").then(({ browserProjectOf, openBrowserPanel }) => {
       openBrowserPanel(browserProjectOf(uiStore.get()));
     });
@@ -323,6 +325,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     );
   },
   undockPanel: () => {
+    if (!inMacApp()) return;
     void import("@/features/panels").then(
       async ({ undockSession, undockTab }) => {
         const front = uiStore.get().focusedSessionId;

@@ -1,3 +1,4 @@
+import { inMacApp } from "@/engine/link";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { BrowserOpen, GetOpenLinksInApp, SetOpenLinksInApp } from "../../../wailsjs/go/main/App";
 import { createLatestSettingWriter } from "@/lib/settingsLive";
@@ -40,7 +41,8 @@ export async function setOpensLinksInApp(on: boolean) {
 /** Open a web link where the user wants it. Call with the click event. */
 export function openWebLink(url: string, event?: { shiftKey?: boolean; preventDefault?: () => void }) {
   event?.preventDefault?.();
-  const useApp = inApp !== !!event?.shiftKey;
+  // Only the app's window has a browser built in.
+  const useApp = inMacApp() && inApp !== !!event?.shiftKey;
   if (!useApp || !/^https?:\/\//i.test(url)) {
     BrowserOpenURL(url);
     return;

@@ -67,6 +67,9 @@ import * as loginitem$0 from "./internal/loginitem/models.js";
 import * as lsp$0 from "./internal/lsp/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as machines$0 from "./internal/machines/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as managed$0 from "./internal/managed/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -560,6 +563,13 @@ export function BrowserOpenExternal(url: string): $CancellablePromise<void> {
  */
 export function BrowserOpenFullDiskAccessSettings(): $CancellablePromise<void> {
     return $Call.ByID(2226193268);
+}
+
+/**
+ * BrowserPagesOn reports whether browsers on this computer may be joined.
+ */
+export function BrowserPagesOn(): $CancellablePromise<boolean> {
+    return $Call.ByID(1311365736);
 }
 
 /**
@@ -1215,6 +1225,13 @@ export function ChooseAccountPhoto(): $CancellablePromise<account$0.Result> {
  */
 export function ClearChatShellRun(runID: string): $CancellablePromise<void> {
     return $Call.ByID(2534158143, runID);
+}
+
+/**
+ * CloseBrowserPages lets every page in a browser go, and no more in.
+ */
+export function CloseBrowserPages(): $CancellablePromise<void> {
+    return $Call.ByID(348783203);
 }
 
 /**
@@ -2084,6 +2101,21 @@ export function HideQuickEntry(): $CancellablePromise<void> {
     return $Call.ByID(1786428160);
 }
 
+/**
+ * HostBusy reports whether restarting the host would cut something short: an
+ * agent at work or stopped on the user, or a command running in a terminal.
+ */
+export function HostBusy(): $CancellablePromise<boolean> {
+    return $Call.ByID(2268314906);
+}
+
+/**
+ * HostFolders lists the folders in path, the home folder when it is empty.
+ */
+export function HostFolders(path: string): $CancellablePromise<$models.HostFolders> {
+    return $Call.ByID(1150785936, path);
+}
+
 export function InstallAgentCLI(id: string): $CancellablePromise<agentcli$0.InstallResult> {
     return $Call.ByID(2725474909, id);
 }
@@ -2288,6 +2320,13 @@ export function ListIDEs(): $CancellablePromise<$models.IDEInfo[] | null> {
 }
 
 /**
+ * ListMachines are the user's other computers, as they stand.
+ */
+export function ListMachines(): $CancellablePromise<machines$0.State[] | null> {
+    return $Call.ByID(2688350371);
+}
+
+/**
  * ListOrchestratorMessages returns the coordination message log for an orchestrator.
  */
 export function ListOrchestratorMessages(orchestratorID: string): $CancellablePromise<orchestrators$0.MessageRecord[] | null> {
@@ -2389,6 +2428,89 @@ export function LspRequest(checkout: string, languageID: string, method: string,
  */
 export function LspShutdown(projectID: string): $CancellablePromise<void> {
     return $Call.ByID(1672461626, projectID);
+}
+
+/**
+ * MachineAdd adds a computer and starts connecting to it, which puts Qterm's
+ * host on it when it isn't there.
+ */
+export function MachineAdd(name: string, address: string): $CancellablePromise<string> {
+    return $Call.ByID(275320277, name, address);
+}
+
+/**
+ * MachineAgents are the agents on a machine, and those it could have.
+ */
+export function MachineAgents(id: string): $CancellablePromise<agentcli$0.CLIInfo[] | null> {
+    return $Call.ByID(3523186784, id);
+}
+
+/**
+ * MachineConnect connects to a machine now, and at every launch.
+ */
+export function MachineConnect(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1496753172, id);
+}
+
+/**
+ * MachineDisconnect lets go of a machine until the user connects it again. What
+ * it runs goes on.
+ */
+export function MachineDisconnect(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2446064584, id);
+}
+
+/**
+ * MachineFolders lists the folders in one on a machine, to pick a project from.
+ * Without a path it is the home folder.
+ */
+export function MachineFolders(id: string, path: string): $CancellablePromise<$models.HostFolders> {
+    return $Call.ByID(187444479, id, path);
+}
+
+/**
+ * MachineInstallAgent installs an agent on a machine, in a terminal there. It
+ * gives the terminal's session.
+ */
+export function MachineInstallAgent(id: string, adapterID: string): $CancellablePromise<string> {
+    return $Call.ByID(775112670, id, adapterID);
+}
+
+/**
+ * MachineRemove takes a machine out of the app. With uninstall its sessions are
+ * ended and the host is taken off it too; its projects are never touched.
+ */
+export function MachineRemove(id: string, uninstall: boolean): $CancellablePromise<void> {
+    return $Call.ByID(642545730, id, uninstall);
+}
+
+/**
+ * MachineRename gives a machine another name.
+ */
+export function MachineRename(id: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(1730915744, id, name);
+}
+
+/**
+ * MachineSSHHosts are the hosts in the user's SSH config that aren't added yet.
+ */
+export function MachineSSHHosts(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2815547215);
+}
+
+/**
+ * MachineSignInAgent signs in to an agent on a machine, in a terminal there:
+ * this computer's sign-ins are never sent over.
+ */
+export function MachineSignInAgent(id: string, adapterID: string): $CancellablePromise<string> {
+    return $Call.ByID(3005514305, id, adapterID);
+}
+
+/**
+ * MachineUpdate puts this app's host on a machine now, ending what runs there.
+ */
+export function MachineUpdate(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2220123759, id);
 }
 
 /**
@@ -2530,6 +2652,14 @@ export function OpenFromNotch(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(2315959389, sessionID);
 }
 
+/**
+ * OpenInBrowser shows the app in the system's browser. The address lets in the
+ * one page it opens.
+ */
+export function OpenInBrowser(): $CancellablePromise<void> {
+    return $Call.ByID(2149156246);
+}
+
 export function OpenInFinder(path: string): $CancellablePromise<void> {
     return $Call.ByID(2568891526, path);
 }
@@ -2568,6 +2698,13 @@ export function OpenPanelWindows(): $CancellablePromise<string[] | null> {
  */
 export function OpenTabInMain(tabID: string, line: number, column: number): $CancellablePromise<void> {
     return $Call.ByID(1105294374, tabID, line, column);
+}
+
+/**
+ * OpenToMachines reports whether the user's other computers may use this one.
+ */
+export function OpenToMachines(): $CancellablePromise<boolean> {
+    return $Call.ByID(1943097202);
 }
 
 /**
@@ -3206,6 +3343,13 @@ export function SaveNotifyPrefs(agent: boolean, command: boolean, minSec: number
 }
 
 /**
+ * SaveOpenToMachines sets that. Turned off, those connected are let go.
+ */
+export function SaveOpenToMachines(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2129263659, on);
+}
+
+/**
  * SaveOrchestratorRole updates or inserts one role (built-ins cannot be deleted).
  */
 export function SaveOrchestratorRole(role: config$0.OrchestratorRoleMeta): $CancellablePromise<config$0.OrchestratorRoleMeta> {
@@ -3541,7 +3685,9 @@ export function SetProviderReleaseChannel(adapterID: string, channel: string): $
 }
 
 /**
- * SetScheduleArchived archives a schedule (pausing it) or restores it.
+ * SetScheduleArchived archives a schedule (pausing it) or restores it. The
+ * sessions it started go with it, or they would be left on the list as rows of
+ * their own; restoring it leaves them in the archive.
  */
 export function SetScheduleArchived(id: string, archived: boolean): $CancellablePromise<schedules$0.Schedule> {
     return $Call.ByID(2006709716, id, archived);

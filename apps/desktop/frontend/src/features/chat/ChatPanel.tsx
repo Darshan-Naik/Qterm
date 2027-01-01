@@ -39,6 +39,7 @@ import { ManagedBar } from "@/features/managed";
 import { rememberSessionAgent } from "@/features/new-chat";
 import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
 import { refreshOrchestrators } from "@/features/orchestrators/useOrchestrators";
+import { machineOfPath } from "@/lib/machineNames";
 import { useSessionViewLocked } from "@/features/panes/viewLock";
 import {
   ExtensionChatTimeline,
@@ -501,10 +502,11 @@ export function ChatPanel({
 
   const availableModels = modelsSnap?.models || [];
   const availableProviders = modelsSnap?.providers || [];
-  const agents = useChatAgents(ownAdapterId, locked);
+  const machineId = useUI((s) => machineOfPath(s.sessions.find((x) => x.id === sessionId)?.cwd));
+  const agents = useChatAgents(ownAdapterId, locked, machineId);
   // Any chat of the user's own can lead a team, if its agent can.
   const ownedByOther = useSessionViewLocked(sessionId);
-  const canOrchestrate = !ownedByOther && !!agents.find((a) => a.id === answeringId)?.appTools;
+  const canOrchestrate = !ownedByOther && !machineId && !!agents.find((a) => a.id === answeringId)?.appTools;
   const handleOrchestrate = useCallback(
     (goal: string) => {
       void PromoteToOrchestrator(sessionId, goal)

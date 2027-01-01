@@ -43,6 +43,7 @@ func activityApp(t *testing.T, edit func(cfg *config.AppConfig)) (*App, *badgePo
 }
 
 func TestOrchestratorMembersReportToTheirLeadNotTheUser(t *testing.T) {
+	needsAScreen(t)
 	a, p := activityApp(t, func(cfg *config.AppConfig) {
 		cfg.Orchestrators = []config.OrchestratorMeta{{ID: "t", LeadSessionID: "lead", Status: "active"}, {ID: "old", LeadSessionID: "past", Status: "done"}}
 		cfg.OrchestratorMembers = []config.OrchestratorMemberMeta{{OrchestratorID: "t", SessionID: "member", Role: "builder"}}
@@ -113,6 +114,7 @@ func hook(a *App, event string, raw map[string]any) {
 }
 
 func TestBackgroundCommandShowsThroughLaterTurns(t *testing.T) {
+	needsAScreen(t)
 	a, p := activityApp(t, func(*config.AppConfig) {})
 	left := func(n int) map[string]any {
 		tasks := make([]any, n)
@@ -179,6 +181,7 @@ func TestQuestionInATerminalDoesNotEndTheTurn(t *testing.T) {
 }
 
 func TestAFinishedTurnNobodyReadIsRemindedOfOnceQuietly(t *testing.T) {
+	needsAScreen(t)
 	a, p := activityApp(t, func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "Builder", AgentCLI: "claude"}}
 	})
@@ -204,6 +207,7 @@ func TestAFinishedTurnNobodyReadIsRemindedOfOnceQuietly(t *testing.T) {
 }
 
 func TestABlockedAgentSaysWhy(t *testing.T) {
+	needsAScreen(t)
 	a, p := activityApp(t, func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "Builder", AgentCLI: "claude"}}
 	})

@@ -9,6 +9,7 @@ import (
 )
 
 func TestRemoveProjectTakesItsWorkWithIt(t *testing.T) {
+	needsAScreen(t)
 	a, _, _ := newTestOrchestratorHarness(t)
 	a.browser = browser.NewManager(nil, func(string) error { return nil })
 	mine, _ := a.browser.Open("p1", "example.com", true)

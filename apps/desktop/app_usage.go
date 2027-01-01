@@ -29,14 +29,10 @@ func (a *App) usage() *agentusage.Service {
 			file = filepath.Join(a.store.DataDir(), usageFile)
 		}
 		usageReader.svc = agentusage.NewService(agentusage.Host{
-			Agents: a.usageAgents,
-			Visible: func() bool {
-				a.windowMu.Lock()
-				defer a.windowMu.Unlock()
-				return !a.windowHidden
-			},
-			Emit: func(snap agentusage.Snapshot) { a.emit(eventAgentUsageChanged, snap) },
-			File: file,
+			Agents:  a.usageAgents,
+			Visible: a.onScreen,
+			Emit:    func(snap agentusage.Snapshot) { a.emit(eventAgentUsageChanged, snap) },
+			File:    file,
 		}, agentusage.NewMachine(func(key string) string { return agentcli.ShellEnv()(key) }))
 	})
 	return usageReader.svc

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"sort"
 	"sync"
 
 	"qterm/internal/appwin"
@@ -69,18 +68,6 @@ func (a *App) TakeHandedText(tabID string) HandedText {
 	return HandedText{Found: ok, Draft: draft}
 }
 
-// DiscardPanelWindow really closes a tab's window. Closing it by hand only
-// hides it, so its page can hand back what it holds; the page asks for this
-// once it has.
-func (a *App) DiscardPanelWindow(kind string) {
-	base, windowKey, _, ok := parsePanelKey(kind)
-	if !ok || base != appwin.Tab || a.windows == nil {
-		return
-	}
-	a.panelTabs.release(windowKey, true)
-	a.windows.Close(windowKey)
-}
-
 // OpenTabInMain opens a tab in the main window's panes: one another window
 // asked for, or one coming back from a window of its own. A line of 0 leaves
 // the place in it alone.
@@ -90,19 +77,4 @@ func (a *App) OpenTabInMain(tabID string, line, column int) {
 	}
 	a.emit("workspace:open-tab", map[string]any{"tab": tabID, "line": line, "column": column})
 	_ = a.ShowNamedWindow(appwin.Main)
-}
-
-// OpenPanelWindows are the keys of the panel windows on screen.
-func (a *App) OpenPanelWindows() []string {
-	out := []string{}
-	if a.app == nil {
-		return out
-	}
-	for _, w := range a.app.Window.GetAll() {
-		if _, key, _, ok := parsePanelKey(w.Name()); ok && w.IsVisible() {
-			out = append(out, key)
-		}
-	}
-	sort.Strings(out)
-	return out
 }

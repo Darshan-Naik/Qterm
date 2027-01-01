@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { FsSearchInFiles } from "../../../wailsjs/go/main/App";
 import type { ProjectSymbol, SearchMatch, SearchOptions } from "@/features/files";
 

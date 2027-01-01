@@ -34,9 +34,9 @@ function getSessionAgent() {
 const USE: Record<NewChatKind, AgentUse> = { session: "any", schedule: "chat", orchestrator: "crew", bot: "crew" };
 
 /** Who the New tab's work goes to, and the mode, model and effort it starts on. */
-export function useNewChatAgent(draft: NewChatDraft, setDraft: (patch: Partial<NewChatDraft>) => void) {
+export function useNewChatAgent(draft: NewChatDraft, setDraft: (patch: Partial<NewChatDraft>) => void, machineId = "") {
   const { kind } = draft;
-  const { adapters: options, defaultAdapterId } = useInstalledAdapters(true, USE[kind]);
+  const { adapters: options, defaultAdapterId } = useInstalledAdapters(true, USE[kind], machineId);
   const lastForSession = useSyncExternalStore(subscribeSessionAgent, getSessionAgent, getSessionAgent);
 
   // The pick for this kind, else the default agent if installed, else any installed one.

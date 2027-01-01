@@ -1,4 +1,4 @@
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { ListPullRequests, PromptItems, PromptTags as AskPromptTags } from "../../../wailsjs/go/main/App";
 import type { NamedItem } from "./invocations";
 import { agentReferenceId, type ReferenceKind } from "./references";

@@ -10,6 +10,8 @@
     "start:web": "pnpm --filter @qterm/web start",
     "dev:desktop": "pnpm --filter @qterm/desktop dev",
     "build:desktop": "pnpm --filter @qterm/desktop build",
+    "engine": "pnpm --filter @qterm/desktop build && cd apps/desktop && go run -tags 'engine pages' . web",
+    "build:hosts": "apps/desktop/scripts/build-hosts.sh build/bin/hosts",
     "test:desktop": "pnpm --filter @qterm/desktop test",
     "test:go": "cd apps/desktop && go test ./...",
     "test:contributors": "node --test .github/scripts/contributors/recognition.test.mjs"

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"regexp"
-	"sync"
 	"time"
 
 	"qterm/internal/activity"
@@ -353,29 +352,4 @@ func (a *App) SendFirstPrompt(sessionID, prompt string) error {
 		return err
 	}
 	return a.submitPromptWhenUp(sessionID, prompt)
-}
-
-// trayTimer coalesces tray rebuilds.
-type trayTimer struct {
-	mu    sync.Mutex
-	timer *time.Timer
-}
-
-func (a *App) scheduleTrayRefresh() {
-	if a.tray == nil {
-		return
-	}
-	a.trayLater.mu.Lock()
-	defer a.trayLater.mu.Unlock()
-	if a.trayLater.timer != nil {
-		return
-	}
-	a.trayLater.timer = time.AfterFunc(trayRefreshDelay, func() {
-		a.trayLater.mu.Lock()
-		a.trayLater.timer = nil
-		a.trayLater.mu.Unlock()
-		if !a.shuttingDown {
-			a.refreshTrayMenu()
-		}
-	})
 }

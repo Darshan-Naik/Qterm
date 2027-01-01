@@ -9,7 +9,7 @@ import {
 } from "@/lib/agentInstalls";
 import { agentStatus, type AgentStatusTone } from "@/lib/agentStatus";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
-import { invalidateAgentCLIs, useAgentCLIs, useDisabledProviders } from "@/queries";
+import { invalidateAgentCLIs, invalidateMachineAgents, useAgentCLIs, useDisabledProviders, useMachineAgents } from "@/queries";
 import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type AgentAdapter = {
@@ -48,6 +48,7 @@ function bindRefresh() {
     invalidateAgentCLIs();
   });
   EventsOn("providers:changed", invalidateAgentCLIs);
+  EventsOn("machine:agents", (machineId: string) => invalidateMachineAgents(machineId));
 }
 
 export function toAgentAdapter(cli: AgentCLI, installs: AgentInstall[] | null): AgentAdapter {
@@ -97,12 +98,17 @@ export function useAgentCatalog(enabled = true) {
 
 /**
  * Agents a picker may offer: installed here and switched on, never the plain
- * terminal. On a machine with none, the essential ones, marked as missing.
+ * terminal. On a machine with none, the essential ones, marked as missing. With
+ * `machineId` they are those on that machine of the user's, not on this one.
  */
-export function useAgentAdapters(enabled = true): AgentAdapter[] {
+export function useAgentAdapters(enabled = true, machineId = ""): AgentAdapter[] {
   const { clis, disabled, installs } = useAgentCatalog(enabled);
+  const { data: there } = useMachineAgents(enabled ? machineId : "");
   return useMemo(
-    () => agentsInUse(clis, disabled).map((c) => toAgentAdapter(c, installs)),
-    [clis, disabled, installs]
+    () =>
+      machineId
+        ? agentsInUse((there as AgentCLI[] | null | undefined) ?? undefined, disabled).map((c) => toAgentAdapter(c, null))
+        : agentsInUse(clis, disabled).map((c) => toAgentAdapter(c, installs)),
+    [clis, disabled, installs, machineId, there]
   );
 }

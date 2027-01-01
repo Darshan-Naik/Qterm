@@ -6,6 +6,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/machines"
 	"qterm/internal/notch"
 	"qterm/internal/notify"
 	"qterm/internal/orchestrators"
@@ -62,7 +63,7 @@ func titleOr(title, fallback string) string {
 }
 
 func (a *App) emitHookIntent(intent agentcli.Intent) {
-	if a.app != nil {
+	if a.running() {
 		a.emit("hook:intent", intent)
 	}
 	a.forwardAgentEventToAppext(intent)
@@ -128,7 +129,7 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 // notifyNews tells the user what happened in a session, unless they are
 // looking at it, turned that off, or it isn't theirs to hear.
 func (a *App) notifyNews(n sessionNews) {
-	if a.poster == nil || a.store == nil {
+	if (a.poster == nil && a.host == nil) || a.store == nil {
 		return
 	}
 	// Only an approval is the user's to settle whoever the session answers to.
@@ -139,6 +140,16 @@ func (a *App) notifyNews(n sessionNews) {
 	tag := n.tag
 	if tag == "" {
 		tag = notificationTag(n.kind, n.sessionID)
+	}
+	if a.host.Watched() {
+		// Whether to speak up is for the app the user is at.
+		a.host.Publish(machines.NewsEvent, machineNews{
+			Tag: tag, Kind: n.kind, SessionID: n.sessionID, Failed: n.failed, Silent: n.silent, Approval: n.approval != nil,
+			Title: strings.TrimSpace(a.sessionNotifyName(n.sessionID) + " " + n.suffix), Body: n.body,
+		})
+	}
+	if hosted {
+		return
 	}
 	cfg := a.store.Get()
 	enabled := config.NotifyAgentEnabled(cfg)
@@ -265,7 +276,7 @@ func (a *App) sessionNotifyName(id string) string {
 // session, or the orchestrator whose tab id this is.
 func (a *App) focusSessionInApp(sessionID string) {
 	a.revealWindow()
-	if sessionID == "" || a.app == nil {
+	if sessionID == "" || !a.running() {
 		return
 	}
 	if t, ok := a.orchestratorByTab(sessionID); ok {
@@ -393,107 +404,6 @@ func (a *App) notifyRuleFor(sessionID string) notifyRule {
 	return notifyEverything
 }
 
-func (a *App) appIsFront() bool {
-	if a.poster == nil {
-		return false
-	}
-	a.windowMu.Lock()
-	hidden := a.windowHidden
-	a.windowMu.Unlock()
-	return a.poster.AppActive() && !hidden
-}
-
-func (a *App) markMainVisible() {
-	a.windowMu.Lock()
-	a.windowHidden = false
-	a.hideAfterFullscreen = false
-	a.windowMu.Unlock()
-	a.refreshBadge()
-}
-
-func (a *App) markMainHidden() {
-	a.windowMu.Lock()
-	a.windowHidden = true
-	a.windowMu.Unlock()
-	a.refreshBadge()
-}
-
-func (a *App) hideMainWindow() {
-	w, ok := a.mainWindow()
-	if !ok {
-		return
-	}
-	a.windowMu.Lock()
-	a.windowHidden = true
-	if w.IsFullscreen() {
-		// Leaving fullscreen before hiding avoids leaving an empty black Space on macOS.
-		a.hideAfterFullscreen = true
-		a.windowMu.Unlock()
-		w.UnFullscreen()
-		a.refreshBadge()
-		return
-	}
-	a.hideAfterFullscreen = false
-	a.windowMu.Unlock()
-	w.Hide()
-	a.refreshBadge()
-}
-
-func (a *App) onMainWindowExitedFullscreen() {
-	a.windowMu.Lock()
-	shouldHide := a.hideAfterFullscreen && !a.shuttingDown
-	a.hideAfterFullscreen = false
-	a.windowMu.Unlock()
-	if !shouldHide {
-		return
-	}
-	if w, ok := a.mainWindow(); ok {
-		w.Hide()
-	}
-	a.refreshBadge()
-}
-
-func (a *App) revealWindow() {
-	w, ok := a.mainWindow()
-	if !ok {
-		return
-	}
-	a.windowMu.Lock()
-	a.windowHidden = false
-	a.hideAfterFullscreen = false
-	a.windowMu.Unlock()
-	if a.poster != nil {
-		a.poster.BringToFront()
-	}
-	w.Show()
-	w.UnMinimise()
-	w.Focus()
-	a.refreshBadge()
-}
-
-func (a *App) toggleWindow() {
-	w, ok := a.mainWindow()
-	if !ok {
-		return
-	}
-	if a.poster != nil && !a.poster.AppActive() {
-		a.revealWindow()
-		return
-	}
-	a.windowMu.Lock()
-	hidden := a.windowHidden
-	a.windowMu.Unlock()
-	if hidden || w.IsMinimised() {
-		a.revealWindow()
-		return
-	}
-	a.windowMu.Lock()
-	a.windowHidden = true
-	a.windowMu.Unlock()
-	w.Hide()
-	a.refreshBadge()
-}
-
 // SaveNotifyPrefs persists agent/command notification toggles.
 func (a *App) SaveNotifyPrefs(agent, command bool, minSec int) error {
 	minSec = config.ClampNotifyCommandMinSec(minSec)
@@ -515,8 +425,8 @@ func (a *App) CopyLastCommandOutput(id string) (string, error) {
 	if !ok || strings.TrimSpace(res.Output) == "" {
 		return "", fmt.Errorf("no command output yet")
 	}
-	if a.app != nil {
-		a.app.Clipboard.SetText(res.Output)
+	if a.running() {
+		a.copyText(res.Output)
 	}
 	return res.Output, nil
 }

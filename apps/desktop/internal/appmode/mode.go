@@ -1,4 +1,4 @@
-//go:build !dev && !debug && !devtools
+//go:build !dev && !debug && !devtools && !engine
 
 package appmode
 

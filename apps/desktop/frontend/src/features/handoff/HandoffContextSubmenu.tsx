@@ -11,6 +11,7 @@ import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { collectOrchestratorSessionIds, useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { handOffToExistingSession, handOffToNewSession } from "@/lib/sessionArchive";
 import { useAgentAdapters } from "@/hooks/useAgentAdapters";
+import { machineOfPath } from "@/lib/machineNames";
 import { useUI } from "@/store/ui";
 
 /**
@@ -22,8 +23,8 @@ export function HandoffContextSubmenu({ sourceId }: { sourceId: string }) {
   const sessionAgents = useUI((s) => s.sessionAgents);
   const { orchestrators } = useOrchestratorsData();
   const teamSessions = useMemo(() => collectOrchestratorSessionIds(orchestrators), [orchestrators]);
-  const agents = useAgentAdapters().filter((a) => a.installed);
   const source = sessions.find((s) => s.id === sourceId);
+  const agents = useAgentAdapters(true, machineOfPath(source?.cwd)).filter((a) => a.installed);
 
   const otherSessions = useMemo(() => {
     if (!source) return [];

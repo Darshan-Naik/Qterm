@@ -24,7 +24,7 @@ func (a *App) ensureLSP() *lsp.Manager {
 	}
 	m := lsp.NewManager(dataDir)
 	m.SetEmit(func(name string, data ...interface{}) {
-		if a.app == nil {
+		if !a.running() {
 			return
 		}
 		a.emit(name, data...)

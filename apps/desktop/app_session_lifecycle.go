@@ -97,7 +97,7 @@ func (a *App) archiveSession(meta config.SessionMeta) error {
 			}
 		}
 	})
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 		a.emit("sessions:archived-changed")
 	}
@@ -149,7 +149,7 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 		}
 	})
 	a.resumeSessionAgent(meta)
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 		a.emit("sessions:archived-changed")
 	}
@@ -194,7 +194,7 @@ func (a *App) DeleteArchivedSession(id string) error {
 		return fmt.Errorf("archived session not found")
 	}
 	a.removeSessionMeta(id)
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 		a.emit("sessions:archived-changed")
 	}
@@ -214,7 +214,7 @@ func (a *App) EmptyArchivedSessions() (int, error) {
 	for _, id := range ids {
 		a.removeSessionMeta(id)
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 		a.emit("sessions:archived-changed")
 	}

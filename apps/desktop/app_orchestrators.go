@@ -218,7 +218,7 @@ func (a *App) createOrchestrator(input CreateOrchestratorInput, run *config.BotR
 	} else {
 		a.warmChat(lead.ID)
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 		a.emit("sessions:changed")
 	}
@@ -334,7 +334,7 @@ func (a *App) setOrchestratorMemberState(orchestratorID, sessionID, state string
 		return a.releaseOrchestratorMember(orchestratorID, sessionID, "", "")
 	}
 	a.setSeatState(orchestratorID, sessionID, state)
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return nil
@@ -431,7 +431,7 @@ func (a *App) pauseOrchestrator(orchestratorID string) error {
 		_ = a.interruptAgent(sid)
 	}
 	a.logOrchestrator(orchestratorID, orchestrators.MessageKindNote, nil, nil, "Paused by the user.", nil)
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return nil
@@ -473,7 +473,7 @@ func (a *App) resumeOrchestrator(orchestratorID string) error {
 	if leadSession != "" {
 		_ = a.submitPrompt(leadSession, "The orchestrator was resumed. Pick up where you left off.")
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return nil
@@ -552,7 +552,7 @@ func (a *App) RequestOrchestratorGate(orchestratorID, sessionID, checkpoint, sum
 	} else {
 		a.logOrchestrator(orchestratorID, orchestrators.MessageKindGateRequest, &asker, nil, checkpoint+": "+summary, nil)
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return gate, nil
@@ -631,7 +631,7 @@ func (a *App) decideOrchestratorGate(gateID, decision, note string) error {
 		a.tellMember(gate.OrchestratorID, gate.SessionID, msg)
 	}
 	a.gateSettled(gate.OrchestratorID)
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return nil
@@ -661,7 +661,7 @@ func (a *App) SetOrchestratorApprovalMode(orchestratorID, mode string) error {
 	if !found {
 		return fmt.Errorf("orchestrator not found")
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return nil
@@ -720,7 +720,7 @@ func (a *App) deleteOrchestrator(orchestratorID string) error {
 	if ms := a.orchestratorMessageStore(); ms != nil {
 		ms.Forget(orchestratorID)
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 		a.emit("sessions:changed")
 	}
@@ -745,7 +745,7 @@ func (a *App) recordOrchestratorMessage(rec orchestrators.MessageRecord) orchest
 			rec = saved
 		}
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrator:message", rec)
 	}
 	return rec
@@ -937,7 +937,7 @@ func (a *App) SaveCustomOrchestratorRole(role orchestrators.Role) (orchestrators
 		delete(extras, saved.ID)
 	}
 	_ = orchestrators.SaveRoleExtras(a.store.DataDir(), extras)
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return saved, nil
@@ -971,7 +971,7 @@ func (a *App) DeleteOrchestratorRole(id string) error {
 		delete(extras, id)
 		_ = orchestrators.SaveRoleExtras(a.store.DataDir(), extras)
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return nil
@@ -1007,7 +1007,7 @@ func (a *App) ResetOrchestratorRole(roleID string) (config.OrchestratorRoleMeta,
 			_ = orchestrators.SaveRoleExtras(a.store.DataDir(), extras)
 		}
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return roleSpecToMeta(shipped), nil

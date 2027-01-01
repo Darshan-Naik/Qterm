@@ -5,7 +5,6 @@ import (
 	"sort"
 	"strings"
 
-	"qterm/internal/appwin"
 	"qterm/internal/config"
 )
 
@@ -137,8 +136,8 @@ func (a *App) shouldQuit() bool {
 			a.quitConfirmed = true
 		}
 		a.quitMu.Unlock()
-		if confirmed && a.app != nil {
-			go a.app.Quit()
+		if confirmed && a.running() {
+			go a.quitApp()
 		}
 	}
 	onDecision := func(confirmed bool) {
@@ -190,7 +189,7 @@ func (a *App) confirmRestart() bool {
 }
 
 func (a *App) showQuitConfirmDialog(q AppQuestion, onDecision func(confirm bool)) {
-	if a.app == nil {
+	if !a.running() {
 		onDecision(true)
 		return
 	}
@@ -202,16 +201,10 @@ func (a *App) showQuitConfirmDialog(q AppQuestion, onDecision func(confirm bool)
 	if len(shown) > maxQuitConfirmNames {
 		shown, suffix = shown[:maxQuitConfirmNames], ", …"
 	}
-	dlg := a.app.Dialog.Warning().
-		SetTitle(q.Title).
-		SetMessage(strings.Join(shown, ", ") + suffix + "\n\n" + q.Description)
-	dlg.AddButton("Cancel").SetAsDefault().SetAsCancel().OnClick(func() {
-		onDecision(false)
-	})
-	dlg.AddButton("Quit").OnClick(func() {
-		onDecision(true)
-	})
-	dlg.Show()
+	a.askSystem(systemAsk{
+		title: q.Title, message: strings.Join(shown, ", ") + suffix + "\n\n" + q.Description,
+		yes: "Quit", no: "Cancel", warning: true,
+	}, onDecision)
 }
 
 // SaveConfirmQuitWhileWorking persists whether quitting confirms while agents are busy.
@@ -222,21 +215,4 @@ func (a *App) SaveConfirmQuitWhileWorking(enabled bool) error {
 	return a.updateSetting(func(cfg *config.AppConfig) {
 		cfg.ConfirmQuitWhileWorking = boolPtr(enabled)
 	})
-}
-
-func (a *App) closeSecondaryWindows() {
-	if a == nil || a.windows == nil {
-		return
-	}
-	for _, name := range []string{appwin.Prompt, appwin.Review, appwin.Diff, appwin.Browser, appwin.Session} {
-		a.windows.Close(name)
-	}
-	if a.store != nil {
-		for _, b := range a.store.Get().Bots {
-			if b.ID != "" {
-				a.windows.Close(appwin.BotBubble(b.ID))
-				a.windows.Close(appwin.BotChat(b.ID))
-			}
-		}
-	}
 }
