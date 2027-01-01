@@ -97,7 +97,7 @@ export function CoordinationTimeline({
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3">
         <div className="flex shrink-0 items-center gap-2">
           {grip}
-          <span className="font-mono text-meta uppercase tracking-[0.1em] text-muted-foreground">
+          <span className="font-mono text-meta text-muted-foreground">
             Timeline
           </span>
           <span className="font-mono text-micro tabular-nums text-muted-foreground/75">
@@ -206,7 +206,7 @@ export function CoordinationTimeline({
                       ) : null}
 
                       <span
-                        className="font-mono text-micro uppercase tracking-[0.08em]"
+                        className="font-mono text-micro"
                         style={{ color: kindColor }}
                       >
                         {messageKindLabel(msg.kind)}

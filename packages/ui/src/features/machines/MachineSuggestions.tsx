@@ -5,7 +5,7 @@ export function MachineSuggestions({ from, children }: { from: string; children:
   const headingId = useId();
   return (
     <div role="group" aria-labelledby={headingId}>
-      <div id={headingId} className="text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+      <div id={headingId} className="text-meta font-semibold text-muted-foreground">
         {from}
       </div>
       {/* Room around the buttons for their focus ring, which scrolling would clip. */}

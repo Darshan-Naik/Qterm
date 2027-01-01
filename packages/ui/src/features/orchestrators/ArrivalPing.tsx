@@ -30,7 +30,7 @@ export function ArrivalPing({ ping, below }: { ping: NodePing | undefined; below
       >
         <span className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
         <span
-          className="shrink-0 font-mono text-micro uppercase tracking-[0.08em]"
+          className="shrink-0 font-mono text-micro"
           style={{ color }}
         >
           {messageKindLabel(ping.kind)}

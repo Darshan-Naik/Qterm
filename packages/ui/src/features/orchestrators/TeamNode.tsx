@@ -211,7 +211,7 @@ export function TeamNode({
                 >
                   <RoleIcon role={{ name: member.role, icon: roleIcon }} className="size-3" />
                 </span>
-                <span className="truncate font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
+                <span className="truncate font-mono text-micro text-muted-foreground">
                   {roleLabel}
                 </span>
                 {!member.writes && !isLead ? (
@@ -282,7 +282,7 @@ export function TeamNode({
               <span className="truncate text-xs font-semibold text-foreground">
                 {displayName}
               </span>
-              <span className="ml-auto shrink-0 font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">
+              <span className="ml-auto shrink-0 font-mono text-micro text-muted-foreground">
                 {roleLabel}
               </span>
             </div>
@@ -307,7 +307,7 @@ export function TeamNode({
               <div className="flex flex-col gap-0.5 border-t border-border/60 pt-1.5">
                 <div className="flex items-center gap-1.5 text-micro">
                   <span
-                    className="font-mono uppercase tracking-[0.08em]"
+                    className="font-mono"
                     style={{ color: messageKindColor(last.kind) }}
                   >
                     {messageKindLabel(last.kind)}

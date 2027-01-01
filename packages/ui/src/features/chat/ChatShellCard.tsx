@@ -167,7 +167,7 @@ export function ChatShellCard({
     >
       <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-3 py-1.5">
         <span className="font-medium text-foreground">{item.name || "Shell"}</span>
-        <span className="text-meta uppercase tracking-wide text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           {item.language || "shell"}
         </span>
         {statusBadge}

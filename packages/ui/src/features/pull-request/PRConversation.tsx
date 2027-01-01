@@ -30,7 +30,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-meta font-medium uppercase tracking-wider text-muted-foreground">{title}</h3>
+        <h3 className="text-meta font-medium text-muted-foreground">{title}</h3>
         <span className="flex-1" />
         {action}
       </div>

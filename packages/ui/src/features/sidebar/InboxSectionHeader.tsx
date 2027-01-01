@@ -24,7 +24,7 @@ export function InboxSectionHeader({
       data-nav-row=""
       {...vtKey(`section-${label}`)}
       className={cn(
-        "group/sec flex h-6 w-full min-w-0 cursor-pointer items-center gap-1 rounded-md px-2.5 text-meta font-medium uppercase tracking-wider text-muted-foreground/70 transition-colors hover:bg-hover hover:text-foreground",
+        "group/sec flex h-6 w-full min-w-0 cursor-pointer items-center gap-1 rounded-md px-2.5 text-meta font-medium text-muted-foreground/70 transition-colors hover:bg-hover hover:text-foreground",
         NAV_ROW_FOCUS
       )}
     >

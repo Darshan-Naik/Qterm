@@ -122,7 +122,7 @@ export function ChatProviderHandoffDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-2">
-          <div className="flex items-center justify-between text-meta font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="flex items-center justify-between text-meta font-medium text-muted-foreground">
             <span>Hand-off</span>
             <span className="normal-case font-normal text-muted-foreground/80">Editable</span>
           </div>

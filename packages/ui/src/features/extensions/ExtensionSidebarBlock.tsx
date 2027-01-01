@@ -21,7 +21,7 @@ export function ExtensionSidebarBlock({ shown, params }: { shown: ShownSidebarVi
         type="button"
         onClick={() => toggleBlockFolded(key)}
         aria-expanded={!folded}
-        className="flex w-full select-none items-center gap-1 px-1 pb-0.5 pt-1.5 text-left text-meta font-semibold uppercase tracking-[0.08em] text-muted-foreground/70 transition-colors hover:text-muted-foreground"
+        className="flex w-full select-none items-center gap-1 px-1 pb-0.5 pt-1.5 text-left text-meta font-semibold text-muted-foreground/70 transition-colors hover:text-muted-foreground"
       >
         <ChevronRight className={cn("size-2.5 shrink-0 transition-transform", !folded && "rotate-90")} />
         <span className="truncate">{view.title}</span>

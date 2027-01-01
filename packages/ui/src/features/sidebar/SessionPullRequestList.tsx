@@ -10,7 +10,7 @@ export function SessionPullRequestList({
 }) {
   return (
     <div className="max-h-72 overflow-y-auto p-1">
-      <div className="px-2 py-1 text-meta font-medium uppercase tracking-wider text-muted-foreground">
+      <div className="px-2 py-1 text-meta font-medium text-muted-foreground">
         {pulls.length === 1 ? "Pull request" : "Pull requests"} from this session
       </div>
       <ul>

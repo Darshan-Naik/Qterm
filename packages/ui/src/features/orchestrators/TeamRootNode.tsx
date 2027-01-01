@@ -60,7 +60,7 @@ export function TeamRootNode({
           borderColor: selected ? "var(--color-primary)" : wash(accent, 60),
         }}
       >
-        <span className="font-mono text-micro uppercase tracking-[0.08em] text-muted-foreground">Orchestrator</span>
+        <span className="font-mono text-micro text-muted-foreground">Orchestrator</span>
         <span className="max-w-full truncate text-xs font-semibold leading-tight text-foreground">{title}</span>
         <span className={cn("max-w-full truncate text-micro font-medium", status.tone)}>{status.text}</span>
       </button>

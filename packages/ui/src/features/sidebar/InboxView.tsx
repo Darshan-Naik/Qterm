@@ -395,7 +395,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
         ))}
         {searchHits.byConversation.length > 0 ? (
           <>
-            <div className="flex items-center gap-1.5 px-3 pb-0.5 pt-1.5 text-meta uppercase tracking-wider text-muted-foreground/70">
+            <div className="flex items-center gap-1.5 px-3 pb-0.5 pt-1.5 text-meta text-muted-foreground/70">
               <MessageSquareText className="size-3" aria-hidden />
               In conversation
             </div>

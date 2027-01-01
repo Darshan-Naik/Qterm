@@ -217,7 +217,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
                 </>
               ) : null}
               <span className="shrink-0 text-muted-foreground">·</span>
-              <span className="shrink-0 font-mono text-micro uppercase tracking-wider text-muted-foreground">
+              <span className="shrink-0 font-mono text-micro text-muted-foreground">
                 {messageKindLabel(latestMessage.kind)}
               </span>
               {tickerPreview ? (

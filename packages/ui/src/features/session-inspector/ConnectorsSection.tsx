@@ -99,7 +99,7 @@ export function ConnectorsSection({ chatId, sessionId, projectId, projectPath, a
       ) : null}
       {groups.map(({ kind, label, servers: own, problems }) => (
         <div key={kind}>
-          <div className="flex items-center gap-1.5 pb-0.5 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          <div className="flex items-center gap-1.5 pb-0.5 text-meta font-semibold text-muted-foreground">
             {label}
             <span className="font-normal normal-case tabular-nums tracking-normal">{own.length}</span>
             {problems > 0 ? (

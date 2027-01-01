@@ -83,7 +83,7 @@ export function SettingsSidebar({
         : GROUPS.map((group) => (
             <div key={group.id} className="mb-4 space-y-0.5 last:mb-0">
               {group.heading ? (
-                <div className="px-2.5 pb-1 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                <div className="px-2.5 pb-1 text-meta font-semibold text-muted-foreground">
                   {group.heading}
                 </div>
               ) : null}

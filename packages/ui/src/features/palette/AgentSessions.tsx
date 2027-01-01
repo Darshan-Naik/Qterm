@@ -433,8 +433,6 @@ export function AgentSessions() {
                     "[&_[cmdk-group-heading]]:pt-2",
                     "[&_[cmdk-group-heading]]:text-meta",
                     "[&_[cmdk-group-heading]]:font-medium",
-                    "[&_[cmdk-group-heading]]:uppercase",
-                    "[&_[cmdk-group-heading]]:tracking-[0.08em]",
                     "[&_[cmdk-group-heading]]:text-muted-foreground/70"
                   )}
                 >
@@ -458,7 +456,7 @@ export function AgentSessions() {
                           <span className="flex items-center gap-2">
                             <span className="min-w-0 flex-1 truncate">{item.title}</span>
                             {openId ? (
-                              <span className="shrink-0 rounded-md bg-primary px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wide text-primary-foreground">
+                              <span className="shrink-0 rounded-md bg-primary px-1.5 py-0.5 text-micro font-semibold text-primary-foreground">
                                 Open
                               </span>
                             ) : null}

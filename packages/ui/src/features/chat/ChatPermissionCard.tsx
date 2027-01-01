@@ -32,7 +32,7 @@ export function ChatPermissionCard({
           ) : null}
           {item.name ? <p className="text-meta text-muted-foreground">Tool: {item.name}</p> : null}
           {!pending ? (
-            <p className="text-meta uppercase tracking-wide text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               {item.status === "approved" ? "Approved" : "Denied"}
             </p>
           ) : null}

@@ -39,7 +39,7 @@ import type { InstallAppExtensionResult } from "./types";
 type Filter = "all" | "installed" | "available";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3";
-const HEADING = "mb-2 px-1 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground";
+const HEADING = "mb-2 px-1 text-meta font-semibold text-muted-foreground";
 
 /** Installed extensions first, the rest of the catalog under them. */
 export function ExtensionsPage() {

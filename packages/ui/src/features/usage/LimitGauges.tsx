@@ -34,7 +34,7 @@ export function LimitGauges({ limits, refreshing, onRefresh, inline, fetchedAt }
     <div className="space-y-2.5">
       {inline ? null : (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-meta font-medium uppercase tracking-wider text-muted-foreground">
+          <span className="text-meta font-medium text-muted-foreground">
             Usage limits
             {source ? <span className="font-normal normal-case tracking-normal"> · {source}</span> : null}
           </span>

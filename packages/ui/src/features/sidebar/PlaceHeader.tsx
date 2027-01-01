@@ -37,7 +37,7 @@ export function PlaceHeader({
         data-nav-row=""
         aria-expanded={!folded}
         className={cn(
-          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 pl-2 text-left text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70 hover:text-foreground",
+          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 pl-2 text-left text-meta font-medium text-muted-foreground/70 hover:text-foreground",
           NAV_ROW_FOCUS
         )}
         onClick={() => glideSidebar(() => toggleProjectCollapsed(foldKey))}

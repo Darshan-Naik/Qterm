@@ -156,7 +156,7 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
 
         <DialogBody className="space-y-4">
           <div className="overflow-hidden rounded-lg border border-border/60 bg-card/40">
-            <div className="flex items-center justify-between border-b border-border/40 px-3 py-1.5 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="flex items-center justify-between border-b border-border/40 px-3 py-1.5 text-meta font-semibold text-muted-foreground">
               <span>Brief preview</span>
               {briefError ? (
                 <button
@@ -189,7 +189,7 @@ function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
           </div>
 
           <div className="space-y-1.5" role="radiogroup" aria-label="Destination session">
-            <div className="text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="text-meta font-semibold text-muted-foreground">
               Send to
             </div>
             <button

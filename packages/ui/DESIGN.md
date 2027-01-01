@@ -42,8 +42,9 @@ Tokens only, never a palette colour (`text-rose-400`) or a hex value. File type 
 and the notch, which is always black, are the exceptions.
 
 - `bg-hover` under the pointer, `bg-accent` for picked or open.
-- `bg-card/40` for cards; group headings are `text-meta font-semibold uppercase
-  tracking-[0.1em] text-muted-foreground`.
+- `bg-card/40` for cards; group headings are `text-meta font-semibold
+  text-muted-foreground`, written as a name is: never in capitals, which would also
+  rewrite what the user named.
 - `border-border` around what floats, `border-input` around what takes input,
   `border-border/60` for a card or a divider, `border-border/40` between the rows of
   one card.

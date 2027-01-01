@@ -164,7 +164,7 @@ export function ChatQuestionCard({
       {current ? (
         <div key={current.question} className="flex flex-col gap-1.5">
           {!stepped && current.header ? (
-            <p className="text-meta uppercase tracking-wider text-muted-foreground">{current.header}</p>
+            <p className="text-meta text-muted-foreground">{current.header}</p>
           ) : null}
           <p className="whitespace-pre-wrap break-words font-medium text-foreground/90">{current.question}</p>
           {current.multiSelect ? (

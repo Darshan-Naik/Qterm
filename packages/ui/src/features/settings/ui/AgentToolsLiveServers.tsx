@@ -28,7 +28,7 @@ export function AgentToolsLiveServers({
   return (
     <div className="border-t border-border/60 px-5 py-4">
       <div className="mb-2.5 flex items-center gap-2">
-        <span className="text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">Live status</span>
+        <span className="text-meta font-semibold text-muted-foreground">Live status</span>
         {checkedAt && !loading ? (
           <span className="text-meta text-muted-foreground">{formatTime(checkedAt)}</span>
         ) : null}

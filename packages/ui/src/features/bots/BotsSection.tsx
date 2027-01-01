@@ -93,7 +93,7 @@ export function BotsSection() {
     <div className={cn("min-w-0", shown.length > 0 && "border-b border-border/60 pb-1")}>
       {shown.length > 0 ? (
         <>
-          <div className="select-none px-2 pb-0.5 pt-1 text-micro font-medium uppercase tracking-wider text-muted-foreground/70">
+          <div className="select-none px-2 pb-0.5 pt-1 text-meta font-medium text-muted-foreground/70">
             Bots
           </div>
           <div className="flex max-h-[32vh] min-w-0 flex-col gap-0.5 overflow-y-auto">

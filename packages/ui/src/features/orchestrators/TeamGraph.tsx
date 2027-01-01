@@ -1100,7 +1100,7 @@ export function TeamGraph({
               <span className="truncate font-semibold">{labelOf(relayDraft.fromId)}</span>
               <ArrowRight className="size-3 shrink-0 text-primary" />
               <span className="truncate font-semibold">{labelOf(relayDraft.toId)}</span>
-              <span className="shrink-0 font-mono text-micro uppercase tracking-[0.06em] text-muted-foreground">
+              <span className="shrink-0 font-mono text-micro text-muted-foreground">
                 Relay
               </span>
             </div>

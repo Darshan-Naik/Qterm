@@ -7,7 +7,7 @@ export function SettingsGroup({ title, action, children }: { title?: string; act
       {title || action ? (
         <div className="mb-2 flex min-h-5 items-end justify-between gap-4 px-1">
           {title ? (
-            <h2 className="text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">{title}</h2>
+            <h2 className="text-meta font-semibold text-muted-foreground">{title}</h2>
           ) : null}
           {action}
         </div>

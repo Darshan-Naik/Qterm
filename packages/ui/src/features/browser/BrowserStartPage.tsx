@@ -22,7 +22,7 @@ export function BrowserStartPage({ onOpen }: BrowserStartPageProps) {
         />
       ) : (
         <div className="mx-auto flex min-h-full w-full max-w-lg flex-col justify-center gap-1.5 px-4 py-6">
-          <h3 className="px-2 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">Recent</h3>
+          <h3 className="px-2 text-meta font-semibold text-muted-foreground">Recent</h3>
           <ul>
             {recent.map((row) => (
               <HistoryRow key={row.url} row={row} onOpen={onOpen} />

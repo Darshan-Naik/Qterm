@@ -322,7 +322,7 @@ export function CreateWorktreeDialog({
                     ) : null}
                     {baseOptions.local.length > 0 ? (
                       <>
-                        <DropdownMenuLabel className="text-meta uppercase tracking-wider">
+                        <DropdownMenuLabel className="text-meta">
                           Local
                         </DropdownMenuLabel>
                         {baseOptions.local.map((b) => (
@@ -337,7 +337,7 @@ export function CreateWorktreeDialog({
                     {baseOptions.remote.length > 0 ? (
                       <>
                         {baseOptions.local.length > 0 ? <DropdownMenuSeparator /> : null}
-                        <DropdownMenuLabel className="text-meta uppercase tracking-wider">
+                        <DropdownMenuLabel className="text-meta">
                           Remote
                         </DropdownMenuLabel>
                         {baseOptions.remote.map((b) => (

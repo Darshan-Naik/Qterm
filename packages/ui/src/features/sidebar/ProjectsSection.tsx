@@ -151,7 +151,7 @@ export function ProjectsSection() {
         )}
         {...vtKey("projects-heading")}
       >
-        <div className="min-w-0 flex-1 px-2 text-tiny font-medium uppercase leading-none tracking-wider text-muted-foreground/70">
+        <div className="min-w-0 flex-1 px-2 text-meta font-medium leading-none text-muted-foreground/70">
           Projects
         </div>
       </div>
@@ -190,12 +190,14 @@ export function ProjectsSection() {
                     type="button"
                     data-nav-row=""
                     className={cn(
-                      "mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 px-2 text-left text-sm leading-tight text-muted-foreground hover:bg-hover hover:text-foreground",
+                      "mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md pl-2 pr-1 text-left text-read leading-tight text-muted-foreground hover:bg-hover hover:text-foreground",
                       NAV_ROW_FOCUS
                     )}
                     onClick={() => void addProjectFolder()}
                   >
-                    <FolderPlus className="size-3.5 shrink-0 opacity-70" />
+                    <span className="flex size-[18px] shrink-0 items-center justify-center">
+                      <FolderPlus className="size-4" aria-hidden />
+                    </span>
                     <span className="truncate">Add project</span>
                   </button>
                 ) : null}
@@ -206,7 +208,7 @@ export function ProjectsSection() {
                         className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2"
                         {...vtKey(`group-${bucket.key}`)}
                       >
-                        <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
+                        <span className="min-w-0 flex-1 truncate text-meta font-medium text-muted-foreground/70">
                           {bucket.label}
                         </span>
                         <IconButton

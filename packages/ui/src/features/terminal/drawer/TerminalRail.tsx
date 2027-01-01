@@ -17,7 +17,7 @@ export function TerminalRail({
 }) {
   return (
     <aside aria-label="Terminals" className="flex h-full w-44 shrink-0 flex-col border-l border-border bg-sidebar/70">
-      <div className="flex h-[35px] shrink-0 items-center border-b border-border bg-rail px-2.5 text-meta font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+      <div className="flex h-[35px] shrink-0 items-center border-b border-border bg-rail px-2.5 text-meta font-semibold text-muted-foreground">
         Terminals
       </div>
       {terminals.length === 0 ? (

@@ -65,7 +65,7 @@ function NestedGroup({ label, items }: { label: string; items: AgentToolPart[] }
   if (items.length === 0) return null;
   return (
     <div>
-      <div className="mb-1 px-2 text-meta font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1 px-2 text-meta font-medium text-muted-foreground">
         {label}
       </div>
       <div className="space-y-1">

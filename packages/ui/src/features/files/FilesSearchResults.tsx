@@ -413,7 +413,7 @@ function SectionLabel({
       type="button"
       onClick={onToggle}
       aria-expanded={!folded}
-      className="flex w-full cursor-pointer items-center gap-0.5 px-2 pb-0.5 pt-1.5 text-left text-meta font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+      className="flex w-full cursor-pointer items-center gap-0.5 px-2 pb-0.5 pt-1.5 text-left text-meta font-medium text-muted-foreground hover:text-foreground"
     >
       <Chevron className="size-3 shrink-0" />
       <span className="truncate">{children}</span>

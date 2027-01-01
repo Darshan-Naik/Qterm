@@ -181,7 +181,7 @@ export function FilesPanel({
               </DropdownMenuTrigger>
             </WithTooltip>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel className="text-meta uppercase tracking-wide">Match</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-meta">Match</DropdownMenuLabel>
               <OptionItem
                 icon={<CaseSensitive className="size-3.5" />}
                 label="Match case"
@@ -195,7 +195,7 @@ export function FilesPanel({
                 onToggle={() => updateSearch({ wholeWord: !wholeWord })}
               />
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-meta uppercase tracking-wide">View as</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-meta">View as</DropdownMenuLabel>
               <OptionItem
                 icon={<LayoutList className="size-3.5" />}
                 label="List"
