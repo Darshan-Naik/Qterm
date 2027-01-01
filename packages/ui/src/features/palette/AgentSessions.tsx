@@ -479,11 +479,11 @@ export function AgentSessions() {
                                 {project && left ? <span className="shrink-0">·</span> : null}
                                 <span className="min-w-0 truncate">{left}</span>
                               </span>
-                              {age ? <span className="shrink-0 tabular-nums group-hover/hist:hidden">{age}</span> : null}
+                              {age ? <span className="shrink-0 tabular-nums group-hover/hist:hidden pointer-coarse:hidden">{age}</span> : null}
                             </span>
                           ) : null}
                         </span>
-                        <span className="invisible flex shrink-0 items-center gap-0.5 self-center group-hover/hist:visible group-aria-selected/hist:visible">
+                        <span className="invisible flex shrink-0 items-center gap-0.5 self-center group-hover/hist:visible group-aria-selected/hist:visible pointer-coarse:visible">
                           <HistoryHitAction label="Copy session ID" onClick={() => copyId(item)}>
                             <Copy className="size-3.5" />
                           </HistoryHitAction>

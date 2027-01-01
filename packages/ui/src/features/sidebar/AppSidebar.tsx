@@ -1,5 +1,6 @@
 import type { TransitionEvent } from "react";
 import { useLayoutSlide } from "@/hooks/useLayoutSlide";
+import { useNarrow } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { ArchivedListMenu } from "./ArchivedListMenu";
@@ -16,6 +17,9 @@ import { SidebarHeader } from "./SidebarHeader";
 import { SessionsSidebarBody } from "./SessionsSidebarBody";
 import { sidebarShellWidth } from "./sidebarLayout";
 
+/** Over a phone's page it leaves enough of it to tap for going back. */
+const NARROW_WIDTH = "min(22rem, calc(100vw - 3.5rem))";
+
 /** Left sidebar: New / search / menu header + bots/projects/sessions/worktrees/orchestrators hierarchy + docked archive. */
 export function AppSidebar() {
   const open = useUI((s) => s.sidebars.left !== "hidden");
@@ -25,6 +29,7 @@ export function AppSidebar() {
   const railWidth = useUI((s) => s.projectRailWidth);
   const rail = layout === "project" ? railWidth : 0;
   const shellWidth = sidebarShellWidth(width) + rail;
+  const narrow = useNarrow();
   const slide = useLayoutSlide();
   // What transitions inside it bubbles up here too.
   const onOwnWidth = (then: () => void) => (e: TransitionEvent) => {
@@ -36,9 +41,12 @@ export function AppSidebar() {
       data-region="left-sidebar"
       className={cn(
         "motion-sidebar flex h-full shrink-0 overflow-hidden border-r border-border/60",
-        drawer && "absolute inset-y-0 left-0 z-40 max-w-[calc(100%-2.5rem)] shadow-dialog"
+        drawer && "absolute inset-y-0 left-0 z-40 max-w-[calc(100%-2.5rem)] shadow-dialog",
+        // As tall as the page, and it slides as it is: nothing is laid out on the way.
+        "narrow:top-[calc(-1*var(--titlebar-height))] narrow:h-auto",
+        narrow && !open && "-translate-x-full shadow-none"
       )}
-      style={{ width: open ? shellWidth : 0, borderRightWidth: open ? undefined : 0 }}
+      style={narrow ? { width: NARROW_WIDTH } : { width: open ? shellWidth : 0, borderRightWidth: open ? undefined : 0 }}
       aria-hidden={!open}
       inert={!open || undefined}
       // Over the workspace nothing is resized, so nothing waits for it.
@@ -46,12 +54,12 @@ export function AppSidebar() {
       onTransitionEnd={onOwnWidth(slide.end)}
       onTransitionCancel={onOwnWidth(slide.end)}
     >
-      <div className="relative flex h-full min-w-0" style={{ width: shellWidth }}>
+      <div className="relative flex h-full min-w-0" style={{ width: narrow ? "100%" : shellWidth }}>
         <SidebarFilterProvider>
           {rail ? <ProjectRail /> : null}
           <aside
-            style={{ width }}
-            className="flex h-full min-w-0 flex-col select-none bg-sidebar text-sidebar-foreground titlebar-no-drag"
+            style={narrow ? undefined : { width }}
+            className="flex h-full min-w-0 narrow:flex-1 flex-col select-none bg-sidebar text-sidebar-foreground titlebar-no-drag"
             aria-label="Projects and sessions"
             data-sidebar-root=""
           >
@@ -72,7 +80,7 @@ export function AppSidebar() {
             <ProjectDragChip />
             <SidebarKeys />
         </SidebarFilterProvider>
-        <SidebarResizeHandle disabled={!open} offset={rail} />
+        {narrow ? null : <SidebarResizeHandle disabled={!open} offset={rail} />}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { ArchiveRestore, Trash2 } from "lucide-react";
+import { TouchMenuButton } from "@/components/ui/touch-menu-button";
 import { formatTime } from "@/lib/formatTime";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { deleteArchivedSession, unarchiveSession } from "@/lib/sessionArchive";
@@ -27,7 +28,7 @@ export const ArchivedSessionRow = memo(function ArchivedSessionRow({ session }: 
   return (
     <div
       data-archived-row={id}
-      className={cn("group/arch relative rounded-md", rowLook({ selected, menuOpen }))}
+      className={cn("group/arch relative flex items-center rounded-md", rowLook({ selected, menuOpen }))}
       onContextMenu={(e) => openRowMenu(e, "archived", id)}
     >
       <button
@@ -39,7 +40,7 @@ export const ArchivedSessionRow = memo(function ArchivedSessionRow({ session }: 
           startSelectionAt("archived", id);
           void unarchiveSession(id);
         }}
-        className={cn("flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left group-hover/arch:pr-14", NAV_ROW_FOCUS)}
+        className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-1.5 pointer-coarse:min-h-10 text-left group-hover/arch:pr-14", NAV_ROW_FOCUS)}
       >
         <AgentIcon agent={session.adapterId || session.agentCli || undefined} className="size-3 shrink-0 opacity-70" />
         <span className="min-w-0 flex-1 truncate">{session.name}</span>
@@ -74,6 +75,7 @@ export const ArchivedSessionRow = memo(function ArchivedSessionRow({ session }: 
           <Trash2 className="size-3" />
         </button>
       </div>
+      <TouchMenuButton label={`Menu for ${session.name}`} />
     </div>
   );
 });

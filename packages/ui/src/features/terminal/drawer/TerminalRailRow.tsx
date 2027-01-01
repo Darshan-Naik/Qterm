@@ -9,7 +9,7 @@ import { deleteTerminal } from "./drawerCommands";
 import { TerminalIcon } from "./TerminalIcon";
 import { TerminalNameField } from "./TerminalNameField";
 
-const ON_HOVER = "size-5 hidden group-focus-within/term:inline-flex group-hover/term:inline-flex [&_svg]:size-3";
+const ON_HOVER = "size-5 hidden group-focus-within/term:inline-flex group-hover/term:inline-flex [&_svg]:size-3 pointer-coarse:inline-flex";
 
 /** One terminal in the list beside the bottom panel. */
 export function TerminalRailRow({

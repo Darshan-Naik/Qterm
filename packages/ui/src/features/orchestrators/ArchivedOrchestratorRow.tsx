@@ -28,10 +28,10 @@ export function ArchivedOrchestratorRow({ orchestrator }: { orchestrator: Orches
       <span className="min-w-0 flex-1 truncate" title={orchestrator.title}>
         {orchestrator.title}
       </span>
-      <span className="shrink-0 text-micro text-muted-foreground/70 group-hover/arch:hidden">
+      <span className="shrink-0 text-micro text-muted-foreground/70 group-hover/arch:hidden pointer-coarse:hidden">
         Orchestrator
       </span>
-      <div className="pointer-events-none absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/arch:pointer-events-auto group-hover/arch:opacity-100">
+      <div className="pointer-events-none absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/arch:pointer-events-auto group-hover/arch:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
         <IconButton
           label="Restore"
           size="sm"

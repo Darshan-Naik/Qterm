@@ -53,7 +53,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
       >
         {unset ? <ShieldQuestion className="size-3.5 shrink-0" /> : <current.Icon className="size-3.5 shrink-0" />}
         <span className="max-w-[7.5rem] truncate @max-[28rem]:sr-only">{unset ? unsetLabel : current.label}</span>
-        <ChevronDown className="size-3 shrink-0" />
+        <ChevronDown className="size-3 shrink-0 narrow:hidden" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-72">
         {nextTurnOnly ? <NextTurnLabel /> : null}

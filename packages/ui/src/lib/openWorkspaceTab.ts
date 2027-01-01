@@ -1,6 +1,7 @@
 import { SaveActiveScope, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
 import { setOpenExtensionPanel } from "@/features/extensions/runtimeStore";
 import { closeSessionPanes } from "@/lib/panes";
+import { pickedFromSidebar } from "@/lib/sidebars";
 import { panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import {
   activateTabInPane,
@@ -89,6 +90,7 @@ export function openWorkspaceTab(tabId: string, projectId: string | null, opts: 
   // An extension's panel lies over the panes, and leaves when the focus moves;
   // this tab may have had it already.
   setOpenExtensionPanel(null);
+  pickedFromSidebar();
   if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(tabId);
   // Saved under the scope a restart loads, so the tab comes back with it.

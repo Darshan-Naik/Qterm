@@ -212,7 +212,7 @@ export function OrchestratorRow({
               <button
                 type="button"
                 aria-label={`Open orchestrator view for ${orchestrator.title}`}
-                className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
+                className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100 pointer-coarse:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
                   openOrchestratorView(orchestrator.id, orchestrator.projectId || "");
@@ -226,7 +226,7 @@ export function OrchestratorRow({
                 <button
                   type="button"
                   aria-label={`Archive ${orchestrator.title}`}
-                  className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
+                  className="focus-ring flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100 pointer-coarse:opacity-100"
                   onClick={(e) => {
                     e.stopPropagation();
                     void onArchive();

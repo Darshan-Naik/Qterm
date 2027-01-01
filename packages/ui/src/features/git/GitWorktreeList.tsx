@@ -7,7 +7,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { GitWorktree } from "./types";
 
-const ROW_ACTION = "opacity-0 group-hover/wt:opacity-100 group-focus-within/wt:opacity-100";
+const ROW_ACTION = "opacity-0 group-hover/wt:opacity-100 group-focus-within/wt:opacity-100 pointer-coarse:opacity-100";
 
 /** Inside the repo, from its folder; elsewhere, the whole path. */
 function shortPath(path: string, root?: string): string {

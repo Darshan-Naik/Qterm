@@ -171,7 +171,7 @@ export const AgentModelPicker = memo(function AgentModelPicker({
         {boosts?.ultracode && model?.ultracode ? (
           <DoubleSpark aria-label="Ultracode" className="size-3 shrink-0 text-muted-foreground" />
         ) : null}
-        <ChevronDown className={cn("size-3 shrink-0", look === "field" && "ml-auto opacity-70")} />
+        <ChevronDown className={cn("size-3 shrink-0", look === "bare" && "narrow:hidden", look === "field" && "ml-auto opacity-70")} />
       </>
     ),
   };

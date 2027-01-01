@@ -28,6 +28,7 @@ import {
   type SplitNode,
 } from "@/store/ui";
 import { requestPanelFocus } from "@/lib/panelFocus";
+import { pickedFromSidebar } from "@/lib/sidebars";
 import { inBotSpace } from "@/lib/botSpace";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
@@ -169,6 +170,7 @@ async function showCreatedSession(info: SessionInfo, { replaceTabId, within }: S
     showSessionInMainWindow(info.id);
     return info;
   }
+  pickedFromSidebar();
   const layoutScope = currentScope();
 
   let tree = state.splitTree;
@@ -302,6 +304,7 @@ export async function focusSession(
   // An extension's panel lies over the panes. It leaves when the focus moves,
   // which going to the session already in focus doesn't do.
   setOpenExtensionPanel(null);
+  pickedFromSidebar();
 
   const layoutScope = currentScope();
   const nextAppMode = state.appMode === "settings" ? "workspace" : state.appMode;

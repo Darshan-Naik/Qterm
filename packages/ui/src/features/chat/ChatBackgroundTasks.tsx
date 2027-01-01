@@ -90,7 +90,7 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
                 type="button"
                 disabled={stopping.has(task.id)}
                 onClick={() => stop(task)}
-                className="focus-ring shrink-0 rounded px-1.5 py-0.5 text-xs font-medium opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 disabled:opacity-60 group-hover/task:opacity-100"
+                className="focus-ring shrink-0 rounded px-1.5 py-0.5 text-xs font-medium opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 disabled:opacity-60 group-hover/task:opacity-100 pointer-coarse:opacity-100"
               >
                 {stopping.has(task.id) ? "Stopping" : "Stop"}
               </button>

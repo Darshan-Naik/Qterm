@@ -87,7 +87,7 @@ export function ScheduleRow({
               <span className="truncate">{schedule.name}</span>
               {children}
             </span>
-            <span className="shrink-0 text-micro tabular-nums text-muted-foreground transition-opacity delay-150 duration-200 group-focus-within/auto:opacity-0 group-hover/auto:opacity-0">
+            <span className="shrink-0 text-micro tabular-nums text-muted-foreground transition-opacity delay-150 duration-200 group-focus-within/auto:opacity-0 group-hover/auto:opacity-0 pointer-coarse:opacity-0">
               {scheduleHint(schedule, now)}
             </span>
           </button>
@@ -97,7 +97,7 @@ export function ScheduleRow({
               tabIndex={-1}
               aria-label="Archive schedule"
               onClick={() => void scheduleActions.archive(schedule)}
-              className="pointer-events-none absolute right-3 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 hover:text-foreground group-focus-within/auto:pointer-events-auto group-focus-within/auto:opacity-100 group-hover/auto:pointer-events-auto group-hover/auto:opacity-100"
+              className="pointer-events-none absolute right-3 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 hover:text-foreground group-focus-within/auto:pointer-events-auto group-focus-within/auto:opacity-100 group-hover/auto:pointer-events-auto group-hover/auto:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
             >
               <Archive className="size-3" />
             </button>

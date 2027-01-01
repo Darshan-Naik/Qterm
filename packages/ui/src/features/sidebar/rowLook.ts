@@ -39,6 +39,6 @@ export function rowLook(row: {
   );
 }
 
-/** The hover-only button at a row's end: it stands where the row's time is. */
+/** The hover-only button at a row's end: it stands where the row's time is. Under a finger the row's menu has it (TouchMenuButton). */
 export const ROW_ACTION =
-  "pointer-events-none absolute right-3 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity focus-ring hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100";
+  "pointer-events-none absolute right-3 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity focus-ring hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 pointer-coarse:hidden";

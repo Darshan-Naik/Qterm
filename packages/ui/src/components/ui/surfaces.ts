@@ -20,7 +20,7 @@ export const MENU_ITEM_DANGER = "text-destructive focus:text-destructive";
 
 export const MENU_LABEL = "px-2 pb-1 pt-1.5 text-meta font-medium text-muted-foreground";
 export const MENU_SEPARATOR = "-mx-1 my-1 h-px bg-border/60";
-export const MENU_SHORTCUT = "ml-auto shrink-0 pl-4 text-meta tracking-wide text-muted-foreground";
+export const MENU_SHORTCUT = "ml-auto pointer-coarse:hidden shrink-0 pl-4 text-meta tracking-wide text-muted-foreground";
 export const MENU_CHEVRON = "ml-auto size-3.5 shrink-0 opacity-50";
 
 export type MenuTone = "default" | "danger";

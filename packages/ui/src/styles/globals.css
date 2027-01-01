@@ -4,6 +4,8 @@
 @import "./fonts.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A page as wide as a phone (lib/narrow.ts). What a finger needs is `pointer-coarse:`. */
+@custom-variant narrow (html[data-narrow] &);
 
 html.drag-resize,
 html.drag-resize * {
@@ -409,6 +411,60 @@ body,
   width: 100%;
   margin: 0;
   overflow: hidden;
+}
+
+/* A phone's page: as tall as what can be seen of it, clear of the notch and the
+   bar at the bottom, and above the keyboard (app/followNarrow.ts). */
+html[data-narrow] {
+  --titlebar-height: 48px;
+  /* Held closer than a desk's screen, and read one step larger. */
+  --text-micro: 11px;
+  --text-meta: 12px;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-read: 15px;
+  --text-base: 16px;
+
+  & #root {
+    box-sizing: border-box;
+    height: var(--above-keyboard, 100dvh);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  &[data-keyboard] #root {
+    padding-bottom: 0;
+  }
+  & body {
+    background: linear-gradient(var(--titlebar) env(safe-area-inset-top), var(--background) 0);
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+}
+
+/* Under a finger. Text smaller than this has iOS zoom the page to it. */
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  textarea:not(.xterm-helper-textarea, .inputarea),
+  select,
+  [data-prompt-input] > * {
+    font-size: 16px !important;
+  }
+  /* A control of a standard height is as tall as a fingertip, whatever it is in:
+     a smaller one, or one in a row of fixed height, sees to itself. */
+  :is(button, input, select, a, summary, [role="button"]):is(.h-6, .h-7, .h-8, .size-6, .size-7, .size-8, .min-h-7),
+  :is([role^="menuitem"], [role="option"]),
+  [data-nav-row] {
+    min-height: 40px;
+  }
+  button:is(.size-6, .size-7, .size-8) {
+    min-width: 40px;
+  }
+  [data-sidebar-root] {
+    --row-grow: 4px;
+  }
 }
 
 body {
@@ -836,6 +892,9 @@ html:is([data-motion="reduced"], [data-motion="off"]) {
 .motion-sidebar {
   transition: width var(--motion-move) var(--ease-snappy);
   pointer-events: auto;
+}
+html[data-narrow] .motion-sidebar {
+  transition: translate var(--motion-move) var(--ease-snappy);
 }
 .motion-sidebar[aria-hidden="true"] {
   pointer-events: none;

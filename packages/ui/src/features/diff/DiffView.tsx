@@ -8,6 +8,7 @@ import { languageOf } from "@/features/files/fileKinds";
 import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { registerFindHandler } from "@/lib/findController";
 import { useMonacoTheme } from "@/lib/monaco/setup";
+import { useNarrow } from "@/lib/narrow";
 import { useGitFileVersions } from "@/queries";
 import { useUI } from "@/store/ui";
 import { keepDiffView, restoreDiffView } from "./diffViewState";
@@ -29,6 +30,16 @@ function asVersions(raw: unknown): FileVersions {
     binary: !!v.binary,
   };
 }
+
+/** Every pixel of a phone's width is the text's. */
+const NARROW_OPTIONS: editor.IStandaloneDiffEditorConstructionOptions = {
+  renderSideBySide: false,
+  renderOverviewRuler: false,
+  diffWordWrap: "on",
+  lineNumbersMinChars: 3,
+  folding: false,
+  scrollbar: { verticalScrollbarSize: 6 },
+};
 
 /** A working-tree diff is re-read on this beat while open. */
 const POLL_MS = 4_000;
@@ -71,6 +82,7 @@ export function DiffView({
   isFront?: () => boolean;
 }) {
   const monacoTheme = useMonacoTheme();
+  const narrow = useNarrow();
   const prefFontSize = useUI((s) => s.fontSize);
   const editorFontSize = Math.min(18, Math.max(11, Math.round(prefFontSize || 13)));
 
@@ -223,6 +235,7 @@ export function DiffView({
         options={{
           ...options,
           renderSideBySide: sideBySide,
+          ...(narrow ? NARROW_OPTIONS : null),
           // A change of indent is a change.
           ignoreTrimWhitespace: false,
         }}

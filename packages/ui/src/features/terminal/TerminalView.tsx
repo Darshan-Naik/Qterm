@@ -45,7 +45,7 @@ import { isTerminalDrawerPaneId } from "@/lib/terminalDrawerState";
 import { splitDrawerTerminal } from "@/lib/terminalPanel";
 import { cn } from "@/lib/utils";
 import { UI_ZOOM_DEFAULT } from "@/store/defaults";
-import { uiStore, useUI } from "@/store/ui";
+import { shownZoom, uiStore, useUI } from "@/store/ui";
 import { openTerminalLink } from "./openTerminalLink";
 import {
   attachTerminal,
@@ -85,7 +85,7 @@ const scaledFontSize = (fontSize: number, uiZoom: number) =>
 export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const fontSize = useUI((s) => s.fontSize);
-  const uiZoom = useUI((s) => s.uiZoom);
+  const uiZoom = shownZoom(useUI((s) => s.uiZoom));
   const keybindings = useUI((s) => s.keybindings);
   const termFontSize = scaledFontSize(fontSize, uiZoom);
   const isFocusedPane = useUI((s) => s.focusedPaneId === paneId);

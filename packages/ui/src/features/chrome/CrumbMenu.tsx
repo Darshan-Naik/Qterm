@@ -3,6 +3,7 @@ import { Command } from "cmdk";
 import { Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchCommand } from "@/components/ui/search-command";
+import { isTouch } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 /**
@@ -61,7 +62,8 @@ export function CrumbMenu({
         className="w-64 p-1"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          inputRef.current?.focus();
+          // On a phone that would bring the keyboard up over the list.
+          if (!isTouch()) inputRef.current?.focus();
         }}
         // What was picked takes the keyboard (lib/panelFocus), not the crumb.
         onCloseAutoFocus={(e) => e.preventDefault()}

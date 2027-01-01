@@ -135,7 +135,7 @@ export function ArchivedSessionsSection() {
               "tabular-nums text-muted-foreground/70 transition-opacity",
               shown &&
                 !query &&
-                "group-hover/archive:opacity-0 group-has-[[data-state=open]]/archive:opacity-0 group-has-[[aria-label]:focus-visible]/archive:opacity-0"
+                "group-hover/archive:opacity-0 group-has-[[data-state=open]]/archive:opacity-0 group-has-[[aria-label]:focus-visible]/archive:opacity-0 pointer-coarse:opacity-0"
             )}
           >
             {total}
@@ -145,7 +145,7 @@ export function ArchivedSessionsSection() {
         {shown && !query ? (
           <ArchiveDeleteAllMenu
             items={everything}
-            className="absolute right-1 top-1/2 z-10 -translate-y-1/2 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archive:opacity-100 data-[state=open]:opacity-100"
+            className="absolute right-1 top-1/2 z-10 -translate-y-1/2 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archive:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
           />
         ) : null}
       </div>
@@ -187,14 +187,14 @@ export function ArchivedSessionsSection() {
                           }}
                         />
                         <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                        <span className="tabular-nums text-muted-foreground/70 transition-opacity group-hover/archgrp:opacity-0 group-has-[[data-state=open]]/archgrp:opacity-0 group-has-[[aria-label]:focus-visible]/archgrp:opacity-0">
+                        <span className="tabular-nums text-muted-foreground/70 transition-opacity group-hover/archgrp:opacity-0 group-has-[[data-state=open]]/archgrp:opacity-0 group-has-[[aria-label]:focus-visible]/archgrp:opacity-0 pointer-coarse:opacity-0">
                           {size(group)}
                         </span>
                       </button>
                       <ArchiveDeleteAllMenu
                         items={group}
                         scope={group.name}
-                        className="absolute right-1 top-1/2 z-10 -translate-y-1/2 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archgrp:opacity-100 data-[state=open]:opacity-100"
+                        className="absolute right-1 top-1/2 z-10 -translate-y-1/2 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archgrp:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
                       />
                     </div>
                     <AnimatePresence initial={false}>

@@ -101,7 +101,7 @@ import type {
 const openSideSessions = new Set<string>();
 
 /** What is under the conversation, as wide as it. */
-const FOOT = "mx-auto w-full max-w-5xl shrink-0 px-2.5 pb-5 pt-1 @md/chat-panel:px-6";
+const FOOT = "mx-auto w-full max-w-5xl shrink-0 px-2.5 pb-5 pt-1 narrow:pb-2 @md/chat-panel:px-6";
 /** Never pushed out of a short panel by what stands over the message box. */
 const SHORT =
   "[@container_chat-panel_(height<560px)]:max-h-[calc(100%-1.5rem)] [@container_chat-panel_(height<560px)]:pb-2";

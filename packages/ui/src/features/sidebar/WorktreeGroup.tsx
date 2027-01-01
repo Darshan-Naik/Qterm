@@ -91,14 +91,14 @@ export function WorktreeGroup({
       <span
         aria-hidden
         className="pointer-events-none absolute border-l"
-        style={{ ...spine, borderColor: line }}
+        style={{ ...spine, height: spine.height && `calc(${spine.height}px + var(--row-grow, 0px))`, borderColor: line }}
       />
       <span
         aria-hidden
         className="pointer-events-none absolute border-t"
         style={{
           left: TREE_SPINE_LEFT,
-          top: TREE_ELBOW_TOP - 0.5,
+          top: `calc(${TREE_ELBOW_TOP - 0.5}px + var(--row-grow, 0px))`,
           width: TREE_ELBOW_WIDTH,
           borderColor: line,
         }}
@@ -111,7 +111,7 @@ export function WorktreeGroup({
         <ContextMenuTrigger asChild>
           <div
             className={cn(
-              "group/wt relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors",
+              "group/wt relative flex h-8 pointer-coarse:h-10 w-full min-w-0 items-center rounded-md transition-colors",
               active ? "bg-muted/40" : "hover:bg-hover"
             )}
             {...vtKey(`wt-${worktree.cwd}`)}
@@ -182,7 +182,7 @@ export function WorktreeGroup({
                     e.stopPropagation();
                     void createAgentChat(projectId, { cwd: worktree.cwd });
                   }}
-                  className="mr-1 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/wt:opacity-100 focus-visible:opacity-100"
+                  className="mr-1 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/wt:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                 >
                   <Plus className="size-3" />
                 </button>

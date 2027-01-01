@@ -21,8 +21,8 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
   const unshownCount = Math.max(0, (item.imageCount || 0) - thumbnails.length);
 
   return (
-    <div className="group/user flex items-start justify-end gap-1 pt-4" data-chat-user={item.id} data-chat-message="user">
-      <div className="mt-1.5 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/user:opacity-100">
+    <div className="group/user flex items-start justify-end gap-1 pt-4 pointer-coarse:flex-col-reverse pointer-coarse:items-end pointer-coarse:gap-0" data-chat-user={item.id} data-chat-message="user">
+      <div className="mt-1.5 pointer-coarse:mt-0 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/user:opacity-100 pointer-coarse:opacity-100">
         {text ? (
           <ChatMessageAction
             label={copied ? "Copied" : "Copy message"}

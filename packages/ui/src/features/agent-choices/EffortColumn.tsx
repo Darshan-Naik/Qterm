@@ -55,7 +55,7 @@ export function EffortColumn({ efforts, value, defaultEffort, empty, disabled, l
               aria-checked={level === value}
               disabled={disabled}
               onClick={() => onPick(level)}
-              className="flex w-full shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-hover focus-ring-inset disabled:pointer-events-none disabled:opacity-45"
+              className="flex w-full shrink-0 items-center gap-2 rounded-md px-2 py-1.5 pointer-coarse:min-h-10 text-left text-xs transition-colors hover:bg-hover focus-ring-inset disabled:pointer-events-none disabled:opacity-45"
             >
               <span className={cn("min-w-0 flex-1 truncate", level === value && "font-medium")}>{effortLabel(level)}</span>
               {level === value ? (

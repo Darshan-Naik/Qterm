@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { ExtensionCover } from "./ExtensionCover";
 
 const ARROW =
-  "absolute top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-popover/80 text-foreground opacity-0 shadow-sm transition-opacity hover:bg-popover focus-visible:opacity-100 group-hover:opacity-100";
+  "absolute top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-popover/80 text-foreground opacity-0 shadow-sm transition-opacity hover:bg-popover focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100";
 
 /** Every screenshot: one large, the rest as thumbnails to pick from. */
 export function ExtensionGallery({ screenshots }: { screenshots: string[] }) {

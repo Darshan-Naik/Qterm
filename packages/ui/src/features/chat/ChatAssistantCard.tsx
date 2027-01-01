@@ -74,14 +74,14 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({
 
   return (
     <div
-      className="group/reply relative max-w-full space-y-2 bg-chat-assistant text-read leading-relaxed text-foreground"
+      className="group/reply relative max-w-full space-y-2 pointer-coarse:flex pointer-coarse:flex-col bg-chat-assistant text-read leading-relaxed text-foreground"
       data-item-id={item.id}
       data-chat-reply=""
       data-chat-message="assistant"
     >
-      {/* In the margin; a narrow chat has none, so there they lie over the corner. */}
+      {/* In the margin; a narrow chat has none, so there they lie over the corner. Under a finger they are always there, below. */}
       {!streaming && copySource ? (
-        <div className="absolute -left-6 top-0 z-10 !mt-0 flex flex-col rounded-md opacity-0 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100 @max-md/chat-panel:left-auto @max-md/chat-panel:right-0 @max-md/chat-panel:bg-chat">
+        <div className="absolute -left-6 top-0 z-10 !mt-0 flex flex-col rounded-md opacity-0 transition-opacity focus-within:opacity-100 group-hover/reply:opacity-100 @max-md/chat-panel:left-auto @max-md/chat-panel:right-0 @max-md/chat-panel:bg-chat pointer-coarse:static pointer-coarse:order-last pointer-coarse:-ml-3 pointer-coarse:flex-row pointer-coarse:opacity-100">
           <ChatMessageAction label={copied ? "Copied" : "Copy reply"} icon={copied ? Check : Copy} onClick={copyReply} />
           <ChatExtensionActions role="assistant" itemId={item.id} text={copySource} />
         </div>

@@ -72,7 +72,7 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
                   {prompt.attachments.length}
                 </span>
               ) : null}
-              <span className="shrink-0 text-meta tabular-nums text-muted-foreground group-hover/stash:hidden group-focus-within/stash:hidden">
+              <span className="shrink-0 text-meta tabular-nums text-muted-foreground group-hover/stash:hidden group-focus-within/stash:hidden pointer-coarse:hidden">
                 {formatTime(prompt.createdAt)}
               </span>
               <button
@@ -86,7 +86,7 @@ export function StashMenu({ stashed, open, onOpenChange, onTake, onRemove, onClo
                 }}
                 aria-label="Delete stashed prompt"
                 title="Delete"
-                className="hidden size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive group-hover/stash:flex group-focus-within/stash:flex"
+                className="hidden size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive group-hover/stash:flex group-focus-within/stash:flex pointer-coarse:flex"
               >
                 <X className="size-3" />
               </button>

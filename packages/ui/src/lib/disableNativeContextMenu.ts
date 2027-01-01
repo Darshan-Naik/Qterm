@@ -8,7 +8,8 @@ const EDITABLE = "input, textarea, [contenteditable=''], [contenteditable=true]"
  */
 export function disableNativeContextMenu() {
   document.addEventListener("contextmenu", (e) => {
-    if (e.defaultPrevented) return;
+    // One raised by the page (lib/longPress) has no menu of WebKit's behind it.
+    if (e.defaultPrevented || !e.isTrusted) return;
     const target = e.target as Element | null;
     // The terminal draws on a canvas over a field of its own.
     const inTerminal = !!target?.closest(".xterm-screen, .xterm-viewport, canvas");

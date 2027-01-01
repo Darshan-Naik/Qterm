@@ -48,7 +48,7 @@ export function GitChip({
           "flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-meta titlebar-no-drag",
           "text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
           active && "bg-accent text-accent-foreground",
-          !always && "opacity-0 group-hover/pane:opacity-100"
+          !always && "opacity-0 group-hover/pane:opacity-100 pointer-coarse:opacity-100"
         )}
         onClick={() =>
           void openGitToolkitAt(

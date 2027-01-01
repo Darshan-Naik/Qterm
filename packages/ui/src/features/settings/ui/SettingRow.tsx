@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { settingRowId, type SettingSpec } from "../settingsCatalog";
 
 /**
@@ -26,13 +27,13 @@ export function SettingRow({
 }) {
   const Text = htmlFor ? "label" : "div";
   return (
-    <div className="px-5 py-3.5" data-settings-row={setting ? settingRowId(setting.label) : undefined}>
-      <div className="flex items-center justify-between gap-6">
-        <Text htmlFor={htmlFor} className={htmlFor ? "min-w-0 flex-1 cursor-pointer" : "min-w-0 flex-1"}>
+    <div className="px-5 py-3.5 narrow:px-3.5" data-settings-row={setting ? settingRowId(setting.label) : undefined}>
+      <div className="flex items-center justify-between gap-6 narrow:flex-wrap narrow:gap-y-2.5 narrow:gap-x-4">
+        <Text htmlFor={htmlFor} className={cn("min-w-0 flex-1 narrow:basis-44", htmlFor && "cursor-pointer")}>
           <div className="text-sm font-medium">{title}</div>
           {description ? <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</div> : null}
         </Text>
-        {control ? <div className="flex shrink-0 items-center gap-2">{control}</div> : null}
+        {control ? <div className="flex shrink-0 items-center gap-2 narrow:max-w-full">{control}</div> : null}
       </div>
       {children}
     </div>

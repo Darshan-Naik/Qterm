@@ -14,6 +14,7 @@ import {
   ExtensionStyles,
 } from "@/features/extensions";
 import { SessionLocksProvider } from "@/features/sidebar/SessionLocks";
+import { useNarrow } from "@/lib/narrow";
 import { followSidebarRoom } from "@/lib/sidebars";
 import { useUI } from "@/store/ui";
 import { UsageModal } from "./lazyParts";
@@ -21,7 +22,10 @@ import { UsageModal } from "./lazyParts";
 export function WorkspaceLayout() {
   const usageModalOpen = useUI((s) => s.usageModalOpen);
   // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
-  const zenMode = useUI((s) => s.zenMode);
+  const zen = useUI((s) => s.zenMode);
+  const narrow = useNarrow();
+  // A phone has as little around the panes as it can already.
+  const zenMode = zen && !narrow;
   // Before the first paint, so a sidebar that starts out hidden isn't seen sliding away.
   useLayoutEffect(followSidebarRoom, []);
 
@@ -33,11 +37,11 @@ export function WorkspaceLayout() {
         data-zen={zenMode ? "on" : "off"}
       >
         <ExtensionStyles scope="app" />
-        <TitleBarSlot zen={zenMode} />
-        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <TitleBarSlot look={narrow ? "narrow" : zenMode ? "zen" : "full"} />
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden narrow:overflow-visible">
           <AppSidebar />
           <ExtensionSidebar />
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden narrow:relative">
             <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-region="workspace">
               <SplitGrid />
               <ExtensionPanelHost />
@@ -49,7 +53,7 @@ export function WorkspaceLayout() {
           </ErrorBoundary>
           <SidebarDrawer />
         </div>
-        {zenMode ? null : <WorkspaceBottomBar />}
+        {zenMode || narrow ? null : <WorkspaceBottomBar />}
         <AnimatePresence>{usageModalOpen ? <UsageModal /> : null}</AnimatePresence>
         <SchedulesHost />
         <RunScriptPaletteHost />

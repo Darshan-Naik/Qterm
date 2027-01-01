@@ -28,7 +28,7 @@ export function SessionDisclosure({
       title={label}
       aria-expanded={expanded}
       style={{ left: disclosureLeft(depth) }}
-      className="focus-ring absolute top-1/2 z-20 flex size-4 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-[color,opacity] hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100"
+      className="focus-ring absolute top-1/2 z-20 flex size-4 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-[color,opacity] hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100 pointer-coarse:size-10 pointer-coarse:-translate-x-3 pointer-coarse:opacity-100"
       onClick={(e) => {
         e.stopPropagation();
         onToggle();

@@ -1,10 +1,11 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { DelayedLoading } from "@/components/ui/delayed-loading";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { fade, move } from "@/lib/motion";
 import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
+import { followNarrow } from "./followNarrow";
 import { SettingsMode } from "./lazyParts";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppHotkeys } from "./useAppHotkeys";
@@ -20,6 +21,7 @@ const LOADING = <DelayedLoading label="Loading…" className="bg-background" />;
 export function MainApp() {
   const appMode = useUI((s) => s.appMode);
   const uiReady = useUI((s) => s.uiReady);
+  useLayoutEffect(followNarrow, []);
   useTrafficInsetVar();
   useAppBootstrap();
   useAppHotkeys();

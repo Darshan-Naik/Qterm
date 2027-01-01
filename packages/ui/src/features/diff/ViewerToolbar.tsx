@@ -43,12 +43,12 @@ export function ViewerToolbar({
   };
 
   return (
-    <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/40 px-3 text-xs">
+    <div className="flex h-8 pointer-coarse:h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/40 px-3 text-xs">
       <div className="group/path relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <span className="flex min-w-0 items-baseline overflow-hidden font-mono text-meta" title={path}>
           <span className="min-w-0 truncate text-muted-foreground">{dir}</span>
         </span>
-        <div className="pointer-events-none flex shrink-0 items-center gap-0.5 rounded-md border border-border/50 bg-popover px-0.5 opacity-0 shadow-menu transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/path:pointer-events-auto group-hover/path:opacity-100">
+        <div className="pointer-events-none flex shrink-0 items-center gap-0.5 rounded-md border border-border/50 bg-popover px-0.5 opacity-0 shadow-menu transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/path:pointer-events-auto group-hover/path:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:border-0 pointer-coarse:bg-transparent pointer-coarse:opacity-100 pointer-coarse:shadow-none">
           <IconButton size="sm" label="Copy path" onClick={copyPath}>
             <Copy />
           </IconButton>

@@ -34,7 +34,7 @@ export function GitFileGroupHeader({
           type="button"
           onClick={onToggleFold}
           aria-expanded={!folded}
-          className="-ml-1 flex min-w-0 cursor-pointer items-center gap-0.5 text-meta text-muted-foreground transition-colors hover:text-foreground"
+          className="-ml-1 flex min-w-0 cursor-pointer pointer-coarse:min-h-10 items-center gap-0.5 text-meta text-muted-foreground transition-colors hover:text-foreground"
         >
           <ChevronRight className={cn("size-3 shrink-0 transition-transform", !folded && "rotate-90")} />
           <span className="truncate">
@@ -56,7 +56,7 @@ export function GitFileGroupHeader({
               type="button"
               disabled={!!busy}
               className={cn(
-                "cursor-pointer text-meta text-muted-foreground hover:text-foreground disabled:opacity-50",
+                "cursor-pointer pointer-coarse:min-h-10 text-meta text-muted-foreground hover:text-foreground disabled:opacity-50",
                 a.danger && "hover:text-destructive"
               )}
               onClick={a.onClick}

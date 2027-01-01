@@ -319,7 +319,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
       }}
       onDrop={onDrop}
     >
-      <div className="shrink-0 px-6 pt-4">
+      <div className="shrink-0 px-6 pt-4 narrow:px-2.5 narrow:pt-2">
         <NewChatKindTabs kind={kind} onPick={pickKind} />
       </div>
 
@@ -332,7 +332,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             initial={fade.initial}
             animate={fade.animate}
             transition={fade.transition}
-            className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-6"
+            className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-6 narrow:px-3.5"
           >
             {kind === "session" ? (
               <div className="flex flex-col items-center gap-5">
@@ -377,7 +377,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
       </div>
 
       {/* Sized like the chat's own box, so the first message lands without it moving. */}
-      <div className="mx-auto flex w-full max-w-5xl shrink-0 flex-col gap-1.5 px-6 pb-5 pt-1">
+      <div className="mx-auto flex w-full max-w-5xl shrink-0 flex-col gap-1.5 px-6 pb-5 pt-1 narrow:px-2.5 narrow:pb-2">
         {/* Over the doodle, which gets the pointer between the buttons. */}
         <div className="pointer-events-none relative z-10 flex min-h-8 flex-wrap items-center gap-1 px-1 [&>*]:pointer-events-auto">
           {kind === "bot" ? (

@@ -205,7 +205,7 @@ export function GitBranchSwitcher({
                           disabled={!!busy}
                           className={cn(
                             "absolute right-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                            "opacity-0 hover:bg-hover hover:text-destructive group-hover/branch:opacity-100 group-aria-selected/branch:opacity-100",
+                            "opacity-0 hover:bg-hover hover:text-destructive group-hover/branch:opacity-100 group-aria-selected/branch:opacity-100 pointer-coarse:opacity-100",
                             "disabled:opacity-0"
                           )}
                           onPointerDown={(e) => {

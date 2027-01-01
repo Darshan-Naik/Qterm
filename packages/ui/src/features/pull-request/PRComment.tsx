@@ -30,7 +30,7 @@ export const TEXTAREA_CLASS =
   "block w-full resize-y rounded-lg border border-input/90 bg-background/60 px-3 py-2 text-sm leading-relaxed text-foreground shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground/70 hover:border-foreground/20 focus-visible:border-ring/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
 
 const ACTION_CLASS =
-  "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/comment:opacity-100 data-[state=open]:opacity-100";
+  "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/comment:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100";
 
 /** One comment: who, when, what, its reactions, and edit/delete for your own. */
 export function PRComment({

@@ -34,9 +34,14 @@ function useUpdateCount(): number {
 export function SettingsSidebar({
   searchRef,
   scroller,
+  onPicked,
+  className,
 }: {
   searchRef: RefObject<HTMLInputElement | null>;
   scroller: RefObject<HTMLElement | null>;
+  /** A page was picked, the one shown already too. */
+  onPicked: () => void;
+  className?: string;
 }) {
   const page = useUI((s) => s.settingsPage);
   const updates = useUpdateCount();
@@ -51,6 +56,7 @@ export function SettingsSidebar({
   };
   const pick = (hit: SettingHit) => {
     search("");
+    onPicked();
     goToSetting(hit, () => scroller.current);
   };
 
@@ -58,7 +64,10 @@ export function SettingsSidebar({
     <nav
       aria-label="Settings pages"
       onKeyDown={onArrowRowNav}
-      className="w-56 shrink-0 select-none overflow-y-auto border-r border-border/60 bg-sidebar/50 px-2 py-3 titlebar-no-drag"
+      className={cn(
+        "w-56 shrink-0 select-none overflow-y-auto border-r border-border/60 bg-sidebar/50 px-2 py-3 titlebar-no-drag narrow:w-full narrow:border-r-0",
+        className
+      )}
     >
       <SettingsSearch
         inputRef={searchRef}
@@ -90,9 +99,10 @@ export function SettingsSidebar({
                       if (id === "machines") showMachine("");
                       if (id === "mcp" || id === "machines") showSharedServer(null);
                       uiStore.set({ settingsPage: id });
+                      onPicked();
                     }}
                     className={cn(
-                      "relative isolate flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm font-medium transition-colors focus-ring",
+                      "relative isolate flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 pointer-coarse:min-h-10 text-left text-sm font-medium transition-colors focus-ring",
                       active ? "text-accent-foreground" : "text-foreground/85 hover:bg-hover",
                     )}
                   >

@@ -7,6 +7,7 @@ import { reportUnsavedWork } from "./app/reportUnsavedWork";
 import { SetAppExtensionsPaused } from "./features/extensions/api";
 import { getActiveExtensions } from "./features/extensions/store";
 import { disableNativeContextMenu } from "./lib/disableNativeContextMenu";
+import { followLongPress } from "./lib/longPress";
 import { initQueryPersister } from "./queries/persister";
 import "./styles/globals.css";
 
@@ -23,6 +24,7 @@ if (seeThrough || clearWindow) {
 }
 
 disableNativeContextMenu();
+followLongPress();
 
 /** Whatever failed to draw may be an extension's doing. */
 async function reloadWithoutExtensions() {

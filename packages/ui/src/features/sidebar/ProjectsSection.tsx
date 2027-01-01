@@ -34,7 +34,7 @@ import {
 } from "./sidebarLayout";
 
 const GROUP_ACTION =
-  "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100";
+  "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100 pointer-coarse:[&_svg]:size-4";
 
 export function ProjectsSection() {
   const { projects, groups } = useListedProjects();

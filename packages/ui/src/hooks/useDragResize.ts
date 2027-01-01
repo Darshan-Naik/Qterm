@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { UI_ZOOM_DEFAULT } from "@/store/defaults";
-import { uiStore } from "@/store/ui";
+import { shownZoom, uiStore } from "@/store/ui";
 
 export interface DragResizeOptions {
   axis: "x" | "y";
@@ -38,7 +38,7 @@ export function useDragResize(options: DragResizeOptions) {
     cleanupRef.current?.();
 
     const opts = optsRef.current;
-    const zoom = (uiStore.get().uiZoom || UI_ZOOM_DEFAULT) / UI_ZOOM_DEFAULT;
+    const zoom = shownZoom(uiStore.get().uiZoom || UI_ZOOM_DEFAULT) / UI_ZOOM_DEFAULT;
     const dir = opts.direction ?? 1;
     const startPos = (opts.axis === "x" ? e.clientX : e.clientY) / zoom;
     const startVal = opts.getValue();

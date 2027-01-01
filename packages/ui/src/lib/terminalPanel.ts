@@ -2,6 +2,7 @@ import { Call } from "@/engine/runtime";
 import { writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { shellFolder } from "@/lib/checkout";
 import { deleteSession } from "@/lib/panes";
+import { isNarrow } from "@/lib/narrow";
 import { isUnbound } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { IN_PANEL_WINDOW } from "@/lib/panelWindow";
@@ -31,6 +32,7 @@ import {
   removeTabsToRightInPane,
   removeUnpinnedTabsInPane,
   resizeSplit,
+  shownZoom,
   splitPane,
   uiStore,
   type DropEdge,
@@ -96,7 +98,7 @@ export function isTerminalPanelOpen(s: UIState): boolean {
 export function setTerminalDrawerHeight(px: number, persist = true) {
   const windowHeight =
     typeof window !== "undefined"
-      ? window.innerHeight / (uiStore.get().uiZoom / UI_ZOOM_DEFAULT)
+      ? window.innerHeight / (shownZoom(uiStore.get().uiZoom) / UI_ZOOM_DEFAULT)
       : undefined;
   const clamped = clampTerminalDrawerHeight(px, windowHeight);
   uiStore.set({ terminalDrawerHeight: clamped });
@@ -110,7 +112,9 @@ function restoreWorkspaceFocus() {
   const cur = uiStore.get();
   if (!isTerminalDrawerPaneId(cur.focusedPaneId)) return;
   const leaves = listLeaves(cur.splitTree);
-  const target = leaves[0] ?? null;
+  // With one pane on the page, that is the one the terminals lay over.
+  const under = isNarrow() && cur.lastSessionId ? findLeafBySession(cur.splitTree, cur.lastSessionId) : null;
+  const target = under ?? leaves[0] ?? null;
   uiStore.set({
     focusedPaneId: target?.id ?? null,
     focusedSessionId: target?.sessionId ?? null,

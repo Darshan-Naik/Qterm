@@ -2,11 +2,12 @@ import { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CircleCheck } from "lucide-react";
 import { FileIcon } from "@/features/files/FileIcon";
+import { isTouch } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { NoteCount } from "./NoteCount";
 import type { DiffFile } from "./parseDiff";
 
-const DIFF_TREE_ROW_HEIGHT = 26;
+const DIFF_TREE_ROW_HEIGHT = isTouch() ? 40 : 26;
 
 export function DiffFileTree({
   files,

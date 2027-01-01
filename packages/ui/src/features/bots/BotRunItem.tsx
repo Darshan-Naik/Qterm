@@ -7,7 +7,7 @@ import { BotRunPlace } from "./BotRunPlace";
 import type { BotRun } from "./runs";
 import { useBotRunLook } from "./useBotRuns";
 
-const REVEAL = "opacity-0 transition-opacity focus-visible:opacity-100 group-hover/run:opacity-100";
+const REVEAL = "opacity-0 transition-opacity focus-visible:opacity-100 group-hover/run:opacity-100 pointer-coarse:opacity-100";
 
 /** What a bot runs in a project, as a line among its jobs: how it stands, what it is, and where. */
 export function BotRunItem({ run }: { run: BotRun }) {

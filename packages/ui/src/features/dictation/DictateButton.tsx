@@ -3,6 +3,7 @@ import { Mic } from "lucide-react";
 import { withKeys } from "@/components/ui/hint";
 import { IconButton } from "@/components/ui/icon-button";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { isTouch } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { toggleDictation, useDictatingInto } from "./dictation";
 
@@ -18,6 +19,8 @@ export function DictateButton({
 }) {
   const dictating = useDictatingInto(inputRef);
   const shortcut = useShortcutLabel("toggleDictation");
+  // It listens where the engine is, and a keyboard on the screen has a microphone of its own.
+  if (isTouch()) return null;
   const label = dictating ? "Stop dictating" : "Dictate";
   return (
     <IconButton

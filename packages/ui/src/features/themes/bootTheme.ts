@@ -11,14 +11,17 @@ import { THEME_CLASSES } from "@/store/theme";
 
 const KEY = "qterm.bootTheme";
 
-/** Keeps the theme on screen for the next window to start in. */
+/** Keeps the theme on screen for the next window to start in, and a browser's own bars in its colour. */
 export function saveBootTheme() {
   const { classList } = document.documentElement;
+  const bar = getComputedStyle(document.documentElement).getPropertyValue("--titlebar").trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar);
   writeDeviceJSON(KEY, {
     system: !getActiveExtensionTheme() && uiStore.get().theme === "system",
     dark: classList.contains("dark"),
     look: Object.values(THEME_CLASSES).find((name) => classList.contains(name)) ?? "",
     css: extensionThemeVars(),
+    bar,
   });
 }
 

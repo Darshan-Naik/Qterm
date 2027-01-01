@@ -49,7 +49,7 @@ import type { ChatApproval, ChatBackgroundTask, ChatCommand, ChatItem, ChatModel
 const NO_APPROVALS: ChatApproval[] = [];
 
 /** As wide as the message box below: the scrollbar (10px, see globals.css) lies over the margin instead of taking from it. */
-const UNDER_SCROLLBAR = "flex min-h-full w-[calc(100%+10px)] flex-col";
+const UNDER_SCROLLBAR = "flex min-h-full w-[calc(100%+10px)] pointer-coarse:w-full flex-col";
 
 const smoothly = (): ScrollBehavior => (readMotionLevel() === "full" ? "smooth" : "auto");
 

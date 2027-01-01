@@ -8,12 +8,13 @@ import { FolderIcon } from "@/features/files/FolderIcon";
 import { buildFileTree, compactTree, flattenTree } from "@/features/git/fileTree";
 import { readDevice, writeDevice } from "@/lib/deviceStore";
 import { fuzzyFilter } from "@/lib/fuzzy";
+import { isTouch } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 
 type ReviewSidebarMode = "list" | "tree";
 
 const VIEW_MODE_KEY = "qterm.reviewFilesViewMode";
-const TREE_ROW_HEIGHT = 26;
+const TREE_ROW_HEIGHT = isTouch() ? 40 : 26;
 
 function loadViewMode(): ReviewSidebarMode {
   return readDevice(VIEW_MODE_KEY) === "tree" ? "tree" : "list";

@@ -95,7 +95,7 @@ export function ChatPlanCard({
             aria-expanded={true}
             aria-label="Collapse task list"
             title="Collapse task list"
-            className="focus-ring-inset absolute right-2 top-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta tabular-nums text-muted-foreground/75 opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/plan:opacity-100"
+            className="focus-ring-inset absolute right-2 top-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta tabular-nums text-muted-foreground/75 opacity-0 transition-opacity hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/plan:opacity-100 pointer-coarse:opacity-100"
           >
             <span>
               {done}/{total}

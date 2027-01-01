@@ -20,7 +20,7 @@ export function ReviewNoteCard({
         <p className="text-micro text-muted-foreground">{noteLines(note)}</p>
         <p className="whitespace-pre-wrap break-words text-xs text-foreground">{note.text}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/note:opacity-100">
+      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/note:opacity-100 pointer-coarse:opacity-100">
         {onEdit ? (
           <button type="button" aria-label="Edit note" title="Edit note" className={BUTTON} onClick={onEdit}>
             <Pencil className="size-3" />

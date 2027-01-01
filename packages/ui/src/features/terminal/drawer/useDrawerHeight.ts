@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { clampTerminalDrawerHeight } from "@/lib/terminalPanel";
 import { UI_ZOOM_DEFAULT } from "@/store/defaults";
-import { uiStore, useUI } from "@/store/ui";
+import { shownZoom, uiStore, useUI } from "@/store/ui";
 
 /** The window's height in the app's own pixels, which its zoom scales. */
-export const windowHeight = () => window.innerHeight / (uiStore.get().uiZoom / UI_ZOOM_DEFAULT);
+export const windowHeight = () => window.innerHeight / (shownZoom(uiStore.get().uiZoom) / UI_ZOOM_DEFAULT);
 
 function onWindowResize(changed: () => void) {
   window.addEventListener("resize", changed);

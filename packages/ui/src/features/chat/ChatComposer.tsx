@@ -35,6 +35,7 @@ import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { TAKES_FILES } from "@/lib/fileDrop";
 import { sessionCheckout } from "@/lib/checkout";
 import { errorMessage as errorText } from "@/lib/errorMessage";
+import { isTouch } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
@@ -584,8 +585,10 @@ export function ChatComposer({
       : waiting
         ? "Answer the request above, or send a message"
         : busy && steers && canQueue
-          ? "Steer the agent: Tab to queue"
-          : suggestion && !busy
+          ? isTouch()
+            ? "Steer the agent"
+            : "Steer the agent: Tab to queue"
+          : suggestion && !busy && !isTouch()
           ? `Tab to use: ${suggestion}`
           : projectId
             ? "Ask anything: / commands, @ files, sessions and agents, # pull requests"

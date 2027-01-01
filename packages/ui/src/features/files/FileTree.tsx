@@ -21,6 +21,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { checkoutFolder, splitCheckoutId } from "@/lib/checkout";
+import { isTouch } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { transitionIn, vtKey } from "@/lib/viewTransition";
 import { useUI } from "@/store/ui";
@@ -56,7 +57,7 @@ export type FileTreeHandle = {
 };
 
 const ROOT_ENTRY: DirEntry = { name: "", path: "", kind: "dir" };
-const TREE_ROW_HEIGHT = 22;
+const TREE_ROW_HEIGHT = isTouch() ? 40 : 22;
 
 type TreeDisplayItem =
   | { kind: "node"; entry: DirEntry; depth: number }

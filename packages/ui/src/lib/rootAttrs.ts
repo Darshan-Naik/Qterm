@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * One MutationObserver on <html> for every reader of its attributes (theme
- * class, data-motion). Orbs and bot faces render in many rows; a shared
+ * class, data-motion, data-narrow). Orbs and bot faces render in many rows; a shared
  * observer keeps that to a single callback per change instead of one each.
  */
 const listeners = new Set<() => void>();
@@ -16,7 +16,7 @@ export function subscribeRootAttrs(onChange: () => void): () => void {
     });
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "data-motion", "data-motion-choice"],
+      attributeFilter: ["class", "data-motion", "data-motion-choice", "data-narrow"],
     });
   }
   return () => {

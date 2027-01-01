@@ -1,9 +1,11 @@
 import { chordsEqual } from "@/lib/shortcuts/chords";
 import { DEFAULT_BINDINGS } from "@/lib/shortcuts/defaults";
 import type { KeyChord, KeybindingOverrides, ShortcutId } from "@/lib/shortcuts/types";
+import { isNarrow } from "@/lib/narrow";
 import { createLatestSettingWriter } from "@/lib/settingsLive";
 import { sanitizeBarLayout, type BarLayout } from "@/features/bars/barLayout";
 import {
+  GetConfig,
   SaveBarLayout,
   SaveBotBubbles,
   SaveComposerGlow,
@@ -80,8 +82,13 @@ async function persistKeybindings(overrides: KeybindingOverrides) {
   await writeKeybindings(overrides);
 }
 
+/** The zoom things are drawn at. It is set for the screen at the desk, so a phone goes without. */
+export const shownZoom = (zoom: number) => (isNarrow() ? UI_ZOOM_DEFAULT : zoom);
+
+/** Draws the app at this zoom. Returns the one to keep. */
 export function applyUiZoom(zoom: number) {
-  const next = clampUiZoom(zoom);
+  const kept = clampUiZoom(zoom);
+  const next = shownZoom(kept);
   const ratio = next / UI_ZOOM_DEFAULT;
   const html = document.documentElement;
   const nextZoomStyle = next === UI_ZOOM_DEFAULT ? "" : `${next}%`;
@@ -103,21 +110,23 @@ export function applyUiZoom(zoom: number) {
       window.dispatchEvent(new Event("resize"));
     });
   }
-  return next;
+  return kept;
 }
 
 const writeUIPrefs = createLatestSettingWriter<void>(async () => {
   const s = uiStore.get();
+  // How the window at the desk is laid out isn't a phone's to change.
+  const layout = isNarrow() ? await GetConfig() : s;
   await SaveUIPrefs({
-    sidebarOpen: s.sidebarOpen,
-    sidebarWidth: clampSidebarWidth(s.sidebarWidth),
+    sidebarOpen: layout.sidebarOpen !== false,
+    sidebarWidth: clampSidebarWidth(layout.sidebarWidth ?? SIDEBAR_DEFAULT),
     uiZoom: clampUiZoom(s.uiZoom),
     collapsedProjects: s.collapsedProjects,
     sidebarFooter: s.sidebarFooter,
-    zenMode: s.zenMode,
+    zenMode: !!layout.zenMode,
     sidebarGroupBy: s.sidebarGroupBy,
     sidebarLayout: s.sidebarLayout,
-    projectRailWidth: clampProjectRailWidth(s.projectRailWidth),
+    projectRailWidth: clampProjectRailWidth(layout.projectRailWidth ?? 0),
   });
 });
 
@@ -163,7 +172,8 @@ export function applyConfigChrome(cfg: {
     }
   }
   uiStore.set({
-    sidebarOpen: cfg.sidebarOpen !== false,
+    // On a phone it is put away by the room, never closed.
+    sidebarOpen: isNarrow() || cfg.sidebarOpen !== false,
     sidebarWidth: clampSidebarWidth(cfg.sidebarWidth ?? SIDEBAR_DEFAULT),
     uiZoom: zoom,
     collapsedProjects: collapsed,

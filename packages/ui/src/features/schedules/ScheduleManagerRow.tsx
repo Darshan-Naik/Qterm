@@ -128,7 +128,7 @@ export function ScheduleManagerRow({ schedule, now, onLeave }: ScheduleManagerRo
           <span className="mt-0.5 block truncate text-meta text-destructive/90">{lastRun.error}</span>
         ) : null}
       </button>
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         {actions.map(({ label, Icon, run, danger }) => (
           <IconButton key={label} label={label} tone={danger ? "danger" : "default"} onClick={() => void run()}>
             <Icon />

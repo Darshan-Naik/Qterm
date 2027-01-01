@@ -24,6 +24,7 @@ export function Popover({
 }
 
 export const PopoverTrigger = PopoverPrimitive.Trigger
+export const PopoverClose = PopoverPrimitive.Close
 export const PopoverAnchor = PopoverPrimitive.Anchor
 
 export function PopoverContent({

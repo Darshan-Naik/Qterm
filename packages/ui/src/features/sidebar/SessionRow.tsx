@@ -1,6 +1,8 @@
 import { memo, useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { Archive, Pin } from "lucide-react";
 import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
+import { TouchMenuButton } from "@/components/ui/touch-menu-button";
+import { isTouch } from "@/lib/narrow";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { inkOf, projectAccent } from "@/lib/projectColors";
 import { archiveSession } from "@/lib/sessionArchive";
@@ -171,7 +173,7 @@ export const SessionRow = memo(function SessionRow({
   return (
     <div
       className={cn(
-        "group/row relative flex min-h-8 w-full min-w-0 items-center rounded-md",
+        "group/row relative flex min-h-8 pointer-coarse:min-h-11 w-full min-w-0 items-center rounded-md",
         rowLook({ active: focused, open: openInPane, selected, menuOpen, status }),
         dragging && "opacity-50",
         away && !focused && "opacity-55"
@@ -217,10 +219,11 @@ export const SessionRow = memo(function SessionRow({
         role="button"
         tabIndex={0}
         data-nav-row=""
-        draggable={!editing}
+        // Holding a finger on it is for its menu.
+        draggable={!editing && !isTouch()}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
-        className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-1 text-left", NAV_ROW_FOCUS)}
+        className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-1 text-left pointer-coarse:self-stretch pointer-coarse:pr-0", NAV_ROW_FOCUS)}
         onClick={onClick}
         onDoubleClick={() => {
           if (!editing && isPreview) promotePreviewSession(id);
@@ -235,7 +238,7 @@ export const SessionRow = memo(function SessionRow({
           className={cn(
             "flex shrink-0 items-center justify-center transition-opacity",
             nested ? "size-3" : "size-3.5",
-            hasFold && "group-hover/row:opacity-0"
+            hasFold && "group-hover/row:opacity-0 pointer-coarse:opacity-0"
           )}
         >
           <AgentMark
@@ -302,6 +305,7 @@ export const SessionRow = memo(function SessionRow({
           <Archive className="size-3" />
         </button>
       )}
+      {editing ? null : <TouchMenuButton label={`Menu for ${session.name}`} />}
     </div>
   );
 }, sameRow);

@@ -10,7 +10,8 @@ import {
   type ThemeMode,
 } from "@/store/ui";
 import { markThemeRead } from "@/features/themes/bootTheme";
-import { settleSidebars } from "@/lib/sidebars";
+import { phoneScope } from "@/lib/phoneLayout";
+import { settleSidebars, startOnList } from "@/lib/sidebars";
 import { sanitizeSnippets } from "@/lib/snippets";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
@@ -33,6 +34,8 @@ export async function hydrateWorkspace() {
   applyConfigChrome(cfg);
   // Before the first paint, so an open sidebar is there rather than sliding in.
   settleSidebars();
+  startOnList();
+  const scope = phoneScope() || cfg.activeScope || DEFAULT_SCOPE;
 
   const rawProjects = Array.isArray(cfg.projects) ? cfg.projects : [];
   // Config order is the sidebar order.
@@ -43,7 +46,7 @@ export async function hydrateWorkspace() {
     appMode: needsSetup ? "setup" : "workspace",
     theme: themeMode,
     defaultIDE: typeof cfg.defaultIDE === "string" ? cfg.defaultIDE : DEFAULT_IDE,
-    activeScope: cfg.activeScope || DEFAULT_SCOPE,
+    activeScope: scope,
     projects: cfgProjects,
     sessions: [],
     archivedSessions: [],
@@ -81,7 +84,6 @@ export async function hydrateWorkspace() {
   });
   void refreshArchivedSessions();
 
-  const scope = cfg.activeScope || DEFAULT_SCOPE;
   if (live.length) {
     await loadScopeLayout(scope);
     if (!uiStore.get().splitTree) {

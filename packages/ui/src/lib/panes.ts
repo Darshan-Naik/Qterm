@@ -1,5 +1,5 @@
 import { inBotSpace } from "@/lib/botSpace";
-import { currentScope, DEFAULT_SCOPE, isUnbound, scopeKey, setActiveScope } from "@/lib/sessions";
+import { currentScope, DEFAULT_SCOPE, focusSession, isUnbound, scopeKey, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { settleFiles } from "@/lib/askUnsaved";
 import { confirm } from "@/lib/confirm";
@@ -128,6 +128,15 @@ function applyTreeUpdate(next: SplitNode | null, preferredPaneId?: string | null
 /** Close a single tab in a pane (collapses the pane only if it was the last tab). */
 export async function closeTab(paneId: string, sessionId: string) {
   await closeTabs((tree) => removeTabFromPane(tree, paneId, sessionId), paneId);
+}
+
+/** Closes a tab that isn't a session and goes back to the one last in front, where no strip shows what else is open. */
+export async function leaveTab(paneId: string, tabId: string) {
+  const { lastSessionId } = uiStore.get();
+  await closeTab(paneId, tabId);
+  // Kept, for what isn't saved in it.
+  if (collectSessionIds(uiStore.get().splitTree).includes(tabId)) return;
+  if (lastSessionId) await focusSession(lastSessionId, { mode: "preview" });
 }
 
 /** Close every unpinned tab in a pane except `sessionId`. */

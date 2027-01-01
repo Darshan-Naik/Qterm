@@ -11,10 +11,10 @@ export function ArchivedScheduleRow({ schedule }: { schedule: Schedule }) {
       <span className="min-w-0 flex-1 truncate" title={schedule.name}>
         {schedule.name}
       </span>
-      <span className="shrink-0 text-micro text-muted-foreground/70 group-hover/arch:hidden">
+      <span className="shrink-0 text-micro text-muted-foreground/70 group-hover/arch:hidden pointer-coarse:hidden">
         Schedule
       </span>
-      <div className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/arch:pointer-events-auto group-hover/arch:opacity-100">
+      <div className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/arch:pointer-events-auto group-hover/arch:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
         <WithTooltip label="Restore paused">
           <button
             type="button"

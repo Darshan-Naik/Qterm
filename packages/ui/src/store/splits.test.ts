@@ -8,6 +8,7 @@ import {
   dropTabOnPane,
   findLeafBySession,
   leaf,
+  leafInFront,
   leafTabs,
   listLeaves,
   moveTabInPane,
@@ -158,5 +159,23 @@ describe("putting a tab down", () => {
     assert.equal(size(resizeSplit(split, split.id, 0.1)), 0.6);
     assert.equal(size(resizeSplit(split, split.id, 5)), 0.85);
     assert.equal(resizeSplit(split, "gone", 0.1), split);
+  });
+});
+
+describe("the one pane a phone shows", () => {
+  const a = leaf("s1");
+  const both = splitPane(a, a.id, "horizontal", "s2");
+  const [first, second] = listLeaves(both);
+
+  it("is the one worked in, and the tree stays split", () => {
+    assert.equal(leafInFront(both, second.id, null)?.sessionId, "s2");
+    assert.equal(leafInFront(both, first.id, second.id)?.sessionId, "s1");
+    assert.equal(listLeaves(both).length, 2);
+  });
+
+  it("stays while the terminals have the focus, and is the first when nothing says", () => {
+    assert.equal(leafInFront(both, "drawer:1", second.id)?.sessionId, "s2");
+    assert.equal(leafInFront(both, null, "gone")?.sessionId, "s1");
+    assert.equal(leafInFront(null, null, null), null);
   });
 });

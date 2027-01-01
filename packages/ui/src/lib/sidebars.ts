@@ -1,8 +1,9 @@
 import { isToolsSidebarOpen, rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { DRAG_CLASS } from "@/lib/dragResize";
+import { isNarrow } from "@/lib/narrow";
 import { placeSidebars, toggleSidebar, type Side, type SidebarOverride, type SidebarWants } from "@/lib/sidebarRoom";
 import { UI_ZOOM_DEFAULT } from "@/store/defaults";
-import { persistUIPrefs, uiStore, type UIState } from "@/store/ui";
+import { persistUIPrefs, shownZoom, uiStore, type UIState } from "@/store/ui";
 
 // Keeps which sidebars are shown in step with the window's room for them. Opening
 // one from anywhere (a key, a row, an agent) shows it, room or not: what is asked
@@ -10,7 +11,7 @@ import { persistUIPrefs, uiStore, type UIState } from "@/store/ui";
 
 function wants(s: UIState, override: SidebarOverride | null = s.sidebars.override): SidebarWants {
   return {
-    window: window.innerWidth / (s.uiZoom / UI_ZOOM_DEFAULT),
+    window: window.innerWidth / (shownZoom(s.uiZoom) / UI_ZOOM_DEFAULT),
     leftWidth: s.sidebarWidth + (s.sidebarLayout === "project" ? s.projectRailWidth : 0),
     rightWidth: s.toolsWidth,
     leftOpen: s.sidebarOpen,
@@ -33,6 +34,20 @@ export function settleSidebars(override?: SidebarOverride | null) {
 export function revealSidebar(side: Side) {
   if (uiStore.get().sidebars[side] !== "hidden") return;
   settleSidebars(toggleSidebar(wants(uiStore.get()), side).override);
+}
+
+/** On a phone a sidebar covers what is picked in it, so picking something puts it away. */
+export function pickedFromSidebar() {
+  if (isNarrow()) settleSidebars(null);
+}
+
+const STARTED = "qterm.started";
+
+/** A phone opens on the list of sessions. Loaded again, as when the connection is back, it stays where it was. */
+export function startOnList() {
+  if (!isNarrow() || sessionStorage.getItem(STARTED)) return;
+  sessionStorage.setItem(STARTED, "1");
+  settleSidebars({ side: "left", fromClosed: false });
 }
 
 /** What the sidebar's button does: whether it should be open now, once the room is seen to. */

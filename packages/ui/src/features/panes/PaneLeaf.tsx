@@ -39,11 +39,14 @@ export function PaneLeaf({
   sessionId,
   tabs,
   undocked = false,
+  bare = undocked,
 }: {
   paneId: string;
   sessionId: string;
   tabs?: string[];
   undocked?: boolean;
+  /** Without its strip of tabs: the title bar says what it shows. */
+  bare?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [bodyScope, animateBody] = useAnimate<HTMLDivElement>();
@@ -133,7 +136,7 @@ export function PaneLeaf({
       onDragOverCapture={onDragOver}
       onDropCapture={onDrop}
     >
-      {!undocked ? (
+      {!bare ? (
         <PaneChrome paneId={paneId} sessionId={sessionId} tabs={tabs || [sessionId]} />
       ) : null}
       <div ref={bodyScope} data-pane-body="" className="relative min-h-0 min-w-0 flex-1 overflow-hidden">

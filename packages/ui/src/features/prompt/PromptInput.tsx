@@ -18,9 +18,11 @@ import { keymap } from "prosemirror-keymap";
 import { Slice, type Node as DocNode } from "prosemirror-model";
 import { EditorState, Plugin, Selection, TextSelection, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
+import { isTouch } from "@/lib/narrow";
 import { cn } from "@/lib/utils";
 import { caretAt, collectTokens, docOf, dropTokens, offsetAt, spaceTokens, textOf, tokenOf } from "./promptDoc";
 import type { ParseTokens, PromptToken } from "./tokens";
+import { isNewLine } from "./touchEnter";
 
 /** What the prompt menu works with: the parts of a text field's interface it needs. Positions are in `value`. */
 export type PromptBoxField = {
@@ -245,7 +247,7 @@ export function PromptInput({
     });
     viewRef.current = view;
     for (const [name, attribute] of Object.entries(dataAttributes ?? {})) view.dom.setAttribute(name, attribute);
-    if (autoFocus) view.focus();
+    if (autoFocus && !isTouch()) view.focus();
     return () => {
       viewRef.current = null;
       view.destroy();
@@ -297,7 +299,7 @@ export function PromptInput({
       // Ahead of the editor, which would otherwise have acted on the key before
       // anyone here heard of it.
       onKeyDownCapture={own((event: KeyboardEvent<HTMLElement>) => {
-        if (!isComposing(event)) onKeyDown?.(event);
+        if (!isComposing(event) && !(isTouch() && isNewLine(event, !!keepEscape))) onKeyDown?.(event);
       })}
       onPasteCapture={own(onPaste)}
       onBlur={own(onBlur && (() => onBlur()))}

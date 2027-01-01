@@ -1,6 +1,7 @@
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { EMPTY_WORKSPACE, requestPanelFocus } from "@/lib/panelFocus";
 import { closeTab } from "@/lib/panes";
+import { pickedFromSidebar } from "@/lib/sidebars";
 import { currentScope, focusSession } from "@/lib/sessions";
 import {
   activateTabInPane,
@@ -29,6 +30,7 @@ export function isNewChatTab(id: string | null | undefined): boolean {
  * open. With no tab open the workspace is showing it as it is.
  */
 export function openNewChat() {
+  pickedFromSidebar();
   const showing = !uiStore.get().splitTree;
   if (showing) uiStore.set({ appMode: "workspace" });
   else openNewChatTab();

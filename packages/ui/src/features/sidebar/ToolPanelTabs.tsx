@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { Files, GitBranch, SquareStack } from "lucide-react";
+import { Files, GitBranch, SquareStack, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useBotSpace } from "@/hooks/useBotSpace";
 import { botOfTab } from "@/lib/botSpace";
@@ -17,7 +18,7 @@ import {
   ExtensionIcon,
   useExtensionSidebarViews,
 } from "@/features/extensions";
-import { resolveToolsProjectId, selectToolsSection } from "./toolsToggle";
+import { resolveToolsProjectId, selectToolsSection, toggleToolsSidebar } from "./toolsToggle";
 
 type OrderedTab = {
   id: string;
@@ -125,7 +126,7 @@ export function ToolPanelTabs() {
   return (
     <nav
       role="tablist"
-      className="flex h-[35px] shrink-0 items-center gap-1 overflow-x-auto border-b border-border/60 px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex h-[35px] shrink-0 items-center gap-1 overflow-x-auto narrow:h-[var(--titlebar-height)] narrow:bg-titlebar border-b border-border/60 px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="Tool sections"
     >
       {tabs.map((item) => (
@@ -137,7 +138,7 @@ export function ToolPanelTabs() {
             aria-selected={item.active}
             aria-label={item.badge ? `${item.label}, ${item.badge}` : item.label}
             className={cn(
-              "focus-ring relative flex h-7 w-8 shrink-0 items-center justify-center rounded-md transition-colors",
+              "focus-ring relative flex h-7 w-8 shrink-0 items-center justify-center rounded-md transition-colors narrow:h-10 narrow:w-auto narrow:gap-2 narrow:px-3",
               item.active ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground",
               item.disabled && "opacity-40"
             )}
@@ -160,9 +161,19 @@ export function ToolPanelTabs() {
                 </span>
               ) : null}
             </span>
+            {/* No tooltip under a finger. */}
+            <span className="relative hidden text-sm narrow:inline">{item.label}</span>
           </button>
         </WithTooltip>
       ))}
+      <IconButton
+        label="Close tools"
+        size="md"
+        className="sticky right-0 ml-auto hidden bg-titlebar narrow:inline-flex"
+        onClick={toggleToolsSidebar}
+      >
+        <X />
+      </IconButton>
     </nav>
   );
 }

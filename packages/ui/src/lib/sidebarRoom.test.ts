@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SIDEBAR_MIN, TOOLS_WIDTH_MIN } from "../store/defaults.ts";
+import { NARROW_MAX_PX } from "./narrow.ts";
 import { placeSidebars, toggleSidebar, type SidebarWants } from "./sidebarRoom.ts";
 
 const wants = (over: Partial<SidebarWants> = {}): SidebarWants => ({
@@ -77,4 +79,11 @@ test("an override ends once everything fits, or its sidebar is closed", () => {
   const override = { side: "right" as const, fromClosed: false };
   assert.equal(placeSidebars(wants({ override })).override, null);
   assert.equal(placeSidebars(wants({ window: 800, rightOpen: false, override })).override, null);
+});
+
+test("on a phone either lies over the one pane, however slim it is, and only when asked for", () => {
+  const phone = { window: NARROW_MAX_PX, leftWidth: SIDEBAR_MIN, rightWidth: TOOLS_WIDTH_MIN };
+  assert.equal(places(phone), "hidden hidden");
+  assert.equal(places({ ...phone, override: { side: "left", fromClosed: false } }), "drawer hidden");
+  assert.equal(places({ ...phone, override: { side: "right", fromClosed: false } }), "hidden drawer");
 });

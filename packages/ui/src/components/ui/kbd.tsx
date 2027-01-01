@@ -7,7 +7,7 @@ export function Kbd({ className, children, ...props }: React.ComponentProps<"kbd
   return (
     <kbd
       className={cn(
-        "inline-flex h-5 shrink-0 items-center justify-center rounded border border-border bg-muted/40 px-1.5 font-sans text-meta font-medium leading-none tracking-wide text-foreground/80",
+        "inline-flex pointer-coarse:hidden h-5 shrink-0 items-center justify-center rounded border border-border bg-muted/40 px-1.5 font-sans text-meta font-medium leading-none tracking-wide text-foreground/80",
         className
       )}
       {...props}

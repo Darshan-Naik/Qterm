@@ -37,7 +37,7 @@ export const ComposerAttachments = memo(function ComposerAttachments({
             type="button"
             aria-label={`Remove ${a.name}`}
             onClick={() => onRemove(a.id)}
-            className="focus-ring absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover/attachment:opacity-100"
+            className="focus-ring absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover/attachment:opacity-100 pointer-coarse:opacity-100"
           >
             <X className="size-2.5" />
           </button>

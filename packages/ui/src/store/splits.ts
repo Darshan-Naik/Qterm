@@ -36,6 +36,16 @@ export function findFirstLeaf(node: SplitNode | null): SplitNode | null {
   return findFirstLeaf(node.children[0]);
 }
 
+/**
+ * The pane a page with room for one shows: the one being worked in, the one shown
+ * before while that is somewhere else (the terminals below), else the first.
+ */
+export function leafInFront(tree: SplitNode | null, focusedPaneId: string | null, before: string | null): SplitLeaf | null {
+  const leaves = listLeaves(tree);
+  const at = (id: string | null) => leaves.find((l) => l.id === id);
+  return at(focusedPaneId) ?? at(before) ?? leaves[0] ?? null;
+}
+
 export function findLeafBySession(node: SplitNode | null, sessionId: string): SplitLeaf | null {
   if (!node) return null;
   if (node.type === "leaf") return leafTabs(node).includes(sessionId) ? node : null;

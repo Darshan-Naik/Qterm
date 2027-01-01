@@ -241,7 +241,7 @@ export const ProjectRow = memo(function ProjectRow({
       >
         <div
           className={cn(
-            "group relative flex h-8 w-full min-w-0 items-center gap-2 rounded-md pl-2 pr-1 transition-colors",
+            "group relative flex h-8 pointer-coarse:h-11 w-full min-w-0 items-center gap-2 rounded-md pl-2 pr-1 transition-colors",
             !active && "hover:bg-hover",
             menuOpen && !active && "bg-hover",
             dragging && "opacity-50"
@@ -249,7 +249,7 @@ export const ProjectRow = memo(function ProjectRow({
           data-project-row={isHome || isFarHome ? undefined : id}
           onContextMenu={(e) => openRowMenu(e, "project", id)}
           onPointerDown={(e) => {
-            if (!filtering && !isHome && !isFarHome && !pinnedOpen) startProjectDrag(e, id);
+            if (e.pointerType !== "touch" && !filtering && !isHome && !isFarHome && !pinnedOpen) startProjectDrag(e, id);
           }}
         >
           {dropMark ? (
@@ -322,7 +322,7 @@ export const ProjectRow = memo(function ProjectRow({
               active ? "font-medium text-foreground" : away ? "text-muted-foreground" : "text-foreground/80",
               pinnedOpen
                 ? "pr-7"
-                : "pr-1 group-hover:[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]"
+                : "pr-1 pointer-coarse:pr-10 group-hover:[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]"
             )}
             onClick={onPick}
           >
@@ -348,7 +348,7 @@ export const ProjectRow = memo(function ProjectRow({
             aria-label={`New session in ${name}`}
             className={cn(
               "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-opacity focus-ring hover:bg-hover hover:text-foreground",
-              !pinnedOpen && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+              !pinnedOpen && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
             )}
             onClick={(e) => {
               e.stopPropagation();

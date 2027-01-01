@@ -34,7 +34,7 @@ export function ExtensionPanelHost() {
   if (tabs.length === 0) return null;
   return (
     <div className={cn("absolute inset-0 z-30 flex min-h-0 flex-col bg-panel", !active && "hidden")}>
-      <div className="flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag">
+      <div className="flex h-[35px] narrow:h-10 shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag">
         <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
           {active ? <ExtensionPanelPaneTabs /> : null}
           <ExtensionPanelTabs hasPrecedingTabs={hasPaneTabs} />

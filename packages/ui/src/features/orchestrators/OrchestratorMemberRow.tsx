@@ -100,7 +100,7 @@ export function OrchestratorMemberRow({
         </span>
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {name === seat ? null : (
-          <span className="max-w-[42%] shrink truncate text-meta font-normal text-muted-foreground/70 transition-opacity group-hover/row:group-has-[[data-dismiss]]/row:opacity-0 group-has-[[data-dismiss]:focus-visible]/row:opacity-0">
+          <span className="max-w-[42%] shrink truncate text-meta font-normal text-muted-foreground/70 transition-opacity group-hover/row:group-has-[[data-dismiss]]/row:opacity-0 group-has-[[data-dismiss]:focus-visible]/row:opacity-0 pointer-coarse:group-has-">
             {seat}
           </span>
         )}
@@ -109,7 +109,7 @@ export function OrchestratorMemberRow({
         <button
           type="button"
           data-dismiss=""
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-micro text-muted-foreground opacity-0 transition-opacity focus-ring hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-micro text-muted-foreground opacity-0 transition-opacity focus-ring hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100"
           onClick={() => void dismiss()}
         >
           Dismiss

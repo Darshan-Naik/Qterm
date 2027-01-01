@@ -4,7 +4,8 @@ import { Plus, SquareTerminal } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useDragResize } from "@/hooks/useDragResize";
 import { useLayoutSlide } from "@/hooks/useLayoutSlide";
-import { move } from "@/lib/motion";
+import { fade, move, quick } from "@/lib/motion";
+import { useNarrow } from "@/lib/narrow";
 import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
 import {
@@ -31,10 +32,11 @@ import { railShown } from "./drawer/railShown";
 import { useTabDrag } from "./drawer/useTabDrag";
 import { useDrawerHeight, windowHeight } from "./drawer/useDrawerHeight";
 
-/** The bottom panel: terminals of the project in front, in groups that split it any way. */
+/** The bottom panel: terminals of the project in front, in groups that split it any way. On a phone it lies over the workspace whole. */
 export function TerminalDrawer() {
   const open = useUI((s) => s.terminalDrawerOpen);
   const height = useDrawerHeight();
+  const narrow = useNarrow();
   const railOpen = railShown.useValue();
   const paneId = useUI((s) => s.terminalDrawerPaneId);
   const layouts = useUI((s) => s.terminalDrawerLayouts);
@@ -130,20 +132,20 @@ export function TerminalDrawer() {
       {open ? (
         <motion.div
           key="terminal-drawer"
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height, opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={resizing ? { duration: 0 } : move}
+          initial={narrow ? fade.initial : { height: 0, opacity: 0 }}
+          animate={narrow ? { opacity: 1 } : { height, opacity: 1 }}
+          exit={narrow ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          transition={resizing ? { duration: 0 } : narrow ? quick : move}
           onAnimationStart={resizing ? undefined : slide.start}
           onAnimationComplete={slide.end}
-          className="shrink-0 overflow-hidden"
+          className="shrink-0 overflow-hidden narrow:absolute narrow:inset-0 narrow:z-30"
         >
           {/* Kept at its open height across the slide so shells aren't resized to a few rows on the way. */}
           <section
             aria-label="Terminal panel"
             data-terminal-drawer=""
             className="relative flex shrink-0 flex-col border-t border-border bg-panel"
-            style={{ height }}
+            style={{ height: narrow ? "100%" : height }}
           >
             {/* Top resize handle (invisible 6px hit target straddling the top hairline border). */}
             <div
@@ -151,7 +153,7 @@ export function TerminalDrawer() {
               aria-orientation="horizontal"
               aria-label="Resize terminal panel"
               onPointerDown={onResizePointerDown}
-              className="group/resize absolute -top-[3px] left-0 right-0 z-20 h-[6px] cursor-row-resize"
+              className="group/resize narrow:hidden absolute -top-[3px] left-0 right-0 z-20 h-[6px] cursor-row-resize"
             >
               <div
                 className={cn(
@@ -185,7 +187,7 @@ export function TerminalDrawer() {
                   </DrawerGroups>
                 ) : (
                   <>
-                    <div className="flex h-[35px] shrink-0 justify-end bg-rail shadow-[inset_0_-1px_0_var(--border)]">{actions}</div>
+                    <div className="flex h-[35px] narrow:h-10 shrink-0 justify-end bg-rail shadow-[inset_0_-1px_0_var(--border)]">{actions}</div>
                     <EmptyState
                       icon={SquareTerminal}
                       title={scopeTerminals.length > 0 ? "No open tabs" : "No terminals yet"}

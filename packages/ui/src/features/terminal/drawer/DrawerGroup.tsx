@@ -41,7 +41,7 @@ export function DrawerGroup({
     <div data-terminal-group={pane.id} className="absolute flex flex-col overflow-hidden bg-panel" style={style}>
       <div
         data-terminal-strip=""
-        className="flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)]"
+        className="flex h-[35px] narrow:h-10 shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)]"
       >
         <div
           ref={stripRef}

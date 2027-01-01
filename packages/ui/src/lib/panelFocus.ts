@@ -1,3 +1,4 @@
+import { isTouch } from "./narrow";
 import {
   keyGesture,
   PANEL_FOCUS_CONTROLS,
@@ -173,6 +174,8 @@ export function registerPanelFocus(
 
 /** Moves the keyboard to a tab once it is there, unless the user is busy elsewhere. */
 export function requestPanelFocus(tabId: string | null, { reason = "activate", force = false }: FocusOptions = {}) {
+  // The caret brings a keyboard over half of what was opened: a tap in the box asks for it.
+  if (isTouch()) return;
   watch();
   window.clearTimeout(timer);
   const mine = ++latest;

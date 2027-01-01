@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { motion, useIsPresent } from "motion/react";
 import { Kbd } from "@/components/ui/kbd";
 import { arrive } from "@/lib/motion";
+import { isTouch, useNarrow } from "@/lib/narrow";
 import { matchShortcut } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { closeSettings, uiStore, useUI } from "@/store/ui";
 import { settingsNavItem } from "./nav";
@@ -24,6 +26,16 @@ export function SettingsMode() {
   const searchRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // A phone has room for the list of pages or for one of them, and Back goes between.
+  const narrow = useNarrow();
+  const [listing, setListing] = useState(page === "general");
+  const shownPage = useRef(page);
+  useEffect(() => {
+    if (shownPage.current !== page) setListing(false);
+    shownPage.current = page;
+  }, [page]);
+  const back = () => (narrow && !listing ? setListing(true) : closeSettings());
+
   // False once it is left, while it fades out over a workspace that has the keys again.
   const here = useIsPresent();
 
@@ -33,7 +45,7 @@ export function SettingsMode() {
   useEffect(() => {
     if (!here) return;
     const before = document.activeElement;
-    searchRef.current?.focus();
+    if (!isTouch()) searchRef.current?.focus();
     return () => {
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
@@ -77,7 +89,7 @@ export function SettingsMode() {
         <button
           type="button"
           className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-ring titlebar-no-drag"
-          onClick={() => closeSettings()}
+          onClick={back}
         >
           <ArrowLeft className="size-3.5" />
           Back
@@ -89,15 +101,20 @@ export function SettingsMode() {
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-1">
-        <SettingsSidebar searchRef={searchRef} scroller={scrollRef} />
-        <div ref={scrollRef} className="min-w-0 flex-1 overflow-y-auto">
+        <SettingsSidebar
+          searchRef={searchRef}
+          scroller={scrollRef}
+          onPicked={() => setListing(false)}
+          className={listing ? undefined : "narrow:hidden"}
+        />
+        <div ref={scrollRef} className={cn("min-w-0 flex-1 overflow-y-auto", listing && "narrow:hidden")}>
           {/* One column for every page, so nothing shifts when the page changes. */}
           <motion.div
             key={page}
             initial={arrive.initial}
             animate={arrive.animate}
             transition={arrive.transition}
-            className="mx-auto w-full max-w-4xl px-6 pb-12 pt-7"
+            className="mx-auto w-full max-w-4xl px-6 pb-12 pt-7 narrow:px-3 narrow:pt-4"
           >
             <header className="mb-6">
               <h1 className="text-lg font-semibold tracking-tight">{label}</h1>

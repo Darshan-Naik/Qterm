@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { quick } from "@/lib/motion";
+import { isTouch } from "@/lib/narrow";
 import type { Side } from "@/lib/sidebarRoom";
 import { toggleLeftSidebar } from "@/lib/sidebars";
 import { useUI } from "@/store/ui";
@@ -28,7 +29,8 @@ export function SidebarDrawer() {
     if (before instanceof HTMLElement && !drawer()?.contains(before)) cameFrom.current = before;
     const raf = requestAnimationFrame(() => {
       const el = drawer();
-      if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+      // Nothing is typed there under a finger, and the ring would only be in the way.
+      if (el && !isTouch() && !el.contains(document.activeElement)) el.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(ABOVE)) return;
@@ -56,7 +58,7 @@ export function SidebarDrawer() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={quick}
-          className="absolute inset-0 z-30 bg-scrim"
+          className="absolute inset-0 z-30 bg-scrim narrow:top-[calc(-1*var(--titlebar-height))]"
           onClick={() => putAway(side)}
         />
       ) : null}
