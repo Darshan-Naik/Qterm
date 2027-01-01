@@ -9,8 +9,11 @@ import (
 // AppVersion is info.productVersion from wails.json, loaded at process start.
 var AppVersion = "dev"
 
+// HostDataDir is the data folder of a host: the build with no window.
+const HostDataDir = "q-term-host"
+
 // AppDescription is the short tagline shown in About dialogs.
-const AppDescription = "A fast terminal with project groups and agent hooks."
+const AppDescription = "One calm workspace for every coding agent, on all your machines."
 
 // AppAuthor is shown in About dialogs.
 const AppAuthor = "Darshan Naik"
