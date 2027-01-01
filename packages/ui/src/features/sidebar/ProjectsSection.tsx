@@ -18,7 +18,7 @@ import { useTransitionedList, vtKey } from "@/lib/viewTransition";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useSidebarSchedules } from "@/features/schedules";
-import { MachineActions, MachineMark } from "@/features/machines";
+import { MachineActions } from "@/features/machines";
 import { useOrchestratorsData } from "@/features/orchestrators";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { PlaceHeader } from "./PlaceHeader";
@@ -34,7 +34,7 @@ import {
 } from "./sidebarLayout";
 
 const GROUP_ACTION =
-  "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100 pointer-coarse:[&_svg]:size-4";
+  "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-has-[:focus-visible]/grp:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100 pointer-coarse:[&_svg]:size-4";
 
 export function ProjectsSection() {
   const { projects, groups } = useListedProjects();
@@ -164,11 +164,11 @@ export function ProjectsSection() {
           <div key={section.key} className={cn("min-w-0", byComputer && "mb-1.5")}>
             {byComputer ? (
               <PlaceHeader
+                machineId={section.machine}
                 foldKey={section.key}
                 name={section.name}
                 folded={folded}
                 sessionIds={sessionsAt(section.key)}
-                mark={section.machine ? <MachineMark machineId={section.machine} /> : undefined}
               >
                 {section.machine ? (
                   <MachineActions machineId={section.machine} name={section.name} />

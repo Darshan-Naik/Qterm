@@ -6,9 +6,9 @@ import { MachineConnect } from "../../../wailsjs/go/main/App";
 import { openMachineFolder } from "./machineDialogs";
 import { openMachineSettings } from "./shownMachine";
 
-const ACTION = "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100";
+const ACTION = "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-has-[:focus-visible]/grp:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100 pointer-coarse:[&_svg]:size-4";
 
-/** What can be done with a machine, beside its name in the sidebar. */
+/** What can be done with a machine, beside its name in the sidebar: there under the pointer. */
 export function MachineActions({ machineId, name }: { machineId: string; name: string }) {
   const machine = useMachine(machineId);
   const status = machine?.status ?? "off";
@@ -20,8 +20,7 @@ export function MachineActions({ machineId, name }: { machineId: string; name: s
           <FolderPlus />
         </IconButton>
       ) : tone !== "busy" ? (
-        // Always in view: nothing of it can be worked with until this is done.
-        <IconButton label={`Connect to ${name}`} className="size-5 [&_svg]:size-3" onClick={() => (machine?.signIn ? openMachineSettings(machineId) : void MachineConnect(machineId))}>
+        <IconButton label={`Connect to ${name}`} className={ACTION} onClick={() => (machine?.signIn ? openMachineSettings(machineId) : void MachineConnect(machineId))}>
           <RefreshCw />
         </IconButton>
       ) : null}
