@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { GLIDE_PX } from "@/lib/glideScroll";
+import { readMotionLevel } from "@/lib/motion";
 import { FOLLOW_THRESHOLD_PX, keepsFollowing } from "./followScroll";
 import type { ChatItem } from "./types";
 import { useReaderInput } from "./useReaderInput";
@@ -14,6 +16,10 @@ type ReaderSpot = { anchor: string; offset: number; leftAt?: string };
 
 /** Longer than a fold takes to open or shut. */
 const FOLD_SETTLE_MS = 500;
+/** How long a smooth jump to the bottom may take before snapping is allowed again. */
+const GLIDE_BOTTOM_MS = 500;
+/** Defer anchor DOM reads while the user is actively scrolling. */
+const KEEP_SPOT_MS = 120;
 
 // Per session, for the life of the window. A session missing here is followed at the bottom.
 const readerSpots = new Map<string, ReaderSpot>();
@@ -43,9 +49,9 @@ export function findEntry(scroller: HTMLElement, anchor: string): HTMLElement | 
  * The reader's place in a chat. At the bottom it follows new output; scrolled
  * up, it is remembered per session (the first row in view, not a pixel offset,
  * so it survives rows above re-measuring) and put back when the session is
- * shown again or the panel comes back from hidden or is resized. Reading the
- * spot is a few rect reads per scroll event; only crossing the follow line
- * touches React state.
+ * shown again or the panel comes back from hidden or is resized. Anchor reads
+ * are deferred off the hot scroll path; only crossing the follow line touches
+ * React state.
  */
 export function useReaderScroll({
   sessionId,
@@ -76,13 +82,38 @@ export function useReaderScroll({
   const pendingRef = useRef<ReaderSpot | null>(null);
   const triedAnchorRef = useRef<string | null>(null);
   const restoreFrameRef = useRef(0);
+  const bottomFrameRef = useRef(0);
+  const settlingUntilRef = useRef(0);
+  const keepSpotTimerRef = useRef(0);
+
   const cancelRestoreFrame = useCallback(() => {
     if (restoreFrameRef.current) {
       cancelAnimationFrame(restoreFrameRef.current);
       restoreFrameRef.current = 0;
     }
   }, []);
-  useEffect(() => cancelRestoreFrame, [cancelRestoreFrame]);
+  const cancelBottomFrame = useCallback(() => {
+    if (bottomFrameRef.current) {
+      cancelAnimationFrame(bottomFrameRef.current);
+      bottomFrameRef.current = 0;
+    }
+  }, []);
+  const cancelKeepSpot = useCallback(() => {
+    if (keepSpotTimerRef.current) {
+      window.clearTimeout(keepSpotTimerRef.current);
+      keepSpotTimerRef.current = 0;
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      cancelRestoreFrame();
+      cancelBottomFrame();
+      cancelKeepSpot();
+    },
+    [cancelRestoreFrame, cancelBottomFrame, cancelKeepSpot]
+  );
+
   const hiddenRef = useRef(false);
   const sizeRef = useRef({ w: 0, h: 0 });
   const lastTopRef = useRef(0);
@@ -111,9 +142,13 @@ export function useReaderScroll({
         pendingRef.current = null;
         triedAnchorRef.current = null;
         cancelRestoreFrame();
+        cancelKeepSpot();
+      } else {
+        settlingUntilRef.current = 0;
+        cancelBottomFrame();
       }
     },
-    [cancelRestoreFrame]
+    [cancelRestoreFrame, cancelKeepSpot, cancelBottomFrame]
   );
 
   // Asked on every scroll and whenever the conversation grows, so nothing arrives
@@ -134,6 +169,86 @@ export function useReaderScroll({
       leftAt: before ? before.leftAt : lastIdRef.current,
     });
   }, [scrollRef]);
+
+  // Defer DOM anchor lookups while the user is actively scrolling.
+  const scheduleKeepSpot = useCallback(() => {
+    cancelKeepSpot();
+    keepSpotTimerRef.current = window.setTimeout(() => {
+      keepSpotTimerRef.current = 0;
+      if (!followRef.current) keepSpot();
+    }, KEEP_SPOT_MS);
+  }, [cancelKeepSpot, keepSpot]);
+
+  /**
+   * Scrolls `scrollRef` all the way to its true bottom (past bottom padding).
+   * When smooth and far away across unmeasured virtualized rows, jumps near the
+   * end first so the tail mounts and measures, then glides to the final bottom.
+   */
+  const scrollToBottom = useCallback(
+    (smooth = false) => {
+      setFollow(true);
+      const el = scrollRef.current;
+      if (!el) return;
+
+      // If a smooth glide to the bottom is already running and a streaming tick
+      // asks to stay pinned, keep gliding to the new bottom instead of aborting it.
+      if (!smooth && performance.now() < settlingUntilRef.current) {
+        if (el.scrollHeight !== lastHeightRef.current) {
+          el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+          lastHeightRef.current = el.scrollHeight;
+        }
+        return;
+      }
+
+      cancelBottomFrame();
+      const wantSmooth = smooth && readMotionLevel() === "full";
+      if (wantSmooth) {
+        const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+        if (dist <= 1) {
+          settlingUntilRef.current = 0;
+          lastTopRef.current = el.scrollTop;
+          lastHeightRef.current = el.scrollHeight;
+          return;
+        }
+        if (dist > GLIDE_PX * 2) {
+          el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - GLIDE_PX);
+          lastTopRef.current = el.scrollTop;
+          lastHeightRef.current = el.scrollHeight;
+          settlingUntilRef.current = performance.now() + GLIDE_BOTTOM_MS;
+          bottomFrameRef.current = requestAnimationFrame(() => {
+            bottomFrameRef.current = 0;
+            const scroller = scrollRef.current;
+            if (!scroller || !followRef.current) return;
+            settlingUntilRef.current = performance.now() + GLIDE_BOTTOM_MS;
+            scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+            lastHeightRef.current = scroller.scrollHeight;
+          });
+          return;
+        }
+        settlingUntilRef.current = performance.now() + GLIDE_BOTTOM_MS;
+        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+        lastHeightRef.current = el.scrollHeight;
+        return;
+      }
+
+      settlingUntilRef.current = 0;
+      el.scrollTop = el.scrollHeight;
+      lastTopRef.current = el.scrollTop;
+      lastHeightRef.current = el.scrollHeight;
+      // Settle one frame later in case newly mounted tail rows measured taller.
+      bottomFrameRef.current = requestAnimationFrame(() => {
+        bottomFrameRef.current = 0;
+        const scroller = scrollRef.current;
+        if (!scroller || !followRef.current) return;
+        if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 1) {
+          scroller.scrollTop = scroller.scrollHeight;
+          lastTopRef.current = scroller.scrollTop;
+          lastHeightRef.current = scroller.scrollHeight;
+        }
+      });
+    },
+    [scrollRef, setFollow, cancelBottomFrame]
+  );
 
   // Opening a fold at the end mustn't push what was opened out of view, as following
   // the end would. They read on from there, and what arrives meanwhile is counted.
@@ -197,15 +312,30 @@ export function useReaderScroll({
     const spot = readerSpots.get(sessionId) ?? null;
     pendingRef.current = spot;
     triedAnchorRef.current = null;
+    settlingUntilRef.current = 0;
     cancelRestoreFrame();
+    cancelBottomFrame();
+    cancelKeepSpot();
     followRef.current = !spot;
     setPinnedState(!spot);
     setLeftAt(spot?.leftAt);
     setAway(!!spot);
     if (!spot) {
       const el = scrollRef.current;
-      if (el) el.scrollTop = el.scrollHeight;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+        lastTopRef.current = el.scrollTop;
+        lastHeightRef.current = el.scrollHeight;
+      }
     }
+    return () => {
+      // Flush any deferred anchor read for the outgoing session before it unmounts.
+      if (keepSpotTimerRef.current) {
+        window.clearTimeout(keepSpotTimerRef.current);
+        keepSpotTimerRef.current = 0;
+        if (!followRef.current) keepSpot();
+      }
+    };
     // Only a session change resets the place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
@@ -242,11 +372,18 @@ export function useReaderScroll({
       const resized = el.clientWidth !== sizeRef.current.w || el.clientHeight !== sizeRef.current.h;
       sizeRef.current = { w: el.clientWidth, h: el.clientHeight };
       if (followRef.current) {
-        el.scrollTop = el.scrollHeight;
-        // Content that shrank (an approval card gone) takes the view up with
-        // it. That isn't the reader moving.
-        lastTopRef.current = el.scrollTop;
-        lastHeightRef.current = el.scrollHeight;
+        if (performance.now() < settlingUntilRef.current) {
+          if (el.scrollHeight !== lastHeightRef.current) {
+            el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+            lastHeightRef.current = el.scrollHeight;
+          }
+        } else {
+          el.scrollTop = el.scrollHeight;
+          // Content that shrank (an approval card gone) takes the view up with
+          // it. That isn't the reader moving.
+          lastTopRef.current = el.scrollTop;
+          lastHeightRef.current = el.scrollHeight;
+        }
       } else if (hiddenRef.current || resized) {
         const spot = readerSpots.get(sessionRef.current);
         if (spot && !restore(spot)) {
@@ -259,7 +396,8 @@ export function useReaderScroll({
       if (!followRef.current) syncAway();
     });
     observer.observe(el);
-    if (content) observer.observe(content);
+    // border-box catches bottom padding changes (e.g. pb-6 <-> pb-14 when a doodle appears).
+    if (content) observer.observe(content, { box: "border-box" });
     return () => observer.disconnect();
     // The list replaces the loading and empty states, so it is observed once shown.
   }, [scrollRef, contentRef, restore, bringIntoView, listShown, syncAway]);
@@ -269,23 +407,36 @@ export function useReaderScroll({
     if (!el || el.clientHeight === 0 || hiddenRef.current) return;
     // Still putting the reader back: this scroll is ours.
     if (pendingRef.current) return;
+    const now = performance.now();
+    const wasFollowing = followRef.current;
+    const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const readerInput = byReader();
+    // Any upward move by the reader cancels an in-flight glide to the bottom.
+    if (readerInput && el.scrollTop < lastTopRef.current - 1) settlingUntilRef.current = 0;
+    const settling = now < settlingUntilRef.current;
     const at = {
       top: el.scrollTop,
       before: lastTopRef.current,
-      fromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
-      byReader: byReader(),
+      fromBottom,
+      byReader: readerInput,
       resized: el.scrollHeight !== lastHeightRef.current,
     };
-    const follow = keepsFollowing(at, followRef.current) && performance.now() >= foldUntilRef.current;
-    // The page moved itself and its size is as it was, so nothing else puts it back.
-    if (follow && at.fromBottom > 1 && !at.byReader) el.scrollTop = el.scrollHeight;
+    const follow =
+      (settling && !readerInput) ||
+      (keepsFollowing(at, wasFollowing) && now >= foldUntilRef.current);
+    // Only snap back when we were already pinned and the page nudged itself up.
+    // Don't snap during a smooth glide or while the reader is coasting down into the bottom zone.
+    if (wasFollowing && follow && fromBottom > 1 && !readerInput && !settling) {
+      el.scrollTop = el.scrollHeight;
+    }
+    if (settling && fromBottom <= 1) settlingUntilRef.current = 0;
     lastTopRef.current = el.scrollTop;
     lastHeightRef.current = el.scrollHeight;
     if (follow !== followRef.current) setFollow(follow);
     if (follow) return;
-    keepSpot();
-    syncAway();
-  }, [scrollRef, byReader, setFollow, keepSpot, syncAway]);
+    scheduleKeepSpot();
+    setAway(fromBottom >= FOLLOW_THRESHOLD_PX);
+  }, [scrollRef, byReader, setFollow, scheduleKeepSpot]);
 
-  return { pinnedToBottom, away, leftAt, setFollow, holdForFold, markSeen, handleScroll };
+  return { pinnedToBottom, away, leftAt, setFollow, scrollToBottom, holdForFold, markSeen, handleScroll };
 }

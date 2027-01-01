@@ -86,6 +86,7 @@ export function Doodle({ place = "full" }: { place?: DoodlePlace }) {
         onLoad={() => setReady(true)}
         className={cn(
           "absolute inset-x-0 w-full border-0 bg-transparent transition-opacity duration-500",
+          place === "over" && "pointer-events-none",
           ready ? "opacity-100" : "opacity-0"
         )}
         style={{ height, bottom: -OVERLAP_PX, colorScheme: "normal" }}

@@ -156,3 +156,28 @@ export function buildTimeline(
   });
   return { entries, subSteps };
 }
+
+/**
+ * Rough height of a timeline row before the DOM measures it, so a long chat's
+ * scrollbar and jumps land close to the real offsets without flat-height jumps.
+ */
+export function estimateEntrySize(entry: TimelineEntry): number {
+  if (entry.kind === "steps") return 36;
+  const item = entry.item;
+  if (item.kind === "thinking") return 36;
+  if (item.kind === "user") {
+    const len = item.text?.length ?? 0;
+    const lines = Math.max(1, Math.ceil(len / 72));
+    return Math.min(44 + lines * 22 + (item.imageCount ? 120 : 0), 320);
+  }
+  if (item.kind === "assistant") {
+    const text = item.text ?? "";
+    const cap = Math.min(text.length, 4000);
+    let breaks = 0;
+    for (let i = 0; i < cap; i++) if (text.charCodeAt(i) === 10) breaks++;
+    const lines = Math.max(1, Math.ceil(text.length / 88), breaks + 1);
+    return Math.min(36 + lines * 22, 960);
+  }
+  if (item.kind === "tool") return 120;
+  return 64;
+}

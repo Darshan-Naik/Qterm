@@ -36,7 +36,7 @@ import { computeTurnSummaries } from "./markdownHelpers";
 import { minimapEntries as toMinimapEntries, type ChatMinimapEntry } from "./minimapEntries";
 import { isPlanLikeItem } from "./planSteps";
 import { summarizeSinceLeft } from "./sinceLeft";
-import { buildTimeline, type Timeline } from "./timeline";
+import { buildTimeline, estimateEntrySize, type Timeline } from "./timeline";
 import { withoutBookkeeping } from "./turnCalls";
 import { useArrivals } from "./useArrivals";
 import { useChatFind } from "./useChatFind";
@@ -137,8 +137,8 @@ export function ChatTimeline({
   const onFix = useChatFixes(sessionId, paneId);
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<Timeline | null>(null);
+  const followRef = useRef(true);
 
   useEffect(() => {
     timelineRef.current = null;
@@ -179,12 +179,17 @@ export function ChatTimeline({
     count: entryCount,
     getScrollElement: () => scrollRef.current,
     getItemKey: (i) => entries[i].key,
-    estimateSize: (i) => (entries[i].kind === "steps" ? 44 : 96),
-    overscan: 8,
+    estimateSize: (i) => estimateEntrySize(entries[i]),
+    overscan: 4,
     gap: 8,
     rangeExtractor,
   });
+  // Compensate scroll only while reading scrolled up or scrolling backward.
+  // Adjusting while pinned to bottom fights bottom-following, and adjusting
+  // during a downward flick kills WebKit's native momentum scrolling.
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
+    !followRef.current &&
+    instance.scrollDirection !== "forward" &&
     item.start < (instance.scrollOffset ?? 0);
 
   const findEntryIndex = useCallback(
@@ -253,18 +258,18 @@ export function ChatTimeline({
   const ready = loaded && state.sessionId === sessionId;
   const isFresh = useArrivals(sessionId, entries, ready);
   const focused = useUI((s) => s.focusedSessionId === sessionId);
-  const { pinnedToBottom, away, leftAt, setFollow, holdForFold, markSeen, handleScroll } = useReaderScroll({
-    sessionId,
-    scrollRef,
-    contentRef: listRef,
-    items,
-    loaded: ready,
-    scrollToAnchor,
-    entriesVersion: entries,
-    listShown,
-  });
+  const { pinnedToBottom, away, leftAt, setFollow, scrollToBottom, holdForFold, markSeen, handleScroll } =
+    useReaderScroll({
+      sessionId,
+      scrollRef,
+      contentRef: listRef,
+      items,
+      loaded: ready,
+      scrollToAnchor,
+      entriesVersion: entries,
+      listShown,
+    });
 
-  const followRef = useRef(pinnedToBottom);
   followRef.current = pinnedToBottom;
   const letGo = useCallback(() => setFollow(false), [setFollow]);
   const find = useChatFind(scrollRef, findOpen, letGo);
@@ -323,17 +328,25 @@ export function ChatTimeline({
       setFollow(false);
       glideToEntry(idx);
     } else {
-      setFollow(true);
-      bottomRef.current?.scrollIntoView({ behavior: smoothly(), block: "end" });
+      scrollToBottom(true);
     }
     setUnreadBelow(false);
   };
 
+  const unreadFrameRef = useRef(0);
+  useEffect(() => () => {
+    if (unreadFrameRef.current) cancelAnimationFrame(unreadFrameRef.current);
+  }, []);
   const onTimelineScroll = useCallback(() => {
     handleScroll();
     reading.scrolled();
-    syncUnreadBelow();
-  }, [handleScroll, reading.scrolled, syncUnreadBelow]);
+    if (reading.unread > 0 && !unreadFrameRef.current) {
+      unreadFrameRef.current = requestAnimationFrame(() => {
+        unreadFrameRef.current = 0;
+        syncUnreadBelow();
+      });
+    }
+  }, [handleScroll, reading.scrolled, reading.unread, syncUnreadBelow]);
 
   const repeatedWarnings = useMemo(() => (botChat ? repeatedWarningIds(items) : null), [botChat, items]);
 
@@ -356,14 +369,13 @@ export function ChatTimeline({
   const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}:${state.backgroundTasks?.length || 0}`;
   useEffect(() => {
     if (!pinnedToBottom || findOpen) return;
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [tailSig, pinnedToBottom, findOpen]);
+    scrollToBottom(false);
+  }, [tailSig, pinnedToBottom, findOpen, scrollToBottom]);
 
   useEffect(() => {
     if (!scrollToEndToken) return;
-    setFollow(true);
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [scrollToEndToken, setFollow]);
+    scrollToBottom(false);
+  }, [scrollToEndToken, scrollToBottom]);
 
   const approvals = liveApprovals ?? state.approvals ?? NO_APPROVALS;
   const waitingCalls = useWaitingCalls(approvals, state.items);
@@ -382,8 +394,7 @@ export function ChatTimeline({
       markSeen();
       return;
     }
-    setFollow(true);
-    bottomRef.current?.scrollIntoView({ behavior: smoothly(), block: "end" });
+    scrollToBottom(true);
     if (sinceLeft?.target !== "approval") return;
     // The request stands above the message box, outside the conversation.
     const panel = scrollRef.current?.closest('[data-chat="panel"]');
@@ -649,7 +660,6 @@ export function ChatTimeline({
                   {state.error}
                 </div>
               ) : null}
-              <div ref={bottomRef} />
             </div>
             </div>
           )}

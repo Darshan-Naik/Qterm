@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTimeline, groupSteps, splitSubAgentSteps } from "./timeline.ts";
+import { buildTimeline, estimateEntrySize, groupSteps, splitSubAgentSteps } from "./timeline.ts";
 import type { ChatItem } from "./types.ts";
 
 const noPlan = () => false;
@@ -79,4 +79,17 @@ test("buildTimeline gives a step run a new identity when a sub-agent step lands"
     first
   );
   assert.notEqual(second.entries[0], first.entries[0]);
+});
+
+test("estimateEntrySize scales with message length and stays compact for collapsed steps", () => {
+  const steps = estimateEntrySize({ kind: "steps", key: "s1", items: [tool("a"), tool("b")] });
+  const shortReply = estimateEntrySize({ kind: "item", key: "r1", item: { kind: "assistant", id: "r1", text: "Done." } });
+  const longReply = estimateEntrySize({
+    kind: "item",
+    key: "r2",
+    item: { kind: "assistant", id: "r2", text: Array.from({ length: 30 }, () => "Line of prose here.").join("\n") },
+  });
+  assert.equal(steps, 36);
+  assert.ok(shortReply < longReply, `expected ${shortReply} < ${longReply}`);
+  assert.ok(longReply <= 960);
 });
