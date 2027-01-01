@@ -29,6 +29,8 @@ type Computer struct {
 	Name string `json:"name"`
 	// Address is its full name there, which finds it from anywhere: "devbox.tail1234.ts.net".
 	Address string `json:"address"`
+	// IP is its number there, "" when it has none.
+	IP string `json:"ip"`
 	// OS as Tailscale says it: "linux", "macOS", "windows", "iOS", "android".
 	OS     string `json:"os"`
 	Online bool   `json:"online"`
@@ -60,20 +62,26 @@ type wire struct {
 }
 
 type node struct {
-	HostName    string
-	DNSName     string
-	OS          string
-	UserID      json.Number
-	Online      bool
-	ShareeNode  bool
-	Tags        []string
-	SSHHostKeys []string `json:"sshHostKeys"`
+	HostName string
+	DNSName  string
+	// TailscaleIPs: the IPv4 one is first.
+	TailscaleIPs []string
+	OS           string
+	UserID       json.Number
+	Online       bool
+	ShareeNode   bool
+	Tags         []string
+	SSHHostKeys  []string `json:"sshHostKeys"`
 }
 
 func (n node) computer() Computer {
 	address := strings.TrimSuffix(n.DNSName, ".")
 	name, _, _ := strings.Cut(address, ".")
-	return Computer{Name: cmp.Or(name, n.HostName), Address: address, OS: n.OS, Online: n.Online, SSH: len(n.SSHHostKeys) > 0}
+	c := Computer{Name: cmp.Or(name, n.HostName), Address: address, OS: n.OS, Online: n.Online, SSH: len(n.SSHHostKeys) > 0}
+	if len(n.TailscaleIPs) > 0 {
+		c.IP = n.TailscaleIPs[0]
+	}
+	return c
 }
 
 // Read asks Tailscale how things stand. ErrNotInstalled when there is none.

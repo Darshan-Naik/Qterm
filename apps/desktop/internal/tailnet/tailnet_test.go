@@ -12,7 +12,7 @@ const answer = `{"BackendState":"Running","CertDomains":["mac.tail1.ts.net"],
 "Self":{"HostName":"Ada's Mac","DNSName":"mac.tail1.ts.net.","OS":"macOS","UserID":7,"Online":true},
 "User":{"7":{"LoginName":"ada@example.com"},"8":{"LoginName":"bob@example.com"}},
 "Peer":{
-"a":{"HostName":"devbox","DNSName":"devbox.tail1.ts.net.","OS":"linux","UserID":7,"Online":true,"sshHostKeys":["ssh-ed25519 x"]},
+"a":{"HostName":"devbox","DNSName":"devbox.tail1.ts.net.","TailscaleIPs":["100.64.0.2","fd7a::2"],"OS":"linux","UserID":7,"Online":true,"sshHostKeys":["ssh-ed25519 x"]},
 "b":{"HostName":"phone","DNSName":"phone.tail1.ts.net.","OS":"iOS","UserID":7},
 "c":{"HostName":"bobs","DNSName":"bobs.tail1.ts.net.","OS":"linux","UserID":8,"Online":true},
 "d":{"HostName":"build","DNSName":"build.tail1.ts.net.","OS":"linux","UserID":99,"Tags":["tag:ci"],"Online":true},
@@ -29,7 +29,7 @@ func TestTheUsersOwnAndTaggedComputersAreListed(t *testing.T) {
 	}
 	want := []Computer{
 		{Name: "build", Address: "build.tail1.ts.net", OS: "linux", Online: true},
-		{Name: "devbox", Address: "devbox.tail1.ts.net", OS: "linux", Online: true, SSH: true},
+		{Name: "devbox", Address: "devbox.tail1.ts.net", IP: "100.64.0.2", OS: "linux", Online: true, SSH: true},
 		{Name: "phone", Address: "phone.tail1.ts.net", OS: "iOS"},
 	}
 	if len(s.Others) != len(want) {

@@ -19,6 +19,7 @@ import (
 	"qterm/internal/localmedia"
 	"qterm/internal/machines"
 	"qterm/internal/notify"
+	"qterm/internal/tailnet"
 	"qterm/internal/update"
 )
 
@@ -105,11 +106,32 @@ func (a *App) ListMachines() []machines.State {
 
 // MachineSSHHosts are the hosts in the user's SSH config that aren't added yet.
 func (a *App) MachineSSHHosts() []string {
-	added := map[string]bool{}
-	for _, m := range a.ListMachines() {
-		added[m.Address] = true
+	added := a.machineAddresses()
+	out := []string{}
+	for _, h := range machines.KnownHosts() {
+		if !slices.Contains(added, h.Alias) {
+			out = append(out, h.Alias)
+		}
 	}
-	return slices.DeleteFunc(machines.KnownHosts(), func(h string) bool { return added[h] })
+	return out
+}
+
+// MachineTailnet are the computers on the user's Tailscale network that could be
+// added. Without one there are none, and that is all there is to say of it.
+func (a *App) MachineTailnet() []tailnet.Computer {
+	net, err := tailnet.Read(context.Background())
+	if err != nil || !net.On {
+		return []tailnet.Computer{}
+	}
+	return machines.Suggest(net.Others, a.machineAddresses(), machines.KnownHosts())
+}
+
+func (a *App) machineAddresses() []string {
+	out := []string{}
+	for _, m := range a.ListMachines() {
+		out = append(out, m.Address)
+	}
+	return out
 }
 
 // MachineAdd adds a computer and starts connecting to it, which puts Qterm's

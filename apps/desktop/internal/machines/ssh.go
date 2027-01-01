@@ -322,27 +322,35 @@ func (t *tail) String() string {
 	return string(t.buf)
 }
 
+// KnownHost is an alias in the user's SSH config.
+type KnownHost struct {
+	Alias string
+	// Host is the computer it stands for, as far as the config says by name.
+	Host string
+}
+
 // KnownHosts are the aliases in the user's SSH config, to pick one from.
-func KnownHosts() []string {
+func KnownHosts() []KnownHost {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return []string{}
+		return nil
 	}
 	dir := filepath.Join(home, ".ssh")
-	out := []string{}
-	readAliases(filepath.Join(dir, "config"), dir, 0, func(alias string) {
-		if !slices.Contains(out, alias) {
-			out = append(out, alias)
-		}
-	})
+	var out []KnownHost
+	readAliases(filepath.Join(dir, "config"), dir, 0, &out)
+	for i := range out {
+		out[i].Host = cmp.Or(strings.ReplaceAll(out[i].Host, "%h", out[i].Alias), out[i].Alias)
+	}
 	return out
 }
 
-func readAliases(path, dir string, depth int, found func(string)) {
+func readAliases(path, dir string, depth int, out *[]KnownHost) {
 	raw, err := os.ReadFile(path)
 	if err != nil || depth > 4 {
 		return
 	}
+	// Whom the lines being read are about.
+	var about []string
 	for line := range strings.Lines(string(raw)) {
 		words := strings.Fields(strings.Replace(line, "=", " ", 1))
 		if len(words) < 2 {
@@ -350,9 +358,20 @@ func readAliases(path, dir string, depth int, found func(string)) {
 		}
 		switch strings.ToLower(words[0]) {
 		case "host":
-			for _, alias := range words[1:] {
-				if !strings.ContainsAny(alias, "*?!") && CheckAddress(alias) == nil {
-					found(alias)
+			about = words[1:]
+			for _, alias := range about {
+				known := slices.ContainsFunc(*out, func(h KnownHost) bool { return h.Alias == alias })
+				if !known && !strings.ContainsAny(alias, "*?!") && CheckAddress(alias) == nil {
+					*out = append(*out, KnownHost{Alias: alias})
+				}
+			}
+		case "match":
+			about = nil
+		case "hostname":
+			for i, h := range *out {
+				// Of one said twice, ssh takes the first.
+				if h.Host == "" && slices.Contains(about, h.Alias) {
+					(*out)[i].Host = words[1]
 				}
 			}
 		case "include":
@@ -364,7 +383,7 @@ func readAliases(path, dir string, depth int, found func(string)) {
 				}
 				files, _ := filepath.Glob(at)
 				for _, f := range files {
-					readAliases(f, dir, depth+1, found)
+					readAliases(f, dir, depth+1, out)
 				}
 			}
 		}

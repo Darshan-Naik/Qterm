@@ -112,6 +112,9 @@ import * as symbols$0 from "./internal/symbols/models.js";
 import * as sysperm$0 from "./internal/sysperm/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as tailnet$0 from "./internal/tailnet/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as update$0 from "./internal/update/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -2687,6 +2690,14 @@ export function MachineSignInAgent(id: string, adapterID: string): $CancellableP
  */
 export function MachineStopForward(id: string, port: number): $CancellablePromise<void> {
     return $Call.ByID(3986786419, id, port);
+}
+
+/**
+ * MachineTailnet are the computers on the user's Tailscale network that could be
+ * added. Without one there are none, and that is all there is to say of it.
+ */
+export function MachineTailnet(): $CancellablePromise<tailnet$0.Computer[] | null> {
+    return $Call.ByID(3605577171);
 }
 
 /**
