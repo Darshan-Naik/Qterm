@@ -55,6 +55,7 @@ export type SettingsPage =
   | "terminal"
   | "browser"
   | "agent"
+  | "mcp"
   | "shortcuts"
   | "snippets"
   | "worktrees"

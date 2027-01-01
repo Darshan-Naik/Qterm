@@ -9,4 +9,5 @@ export type {
 } from "./types";
 export { SearchMcpDirectory, InstallMcpExtension, SaveMcpServer, RemoveMcpServer } from "./api";
 export { McpDirectoryDialog } from "./McpDirectoryDialog";
+export { McpDirectorySearch } from "./McpDirectorySearch";
 export { McpServerDialog } from "./McpServerDialog";

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ProvidersPanel } from "@/features/settings/providers/ProvidersPanel";
 import { SettingsGroup } from "@/features/settings/ui/SettingsGroup";
+import { SharedMcpPanel, SharedServerPage, useSharedServers, useShownServer } from "@/features/shared-mcp";
 import { errorMessage } from "@/lib/errorMessage";
 import { machineStatusLine, machineSystem, machineTone, type Machine } from "@/lib/machineNames";
 import { MachineSetManual } from "../../../wailsjs/go/main/App";
@@ -28,9 +29,25 @@ import { MachineRow } from "./MachineRow";
 export function MachinePage({ machine: m }: { machine: Machine }) {
   const connected = m.status === "connected";
   const busy = machineTone(m.status) === "busy";
+  const shared = useSharedServers(m.id, connected);
+  const shownServerId = useShownServer(m.id);
+  const shownServer = connected ? shared.servers?.find((s) => s.id === shownServerId) : undefined;
   const remove = async (uninstall: boolean) => {
     if (await removeMachine(m, uninstall)) showMachine("");
   };
+
+  if (shownServer) {
+    return (
+      <SharedServerPage
+        key={shownServer.id}
+        server={shownServer}
+        servers={shared.servers ?? []}
+        agents={shared.agents}
+        machineId={m.id}
+        backTo={m.name}
+      />
+    );
+  }
 
   return (
     <>
@@ -127,7 +144,10 @@ export function MachinePage({ machine: m }: { machine: Machine }) {
       {connected ? <MachinePorts machineId={m.id} /> : null}
 
       {connected ? (
-        <ProvidersPanel key={m.id} machineId={m.id} />
+        <>
+          <ProvidersPanel key={m.id} machineId={m.id} />
+          <SharedMcpPanel key={`mcp-${m.id}`} machineId={m.id} data={shared} />
+        </>
       ) : (
         <p className="rounded-lg border border-dashed border-border/60 px-5 py-6 text-center text-xs text-muted-foreground">
           Its agents and accounts are here once it is connected.

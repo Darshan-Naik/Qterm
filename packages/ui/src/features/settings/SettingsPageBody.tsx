@@ -16,6 +16,7 @@ const PAGES: Record<SettingsPage, LazyPart<object>> = {
   snippets: page(() => import("./pages/SnippetsPage"), "SnippetsPage"),
   extensions: page(() => import("@/features/extensions/ExtensionsPage"), "ExtensionsPage"),
   agent: page(() => import("./pages/AgentPage"), "AgentPage"),
+  mcp: page(() => import("@/features/shared-mcp/SharedMcpPage"), "SharedMcpPage"),
   instructions: page(() => import("./pages/InstructionsPage"), "InstructionsPage"),
   memory: page(() => import("./pages/MemoryPage"), "MemoryPage"),
   machines: page(() => import("@/features/machines/MachinesPage"), "MachinesPage"),

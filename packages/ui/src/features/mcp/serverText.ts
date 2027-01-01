@@ -19,7 +19,10 @@ export function mapToLines(map?: Record<string, string> | null): string {
     .join("\n");
 }
 
-export function parseArgs(text: string): string[] {
+export const parseArgs = (text: string): string[] => splitArgs(text).args;
+
+/** The words of a command line, and whether a quote in it is never closed. */
+export function splitArgs(text: string): { args: string[]; open: boolean } {
   const out: string[] = [];
   let cur = "";
   let quote: '"' | "'" | null = null;
@@ -57,7 +60,7 @@ export function parseArgs(text: string): string[] {
     cur += ch;
   }
   if (cur.length > 0 || quoted) out.push(cur);
-  return out;
+  return { args: out, open: quote !== null };
 }
 
 export function formatArgs(args?: string[] | null): string {

@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { useProviderUpdates } from "@/features/provider-updates";
 import { updatable } from "@/features/provider-updates/providerUpdateModel";
 import { showMachine } from "@/features/machines/shownMachine";
+import { showSharedServer } from "@/features/shared-mcp/shownServer";
 import { useAppUpdate } from "@/features/updates";
 import { onArrowRowNav } from "@/lib/arrowRowNav";
 import { follow } from "@/lib/motion";
@@ -87,6 +88,7 @@ export function SettingsSidebar({
                     onClick={() => {
                       // Picked again, it is the list of them.
                       if (id === "machines") showMachine("");
+                      if (id === "mcp" || id === "machines") showSharedServer(null);
                       uiStore.set({ settingsPage: id });
                     }}
                     className={cn(

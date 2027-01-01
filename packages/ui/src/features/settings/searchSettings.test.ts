@@ -17,7 +17,7 @@ describe("searchSettings", () => {
 
   it("finds pages too, and puts a name before a mention", () => {
     assert.deepEqual(searchSettings("shortcuts", ALL)[0], { ...searchSettings("shortcuts", ALL)[0], label: "Shortcuts", rowId: null });
-    assert.equal(first("mcp"), "Providers");
+    assert.equal(first("mcp"), "MCP servers");
   });
 
   it("wants every word, each at the start of one", () => {

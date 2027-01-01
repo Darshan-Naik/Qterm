@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { McpServerDraft } from "@/features/mcp";
+import { openSharedServers } from "@/features/shared-mcp/shownServer";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
 import { canChangeMcp, editMcpDraft, type ToolsCaps } from "./agentToolsModel";
 
@@ -52,6 +53,13 @@ export function AgentToolsMcpTab({
           </Button>
         </div>
       ) : null}
+      <p className="border-b border-border/40 px-5 py-2 text-xs text-muted-foreground">
+        These are this agent's own. Servers all agents share are on the{" "}
+        <button type="button" className="cursor-pointer rounded-sm text-primary hover:underline focus-ring" onClick={openSharedServers}>
+          MCP servers page
+        </button>
+        .
+      </p>
       {rows.length === 0 ? (
         <p className="px-5 py-10 text-sm text-muted-foreground">No MCP servers yet.</p>
       ) : (
