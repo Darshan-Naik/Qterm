@@ -4,6 +4,7 @@ import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
 import { formatCompact, formatUsd } from "./format";
 import type { AgentUsageReport } from "./types";
+import { OtherAccounts } from "./OtherAccounts";
 import { UsageWindowRow } from "./UsageWindowRow";
 
 type LiveUsageCardProps = {
@@ -41,6 +42,7 @@ export function LiveUsageCard({ report, syncing, onRefresh }: LiveUsageCardProps
           {totals.costUsd !== null ? <span>{formatUsd(totals.costUsd)} est.</span> : null}
         </div>
       )}
+      <OtherAccounts report={report} />
     </section>
   );
 }

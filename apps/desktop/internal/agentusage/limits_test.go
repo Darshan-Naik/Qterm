@@ -44,7 +44,7 @@ func testMachine(t *testing.T, files map[string]string, reply roundTrip) *Machin
 		Keychain: func(context.Context, string) string { return "" },
 		Run:      func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("no such command") },
 		HTTP:     &http.Client{Transport: reply},
-		slot:     make(chan struct{}, 1),
+		turns:    &turns{slot: make(chan struct{}, 1)},
 	}
 }
 

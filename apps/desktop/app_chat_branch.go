@@ -577,9 +577,15 @@ func (a *App) startSideChat(
 
 	host := &sideChatHostBridge{app: a, side: side}
 	a.waitForAgent(adapterID, nil)
+	parent, _ := a.sessionMeta(parentID)
+	env, err := a.readyAccount(adapterID, a.accountOf(parent))
+	if err != nil {
+		return nil, err
+	}
 	conn, err := provider.StartChat(core.ChatStartOptions{
 		SessionID:      side.sideID,
 		Cwd:            cwd,
+		Env:            env,
 		ResumeID:       resumeID,
 		PermissionMode: chat.ModeAsk,
 		Model:          chosen.Model,

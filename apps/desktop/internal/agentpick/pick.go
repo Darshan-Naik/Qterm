@@ -25,7 +25,9 @@ type Agent struct {
 	Installed bool
 	// SignedOut: its CLI says nobody is signed in.
 	SignedOut bool
-	Models    []chat.ModelInfo
+	// Account is which of its accounts work goes to; "" is its own login.
+	Account string
+	Models  []chat.ModelInfo
 	// Guessed: it never ran here, so its models are only a likely list.
 	Guessed bool
 	// Usage is what is left of its plan; nil when it doesn't say.

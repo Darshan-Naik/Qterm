@@ -126,6 +126,11 @@ export interface BackgroundTask {
     "description": string;
     "agentType"?: string;
     "usage"?: TaskUsage | null;
+
+    /**
+     * StartedAt is when the app was first told of it, epoch milliseconds.
+     */
+    "startedAt"?: number;
 }
 
 /**

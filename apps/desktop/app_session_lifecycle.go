@@ -171,6 +171,7 @@ func (a *App) openSessionPTY(meta config.SessionMeta, cwd string) error {
 		ProjectID: meta.ProjectID,
 		Cwd:       cwd,
 		CreatedAt: created,
+		Env:       a.terminalEnv(meta),
 	})
 	return err
 }

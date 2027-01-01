@@ -12,6 +12,8 @@ export {
 
 export type {
     ActivityLook,
+    AgentAccount,
+    AgentAccountSignIn,
     AgentCLIInstall,
     AgentPlanEntry,
     AppAnswer,

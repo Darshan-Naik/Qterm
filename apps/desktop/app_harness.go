@@ -214,12 +214,17 @@ func (a *App) CreateAgentSession(projectID, name, adapterID, view string) (Sessi
 // CreateAgentSessionInDir creates an agent session rooted in an explicit working
 // directory (such as a linked git worktree) instead of the project's main checkout.
 func (a *App) CreateAgentSessionInDir(projectID, name, adapterID, view, cwd string) (SessionDTO, error) {
+	return a.createUserSession(projectID, name, adapterID, view, cwd, "")
+}
+
+func (a *App) createUserSession(projectID, name, adapterID, view, cwd, accountID string) (SessionDTO, error) {
 	spec := sessionlaunch.Spec{
 		ProjectID: projectID,
 		Name:      name,
 		Cwd:       strings.TrimSpace(cwd),
 		AdapterID: adapterID,
 		View:      sessionlaunch.NormalizeView(view),
+		AccountID: strings.TrimSpace(accountID),
 	}
 	if strings.TrimSpace(view) == "" {
 		spec.View = a.defaultSessionView()
@@ -289,9 +294,10 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			view = sessionlaunch.ViewCLI
 		}
 	}
-	starting := a.startingChoices(spec)
+	starting, account := a.startingChoices(spec), a.accountFor(spec, adapterID)
 	sess, err := a.pty.Create(ptymgr.CreateOpts{
 		ID: spec.ID, Name: name, ProjectID: projectID, Cwd: cwd,
+		Env: a.accountEnv(adapterID, account).Set,
 	})
 	if err != nil {
 		return SessionDTO{}, err
@@ -300,7 +306,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 		meta := config.SessionMeta{
 			ID: sess.ID, Name: sess.Name, ProjectID: sess.ProjectID, Cwd: sess.Cwd,
 			Pinned: sess.Pinned, CreatedAt: sess.CreatedAt,
-			Kind: sessionlaunch.KindAgent, View: view, AdapterID: adapterID,
+			Kind: sessionlaunch.KindAgent, View: view, AdapterID: adapterID, AccountID: account,
 			ParentSessionID: spec.ParentID, CreatedBy: spec.CreatedBy,
 			BotID: spec.BotID, ExtraArgs: spec.ExtraArgs,
 			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,

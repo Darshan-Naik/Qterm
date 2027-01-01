@@ -144,6 +144,54 @@ export function AddProject(path: string, name: string): $CancellablePromise<conf
 }
 
 /**
+ * AgentAccountAdd makes room for one more account of an agent's and signs in to
+ * it, in a terminal. away is for a user at another computer, whose browser isn't
+ * on this one.
+ */
+export function AgentAccountAdd(adapterID: string, name: string, away: boolean): $CancellablePromise<$models.AgentAccountSignIn> {
+    return $Call.ByID(523496360, adapterID, name, away);
+}
+
+/**
+ * AgentAccountRemove signs out of a further account and forgets it. Its sessions
+ * go on with the agent's own login; nothing said in them is lost.
+ */
+export function AgentAccountRemove(adapterID: string, accountID: string): $CancellablePromise<void> {
+    return $Call.ByID(3854921633, adapterID, accountID);
+}
+
+/**
+ * AgentAccountRename names an account; empty goes by who is signed in.
+ */
+export function AgentAccountRename(adapterID: string, accountID: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(3133362671, adapterID, accountID, name);
+}
+
+/**
+ * AgentAccountSignIn signs in to one of an agent's accounts again, or as someone
+ * else.
+ */
+export function AgentAccountSignIn(adapterID: string, accountID: string, away: boolean): $CancellablePromise<$models.AgentAccountSignIn> {
+    return $Call.ByID(506270047, adapterID, accountID, away);
+}
+
+/**
+ * AgentAccountUse has an agent's new sessions run on an account. Those open stay
+ * on theirs.
+ */
+export function AgentAccountUse(adapterID: string, accountID: string): $CancellablePromise<void> {
+    return $Call.ByID(3840545912, adapterID, accountID);
+}
+
+/**
+ * AgentAccounts lists an agent's accounts, its own login first. None for an
+ * agent that can only be signed in once. fresh asks again who is signed in.
+ */
+export function AgentAccounts(adapterID: string, fresh: boolean): $CancellablePromise<$models.AgentAccount[] | null> {
+    return $Call.ByID(2871650022, adapterID, fresh);
+}
+
+/**
  * AgentCLIInstalls lists every agent's CLI install state (never the plain shell).
  */
 export function AgentCLIInstalls(fresh: boolean): $CancellablePromise<$models.AgentCLIInstall[] | null> {
@@ -1296,6 +1344,14 @@ export function CreateAgentSession(projectID: string, name: string, adapterID: s
  */
 export function CreateAgentSessionInDir(projectID: string, name: string, adapterID: string, view: string, cwd: string): $CancellablePromise<$models.SessionDTO> {
     return $Call.ByID(3457559668, projectID, name, adapterID, view, cwd);
+}
+
+/**
+ * CreateAgentSessionOn is CreateAgentSessionInDir on one of the agent's accounts
+ * ("own" for its own login) rather than the one in use.
+ */
+export function CreateAgentSessionOn(accountID: string, projectID: string, name: string, adapterID: string, view: string, cwd: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(3697202483, accountID, projectID, name, adapterID, view, cwd);
 }
 
 /**
@@ -3568,6 +3624,15 @@ export function SessionPullRequest(sessionID: string): $CancellablePromise<pullr
  */
 export function SessionPullRequests(sessionID: string): $CancellablePromise<pullrequest$0.SessionPRs> {
     return $Call.ByID(4191114086, sessionID);
+}
+
+/**
+ * SessionUseAccount moves a session to another of its agent's accounts: the same
+ * conversation, from the next message on. carryOn picks up at once a turn that a
+ * usage limit had stopped.
+ */
+export function SessionUseAccount(sessionID: string, accountID: string, carryOn: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2911383145, sessionID, accountID, carryOn);
 }
 
 /**

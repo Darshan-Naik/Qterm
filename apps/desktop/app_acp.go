@@ -160,10 +160,15 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 	if err := a.checkChatCLI(sessionID, adapterID); err != nil {
 		return nil, nil, err
 	}
+	env, err := a.readyAccount(adapterID, a.accountOf(meta))
+	if err != nil {
+		return nil, nil, err
+	}
 	cwd := a.chatCwd(meta)
 	opts := core.ChatStartOptions{
 		SessionID:      sessionID,
 		Cwd:            cwd,
+		Env:            env,
 		ResumeID:       meta.AgentSessionID,
 		PermissionMode: chat.ModeAsk,
 		Instructions:   a.chatInstructions(meta),

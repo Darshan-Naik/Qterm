@@ -85,7 +85,7 @@ func askClaude(ctx context.Context, m *Machine, bin string) (fields, error) {
 	defer done()
 	ctx, cancel := context.WithTimeout(ctx, claudeCLITimeout)
 	defer cancel()
-	return claude.ReadPlanUsage(ctx, bin)
+	return claude.ReadPlanUsage(ctx, bin, m.Account)
 }
 
 func claudeLogin(ctx context.Context, m *Machine) (token, plan string) {

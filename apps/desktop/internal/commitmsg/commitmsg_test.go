@@ -111,7 +111,7 @@ func TestGenerateRunsAgentOnStagedDiff(t *testing.T) {
 	}
 	fakeAgent(t, `cat > "$(dirname "$0")/prompt.txt"; printf '%s\n' '`+"```"+`' 'feat(hello): add package' '`+"```"+`'`)
 
-	if r := Generate(dir, "claude"); r.OK || !strings.Contains(r.Error, "Stage") {
+	if r := Generate(dir, "claude", nil); r.OK || !strings.Contains(r.Error, "Stage") {
 		t.Fatalf("nothing staged: %+v", r)
 	}
 	cmd := exec.Command("git", "add", "hello.go")
@@ -119,7 +119,7 @@ func TestGenerateRunsAgentOnStagedDiff(t *testing.T) {
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
-	r := Generate(dir, "claude")
+	r := Generate(dir, "claude", nil)
 	if !r.OK || r.Message != "feat(hello): add package" || r.Agent != "Claude Code" {
 		t.Fatalf("generate: %+v", r)
 	}
@@ -136,7 +136,7 @@ func TestGenerateReportsAgentFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	fakeAgent(t, "cat >/dev/null; echo 'Not logged in'; exit 1")
-	r := Generate(dir, "")
+	r := Generate(dir, "", nil)
 	if r.OK || r.Error != "Claude Code: Not logged in" {
 		t.Fatalf("failure: %+v", r)
 	}
@@ -154,7 +154,7 @@ func TestGenerateFallsBackWithoutAgent(t *testing.T) {
 	}
 	lookPath = func([]string) (string, bool) { return "", false }
 	defer func() { lookPath = defaultLookPath }()
-	r := Generate(dir, "")
+	r := Generate(dir, "", nil)
 	if !r.OK || !strings.Contains(r.Message, "a.txt") || r.Agent != "" {
 		t.Fatalf("fallback: %+v", r)
 	}

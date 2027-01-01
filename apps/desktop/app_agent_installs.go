@@ -1,9 +1,7 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -11,10 +9,8 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/agentcli/core"
-	"qterm/internal/ansitext"
 	"qterm/internal/chat"
 	"qterm/internal/config"
-	"qterm/internal/shellenv"
 )
 
 // AgentCLIInstall is one agent's own CLI: whether it is on this machine and
@@ -100,16 +96,10 @@ func (a *App) AgentSignOut(adapterID string) error {
 	if command == "" {
 		return fmt.Errorf("Sign out from the agent’s own terminal.")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), signOutWithin)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", command)
-	home := core.UserHomeDir()
-	cmd.Dir, cmd.Env = home, shellenv.Env(home)
-	out, err := cmd.CombinedOutput()
+	err := signOut(command, core.EnvChange{})
 	a.agentInstallsChanged()
 	if err != nil {
-		lines := strings.Split(ansitext.Plain(out), "\n")
-		return fmt.Errorf("%s couldn’t sign out. %s", ad.Name(), lines[len(lines)-1])
+		return fmt.Errorf("%s couldn’t sign out. %s", ad.Name(), err)
 	}
 	return nil
 }
@@ -184,8 +174,7 @@ func (a *App) installerFinished(sessionID string) {
 func (a *App) agentInstallsChanged() {
 	list := agentcli.CLIInstalls(true)
 	a.emit(eventAgentInstallsChanged, list)
-	a.health().SetupChanged()
-	a.usageProvidersChanged()
+	a.accountsChanged()
 	go a.providerUpdates().Check("", false)
 	go a.lookForMissingModels()
 	installed := make(map[string]bool, len(list))

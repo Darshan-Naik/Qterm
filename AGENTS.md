@@ -175,6 +175,16 @@ apps/desktop/internal/sessionsearch/
   # across sessions and the sidebar's. app_session_index.go keeps it in step.
   # Never log what is in it.
 
+apps/desktop/app_agent_accounts.go, internal/agentcli/core/accounts.go, packages/ui/src/features/agent-accounts/
+  # Several accounts of one agent at once. Each past the CLI's own login is a folder the CLI
+  # is pointed at (<data>/accounts/<agent>/<id>), linked to the user's own one for what the
+  # adapter lists as shared: setup and conversations, never a login or a company's policy.
+  # An agent that can does it by implementing core.AccountKeeper. A session keeps its account
+  # (SessionMeta.AccountID, "" is the own login); new ones get the one in use. Whatever starts
+  # a CLI for a session asks readyAccount for its environment. Limits, and what is wrong with
+  # an agent, are an account's (agentpick.Key). Never move a session to another account
+  # without the user saying so, a used up plan included.
+
 apps/desktop/internal/agentusage/
   # token totals and plan limits: one Source per agent (source.go), kept live by Service
 

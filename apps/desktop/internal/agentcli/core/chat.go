@@ -24,6 +24,8 @@ type Features struct {
 	// TerminalInstructions: it takes the user's standing instructions when it
 	// starts in a terminal, not only in a chat.
 	TerminalInstructions bool `json:"terminalInstructions,omitempty"`
+	// Accounts: it can be signed in to several at once.
+	Accounts bool `json:"accounts,omitempty"`
 }
 
 // Featured is implemented by adapters that advertise capability flags.
@@ -44,8 +46,10 @@ type Chatter interface {
 
 // ChatStartOptions opens one conversation with a chat-capable agent.
 type ChatStartOptions struct {
-	SessionID      string
-	Cwd            string
+	SessionID string
+	Cwd       string
+	// Env has it run on another account than the CLI's own.
+	Env            EnvChange
 	ResumeID       string
 	PermissionMode string
 	Model          string
@@ -395,6 +399,7 @@ func AdapterFeatures(a Adapter) Features {
 	if f, ok := a.(Featured); ok {
 		features = f.Features()
 	}
+	_, features.Accounts = AccountsOf(a)
 	_, toolless := provider.(ToollessChat)
 	features.AppTools = features.Chat && !toolless
 	features.TerminalInstructions = TakesInstructions(a)

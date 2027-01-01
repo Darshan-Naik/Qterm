@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"qterm/internal/agentcli/core"
 )
 
 // Window is one live rate-limit gauge from a CLI usage command or session log.
@@ -70,9 +72,12 @@ type Report struct {
 	Totals    Totals      `json:"totals"`
 	ByModel   []ModelStat `json:"byModel"`
 	Daily     []DayStat   `json:"daily"`
-	Limits    *Limits     `json:"limits"`
-	FirstAt   *int64      `json:"firstAt"`
-	LastAt    *int64      `json:"lastAt"`
+	// AccountID is whose the limits are: the account new work goes to. The
+	// tokens are everything the agent did here, on any account.
+	AccountID string  `json:"accountId,omitempty"`
+	Limits    *Limits `json:"limits"`
+	FirstAt   *int64  `json:"firstAt"`
+	LastAt    *int64  `json:"lastAt"`
 	// FetchedAt is when this was last read, in unix milliseconds.
 	FetchedAt int64 `json:"fetchedAt,omitempty"`
 }
@@ -82,6 +87,27 @@ type AdapterRef struct {
 	ID   string
 	Name string
 	Path string // binary path when Available
+	// Account is the one work goes to unless said otherwise; "" is the CLI's
+	// own login.
+	Account string
+	// Env has the CLI run on that account.
+	Env core.EnvChange
+	// Others are the further accounts it is signed in to.
+	Others []AccountRef
+}
+
+// AccountRef is one more account of an agent's.
+type AccountRef struct {
+	ID  string
+	Env core.EnvChange
+}
+
+// AccountLimits is how much of one account's plan is used.
+type AccountLimits struct {
+	AdapterID string  `json:"adapterId"`
+	AccountID string  `json:"accountId"`
+	Limits    *Limits `json:"limits"`
+	FetchedAt int64   `json:"fetchedAt,omitempty"`
 }
 
 func finalizeReport(r *Report) {

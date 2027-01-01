@@ -111,7 +111,7 @@ export function SessionInspector() {
       case "context":
         return <ContextSection key={`${id}:${session.id}`} sessionId={chatId} />;
       case "usage":
-        return <UsageSection key={id} adapterId={adapterId} />;
+        return <UsageSection key={id} adapterId={adapterId} accountId={session.accountId} />;
       case "changes":
         return (
           <ChangesSection key={id} sessionId={session.id} projectId={project?.id ?? null} path={gitPath} git={git} />

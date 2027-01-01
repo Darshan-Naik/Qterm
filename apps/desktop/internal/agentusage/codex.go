@@ -60,7 +60,7 @@ func codexLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, erro
 	defer done()
 	ctx, cancel := context.WithTimeout(ctx, codexCLITimeout)
 	defer cancel()
-	answer, err := codex.ReadRateLimits(ctx, ref.Path)
+	answer, err := codex.ReadRateLimits(ctx, ref.Path, m.Account)
 	if err != nil {
 		return nil, err
 	}

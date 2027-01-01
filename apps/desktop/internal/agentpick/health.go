@@ -29,7 +29,7 @@ type Trouble struct {
 type Health struct {
 	mu       sync.Mutex
 	now      func() time.Time
-	troubles map[string]Trouble
+	troubles map[string]Trouble // by Key
 	works    map[string]bool
 }
 
@@ -38,10 +38,19 @@ func NewHealth() *Health {
 	return &Health{now: time.Now, troubles: map[string]Trouble{}, works: map[string]bool{}}
 }
 
+// Key is what an agent's troubles are kept under: a limit or a sign-in is one
+// account's, and says nothing about the next.
+func Key(adapterID, account string) string {
+	if account == "" {
+		return adapterID
+	}
+	return adapterID + "@" + account
+}
+
 // Failed records why a turn failed on an agent. An error that says nothing
 // about the agent itself is not kept.
-func (h *Health) Failed(adapterID string, f chat.Failure) {
-	if adapterID == "" || f.Kind == chat.FailureOther {
+func (h *Health) Failed(key string, f chat.Failure) {
+	if key == "" || f.Kind == chat.FailureOther {
 		return
 	}
 	h.mu.Lock()
@@ -50,16 +59,16 @@ func (h *Health) Failed(adapterID string, f chat.Failure) {
 	if f.ResetsAt > 0 {
 		t.Until = time.UnixMilli(f.ResetsAt)
 	}
-	h.troubles[adapterID] = t
-	delete(h.works, adapterID)
+	h.troubles[key] = t
+	delete(h.works, key)
 }
 
 // Works records that a turn went through on an agent.
-func (h *Health) Works(adapterID string) {
+func (h *Health) Works(key string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.troubles, adapterID)
-	h.works[adapterID] = true
+	delete(h.troubles, key)
+	h.works[key] = true
 }
 
 // SetupChanged forgets what an install or a sign-in may just have put right.
@@ -74,10 +83,10 @@ func (h *Health) SetupChanged() {
 }
 
 // Trouble is what is wrong with an agent, if anything is.
-func (h *Health) Trouble(adapterID string) (Trouble, bool) {
+func (h *Health) Trouble(key string) (Trouble, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	t, ok := h.troubles[adapterID]
+	t, ok := h.troubles[key]
 	if !ok {
 		return Trouble{}, false
 	}
@@ -87,30 +96,30 @@ func (h *Health) Trouble(adapterID string) (Trouble, bool) {
 			until = t.since.Add(unknownLimit)
 		}
 		if h.now().After(until) {
-			delete(h.troubles, adapterID)
+			delete(h.troubles, key)
 			return Trouble{}, false
 		}
 	}
 	return t, true
 }
 
-func (h *Health) worked(adapterID string) bool {
+func (h *Health) worked(key string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.works[adapterID]
+	return h.works[key]
 }
 
 // Problem is what stands in the way of giving an agent work right now, in words
 // for another agent; "" when nothing does.
 func (h *Health) Problem(a Agent) string {
-	if t, ok := h.Trouble(a.ID); ok {
+	if t, ok := h.Trouble(Key(a.ID, a.Account)); ok {
 		return t.String()
 	}
 	if !a.Installed {
 		return Trouble{Kind: chat.FailureNotInstalled}.String()
 	}
 	// Its CLI's word for it, unless it has been seen to work since.
-	if a.SignedOut && !h.worked(a.ID) {
+	if a.SignedOut && !h.worked(Key(a.ID, a.Account)) {
 		return Trouble{Kind: chat.FailureSignIn}.String()
 	}
 	return ""

@@ -129,6 +129,7 @@ func (a *App) ResumeAgentSession(cli, sessionID, projectID string) (SessionDTO, 
 	}
 	a.bindAgentSession(sessionID, dto.ID)
 	a.persistSessionAgent(dto.ID, cli, sessionID)
+	a.setSessionAccount(dto.ID, a.store.Get().AccountInUse(cli))
 	a.writeResumeCommand(dto.ID, cli, sessionID)
 
 	return dto, nil
@@ -175,19 +176,22 @@ func (a *App) ActiveAgentBinds() map[string]string {
 }
 
 type SessionDTO struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	ProjectID       string    `json:"projectId"`
-	Cwd             string    `json:"cwd"`
-	Pinned          bool      `json:"pinned"`
-	CreatedAt       time.Time `json:"createdAt"`
-	AgentCLI        string    `json:"agentCli,omitempty"`
-	Kind            string    `json:"kind,omitempty"`
-	View            string    `json:"view,omitempty"`
-	AdapterID       string    `json:"adapterId,omitempty"`
-	ParentSessionID string    `json:"parentSessionId,omitempty"`
-	CreatedBy       string    `json:"createdBy,omitempty"`
-	BotID           string    `json:"botId,omitempty"`
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	ProjectID string    `json:"projectId"`
+	Cwd       string    `json:"cwd"`
+	Pinned    bool      `json:"pinned"`
+	CreatedAt time.Time `json:"createdAt"`
+	AgentCLI  string    `json:"agentCli,omitempty"`
+	Kind      string    `json:"kind,omitempty"`
+	View      string    `json:"view,omitempty"`
+	AdapterID string    `json:"adapterId,omitempty"`
+	// AccountID is which of its agent's accounts it runs on, empty for the
+	// agent's own login.
+	AccountID       string `json:"accountId,omitempty"`
+	ParentSessionID string `json:"parentSessionId,omitempty"`
+	CreatedBy       string `json:"createdBy,omitempty"`
+	BotID           string `json:"botId,omitempty"`
 	// BotRun is set on what a bot started in a project, and says who holds it.
 	BotRun *config.BotRun `json:"botRun,omitempty"`
 	// KeptBy is the bot that has the session to itself: a worker, or what it runs
@@ -215,7 +219,7 @@ func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
 	if meta, ok := a.sessionMeta(s.ID); ok {
 		dto.Kind = meta.Kind
 		dto.View = meta.View
-		dto.AdapterID = meta.AdapterID
+		dto.AdapterID, dto.AccountID = meta.AdapterID, a.accountOf(meta)
 		dto.ParentSessionID = meta.ParentSessionID
 		dto.CreatedBy = meta.CreatedBy
 		dto.BotID = meta.BotID

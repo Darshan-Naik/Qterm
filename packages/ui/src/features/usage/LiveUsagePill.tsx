@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { workingSession } from "@/lib/workingSession";
 import { uiStore, useUI } from "@/store/ui";
 import { hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline";
-import { useLiveUsage } from "./liveUsage";
+import { reportOnAccount, useLiveUsage } from "./liveUsage";
 import { hideLiveUsage } from "./liveUsagePref";
 import { LiveUsagePanel } from "./LiveUsagePanel";
 import { UsageBar } from "./UsageBar";
@@ -21,6 +21,9 @@ function useCurrentAgent(): string {
   });
 }
 
+/** The account it runs on, "" for the agent's own login. */
+const useCurrentAccount = () => useUI((s) => workingSession(s)?.accountId ?? "");
+
 /**
  * How much of a plan is left, at a glance: the agent in front, or the fullest
  * plan when it has none. Opens onto every agent's limits. Whether it is in a
@@ -29,8 +32,14 @@ function useCurrentAgent(): string {
 export function LiveUsagePill() {
   const [open, setOpen] = useState(false);
   const { side, align } = useBarPlacement();
-  const { reports, updatedAt, syncingAdapterIds } = useLiveUsage();
+  const { reports: all, accounts, updatedAt, syncingAdapterIds } = useLiveUsage();
   const currentId = useCurrentAgent();
+  const accountId = useCurrentAccount();
+  // The session in front may be on another account than new ones get.
+  const reports = useMemo(
+    () => all.map((r) => (r.adapterId === currentId ? reportOnAccount(r, accounts, accountId) : r)),
+    [all, accounts, currentId, accountId]
+  );
   const ordered = useMemo(() => orderReports(reports.filter(hasUsage), currentId), [reports, currentId]);
   const primary = useMemo(() => primaryReport(reports, currentId), [reports, currentId]);
   const headline = headlineWindow(primary?.limits?.windows);

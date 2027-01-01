@@ -23,7 +23,7 @@ func (provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (core.
 		return nil, fmt.Errorf("%s", errNotInstalled)
 	}
 	c := newConnection(opts, host)
-	rpc := openRPC(bin, opts.Cwd, opts.SessionID, acp.RPCHandlers{
+	rpc := openRPC(bin, opts.Cwd, opts.SessionID, opts.Env, acp.RPCHandlers{
 		OnNotification: c.onNotification,
 		OnRequest:      c.onRequest,
 		OnExit:         c.onExit,

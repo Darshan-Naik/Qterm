@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, LogIn, LogOut, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
+import { Copy, ExternalLink, LogIn, LogOut, MoreHorizontal, RefreshCw, Unplug, UserRoundPlus, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -10,10 +10,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
+import { AccountRows } from "@/features/agent-accounts";
 import type { ProviderUpdate } from "@/features/provider-updates";
 import { formatVersion, isBehind, isRunning } from "@/features/provider-updates/providerUpdateModel";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { agentStatus, type AgentStatusTone } from "@/lib/agentStatus";
+import { useAgentAccounts } from "@/lib/agentAccounts";
 import { pathOnMachine } from "@/lib/machineNames";
 import type { AgentInstall } from "@/lib/agentInstalls";
 import type { AgentCLI } from "@/lib/providers";
@@ -34,6 +36,10 @@ type ProviderCardProps = {
   update: ProviderUpdate | undefined;
   /** False while its sign-in is still being looked up. */
   checked?: boolean;
+  /** The computer it is on, "" for this one. */
+  machineId: string;
+  /** Signs in to one more account of it. */
+  onAddAccount: () => void;
   /** Its tools are only shown for this computer's agents. */
   onOpenTools?: () => void;
 };
@@ -54,11 +60,20 @@ export function ProviderCard({
   actions,
   update,
   checked = true,
+  machineId,
+  onAddAccount,
   onOpenTools,
 }: ProviderCardProps) {
   const busy = actions.busyId === cli.id;
-  const status = agentStatus(true, install);
-  const signedOut = install?.authStatus === "not-signed-in";
+  const accounts = useAgentAccounts(cli.id, machineId, Boolean(cli.features?.accounts));
+  const several = (accounts?.length ?? 0) > 1;
+  const inUse = accounts?.find((a) => a.active);
+  const own = agentStatus(true, install);
+  // With several, how it stands is how the one in use does, and each signs in on its own row.
+  const status: ReturnType<typeof agentStatus> = several && inUse
+    ? { ...own, label: `${accounts?.length} accounts`, tone: inUse.signedIn ? "ok" : "warn" }
+    : own;
+  const signedOut = !several && install?.authStatus === "not-signed-in";
   const needsSetup = Boolean(cli.integrated && cli.available && !cli.installed);
   const stale = Boolean(cli.integrated && cli.installed && cli.outdated);
 
@@ -151,13 +166,19 @@ export function ProviderCard({
                     Tools
                   </DropdownMenuItem>
                 ) : null}
-                {cli.signInCommand && !signedOut ? (
-                  <DropdownMenuItem onSelect={() => void actions.signIn(cli)}>
-                    <LogIn className="size-3.5 opacity-70" />
-                    {install?.authStatus === "connected" ? "Use another account" : "Sign in"}
+                {cli.features?.accounts ? (
+                  <DropdownMenuItem onSelect={onAddAccount}>
+                    <UserRoundPlus className="size-3.5 opacity-70" />
+                    Add account
                   </DropdownMenuItem>
                 ) : null}
-                {cli.signOutCommand && install?.authStatus === "connected" ? (
+                {cli.signInCommand && !signedOut && !several ? (
+                  <DropdownMenuItem onSelect={() => void actions.signIn(cli)}>
+                    <LogIn className="size-3.5 opacity-70" />
+                    {install?.authStatus === "connected" ? "Sign in as someone else" : "Sign in"}
+                  </DropdownMenuItem>
+                ) : null}
+                {cli.signOutCommand && !several && install?.authStatus === "connected" ? (
                   <DropdownMenuItem onSelect={() => void actions.signOut(cli)}>
                     <LogOut className="size-3.5 opacity-70" />
                     Sign out
@@ -212,6 +233,7 @@ export function ProviderCard({
           />
         </div>
       </div>
+      <AccountRows accounts={accounts} machineId={machineId} className="ml-8" />
     </div>
   );
 }

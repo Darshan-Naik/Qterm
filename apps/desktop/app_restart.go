@@ -91,6 +91,7 @@ func (a *App) RestartSession(sessionID string) error {
 		Cwd:       cwd,
 		Pinned:    meta.Pinned,
 		CreatedAt: created,
+		Env:       a.terminalEnv(meta),
 	})
 	if err != nil {
 		if parked && a.store != nil {

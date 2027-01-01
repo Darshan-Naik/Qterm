@@ -49,9 +49,29 @@ func (a *App) usageAgents() []agentusage.AdapterRef {
 		if !ok && !ad.Installed() {
 			continue
 		}
-		refs = append(refs, agentusage.AdapterRef{ID: ad.ID(), Name: ad.Name(), Path: path})
+		refs = append(refs, a.usageRef(agentusage.AdapterRef{ID: ad.ID(), Name: ad.Name(), Path: path}))
 	}
 	return refs
+}
+
+// usageRef says which accounts an agent's usage is read for: first the one in use.
+func (a *App) usageRef(ref agentusage.AdapterRef) agentusage.AdapterRef {
+	cfg := a.store.Get()
+	accounts := cfg.AccountsOf(ref.ID)
+	if len(accounts) == 0 {
+		return ref
+	}
+	ref.Account = cfg.AccountInUse(ref.ID)
+	ref.Env = a.accountEnv(ref.ID, ref.Account)
+	if ref.Account != "" {
+		ref.Others = append(ref.Others, agentusage.AccountRef{})
+	}
+	for _, acc := range accounts {
+		if acc.ID != ref.Account {
+			ref.Others = append(ref.Others, agentusage.AccountRef{ID: acc.ID, Env: a.accountEnv(ref.ID, acc.ID)})
+		}
+	}
+	return ref
 }
 
 func (a *App) startUsage() { a.usage().Start() }
@@ -72,7 +92,8 @@ func (a *App) usageOnFocus() {
 // usageAfterTurn reads an agent's usage again once a turn of its has ended.
 func (a *App) usageAfterTurn(sessionID string) {
 	if !a.shuttingDown && a.ready {
-		a.usage().TurnEnded(a.sessionAdapter(sessionID))
+		meta, _ := a.sessionMeta(sessionID)
+		a.usage().TurnEnded(sessionAdapterID(meta.AdapterID, meta.AgentCLI), a.accountOf(meta))
 	}
 }
 

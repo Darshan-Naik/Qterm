@@ -21,12 +21,15 @@ const (
 
 // Spec describes a new agent session to create.
 type Spec struct {
-	ID         string // set when something has to point at the session first
-	ProjectID  string
-	Name       string
-	NameFixed  bool // the name was chosen for it: no title taken from its prompts
-	Cwd        string
-	AdapterID  string
+	ID        string // set when something has to point at the session first
+	ProjectID string
+	Name      string
+	NameFixed bool // the name was chosen for it: no title taken from its prompts
+	Cwd       string
+	AdapterID string
+	// AccountID is which of the agent's accounts it runs on: empty for the one in
+	// use, config.OwnAccount for the CLI's own login.
+	AccountID  string
 	View       string // cli | chat; empty = cli
 	ParentID   string
 	CreatedBy  string // "agent" when spawned by control tools

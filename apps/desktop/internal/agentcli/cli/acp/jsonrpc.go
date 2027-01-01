@@ -56,12 +56,12 @@ func notifyExit(fn func(string), msg string) {
 	}
 }
 
-func openJSONRPC(bin string, args []string, cwd string, env map[string]string, h rpcHandlers) *jsonRPC {
+func openJSONRPC(bin string, args []string, cwd string, base []string, env map[string]string, h rpcHandlers) *jsonRPC {
 	cmd := exec.Command(bin, args...)
 	if cwd != "" {
 		cmd.Dir = cwd
 	}
-	cmd.Env = mergeEnv(os.Environ(), env)
+	cmd.Env = mergeEnv(base, env)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		notifyExit(h.onExit, err.Error())
@@ -356,8 +356,9 @@ type RPCHandlers struct {
 // own protocol over the same NDJSON framing.
 type RPCClient struct{ r *jsonRPC }
 
-// OpenRPC starts bin with args and talks JSON-RPC over its stdio.
-func OpenRPC(bin string, args []string, cwd string, env map[string]string, h RPCHandlers) *RPCClient {
+// OpenRPC starts bin with args and talks JSON-RPC over its stdio. env goes over
+// base.
+func OpenRPC(bin string, args []string, cwd string, base []string, env map[string]string, h RPCHandlers) *RPCClient {
 	handlers := rpcHandlers{
 		onNotification: func(method string, params jsonValue) {
 			if h.OnNotification != nil {
@@ -375,7 +376,7 @@ func OpenRPC(bin string, args []string, cwd string, env map[string]string, h RPC
 			}
 		},
 	}
-	return &RPCClient{r: openJSONRPC(bin, args, cwd, env, handlers)}
+	return &RPCClient{r: openJSONRPC(bin, args, cwd, base, env, handlers)}
 }
 
 // Request sends a request and waits for its result.

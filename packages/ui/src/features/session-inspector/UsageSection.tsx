@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { formatCompact } from "@/features/usage/format";
 import { hasLimits, reportPercent } from "@/features/usage/headline";
 import { LimitGauges } from "@/features/usage/LimitGauges";
-import { refreshUsage, useLiveUsage } from "@/features/usage/liveUsage";
+import { refreshUsage, reportOnAccount, useLiveUsage } from "@/features/usage/liveUsage";
 import { errorMessage } from "@/lib/errorMessage";
 import { uiStore } from "@/store/ui";
 import { useRefresh } from "./inspectorContext";
@@ -10,9 +10,10 @@ import { InspectorSection } from "./InspectorSection";
 import { headerButton } from "./styles";
 
 /** What is left of the plan this session runs on. `adapterId` is "" for a plain terminal. */
-export function UsageSection({ adapterId }: { adapterId: string }) {
-  const { reports, updatedAt, syncing, syncingAdapterIds } = useLiveUsage();
-  const report = reports.find((r) => r.adapterId === adapterId);
+export function UsageSection({ adapterId, accountId }: { adapterId: string; accountId?: string }) {
+  const { reports, accounts, updatedAt, syncing, syncingAdapterIds } = useLiveUsage();
+  const ofAgent = reports.find((r) => r.adapterId === adapterId);
+  const report = ofAgent && reportOnAccount(ofAgent, accounts, accountId);
   const reading = syncing || syncingAdapterIds.includes(adapterId);
   const refresh = () =>
     adapterId

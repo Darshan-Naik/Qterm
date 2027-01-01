@@ -107,6 +107,8 @@ export type SessionInfo = {
   /** cli | chat; empty means cli. */
   view?: SessionView;
   adapterId?: string;
+  /** Which of that agent's accounts it runs on; unset is the agent's own login. */
+  accountId?: string;
   parentSessionId?: string;
   createdBy?: string;
   /** Set on a bot's own conversation. */

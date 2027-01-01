@@ -32,6 +32,8 @@ export type NewChatDraft = {
   choices: Record<string, ChatChoices>;
   /** Faster answers or ultracode, by agent: they go with the chat this starts, and no further. */
   boosts: Record<string, ChatBoosts>;
+  /** The account picked for it, by computer and agent. None picked is the one in use there. */
+  accounts: Record<string, string>;
   text: string;
   attachments: ComposerAttachment[];
   orchestrator: OrchestratorSetupState;
@@ -47,6 +49,7 @@ export const EMPTY_NEW_CHAT_DRAFT: NewChatDraft = {
   agents: {},
   choices: {},
   boosts: {},
+  accounts: {},
   text: "",
   attachments: [],
   orchestrator: DEFAULT_ORCHESTRATOR_SETUP,

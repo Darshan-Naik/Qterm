@@ -305,10 +305,11 @@ func (a *App) typeAgentCommand(sessionID, adapterID, command string, settle time
 			a.onPtyData(sessionID, []byte("\x1b[2mUpdating the agent…\x1b[0m\r\n"))
 		})
 		time.Sleep(settle)
-		if _, live := a.pty.Get(sessionID); !live {
+		sess, live := a.pty.Get(sessionID)
+		if !live {
 			return
 		}
-		command = a.guardMissingCLI(adapterID, strings.TrimSpace(command))
+		command = a.guardMissingCLI(adapterID, a.onItsAccount(sess, adapterID, strings.TrimSpace(command)))
 		_ = a.WriteSessionInternal(sessionID, command+"\r")
 	}()
 }

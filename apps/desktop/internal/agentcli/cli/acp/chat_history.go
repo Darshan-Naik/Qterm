@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"os"
 	"time"
 
 	"qterm/internal/agentcli/core"
@@ -21,7 +22,7 @@ func (p *provider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
 	exited := make(chan struct{})
 	ready := make(chan struct{})
 	var rpc *jsonRPC
-	rpc = openJSONRPC(bin, p.agent.Args, cwd, p.agent.Env, rpcHandlers{
+	rpc = openJSONRPC(bin, p.agent.Args, cwd, os.Environ(), p.agent.Env, rpcHandlers{
 		onNotification: func(method string, params jsonValue) {
 			if method != "session/update" {
 				return

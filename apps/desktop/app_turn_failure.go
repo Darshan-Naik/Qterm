@@ -31,13 +31,15 @@ func (a *App) health() *agentpick.Health {
 // turnWentThrough: the agent works, and a limit that had stopped this session
 // is gone for the others waiting on it too.
 func (a *App) turnWentThrough(ev chat.TurnEvent) {
-	adapterID := a.sessionAdapter(ev.SessionID)
+	meta, _ := a.sessionMeta(ev.SessionID)
+	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
 	if adapterID == "" {
 		return
 	}
-	a.health().Works(adapterID)
+	account := a.accountOf(meta)
+	a.health().Works(agentpick.Key(adapterID, account))
 	if ev.Resumed {
-		a.limitLifted(adapterID)
+		a.limitLifted(adapterID, account)
 	}
 }
 
@@ -50,10 +52,14 @@ func (a *App) turnFailed(sessionID string, f chat.Failure, resumed bool) bool {
 		return false
 	}
 	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+	account := a.accountOf(meta)
+	if a.startsOver(meta, f) {
+		return true
+	}
 	waits := false
 	if f.Kind == chat.FailureLimit {
 		if f.ResetsAt <= time.Now().UnixMilli() {
-			f.ResetsAt = a.limitResetAt(adapterID)
+			f.ResetsAt = a.limitResetAt(adapterID, account)
 		}
 		// Taken up again, or gone, while that was looked up.
 		if !a.chat.SetLimitReset(sessionID, f.ItemID, f.ResetsAt) {
@@ -63,23 +69,23 @@ func (a *App) turnFailed(sessionID string, f chat.Failure, resumed bool) bool {
 			waits = a.chat.SetAutoContinue(sessionID, f.ItemID, true) == nil
 		}
 	}
-	a.health().Failed(adapterID, f)
+	a.health().Failed(agentpick.Key(adapterID, account), f)
 	for _, hook := range a.failureHooks {
 		hook(sessionID, f, waits)
 	}
 	return waits
 }
 
-// limitResetAt is when an agent's usage limit resets, for one that doesn't say
-// so itself; 0 when nobody knows.
-func (a *App) limitResetAt(adapterID string) int64 {
+// limitResetAt is when one of an agent's accounts can be used again, for an agent
+// that doesn't say so itself; 0 when nobody knows.
+func (a *App) limitResetAt(adapterID, account string) int64 {
 	if a.askLimitReset != nil {
 		return a.askLimitReset(adapterID)
 	}
 	if !a.ready {
 		return 0
 	}
-	return a.usage().LimitResetAt(adapterID)
+	return a.usage().LimitResetAt(adapterID, account)
 }
 
 // resumesByItself reports whether a session waits out a usage limit without

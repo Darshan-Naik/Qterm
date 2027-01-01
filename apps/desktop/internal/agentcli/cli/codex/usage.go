@@ -13,9 +13,10 @@ const noPlanLogin = -32600
 
 // ReadRateLimits asks the CLI's app-server how much of the account's plan is
 // used: the same numbers its `/status` shows, with the CLI's own login and no
-// model turn. An account with no plan to report on has none.
-func ReadRateLimits(ctx context.Context, bin string) (map[string]any, error) {
-	rpc := openRPC(bin, core.UserHomeDir(), "", acp.RPCHandlers{})
+// model turn. An account with no plan to report on has none. env names the
+// account, where it isn't the CLI's own.
+func ReadRateLimits(ctx context.Context, bin string, env core.EnvChange) (map[string]any, error) {
+	rpc := openRPC(bin, core.UserHomeDir(), "", env, acp.RPCHandlers{})
 	defer rpc.Close()
 	defer context.AfterFunc(ctx, rpc.Close)()
 	if err := handshake(rpc); err != nil {

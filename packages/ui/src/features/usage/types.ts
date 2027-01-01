@@ -46,9 +46,20 @@ export type AgentUsageReport = {
   totals: UsageTotals;
   byModel: UsageModelStat[];
   daily: UsageDayStat[];
+  /** Whose limits these are, where the agent has several accounts; unset for its own login. */
+  accountId?: string;
   limits: UsageLimits | null;
   firstAt: number | null;
   lastAt: number | null;
   /** Unix ms of when this was read. */
+  fetchedAt?: number;
+};
+
+/** How much is left of one account's plan. */
+export type AccountLimits = {
+  adapterId: string;
+  /** "" for the agent's own login. */
+  accountId: string;
+  limits: UsageLimits | null;
   fetchedAt?: number;
 };

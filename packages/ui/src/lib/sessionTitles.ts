@@ -19,6 +19,7 @@ type SessionInput = {
   kind?: string;
   view?: string;
   adapterId?: string;
+  accountId?: string;
   parentSessionId?: string;
   createdBy?: string;
   botId?: string;
@@ -56,6 +57,7 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
       kind: s.kind || prior?.kind,
       view,
       adapterId: s.adapterId || prior?.adapterId,
+      accountId: s.accountId || undefined,
       parentSessionId: s.parentSessionId || prior?.parentSessionId,
       createdBy: s.createdBy || prior?.createdBy,
       botId: s.botId || prior?.botId,

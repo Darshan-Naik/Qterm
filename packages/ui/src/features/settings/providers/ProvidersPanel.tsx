@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
+import { AddProviderDialog } from "@/features/agent-accounts";
 import { runAgentInstaller } from "@/features/agent-installs";
+import type { AgentCLI } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { uiStore } from "@/store/ui";
 import { SettingsGroup } from "../ui/SettingsGroup";
@@ -23,6 +26,8 @@ export function ProvidersPanel({ machineId = "", onOpenTools }: { machineId?: st
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ProviderFilter>("all");
   const [rescanning, setRescanning] = useState(false);
+  // Open on every provider, or on one more account of this one.
+  const [adding, setAdding] = useState<{ cli?: AgentCLI } | null>(null);
 
   const { here, missing } = useMemo(
     () => splitProviders(clis ?? [], { query, filter, disabled, defaultId }),
@@ -54,6 +59,10 @@ export function ProvidersPanel({ machineId = "", onOpenTools }: { machineId?: st
           <RefreshCw className={cn("size-3.5", rescanning && "animate-spin")} />
           Rescan
         </Button>
+        <Button disabled={!clis} onClick={() => setAdding({})}>
+          <Plus className="size-3.5" />
+          Add provider
+        </Button>
       </SettingsToolbar>
 
       {here.length > 0 ? (
@@ -69,6 +78,8 @@ export function ProvidersPanel({ machineId = "", onOpenTools }: { machineId?: st
               isDefault={cli.id === defaultId}
               canDisable={enabledCount > 1}
               actions={actions}
+              machineId={machineId}
+              onAddAccount={() => setAdding({ cli })}
               onOpenTools={onOpenTools ? () => onOpenTools(cli.id) : undefined}
             />
           ))}
@@ -88,6 +99,19 @@ export function ProvidersPanel({ machineId = "", onOpenTools }: { machineId?: st
           {failed ? "Could not list its agents." : clis ? "No matching providers." : "Looking for agents…"}
         </p>
       ) : null}
+
+      <AnimatePresence>
+        {adding ? (
+          <AddProviderDialog
+            clis={clis ?? []}
+            machineId={machineId}
+            startWith={adding.cli}
+            isHere={isHere}
+            onInstall={(cli) => void install(cli.id)}
+            onClose={() => setAdding(null)}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

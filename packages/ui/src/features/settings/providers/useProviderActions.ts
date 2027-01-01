@@ -5,6 +5,7 @@ import type { ProviderUpdate } from "@/features/provider-updates";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
 import { callOn } from "@/lib/onMachine";
+import { terminalText } from "@/lib/terminalText";
 import { providerLabel, type AgentCLI } from "@/lib/providers";
 import { uiStore } from "@/store/ui";
 import { EventsOn } from "../../../../wailsjs/runtime/runtime";
@@ -19,18 +20,6 @@ export type ProviderSignInRun = {
 
 const MAX_SIGN_IN_LOG = 12_000;
 
-function decodeOutput(data: string): string {
-  try {
-    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
-    return new TextDecoder().decode(bytes)
-      .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
-      .replace(/\r/g, "")
-      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
-  } catch {
-    return "";
-  }
-}
-
 /** Changing a provider, here or on a machine: which one is busy, and what can be done to it. */
 export function useProviderActions(onChanged: () => void, machineId = "") {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -39,7 +28,7 @@ export function useProviderActions(onChanged: () => void, machineId = "") {
   useEffect(() => {
     const offData = EventsOn("pty:data", (event: { sessionId?: string; data?: string }) => {
       if (!event?.sessionId || !event.data) return;
-      const chunk = decodeOutput(event.data);
+      const chunk = terminalText(event.data);
       if (!chunk) return;
       setSignIns((current) => {
         const hit = Object.entries(current).find(([, run]) => run.sessionId === event.sessionId);
@@ -124,7 +113,7 @@ export function useProviderActions(onChanged: () => void, machineId = "") {
           [cli.id]: { ...(current[cli.id] ?? { output: "", done: false }), sessionId },
         }));
         const snapshot = (await GetScrollback(sessionId)) as { data?: string };
-        const output = snapshot?.data ? decodeOutput(snapshot.data) : "";
+        const output = snapshot?.data ? terminalText(snapshot.data) : "";
         if (output) {
           setSignIns((current) => ({
             ...current,

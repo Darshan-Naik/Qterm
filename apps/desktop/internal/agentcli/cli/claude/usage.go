@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
 
 	"qterm/internal/agentcli/core"
@@ -13,13 +14,14 @@ import (
 // ReadPlanUsage asks the CLI how much of the account's plan is used, as data.
 // It is started only for that question: nothing is said, nothing is saved,
 // and none of the user's MCP servers come up. A CLI too old to answer is an
-// error.
-func ReadPlanUsage(ctx context.Context, bin string) (map[string]any, error) {
+// error. env names the account, where it isn't the CLI's own.
+func ReadPlanUsage(ctx context.Context, bin string, env core.EnvChange) (map[string]any, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	cmd := exec.CommandContext(ctx, bin,
 		"--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
 		"--no-session-persistence", "--strict-mcp-config")
 	cmd.Dir = core.UserHomeDir()
+	cmd.Env = env.Apply(os.Environ())
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()

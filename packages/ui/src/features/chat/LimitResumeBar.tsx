@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Hourglass } from "lucide-react";
 import { toast } from "sonner";
+import { ContinueOnAccount } from "@/features/agent-accounts";
 import { errorMessage } from "@/lib/errorMessage";
 import { formatTime } from "@/lib/formatTime";
 import { useUI } from "@/store/ui";
@@ -32,6 +33,7 @@ export function LimitResumeBar({ sessionId, readOnly }: { sessionId: string; rea
       </span>
       {readOnly ? null : (
         <>
+          <ContinueOnAccount sessionId={sessionId} className={`${ACTION} max-w-56 font-medium text-foreground`} />
           <button
             type="button"
             onClick={() => run(ChatResumeNow(sessionId))}

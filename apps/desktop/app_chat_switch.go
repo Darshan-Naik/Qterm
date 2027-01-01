@@ -142,6 +142,7 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 			// Those rewinds were of the old agent's record.
 			s.RewoundFrom = nil
 			if adapterID != current {
+				s.AccountID = cfg.AccountInUse(adapterID)
 				s.Boosts = savedBoosts(to.boosts) // those on were the old one's
 			}
 			if to.to == nil {

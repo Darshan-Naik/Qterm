@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { IconButton } from "@/components/ui/icon-button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
+import { SessionAccount } from "@/features/agent-accounts";
 import { AgentModelPicker, useModelPicker, type AgentPick, type ChatBoosts, type PickedPart } from "@/features/agent-choices";
 import { DictateButton, useInlineDictation } from "@/features/dictation";
 import { Doodle, type DoodlePlace } from "@/features/doodle";
@@ -651,6 +652,16 @@ export function ChatComposer({
             max={contextMax}
             locked={modeLocked || disabled}
             busy={busy || queuedList.length > 0 || backgroundWork}
+          />
+        ) : null}
+
+        {!compact && sessionKey && picked ? (
+          <SessionAccount
+            sessionId={sessionKey}
+            adapterId={picked.adapterId}
+            busy={busy || backgroundWork}
+            disabled={disabled || modeLocked}
+            backTo={inputRef}
           />
         ) : null}
 

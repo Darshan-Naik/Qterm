@@ -3,6 +3,7 @@ package agentusage
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,10 +26,12 @@ const (
 
 // Snapshot is the last reading of every agent, and which are being read.
 type Snapshot struct {
-	Reports    []Report `json:"reports"`
-	UpdatedAt  int64    `json:"updatedAt,omitempty"` // unix milliseconds
-	Syncing    bool     `json:"syncing"`
-	SyncingIDs []string `json:"syncingAdapterIds"`
+	Reports []Report `json:"reports"`
+	// Accounts are the further accounts of agents signed in to several.
+	Accounts   []AccountLimits `json:"accounts,omitempty"`
+	UpdatedAt  int64           `json:"updatedAt,omitempty"` // unix milliseconds
+	Syncing    bool            `json:"syncing"`
+	SyncingIDs []string        `json:"syncingAdapterIds"`
 }
 
 // Host is what the service needs from the app.
@@ -56,6 +59,7 @@ type Service struct {
 
 	mu        sync.Mutex
 	reports   map[string]Report
+	accounts  map[string]AccountLimits
 	scannedAt map[string]time.Time
 	askedAt   map[string]time.Time
 	updatedAt int64
@@ -77,7 +81,7 @@ func NewService(host Host, machine *Machine) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
 		host: host, machine: machine, sources: sources, ctx: ctx, cancel: cancel,
-		reports: map[string]Report{}, scannedAt: map[string]time.Time{}, askedAt: map[string]time.Time{}, syncing: map[string]int{},
+		reports: map[string]Report{}, accounts: map[string]AccountLimits{}, scannedAt: map[string]time.Time{}, askedAt: map[string]time.Time{}, syncing: map[string]int{},
 		inflight: map[string]*syncCall{}, turns: map[string]*time.Timer{},
 	}
 	s.load()
@@ -194,6 +198,9 @@ func (s *Service) stateLocked() Snapshot {
 	}
 	slices.SortFunc(snap.Reports, func(a, b Report) int { return compareIDs(a.AdapterID, b.AdapterID) })
 	sortReports(snap.Reports)
+	for _, key := range slices.Sorted(maps.Keys(s.accounts)) {
+		snap.Accounts = append(snap.Accounts, s.accounts[key])
+	}
 	for id := range s.syncing {
 		snap.SyncingIDs = append(snap.SyncingIDs, id)
 	}
@@ -232,8 +239,8 @@ func (s *Service) emit() {
 }
 
 // TurnEnded reads an agent again once what it just did is on record. Turns
-// ending close together share one read.
-func (s *Service) TurnEnded(id string) {
+// ending close together share one read. account is the one it ran on.
+func (s *Service) TurnEnded(id, account string) {
 	src, ok := sourceFor(s.sources, id)
 	if !ok {
 		return
@@ -252,6 +259,7 @@ func (s *Service) TurnEnded(id string) {
 		delete(s.scannedAt, id)
 		if src.Every == 0 {
 			delete(s.askedAt, id)
+			delete(s.askedAt, accountKey(id, account))
 		}
 		s.mu.Unlock()
 		s.background(id, false)
@@ -272,7 +280,12 @@ func (s *Service) Focused() {
 func (s *Service) AgentsChanged() {
 	for _, ref := range s.inUse() {
 		s.mu.Lock()
-		_, known := s.reports[ref.ID]
+		report, known := s.reports[ref.ID]
+		known = known && report.AccountID == ref.Account
+		for _, other := range ref.Others {
+			_, read := s.accounts[accountKey(ref.ID, other.ID)]
+			known = known && read
+		}
 		s.mu.Unlock()
 		if !known {
 			s.background(ref.ID, false)
@@ -298,6 +311,15 @@ func (s *Service) inUse() []AdapterRef {
 			dropped = true
 		}
 	}
+	for key, its := range s.accounts {
+		if !slices.ContainsFunc(refs, func(r AdapterRef) bool {
+			return r.ID == its.AdapterID && slices.ContainsFunc(r.Others, func(o AccountRef) bool { return o.ID == its.AccountID })
+		}) {
+			delete(s.accounts, key)
+			delete(s.askedAt, key)
+			dropped = true
+		}
+	}
 	if dropped {
 		s.scheduleSaveLocked()
 	}
@@ -319,16 +341,26 @@ type RefreshOptions struct {
 
 // LimitResetAt is when an agent that just ran out can be used again, in unix
 // milliseconds: the last of its spent windows to reset. 0 when it doesn't say.
-func (s *Service) LimitResetAt(id string) int64 {
+// account is the one that ran out.
+func (s *Service) LimitResetAt(id, account string) int64 {
 	if !Reports(id) {
 		return 0
 	}
 	s.Refresh(RefreshOptions{AdapterID: id, Fresh: true})
-	s.mu.Lock()
-	limits := s.reports[id].Limits
-	s.mu.Unlock()
-	return spentUntil(limits, time.Now())
+	return spentUntil(s.limitsOn(id, account), time.Now())
 }
+
+// limitsOn is what was last read for one of an agent's accounts.
+func (s *Service) limitsOn(id, account string) *Limits {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if report, ok := s.reports[id]; ok && report.AccountID == account {
+		return report.Limits
+	}
+	return s.accounts[accountKey(id, account)].Limits
+}
+
+func accountKey(id, account string) string { return id + "@" + account }
 
 func spentUntil(limits *Limits, now time.Time) int64 {
 	if limits == nil {
@@ -391,6 +423,10 @@ func (s *Service) sync(ref AdapterRef, fresh bool) {
 	s.emit()
 
 	s.read(ref, fresh)
+	if len(ref.Others) > 0 {
+		s.emit()
+		s.readOthers(ref, fresh)
+	}
 
 	s.mu.Lock()
 	delete(s.inflight, ref.ID)
@@ -406,6 +442,9 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 	report, known := s.reports[ref.ID]
 	due := !known || fresh || time.Since(s.scannedAt[ref.ID]) >= scanEvery
 	last := report.Limits
+	if report.AccountID != ref.Account {
+		last = nil // another account's
+	}
 	live := func(l *Limits) bool { return l != nil && l.Source == sourceLive }
 	ask := src.Limits != nil && (fresh || !live(last) || time.Since(s.askedAt[ref.ID]) >= max(askEvery, src.Every))
 	s.mu.Unlock()
@@ -420,7 +459,7 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 	go func() {
 		defer close(done)
 		if ask {
-			limits, err = src.Limits(ctx, s.machine, ref)
+			limits, err = src.Limits(ctx, s.machine.on(ref.Env), ref)
 		}
 	}()
 	scanned := src.Scan != nil && due
@@ -430,6 +469,9 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 			src.Scan(&report, s.machine)
 		}
 		finalizeReport(&report)
+		if len(ref.Others) > 0 || ref.Account != "" {
+			report.Limits = nil // from its records, which don't say whose
+		}
 	}
 	<-done
 	if s.ctx.Err() != nil {
@@ -440,11 +482,13 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 		report.Limits = limits
 	case err != nil && live(last):
 		report.Limits = last // couldn't ask: the last answer stands
+	case report.AccountID != ref.Account:
+		report.Limits = nil
 	case err == nil && live(report.Limits):
 		report.Limits = nil // nothing to report any more: signed out, say
 	}
 	now := time.Now()
-	report.Name, report.FetchedAt = ref.Name, now.UnixMilli()
+	report.Name, report.AccountID, report.FetchedAt = ref.Name, ref.Account, now.UnixMilli()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -463,6 +507,42 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 	s.scheduleSaveLocked()
 }
 
+// readOthers reads how much the agent's further accounts have left.
+func (s *Service) readOthers(ref AdapterRef, fresh bool) {
+	src, _ := sourceFor(s.sources, ref.ID)
+	if src.Limits == nil {
+		return
+	}
+	for _, other := range ref.Others {
+		key := accountKey(ref.ID, other.ID)
+		s.mu.Lock()
+		last, known := s.accounts[key]
+		// Nothing is worked on with most of them, so they change seldom.
+		due := fresh || !known || time.Since(s.askedAt[key]) >= refreshEvery
+		s.mu.Unlock()
+		if !due || s.ctx.Err() != nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(s.ctx, refreshWithin)
+		limits, err := src.Limits(ctx, s.machine.on(other.Env), ref)
+		cancel()
+		if s.ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			limits = last.Limits
+		}
+		now := time.Now()
+		s.mu.Lock()
+		if err == nil {
+			s.askedAt[key] = now
+		}
+		s.accounts[key] = AccountLimits{AdapterID: ref.ID, AccountID: other.ID, Limits: limits, FetchedAt: now.UnixMilli()}
+		s.scheduleSaveLocked()
+		s.mu.Unlock()
+	}
+}
+
 // ── Between launches ────────────────────────────────────────────────────────
 
 func (s *Service) load() {
@@ -478,6 +558,9 @@ func (s *Service) load() {
 		if r.AdapterID != "" {
 			s.reports[r.AdapterID] = r
 		}
+	}
+	for _, its := range saved.Accounts {
+		s.accounts[accountKey(its.AdapterID, its.AccountID)] = its
 	}
 	s.updatedAt = saved.UpdatedAt
 }

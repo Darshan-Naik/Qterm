@@ -67,7 +67,7 @@ func (a *App) ChatDiscoverModels(adapterID string) []chat.ModelInfo {
 	l.mu.Unlock()
 
 	a.waitForAgent(adapterID, func() {})
-	list, err := lookForModels(provider)
+	list, err := lookForModels(provider, a.accountInUseEnv(adapterID))
 	if len(list) > 0 {
 		a.keepModels(adapterID, list)
 	}
@@ -93,7 +93,7 @@ func (a *App) modelsKnown(adapterID string) []chat.ModelInfo {
 	return []chat.ModelInfo{}
 }
 
-func lookForModels(provider core.ChatProvider) ([]core.ChatModel, error) {
+func lookForModels(provider core.ChatProvider, env core.EnvChange) ([]core.ChatModel, error) {
 	type answer struct {
 		models []core.ChatModel
 		err    error
@@ -101,7 +101,7 @@ func lookForModels(provider core.ChatProvider) ([]core.ChatModel, error) {
 	out := make(chan answer, 1)
 	go func() {
 		conn, err := provider.StartChat(core.ChatStartOptions{
-			Cwd: os.TempDir(), PermissionMode: chat.ModePlan, ReadOnly: true, Probe: true,
+			Cwd: os.TempDir(), Env: env, PermissionMode: chat.ModePlan, ReadOnly: true, Probe: true,
 		}, modelLookHost{})
 		if err != nil {
 			out <- answer{err: err}

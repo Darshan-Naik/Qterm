@@ -100,6 +100,8 @@ export type AgentCLI = {
     appTools?: boolean;
     /** Takes the user's standing instructions in a terminal too. */
     terminalInstructions?: boolean;
+    /** Can be signed in to several accounts at once. */
+    accounts?: boolean;
   };
 };
 

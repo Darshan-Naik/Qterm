@@ -1,6 +1,7 @@
 import {
   CreateAgentSession,
   CreateAgentSessionInDir,
+  CreateAgentSessionOn,
   CreateSession,
   DefaultAdapterID,
   GetLayout,
@@ -238,7 +239,7 @@ export async function createDefaultTerminal() {
  */
 export async function createAgentChat(
   projectId: string,
-  opts?: ShowSession & { adapterId?: string; view?: "chat" | "cli"; cwd?: string }
+  opts?: ShowSession & { adapterId?: string; view?: "chat" | "cli"; cwd?: string; accountId?: string }
 ) {
   const pid = isUnbound(projectId) ? "" : projectId;
   let adapterID = opts?.adapterId?.trim() || "";
@@ -252,7 +253,9 @@ export async function createAgentChat(
   // Unset opens as the user's default (Settings › Providers), which main knows.
   const view = opts?.view ?? "";
   const dir = opts?.cwd?.trim() || "";
-  const sess = dir
+  const sess = opts?.accountId
+    ? await CreateAgentSessionOn(opts.accountId, pid, "", adapterID, view, dir)
+    : dir
     ? await CreateAgentSessionInDir(pid, "", adapterID, view, dir)
     : await CreateAgentSession(pid, "", adapterID, view);
   return showCreatedSession({
@@ -266,6 +269,7 @@ export async function createAgentChat(
     kind: "agent",
     view: sess.view === "cli" || sess.view === "chat" ? sess.view : view || "chat",
     adapterId: sess.adapterId || adapterID || undefined,
+    accountId: sess.accountId || undefined,
     agentCli: sess.agentCli,
   }, opts);
 }

@@ -13,10 +13,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"qterm/internal/agentcli/core"
 )
 
 const (
@@ -40,6 +43,14 @@ type Machine struct {
 	Run      func(ctx context.Context, bin string, args ...string) ([]byte, error)
 	HTTP     *http.Client
 
+	// Account has the CLIs run on another account than their own.
+	Account core.EnvChange
+
+	*turns
+}
+
+// turns is what every account's reads share.
+type turns struct {
 	slot    chan struct{}
 	mu      sync.Mutex
 	blocked map[[sha256.Size]byte]time.Time
@@ -49,16 +60,42 @@ type Machine struct {
 // user's shell environment.
 func NewMachine(getenv func(string) string) *Machine {
 	home, _ := os.UserHomeDir()
-	m := &Machine{Home: home, Getenv: getenv, HTTP: &http.Client{Timeout: httpTimeout}, Keychain: readKeychain, slot: make(chan struct{}, 1)}
-	m.Run = func(ctx context.Context, bin string, args ...string) ([]byte, error) {
-		done, err := m.turn(ctx)
-		if err != nil {
-			return nil, err
-		}
-		defer done()
-		return exec.CommandContext(ctx, bin, args...).Output()
-	}
+	m := &Machine{Home: home, Getenv: getenv, HTTP: &http.Client{Timeout: httpTimeout}, Keychain: readKeychain, turns: &turns{slot: make(chan struct{}, 1)}}
+	m.Run = m.run
 	return m
+}
+
+func (m *Machine) run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	done, err := m.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = m.Account.Apply(os.Environ())
+	return cmd.Output()
+}
+
+// on is this computer as another account of an agent's finds it. The keychain's
+// entries are the CLIs' own logins, so that account is asked for by its CLI.
+func (m *Machine) on(account core.EnvChange) *Machine {
+	if account.Empty() {
+		return m
+	}
+	its := *m
+	its.Account = account
+	its.Getenv = func(key string) string {
+		if v, set := account.Set[key]; set {
+			return v
+		}
+		if slices.Contains(account.Unset, key) || m.Getenv == nil {
+			return ""
+		}
+		return m.Getenv(key)
+	}
+	its.Keychain = func(context.Context, string) string { return "" }
+	its.Run = its.run
+	return &its
 }
 
 // turn waits for a go at starting a CLI. They start one at a time, so a

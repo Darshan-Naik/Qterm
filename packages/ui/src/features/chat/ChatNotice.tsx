@@ -1,10 +1,12 @@
 import { memo } from "react";
 import { AlertTriangle, Info, XCircle } from "lucide-react";
+import { ContinueOnAccount } from "@/features/agent-accounts";
 import { cn } from "@/lib/utils";
 import { ChatDivider } from "./ChatDivider";
 import { ChatFixes } from "./ChatFixes";
 import { ChatLimitSwitch } from "./ChatLimitSwitch";
 import { HandoffDivider } from "./HandoffDivider";
+import { useChatTimeline } from "./chatTimelineContext";
 import { noticeTone } from "./chatItemTone";
 import type { ChatFix, ChatItem } from "./types";
 
@@ -22,6 +24,7 @@ export const ChatNotice = memo(function ChatNotice({
   canRetry?: boolean;
   onFix?: (fix: ChatFix) => Promise<boolean>;
 }) {
+  const { sessionId } = useChatTimeline();
   const tone = noticeTone(item);
   // A limit that hasn't reset yet can be waited out by the app, or tried again:
   // it may be gone already, with credits bought or the plan changed.
@@ -67,6 +70,13 @@ export const ChatNotice = memo(function ChatNotice({
         {waitOut || (onFix && fixes.length) ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 empty:hidden">
             {waitOut ? <ChatLimitSwitch item={item} /> : null}
+            {item.limit && canRetry ? (
+              <ContinueOnAccount
+                sessionId={sessionId}
+                disabled={disabled}
+                className="rounded-md border border-border/70 px-2 py-1 text-xs text-foreground enabled:hover:bg-hover"
+              />
+            ) : null}
             {onFix ? <ChatFixes fixes={fixes} onFix={onFix} canRetry={canRetry} disabled={disabled} /> : null}
           </div>
         ) : null}

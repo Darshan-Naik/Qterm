@@ -302,6 +302,9 @@ type SessionMeta struct {
 	View string `json:"view,omitempty"`
 	// AdapterID is the agentcli id this session was created under.
 	AdapterID string `json:"adapterId,omitempty"`
+	// AccountID is which of that agent's accounts it runs on; empty is the CLI's
+	// own login.
+	AccountID string `json:"accountId,omitempty"`
 	// ParentSessionID is set when another session's agent spawned this one.
 	ParentSessionID string `json:"parentSessionId,omitempty"`
 	// CreatedBy is "agent" when spawned via the control plane; empty = user.
@@ -637,6 +640,10 @@ type AppConfig struct {
 	AgentCLIs map[string]string `json:"agentCLIs,omitempty"`
 	// DisabledProviders maps provider id → true when the user switched it off in Settings.
 	DisabledProviders map[string]bool `json:"disabledProviders,omitempty"`
+	// AgentAccounts are the accounts agents are signed in to besides their own
+	// login, and ActiveAccounts the one each agent's new sessions run on.
+	AgentAccounts  []AgentAccount    `json:"agentAccounts,omitempty"`
+	ActiveAccounts map[string]string `json:"activeAccounts,omitempty"`
 	// Keybindings stores only user overrides of keyboard shortcuts.
 	Keybindings KeybindingOverrides `json:"keybindings,omitempty"`
 	// Snippets are reusable commands inserted into the focused terminal.

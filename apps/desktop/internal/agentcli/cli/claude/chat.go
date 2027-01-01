@@ -284,7 +284,7 @@ func (chatProvider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (c
 
 	cmd := exec.Command(bin, chatArgs(opts, resume, len(servers) > 0)...)
 	cmd.Dir = opts.Cwd
-	cmd.Env = chatEnv(opts.SessionID)
+	cmd.Env = opts.Env.Apply(chatEnv(opts.SessionID))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

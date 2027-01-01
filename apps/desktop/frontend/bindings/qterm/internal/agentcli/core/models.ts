@@ -89,6 +89,11 @@ export interface Features {
      * starts in a terminal, not only in a chat.
      */
     "terminalInstructions"?: boolean;
+
+    /**
+     * Accounts: it can be signed in to several at once.
+     */
+    "accounts"?: boolean;
 }
 
 /**

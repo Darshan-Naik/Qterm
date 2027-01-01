@@ -36,7 +36,7 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 	if p.agent.EnvFor != nil {
 		maps.Copy(env, p.agent.EnvFor(opts.Cwd))
 	}
-	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, env, rpcHandlers{
+	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, opts.Env.Apply(os.Environ()), env, rpcHandlers{
 		onNotification: c.onNotification,
 		onRequest:      c.onRequest,
 		onExit:         c.onExit,

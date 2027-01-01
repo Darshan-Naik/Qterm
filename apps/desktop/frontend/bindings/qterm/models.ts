@@ -39,6 +39,46 @@ export interface ActivityLook {
 }
 
 /**
+ * AgentAccount is one of the accounts an agent can work on.
+ */
+export interface AgentAccount {
+    /**
+     * ID is "own" for the CLI's own login.
+     */
+    "id": string;
+    "adapterId": string;
+    "name"?: string;
+    "signedIn": boolean;
+    "email"?: string;
+    "org"?: string;
+    "plan"?: string;
+
+    /**
+     * Active: new sessions run on it.
+     */
+    "active": boolean;
+
+    /**
+     * Sessions is how many open ones run on it.
+     */
+    "sessions": number;
+
+    /**
+     * Problem: the CLI couldn't be asked who is signed in.
+     */
+    "problem"?: string;
+}
+
+/**
+ * AgentAccountSignIn is a sign-in under way: the account, and the terminal it
+ * runs in.
+ */
+export interface AgentAccountSignIn {
+    "accountId": string;
+    "sessionId": string;
+}
+
+/**
  * AgentCLIInstall is one agent's own CLI: whether it is on this machine and
  * the command that installs it.
  */
@@ -581,6 +621,12 @@ export interface SessionDTO {
     "kind"?: string;
     "view"?: string;
     "adapterId"?: string;
+
+    /**
+     * AccountID is which of its agent's accounts it runs on, empty for the
+     * agent's own login.
+     */
+    "accountId"?: string;
     "parentSessionId"?: string;
     "createdBy"?: string;
     "botId"?: string;

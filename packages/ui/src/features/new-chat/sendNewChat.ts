@@ -40,12 +40,15 @@ export async function startSession(opts: {
   /** What the agent's chats start with by themselves. */
   startedWith: ChatChoices;
   boosts?: ChatBoosts;
+  /** One of the agent's accounts; unset for the one in use. */
+  accountId?: string;
 }): Promise<boolean> {
   let shown: Promise<void> | undefined;
   const info = await createAgentChat(opts.projectId, {
     adapterId: opts.adapterId,
     view: opts.inChat ? "chat" : "cli",
     cwd: opts.worktree,
+    accountId: opts.accountId,
     replaceTabId: NEW_CHAT_TAB_ID,
     within: (show, sessionId) => (shown = handOver(show, sessionId)),
   });

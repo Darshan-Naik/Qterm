@@ -119,7 +119,8 @@ type App struct {
 	agentHealthOnce        sync.Once
 	agentHealth            *agentpick.Health // use health()
 	failureHooks           []turnFailureHook
-	tasks                  taskTimers                   // delegated work whose turn has just ended
+	tasks                  taskTimers // delegated work whose turn has just ended
+	agentLogins            accountBook
 	askLimitReset          func(adapterID string) int64 // overrides the usage service (tests)
 	botBudgetOnce          sync.Once
 	botBudgets             *bots.Budgets
@@ -418,6 +419,7 @@ func (a *App) restoreSession(i int, meta config.SessionMeta) {
 		Cwd:       cwd,
 		Pinned:    meta.Pinned,
 		CreatedAt: created,
+		Env:       a.terminalEnv(meta),
 	})
 	if err != nil {
 		println("restore session failed:", meta.ID, err.Error())

@@ -10,6 +10,7 @@ import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { ChatRetry } from "../../../wailsjs/go/main/App";
 import { runInTerminal } from "./runInTerminal";
 import { runAgentInstaller, runAgentSignIn } from "@/features/agent-installs";
+import { signInToAccount } from "@/features/agent-accounts";
 import type { ChatFix } from "./types";
 
 function safeUrl(raw?: string): string | null {
@@ -28,6 +29,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   // An agent is installed and signed in to where the chat runs.
   const machineId = machineOfPath(cwd);
+  const accountId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.accountId);
   const adapterId = useUI(
     (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
   );
@@ -59,6 +61,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
       switch (fix.kind) {
         case "sign-in": {
           // Main watches a sign-in it started, and tries waiting chats again after.
+          if (adapterId && accountId) return signInToAccount(adapterId, accountId, machineId, paneId);
           if (adapterId && providerSignInCommand(adapterId)) return runAgentSignIn(adapterId, paneId, machineId);
           const command = fix.command;
           if (!command) {
@@ -104,6 +107,6 @@ export function useChatFixes(sessionId: string, paneId?: string) {
           return false;
       }
     },
-    [sessionId, paneId, projectId, cwd, adapterId, machineId]
+    [sessionId, paneId, projectId, cwd, adapterId, accountId, machineId]
   );
 }

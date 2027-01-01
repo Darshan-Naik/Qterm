@@ -131,11 +131,11 @@ func (a *App) ChatResumeNow(sessionID string) error {
 }
 
 // limitLifted: the limit went before its time (the user bought more), so nobody
-// else waiting on that agent has to sit it out either.
-func (a *App) limitLifted(adapterID string) {
+// else waiting on that account has to sit it out either.
+func (a *App) limitLifted(adapterID, account string) {
 	now := time.Now().Add(-limitSlack)
 	for _, s := range a.store.Get().Sessions {
-		if s.LimitResume != nil && sessionAdapterID(s.AdapterID, s.AgentCLI) == adapterID {
+		if s.LimitResume != nil && sessionAdapterID(s.AdapterID, s.AgentCLI) == adapterID && a.accountOf(s) == account {
 			a.chat.HurryLimitWait(s.ID, now)
 		}
 	}

@@ -79,13 +79,13 @@ func resolveBin() (string, bool) {
 
 // openRPC starts one app-server for a conversation, tagged with the app
 // session so the agent's own tools can find their way back.
-func openRPC(bin, cwd, sessionID string, h acp.RPCHandlers) rpcClient {
+func openRPC(bin, cwd, sessionID string, account core.EnvChange, h acp.RPCHandlers) rpcClient {
 	// npm installs it as a Node script; its own bin dir holds that node.
 	env := map[string]string{"PATH": filepath.Dir(bin) + string(os.PathListSeparator) + os.Getenv("PATH")}
 	if sessionID != "" {
 		env["QTERM_SESSION_ID"] = sessionID
 	}
-	return acp.OpenRPC(bin, []string{"app-server"}, cwd, env, h)
+	return acp.OpenRPC(bin, []string{"app-server"}, cwd, account.Apply(os.Environ()), env, h)
 }
 
 // handshake opens the protocol. Asking the user a question mid-turn is

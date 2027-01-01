@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"qterm/internal/agentcli/core"
 )
 
 type fakeAgent struct {
@@ -195,5 +197,31 @@ func TestStopDoesNotWaitForSlowReads(t *testing.T) {
 	s.Stop()
 	if took := time.Since(begin); took > 5*time.Second {
 		t.Fatalf("took %v", took)
+	}
+}
+
+func TestEachAccountHasItsOwnLimits(t *testing.T) {
+	used := map[string]float64{"": 10, "work": 90}
+	src := Source{IDs: []string{"a"}, Always: true, Limits: func(_ context.Context, m *Machine, _ AdapterRef) (*Limits, error) {
+		return session(used[m.Account.Set["ACCOUNT"]]), nil
+	}}
+	on := func(id string) core.EnvChange { return core.EnvChange{Set: map[string]string{"ACCOUNT": id}} }
+	agents := []AdapterRef{{ID: "a", Others: []AccountRef{{ID: "work", Env: on("work")}}}}
+	s := testService(t, &fakeAgent{}, &agents)
+	s.sources = []Source{src}
+	snap := s.Refresh(RefreshOptions{})
+	if show(snap.Reports[0].Limits) != "Session 10 session" || len(snap.Accounts) != 1 || show(snap.Accounts[0].Limits) != "Session 90 session" {
+		t.Fatalf("%+v", snap)
+	}
+	// Another is in use now: its limits are the agent's, and never the last one's.
+	agents[0] = AdapterRef{ID: "a", Account: "work", Env: on("work"), Others: []AccountRef{{}}}
+	snap = s.Refresh(RefreshOptions{})
+	if r := snap.Reports[0]; r.AccountID != "work" || show(r.Limits) != "Session 90 session" || len(snap.Accounts) != 1 || snap.Accounts[0].AccountID != "" {
+		t.Fatalf("%+v", snap)
+	}
+	// Removed, nothing is left of it.
+	agents[0] = AdapterRef{ID: "a"}
+	if snap = s.Refresh(RefreshOptions{}); snap.Reports[0].AccountID != "" || len(snap.Accounts) != 0 {
+		t.Fatalf("%+v", snap)
 	}
 }

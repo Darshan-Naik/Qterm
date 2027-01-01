@@ -43,6 +43,7 @@ import { NewChatFirstRun } from "./NewChatFirstRun";
 import { NewChatGreeting } from "./NewChatGreeting";
 import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
 import { openMachineFolder } from "@/features/machines";
+import { AccountPicker } from "@/features/agent-accounts";
 import { NewChatMachinePicker } from "./NewChatMachinePicker";
 import { NewChatProjectPicker } from "./NewChatProjectPicker";
 import { NewChatWorktreePicker } from "./NewChatWorktreePicker";
@@ -246,6 +247,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           choices,
           startedWith: defaults,
           boosts: draft.boosts[adapterId],
+          accountId: draft.accounts[`${machineId}:${adapterId}`],
         });
       } else if (kind === "orchestrator") {
         await startOrchestrator({ projectId, worktree: cwd, adapterId, brief: text, roleIds, setup: draft.orchestrator, choices });
@@ -490,6 +492,15 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
               <ChatModeChoice agent={agent} value={choices} onChange={setChoices} />
             ) : null}
             <div className="flex-1" />
+            {agent && kind === "session" ? (
+              <AccountPicker
+                adapterId={agent.id}
+                machineId={machineId}
+                value={draft.accounts[`${machineId}:${agent.id}`]}
+                backTo={inputRef}
+                onPick={(id) => setDraft({ accounts: { ...draft.accounts, [`${machineId}:${agent.id}`]: id } })}
+              />
+            ) : null}
             {agent ? (
               <AgentModelPicker
                 control={modelPicker.control}

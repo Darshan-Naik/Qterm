@@ -264,6 +264,16 @@ func (a *App) providerSettings() []control.Setting {
 			return ""
 		}
 		out = append(out, enabled)
+		if accounts := a.store.Get().AccountsOf(id); len(accounts) > 0 {
+			ids, labels := []string{config.OwnAccount}, map[string]string{config.OwnAccount: a.accountLabel(id, "")}
+			for _, acc := range accounts {
+				ids, labels[acc.ID] = append(ids, acc.ID), a.accountLabel(id, acc.ID)
+			}
+			out = append(out, choiceSetting("agents."+id+".account", name+" account",
+				"Which of its accounts new "+name+" sessions run on. Those open stay on theirs.", ids, labels,
+				func() string { return cmp.Or(a.store.Get().AccountInUse(id), config.OwnAccount) },
+				func(account string) error { return a.AgentAccountUse(id, account) }))
+		}
 		if provider, ok := a.chatProvider(id); ok {
 			modes := chat.AgentModes(core.ProviderModes(provider))
 			out = append(out, choiceSetting("agents."+id+".permissionMode", name+" permission mode",

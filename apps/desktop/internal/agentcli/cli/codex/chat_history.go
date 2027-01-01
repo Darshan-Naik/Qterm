@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli/cli/acp"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 )
 
@@ -43,7 +44,7 @@ func (provider) ReadChatRecord(_, resumeID string) ([]chat.Item, error) {
 
 func readThread(bin, cwd, threadID string) ([]chat.Item, bool) {
 	var rpc rpcClient
-	rpc = openRPC(bin, cwd, "", acp.RPCHandlers{
+	rpc = openRPC(bin, cwd, "", core.EnvChange{}, acp.RPCHandlers{
 		OnRequest: func(id any, method string, _ map[string]any) {
 			rpc.Reject(id, "Not supported here: "+method)
 		},

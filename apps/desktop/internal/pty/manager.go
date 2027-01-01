@@ -3,9 +3,11 @@ package pty
 import (
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,7 +39,14 @@ type Session struct {
 	// hidden and size are guarded by the manager's mu.
 	hidden bool
 	size   Size
+	env    map[string]string
 }
+
+// Getenv is a variable this terminal was given of its own, "" for any other.
+func (s *Session) Getenv(key string) string { return s.env[key] }
+
+// GivenEnv are the names of the variables it was given of its own.
+func (s *Session) GivenEnv() []string { return slices.Sorted(maps.Keys(s.env)) }
 
 // Size is a terminal's grid.
 type Size struct{ Cols, Rows uint16 }
@@ -143,6 +152,8 @@ type CreateOpts struct {
 	// terminals.
 	Hidden bool
 	Size   Size // zero → DefaultSize
+	// Env is set for this terminal alone, over what they all get.
+	Env map[string]string
 }
 
 func (m *Manager) Create(opts CreateOpts) (*Session, error) {
@@ -202,6 +213,9 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 	for k, v := range extraEnv {
 		env = append(env, k+"="+v)
 	}
+	for k, v := range opts.Env {
+		env = append(env, k+"="+v)
+	}
 	cmd.Env = env
 	if len(extra) > 0 {
 		cmd.Env = append(cmd.Env, extra...)
@@ -230,6 +244,7 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		gate:      newInputGate(),
 		hidden:    opts.Hidden,
 		size:      size,
+		env:       opts.Env,
 	}
 
 	m.mu.Lock()

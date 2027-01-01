@@ -36,7 +36,7 @@ func (a *App) SuggestGitCommitMessage(path string) git.CommitMessageSuggestion {
 // GenerateGitCommitMessage asks the default agent CLI (else the first one
 // installed) to write a message for the staged diff.
 func (a *App) GenerateGitCommitMessage(path string) commitmsg.Result {
-	return commitmsg.Generate(path, a.defaultAdapterID())
+	return commitmsg.Generate(path, a.defaultAdapterID(), a.accountInUseEnv)
 }
 
 func (a *App) GetGitCommitDetail(path, hash string) git.CommitDetail {

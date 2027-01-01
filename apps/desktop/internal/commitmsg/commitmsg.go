@@ -140,7 +140,8 @@ type call struct {
 
 // Generate writes a message for what is staged in the repo at path. Two
 // requests for the same repo share one agent run.
-func Generate(path, preferred string) Result {
+// env changes what an agent is run with, by its id: the account it works on.
+func Generate(path, preferred string, env func(agentID string) core.EnvChange) Result {
 	root, err := repoRoot(path)
 	if err != nil {
 		return Result{Error: "Not a git repository."}
@@ -155,7 +156,7 @@ func Generate(path, preferred string) Result {
 	inflight[root] = c
 	inflightMu.Unlock()
 
-	c.res = generate(root, preferred)
+	c.res = generate(root, preferred, env)
 
 	inflightMu.Lock()
 	delete(inflight, root)
@@ -164,7 +165,7 @@ func Generate(path, preferred string) Result {
 	return c.res
 }
 
-func generate(root, preferred string) Result {
+func generate(root, preferred string, env func(string) core.EnvChange) Result {
 	diff, err := gitRead(root, "diff", "--cached", "--no-color", "-M")
 	if err != nil {
 		return Result{Error: "Could not read the staged changes."}
@@ -179,7 +180,7 @@ func generate(root, preferred string) Result {
 		return Result{OK: local.OK, Message: local.Message, Error: local.Error}
 	}
 	prompt := buildPrompt(root, diff)
-	msg, err := runAgent(root, agent, prompt)
+	msg, err := runAgent(root, agent, prompt, env)
 	if err != nil {
 		return Result{Error: agent.name + ": " + err.Error(), Agent: agent.name}
 	}
@@ -226,7 +227,7 @@ func truncateDiff(diff string, max int) string {
 
 var errTimeout = errors.New("took too long. Try again")
 
-func runAgent(root string, agent pick, prompt string) (string, error) {
+func runAgent(root string, agent pick, prompt string, env func(string) core.EnvChange) (string, error) {
 	outFile := ""
 	if agent.usesOutFile {
 		dir, err := os.MkdirTemp("", "qterm-commitmsg-")
@@ -243,6 +244,9 @@ func runAgent(root string, agent pick, prompt string) (string, error) {
 	cmd := exec.CommandContext(ctx, agent.path, args...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "NO_COLOR=1", "TERM=dumb")
+	if env != nil {
+		cmd.Env = env(agent.id).Apply(cmd.Env)
+	}
 	setProcessGroup(cmd)
 	// A helper left holding stdout must not keep the call waiting.
 	cmd.WaitDelay = 2 * time.Second

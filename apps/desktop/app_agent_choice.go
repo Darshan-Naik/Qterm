@@ -39,6 +39,9 @@ func (a *App) workAgents(fits func(agentcli.Adapter) bool) []agentpick.Agent {
 		row := installs[ad.ID()]
 		agent := a.workAgent(ad.ID())
 		agent.Installed, agent.SignedOut = row.Installed, row.AuthStatus == core.AuthNotSignedIn
+		if agent.Account != "" {
+			agent.SignedOut = a.accountSignedOut(ad.ID(), agent.Account)
+		}
 		out = append(out, agent)
 	}
 	return out
@@ -47,7 +50,7 @@ func (a *App) workAgents(fits func(agentcli.Adapter) bool) []agentpick.Agent {
 // workAgent is one agent by its id, taken to be installed and signed in: what is
 // known to be wrong with it is the health's to say.
 func (a *App) workAgent(adapterID string) agentpick.Agent {
-	agent := agentpick.Agent{ID: adapterID, Name: agentName(adapterID), Installed: true}
+	agent := agentpick.Agent{ID: adapterID, Name: agentName(adapterID), Installed: true, Account: a.store.Get().AccountInUse(adapterID)}
 	if a.chatCatalog != nil {
 		agent.Models, agent.Guessed = a.chatCatalog.KnownModels(adapterID), !a.chatCatalog.HasRun(adapterID)
 	}

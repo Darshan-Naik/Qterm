@@ -21,7 +21,7 @@ func (adapter) RenameSession(_, sessionID, name string) error {
 	if !ok {
 		return errors.New(errNotInstalled)
 	}
-	rpc := openRPC(bin, core.UserHomeDir(), "", acp.RPCHandlers{})
+	rpc := openRPC(bin, core.UserHomeDir(), "", core.EnvChange{}, acp.RPCHandlers{})
 	defer rpc.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), renameTimeout)
 	defer cancel()
