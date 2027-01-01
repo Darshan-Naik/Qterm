@@ -17,6 +17,10 @@ export function qtermPages(dir: string, pages: readonly string[]) {
     publicDir: path.join(ui, "public"),
     resolve: {
       alias: [
+        // One React, from packages/ui's own install: a stale copy at the repo root
+        // or another workspace package must never own the hook dispatcher.
+        { find: /^react($|\/)/, replacement: `${path.join(ui, "node_modules/react")}$1` },
+        { find: /^react-dom($|\/)/, replacement: `${path.join(ui, "node_modules/react-dom")}$1` },
         { find: /^@(?=\/)/, replacement: path.join(ui, "src") },
         // What the engine answers to, generated from its Go code and kept with it.
         { find: /^@bindings(?=\/)/, replacement: path.resolve(ui, "../../apps/desktop/frontend/bindings") },

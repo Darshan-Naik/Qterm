@@ -19,7 +19,7 @@ import {
 import { CrashNote } from "@/components/CrashNote";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TerminalView } from "@/features/terminal";
-import { ChatPanel } from "@/features/chat";
+import { ChatPanel } from "@/features/chat/ChatPanel";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { uiStore, useUI } from "@/store/ui";

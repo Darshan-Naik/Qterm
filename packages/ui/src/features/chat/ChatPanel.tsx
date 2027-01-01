@@ -36,7 +36,7 @@ import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { BotJobsPanel, BotWorkerPane } from "@/features/bots";
 import { doodlePlace, useDoodle } from "@/features/doodle";
 import { ManagedBar } from "@/features/managed";
-import { rememberSessionAgent } from "@/features/new-chat";
+import { rememberSessionAgent } from "@/features/new-chat/useNewChatAgent";
 import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
 import { refreshOrchestrators } from "@/features/orchestrators/useOrchestrators";
 import { MachineAwayBar } from "@/features/machines";

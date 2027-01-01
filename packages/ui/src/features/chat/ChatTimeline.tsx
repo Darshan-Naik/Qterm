@@ -248,7 +248,7 @@ export function ChatTimeline({
     [entries, virtualizer, scrollToEntry]
   );
 
-  const listShown = state.items.length > 0 || (loaded && !!state.error);
+  const listShown = (loaded || state.items.length > 0) && !isChatUnstarted(state);
   // For one render after a switch the state is still the last session's.
   const ready = loaded && state.sessionId === sessionId;
   const isFresh = useArrivals(sessionId, entries, ready);

@@ -1,4 +1,6 @@
+import { toast } from "sonner";
 import { inBotSpace } from "@/lib/botSpace";
+import { errorMessage } from "@/lib/errorMessage";
 import { currentScope, DEFAULT_SCOPE, focusSession, isUnbound, scopeKey, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { settleFiles } from "@/lib/askUnsaved";
@@ -243,7 +245,12 @@ export async function requestDeleteProjectSessions(
   });
   if (!ok) return;
   for (const s of sessions) {
-    await deleteSession(s.id);
+    try {
+      await deleteSession(s.id);
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not delete the session"));
+      break;
+    }
   }
 }
 
@@ -257,11 +264,16 @@ export async function requestDeleteSession(sessionId: string) {
     destructive: true,
   });
   if (!ok) return;
-  await deleteSession(sessionId);
+  try {
+    await deleteSession(sessionId);
+  } catch (e) {
+    toast.error(errorMessage(e, "Could not delete the session"));
+  }
 }
 
 /** Delete session: kill PTY, erase history, remove from sidebar and layouts. */
 export async function deleteSession(sessionId: string) {
+  await KillSession(sessionId);
   const { splitTree, sessions } = uiStore.get();
   let next = splitTree;
   if (next && collectSessionIds(next).includes(sessionId)) {
@@ -271,7 +283,6 @@ export async function deleteSession(sessionId: string) {
     sessions: sessions.filter((s) => s.id !== sessionId),
   });
   applyTreeUpdate(next);
-  await KillSession(sessionId);
   disposeSession(sessionId);
   await persistLayout(currentScope(), next);
 }

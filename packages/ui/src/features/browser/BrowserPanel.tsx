@@ -13,7 +13,7 @@ import { registerFindHandler } from "@/lib/findController";
 import { replaceTabId } from "@/lib/panelTabs";
 import { currentScope, scopeKey } from "@/lib/sessions";
 import { redockPanel } from "@/features/panels/undock";
-import { uiStore } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
 import { SaveLayout } from "../../../wailsjs/go/main/App";
 import { AnnotationComposer } from "./AnnotationComposer";
 import { AnnotationTray } from "./AnnotationTray";
@@ -38,7 +38,7 @@ import {
 import { errorText } from "./address";
 import { navigateTab, openInBrowserTab, selectTab } from "./actions";
 import { focusAddress } from "./addressFocus";
-import { browserTabId, openNewBrowserTab } from "./open";
+import { browserTabId, openBrowserTab, openNewBrowserTab } from "./open";
 import { captureTabSnapshot, getCachedTabSnapshot } from "./snapshot";
 import { activeTabOf, useBrowserTabs } from "./tabsStore";
 import type { BrowserNote, BrowserNoteElement } from "./types";
@@ -69,12 +69,13 @@ export function BrowserPanel({
   const active = propTabId ? (tabs.find((t) => t.id === propTabId) ?? null) : activeTabOf(tabs);
   const activeId = active?.id ?? null;
 
+  const focused = useUI((s) => !workspaceTabId || s.focusedSessionId === workspaceTabId);
   const currentActiveId = activeTabOf(tabs)?.id ?? null;
   useEffect(() => {
-    if (shown && propTabId && active && currentActiveId !== propTabId) {
+    if (shown && focused && propTabId && active && currentActiveId !== propTabId) {
       selectTab(propTabId);
     }
-  }, [shown, propTabId, active, currentActiveId]);
+  }, [shown, focused, propTabId, active, currentActiveId]);
 
   const [findOpen, setFindOpen] = useState(false);
   const [findFocusToken, setFindFocusToken] = useState(0);
@@ -264,8 +265,10 @@ export function BrowserPanel({
           void SaveLayout(currentScope(), nextTree as never);
           return;
         }
+        openBrowserTab(projectId, created.id);
+        return;
       }
-      void openNewBrowserTab(projectId, input);
+      selectTab(created.id);
     });
   };
 
