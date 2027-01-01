@@ -1,5 +1,6 @@
 import type { ProjectGroupInfo, ProjectInfo, SessionInfo } from "../../store/types.ts";
 import { collectNodeIds, groupProjectSessions } from "./groupProjectSessions.ts";
+import { isMachineHome } from "../../lib/machineNames.ts";
 import { isScheduleRun } from "./scheduleSessions.ts";
 
 export type ProjectBucket = {
@@ -9,7 +10,10 @@ export type ProjectBucket = {
   projects: ProjectInfo[];
 };
 
-/** Projects as the tree lists them: under their groups, then those in none. */
+/**
+ * Projects as the tree lists them: this computer's under their groups and then
+ * those in none, and after them each machine's, its Home first.
+ */
 export function projectBuckets(
   projects: readonly ProjectInfo[],
   groups: readonly ProjectGroupInfo[]
@@ -19,7 +23,15 @@ export function projectBuckets(
     const key = project.groupId || "";
     byGroup.set(key, [...(byGroup.get(key) ?? []), project]);
   }
-  const out: ProjectBucket[] = groups.map((group) => {
+  const own = groups.filter((g) => !g.machine);
+  const machines = groups.flatMap((group): ProjectBucket[] => {
+    if (!group.machine) return [];
+    const there = byGroup.get(group.id) ?? [];
+    byGroup.delete(group.id);
+    const homeFirst = [...there.filter((p) => isMachineHome(p.id)), ...there.filter((p) => !isMachineHome(p.id))];
+    return [{ key: group.id, label: group.name, group, projects: homeFirst }];
+  });
+  const out: ProjectBucket[] = own.map((group) => {
     const own = byGroup.get(group.id) ?? [];
     byGroup.delete(group.id);
     return { key: group.id, label: group.name, group, projects: own };
@@ -31,7 +43,24 @@ export function projectBuckets(
   if (ungrouped.length > 0 || out.length === 0) {
     out.push({ key: "", label: null, group: null, projects: ungrouped });
   }
-  return out;
+  return [...out, ...machines];
+}
+
+/** What is folded with everything on this computer: a machine's is its group's id. */
+export const THIS_MAC_KEY = "machine:";
+
+/** One computer's projects. */
+export type ProjectSection = { key: string; machine: string | null; name: string; buckets: ProjectBucket[] };
+
+/** The tree by computer, this one first. With no machines there is just this one. */
+export function projectSections(buckets: readonly ProjectBucket[]): ProjectSection[] {
+  const here = buckets.filter((b) => !b.group?.machine);
+  return [
+    { key: THIS_MAC_KEY, machine: null, name: "This Mac", buckets: here },
+    ...buckets.flatMap((b) =>
+      b.group?.machine ? [{ key: b.key, machine: b.group.machine, name: b.group.name, buckets: [b] }] : []
+    ),
+  ];
 }
 
 /** Projects from top to bottom, for shortcuts that count them. */

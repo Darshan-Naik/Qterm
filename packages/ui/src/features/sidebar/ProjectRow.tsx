@@ -6,6 +6,7 @@ import { OrchestratorRow, useOrchestratorsData } from "@/features/orchestrators"
 import { ScheduleRow, useSidebarSchedules } from "@/features/schedules";
 import { formatTime } from "@/lib/formatTime";
 import { goToProject } from "@/lib/goToProject";
+import { isMachineHome } from "@/lib/machineNames";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { projectAccent } from "@/lib/projectColors";
@@ -64,6 +65,8 @@ export const ProjectRow = memo(function ProjectRow({
    */
   mode?: "tree" | "open" | "header";
 }) {
+  // Another computer's Home: a project like the rest, but for how it looks.
+  const isFarHome = isMachineHome(id);
   const { orchestrators, roles, clis: orchestratorClis } = useOrchestratorsData();
   const botOwnSessionIds = useBotOwnSessionIds();
   const projectOrchestrators = useMemo(
@@ -241,10 +244,10 @@ export const ProjectRow = memo(function ProjectRow({
             menuOpen && !active && "bg-hover",
             dragging && "opacity-50"
           )}
-          data-project-row={isHome ? undefined : id}
+          data-project-row={isHome || isFarHome ? undefined : id}
           onContextMenu={(e) => openRowMenu(e, "project", id)}
           onPointerDown={(e) => {
-            if (!filtering && !isHome && !pinnedOpen) startProjectDrag(e, id);
+            if (!filtering && !isHome && !isFarHome && !pinnedOpen) startProjectDrag(e, id);
           }}
         >
           {dropMark ? (
@@ -291,9 +294,9 @@ export const ProjectRow = memo(function ProjectRow({
                   state={animForStatus(status)}
                   failed={status === "failed"}
                   size={18}
-                  color={isHome ? undefined : accent}
+                  color={isHome || isFarHome ? undefined : accent}
                 />
-              ) : isHome ? (
+              ) : isHome || isFarHome ? (
                 <Home className="size-4 text-muted-foreground" aria-hidden />
               ) : (
                 <span aria-hidden className="size-3 rounded-[4px]" style={{ backgroundColor: accent }} />
@@ -355,7 +358,7 @@ export const ProjectRow = memo(function ProjectRow({
         </div>
       </div>
 
-      {showChildren && expanded && !isHome && totalPlainOrOrchestrator === 0 ? (
+      {showChildren && expanded && !isHome && !isFarHome && totalPlainOrOrchestrator === 0 ? (
         <div className="pl-4" {...vtKey(`empty-${id}`)}>
           <div className="px-2.5 py-1 text-meta text-muted-foreground/70">No sessions yet</div>
         </div>

@@ -149,6 +149,10 @@ apps/desktop/internal/machines/, app_machines.go, packages/ui/src/features/machi
   # A new call that lists everything joins the lists in Together; one that answers with a
   # path under a new field name gets it in pathFields; a new event a session raises gets a
   # place in passedOn. Out of reach never means stopped: don't restart its work here.
+  # One that doesn't know this Mac is let in with its password, typed to the user's own ssh
+  # over a terminal made for it (allow.go): never in an argument, the environment or a file.
+  # The sidebar, the rail and pickers list projects by computer (projectSections), this Mac
+  # first; nothing starts on another machine unless it was picked.
   # Hosts are published with the release and downloaded when first needed (hosts.go); the
   # app carries only their checksums.
 

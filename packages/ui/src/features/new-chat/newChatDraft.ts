@@ -17,7 +17,10 @@ import {
 /** What is set up in the New tab but not sent yet. */
 export type NewChatDraft = {
   kind: NewChatKind;
-  /** Null follows the sidebar's project and worktree; "" is Home. */
+  /**
+   * Null follows the sidebar's project and worktree while that is on this Mac;
+   * "" is Home. Another machine is only ever picked: its Home or a project there.
+   */
   projectId: string | null;
   /** A linked worktree of that project to run in. "" is the project's own folder. */
   worktree: string;

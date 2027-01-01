@@ -3,6 +3,7 @@ import { Home } from "lucide-react";
 import { ProjectDot } from "@/components/project";
 import { projectsInOrder } from "@/features/sidebar/projectBuckets";
 import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
+import { isMachineHome } from "@/lib/machineNames";
 import { goToProject } from "@/lib/goToProject";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { useUI, type ProjectInfo } from "@/store/ui";
@@ -28,7 +29,11 @@ export function CrumbProjects({
   const groups = useUI((s) => s.projectGroups);
   const listed = useMemo(() => {
     const ordered = projectsInOrder(projects, groups);
-    return groupId ? ordered.filter((p) => p.groupId === groupId) : [HOME, ...ordered];
+    if (!groupId) return [HOME, ...ordered];
+    // Under its machine's name, a Home needn't say whose it is.
+    return ordered
+      .filter((p) => p.groupId === groupId)
+      .map((p) => (isMachineHome(p.id) ? { ...p, name: "Home" } : p));
   }, [projects, groups, groupId]);
   const hits = useMemo(() => fuzzySearch(query, listed, { keys: KEYS }), [query, listed]);
 
@@ -40,7 +45,7 @@ export function CrumbProjects({
       name={item.name}
       indexes={indexes[0]}
       icon={
-        item === HOME ? (
+        item === HOME || isMachineHome(item.id) ? (
           <Home className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         ) : (
           <ProjectDot color={item.color} className="size-2.5 rounded-[3px]" />

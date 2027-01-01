@@ -1,4 +1,5 @@
 import { unfold, worktreeFoldKey } from "@/features/sidebar/foldState";
+import { THIS_MAC_KEY } from "@/features/sidebar/projectBuckets";
 import { readMotionLevel } from "@/lib/motion";
 import { DEFAULT_SCOPE, persistUIPrefs, uiStore } from "@/store/ui";
 
@@ -15,10 +16,10 @@ const FLASH_CLASS = "row-arrive";
 function unfoldProject(projectId: string) {
   const state = uiStore.get();
   const key = projectId || DEFAULT_SCOPE;
-  const group = state.projects.find((p) => p.id === projectId)?.groupId;
+  const project = state.projects.find((p) => p.id === projectId);
   const next = { ...state.collapsedProjects };
   let changed = false;
-  for (const id of [key, group]) {
+  for (const id of [key, project?.groupId, project?.machine ? undefined : THIS_MAC_KEY]) {
     if (id && next[id]) {
       next[id] = false;
       changed = true;

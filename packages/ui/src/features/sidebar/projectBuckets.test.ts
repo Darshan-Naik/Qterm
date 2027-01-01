@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ProjectInfo, SessionInfo } from "../../store/types.ts";
-import { landingSession, projectBuckets, projectsInOrder, sessionsInOrder, stepThrough } from "./projectBuckets.ts";
+import { landingSession, projectBuckets, projectSections, projectsInOrder, sessionsInOrder, stepThrough } from "./projectBuckets.ts";
 
 const project = (id: string, groupId?: string): ProjectInfo => ({ id, name: id, path: `/${id}`, groupId });
 const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({
@@ -30,6 +30,25 @@ describe("projectBuckets", () => {
         [null, ["a"]],
       ]
     );
+  });
+
+  it("lists this Mac first, then each machine with its Home on top", () => {
+    const all = [
+      { ...project("far", "machine:box"), machine: "box" },
+      { ...project("home@box", "machine:box"), machine: "box" },
+      project("a"),
+      project("b", "g1"),
+    ];
+    const withBox = [{ id: "machine:box", name: "Box", machine: "box" }, ...groups];
+    const sections = projectSections(projectBuckets(all, withBox));
+    assert.deepEqual(
+      sections.map((s) => [s.name, ids(s.buckets.flatMap((b) => b.projects))]),
+      [
+        ["This Mac", ["b", "a"]],
+        ["Box", ["home@box", "far"]],
+      ]
+    );
+    assert.deepEqual(projectSections(projectBuckets([project("a")], [])).map((s) => s.name), ["This Mac"]);
   });
 
   it("counts projects as they are listed", () => {

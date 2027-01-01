@@ -56,6 +56,13 @@ function hitTest(x: number, y: number): { id: string; place: DropPlace } | null 
   return { id, place: dropPlace(y, rect.top, rect.height) };
 }
 
+/** A project is a folder on one computer: it can't be put among another's. */
+function onSameComputer(a: string, b: string): boolean {
+  const { projects } = uiStore.get();
+  const machineOf = (id: string) => projects.find((p) => p.id === id)?.machine;
+  return machineOf(a) === machineOf(b);
+}
+
 async function commit(dragId: string, targetId: string, place: DropPlace) {
   const { projects } = uiStore.get();
   const dragged = projects.find((p) => p.id === dragId);
@@ -98,7 +105,7 @@ export function startProjectDrag(e: ReactPointerEvent, projectId: string) {
     if (!state) return;
     for (const move of movers) move(pointer.x, pointer.y);
     const hit = hitTest(pointer.x, pointer.y);
-    const overId = hit && hit.id !== state.dragId ? hit.id : null;
+    const overId = hit && hit.id !== state.dragId && onSameComputer(hit.id, state.dragId) ? hit.id : null;
     const place = hit?.place ?? state.place;
     const terminalId = hit ? null : terminalAt(pointer.x, pointer.y);
     if (overId === state.overId && place === state.place && terminalId === state.terminalId) return;

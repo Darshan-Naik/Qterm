@@ -10,7 +10,12 @@ export function MachineDialogsHost() {
     <AnimatePresence mode="wait">
       {dialog?.kind === "add" ? <AddMachineDialog key="add" onClose={closeMachineDialog} /> : null}
       {dialog?.kind === "folder" ? (
-        <MachineFolderDialog key="folder" machineId={dialog.machineId} onClose={closeMachineDialog} />
+        <MachineFolderDialog
+          key="folder"
+          machineId={dialog.machineId}
+          onAdded={dialog.onAdded}
+          onClose={closeMachineDialog}
+        />
       ) : null}
     </AnimatePresence>
   );

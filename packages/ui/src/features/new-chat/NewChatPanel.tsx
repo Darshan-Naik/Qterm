@@ -16,7 +16,7 @@ import { AgentModelPicker, useModelPicker, type ChatBoosts } from "@/features/ag
 import { ChatModeChoice } from "@/features/chat";
 import { runAgentInstaller } from "@/features/agent-installs";
 import { useMachine } from "@/lib/machines";
-import { machineOfPath } from "@/lib/machineNames";
+import { homeOnMachine } from "@/lib/machineNames";
 import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
 import { useComposerAttachments } from "@/features/chat/composer/useComposerAttachments";
@@ -42,6 +42,8 @@ import { NewChatBranchField } from "./NewChatBranchField";
 import { NewChatFirstRun } from "./NewChatFirstRun";
 import { NewChatGreeting } from "./NewChatGreeting";
 import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
+import { openMachineFolder } from "@/features/machines";
+import { NewChatMachinePicker } from "./NewChatMachinePicker";
 import { NewChatProjectPicker } from "./NewChatProjectPicker";
 import { NewChatWorktreePicker } from "./NewChatWorktreePicker";
 import { clearNewChatDraft, onNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
@@ -79,9 +81,9 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const { kind } = draft;
   const look = NEW_CHAT_KIND_LOOKS[kind];
 
-  const { projects, projectId, project, worktrees, worktree, folder, branch, isRepo } = useNewChatPlace(draft);
-  const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft, machineOfPath(project?.path));
-  const machine = useMachine(machineOfPath(project?.path) || undefined);
+  const { machineId, projects, projectId, project, worktrees, worktree, folder, branch, isRepo } = useNewChatPlace(draft);
+  const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft, machineId);
+  const machine = useMachine(machineId || undefined);
   const missing = agent && !agent.installed ? agent : undefined;
   const boostsRef = useRef({ agentId: "", boosts: draft.boosts });
   boostsRef.current = { agentId: agent?.id ?? "", boosts: draft.boosts };
@@ -103,6 +105,10 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const pill = useDoodle() ? DOODLE_PILL_CLASS : undefined;
 
   const addProject = async () => {
+    if (machineId) {
+      openMachineFolder(machineId, (id) => setDraft({ projectId: id, worktree: "", newWorktree: NO_NEW_WORKTREE }));
+      return;
+    }
     const added = await addProjectFolder();
     if (added) setDraft({ projectId: added.id, worktree: "", newWorktree: NO_NEW_WORKTREE });
     inputRef.current?.focus();
@@ -377,6 +383,20 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
             </span>
           ) : (
             <>
+              {kind === "session" ? (
+                <NewChatMachinePicker
+                  machineId={machineId}
+                  onPick={(id) =>
+                    setDraft({
+                      // This Mac again is wherever the sidebar is on it.
+                      projectId: id ? homeOnMachine(id) : null,
+                      worktree: "",
+                      newWorktree: NO_NEW_WORKTREE,
+                    })
+                  }
+                  className={pill}
+                />
+              ) : null}
               <NewChatProjectPicker
                 projects={projects}
                 projectId={projectId}

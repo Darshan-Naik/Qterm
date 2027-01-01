@@ -29,7 +29,15 @@ const ROW =
  * own picker doesn't know, or with no `machineId` the one the engine is on, for
  * a page in a browser, which has no such picker.
  */
-export function MachineFolderDialog({ machineId, onClose }: { machineId: string; onClose: () => void }) {
+export function MachineFolderDialog({
+  machineId,
+  onAdded,
+  onClose,
+}: {
+  machineId: string;
+  onAdded?: (projectId: string) => void;
+  onClose: () => void;
+}) {
   const machine = useMachine(machineId);
   const [at, setAt] = useState<Folders | null>(null);
   const [typed, setTyped] = useState("");
@@ -62,6 +70,7 @@ export function MachineFolderDialog({ machineId, onClose }: { machineId: string;
     const added = await addProjects([at.path]);
     setAdding(false);
     if (!added) return;
+    onAdded?.(added.last.id);
     // It may have been asked for in Settings, in front of the workspace.
     uiStore.set({ appMode: "workspace" });
     onClose();

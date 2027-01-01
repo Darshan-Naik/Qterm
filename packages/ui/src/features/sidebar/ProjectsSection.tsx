@@ -10,6 +10,7 @@ import {
   RenameProjectGroup,
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
+import { isMachineHome } from "@/lib/machineNames";
 import { addProjectFolder } from "@/lib/menuActions";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { cn } from "@/lib/utils";
@@ -17,17 +18,22 @@ import { useTransitionedList, vtKey } from "@/lib/viewTransition";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useSidebarSchedules } from "@/features/schedules";
-import { MachineGroupHeader } from "@/features/machines";
+import { MachineActions, MachineMark } from "@/features/machines";
 import { useOrchestratorsData } from "@/features/orchestrators";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
-import { projectBuckets } from "./projectBuckets";
+import { PlaceHeader } from "./PlaceHeader";
+import { projectBuckets, projectSections } from "./projectBuckets";
 import { ProjectRow } from "./ProjectRow";
 import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
 import { projectMatchesSidebarQuery, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
+import { useSessionsByPlace } from "./useSessionsByPlace";
 import {
   SIDEBAR_PROJECTS_STICKY_H,
   SIDEBAR_STICKY_SEAL,
 } from "./sidebarLayout";
+
+const GROUP_ACTION =
+  "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100";
 
 export function ProjectsSection() {
   const projects = useUI((s) => s.projects);
@@ -99,6 +105,11 @@ export function ProjectsSection() {
     [listed]
   );
   const shownBuckets = useTransitionedList(listed, order, !query);
+  const sections = useMemo(() => projectSections(shownBuckets), [shownBuckets]);
+  // A heading for this Mac is only worth its room beside another computer's.
+  const byComputer = groups.some((g) => g.machine);
+  const collapsed = useUI((s) => s.collapsedProjects);
+  const sessionsAt = useSessionsByPlace();
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 
@@ -145,71 +156,93 @@ export function ProjectsSection() {
         </div>
       </div>
 
-      {/* Built-in Home project for root sessions, pinned above user projects. */}
-      {homeMatchesQuery ? (
-        <ProjectRow key={DEFAULT_SCOPE} id={DEFAULT_SCOPE} name="Home" path="" isHome />
-      ) : null}
-
-      {projects.length === 0 && !query ? (
-        <button
-          type="button"
-          data-nav-row=""
-          className={cn(
-            "mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 px-2 text-left text-sm leading-tight text-muted-foreground hover:bg-hover hover:text-foreground",
-            NAV_ROW_FOCUS
-          )}
-          onClick={() => void addProjectFolder()}
-        >
-          <FolderPlus className="size-3.5 shrink-0 opacity-70" />
-          <span className="truncate">Add project</span>
-        </button>
-      ) : null}
-
-      {shownBuckets.map((bucket) => (
-        <div key={bucket.key || "ungrouped"} className="mb-1 min-w-0">
-          {bucket.label && bucket.group ? (
-            <div
-              className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2"
-              {...vtKey(`group-${bucket.key}`)}
-            >
-              {bucket.group.machine ? (
-                <MachineGroupHeader machineId={bucket.group.machine} name={bucket.label} />
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
-                    {bucket.label}
-                  </span>
-                  <IconButton
-                    label={`Rename group ${bucket.label}`}
-                    className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
-                    onClick={() => setGroupDialog({ mode: "rename", group: bucket.group! })}
-                  >
-                    <Pencil />
+      {sections.map((section) => {
+        const folded = byComputer && !query && !!collapsed[section.key];
+        const hits = section.buckets.reduce((n, bucket) => n + bucket.projects.length, 0);
+        if (query && hits === 0 && (section.machine || !homeMatchesQuery)) return null;
+        return (
+          <div key={section.key} className={cn("min-w-0", byComputer && "mb-1.5")}>
+            {byComputer ? (
+              <PlaceHeader
+                foldKey={section.key}
+                name={section.name}
+                folded={folded}
+                sessionIds={sessionsAt(section.key)}
+                mark={section.machine ? <MachineMark machineId={section.machine} /> : undefined}
+              >
+                {section.machine ? (
+                  <MachineActions machineId={section.machine} name={section.name} />
+                ) : (
+                  <IconButton label="Add project on this Mac" className={GROUP_ACTION} onClick={() => void addProjectFolder()}>
+                    <FolderPlus />
                   </IconButton>
-                  <IconButton
-                    label={`Delete group ${bucket.label}`}
-                    tone="danger"
-                    className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
-                    onClick={() => void removeGroup(bucket.group!)}
+                )}
+              </PlaceHeader>
+            ) : null}
+            {folded ? null : (
+              <>
+                {/* Built-in Home project for root sessions, pinned above user projects. */}
+                {!section.machine && homeMatchesQuery ? (
+                  <ProjectRow key={DEFAULT_SCOPE} id={DEFAULT_SCOPE} name="Home" path="" isHome />
+                ) : null}
+                {!section.machine && !query && !projects.some((p) => !p.machine) ? (
+                  <button
+                    type="button"
+                    data-nav-row=""
+                    className={cn(
+                      "mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 px-2 text-left text-sm leading-tight text-muted-foreground hover:bg-hover hover:text-foreground",
+                      NAV_ROW_FOCUS
+                    )}
+                    onClick={() => void addProjectFolder()}
                   >
-                    <Trash2 />
-                  </IconButton>
-                </>
-              )}
-            </div>
-          ) : null}
-          {bucket.projects.map((p) => (
-            <ProjectRow
-              key={p.id}
-              id={p.id}
-              name={p.name}
-              path={p.path}
-              color={p.color}
-              revealAll={!!query && !!bucket.label && textMatchesQuery(bucket.label, query)}
-            />
-          ))}
-        </div>
-      ))}
+                    <FolderPlus className="size-3.5 shrink-0 opacity-70" />
+                    <span className="truncate">Add project</span>
+                  </button>
+                ) : null}
+                {section.buckets.map((bucket) => (
+                  <div key={bucket.key || "ungrouped"} className="mb-1 min-w-0">
+                    {bucket.label && bucket.group && !bucket.group.machine ? (
+                      <div
+                        className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2"
+                        {...vtKey(`group-${bucket.key}`)}
+                      >
+                        <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
+                          {bucket.label}
+                        </span>
+                        <IconButton
+                          label={`Rename group ${bucket.label}`}
+                          className={GROUP_ACTION}
+                          onClick={() => setGroupDialog({ mode: "rename", group: bucket.group! })}
+                        >
+                          <Pencil />
+                        </IconButton>
+                        <IconButton
+                          label={`Delete group ${bucket.label}`}
+                          tone="danger"
+                          className={GROUP_ACTION}
+                          onClick={() => void removeGroup(bucket.group!)}
+                        >
+                          <Trash2 />
+                        </IconButton>
+                      </div>
+                    ) : null}
+                    {bucket.projects.map((p) => (
+                      <ProjectRow
+                        key={p.id}
+                        id={p.id}
+                        name={isMachineHome(p.id) ? "Home" : p.name}
+                        path={p.path}
+                        color={p.color}
+                        revealAll={!!query && !!bucket.label && textMatchesQuery(bucket.label, query)}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        );
+      })}
 
       <ProjectGroupDialog
         open={!!groupDialog}

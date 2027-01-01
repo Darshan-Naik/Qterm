@@ -1,15 +1,19 @@
-import { useMemo, useRef } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { Plus } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { useTransitionedList } from "@/lib/viewTransition";
 import { DEFAULT_SCOPE } from "@/lib/sessions";
+import { isMachineHome } from "@/lib/machineNames";
 import { addProjectFolder } from "@/lib/menuActions";
+import { projectBuckets, projectSections } from "./projectBuckets";
 import { ProjectRailResizeHandle } from "./ProjectRailResizeHandle";
 import { ProjectRailTile } from "./ProjectRailTile";
 import { railShowsNames } from "./projectRailModel";
+import { RailPlaceHeader } from "./RailPlaceHeader";
 import { useCurrentRailProject } from "./useCurrentRailProject";
+import { useSessionsByPlace } from "./useSessionsByPlace";
 
 /** One-project layout: a project switcher down the sidebar's edge. */
 export function ProjectRail() {
@@ -20,6 +24,11 @@ export function ProjectRail() {
   const listRef = useRef<HTMLDivElement>(null);
   const order = useMemo(() => projects.map((p) => p.id).join("|"), [projects]);
   const shown = useTransitionedList(projects, order, true, listRef);
+  const groups = useUI((s) => s.projectGroups);
+  const collapsed = useUI((s) => s.collapsedProjects);
+  const sections = useMemo(() => projectSections(projectBuckets(shown, groups)), [shown, groups]);
+  const byComputer = groups.some((g) => g.machine);
+  const sessionsAt = useSessionsByPlace();
 
   return (
     <nav
@@ -34,23 +43,48 @@ export function ProjectRail() {
           showName ? "px-2" : "items-center px-1.5"
         )}
       >
-        <ProjectRailTile
-          id={DEFAULT_SCOPE}
-          name="Home"
-          isHome
-          active={currentId === DEFAULT_SCOPE}
-          showName={showName}
-        />
-        {shown.map((p) => (
-          <ProjectRailTile
-            key={p.id}
-            id={p.id}
-            name={p.name}
-            color={p.color}
-            active={currentId === p.id}
-            showName={showName}
-          />
-        ))}
+        {sections.map((section) => {
+          const folded = byComputer && !!collapsed[section.key];
+          return (
+            <Fragment key={section.key}>
+              {byComputer ? (
+                <RailPlaceHeader
+                  section={section}
+                  folded={folded}
+                  sessionIds={sessionsAt(section.key)}
+                  showName={showName}
+                />
+              ) : null}
+              {!folded && !section.machine ? (
+                <ProjectRailTile
+                  id={DEFAULT_SCOPE}
+                  name="Home"
+                  isHome
+                  active={currentId === DEFAULT_SCOPE}
+                  showName={showName}
+                />
+              ) : null}
+              {/* This Mac's in the order they were dragged to: the rail has no groups. */}
+              {(folded
+                ? []
+                : section.machine
+                  ? section.buckets.flatMap((bucket) => bucket.projects)
+                  : shown.filter((p) => !p.machine)
+              ).map((p) => (
+                <ProjectRailTile
+                  key={p.id}
+                  id={p.id}
+                  // Beside its name the heading says whose Home it is; a tooltip has to.
+                  name={isMachineHome(p.id) && showName ? "Home" : p.name}
+                  color={p.color}
+                  isHome={isMachineHome(p.id)}
+                  active={currentId === p.id}
+                  showName={showName}
+                />
+              ))}
+            </Fragment>
+          );
+        })}
         <WithTooltip label="Add project" side="right">
           <button
             type="button"
