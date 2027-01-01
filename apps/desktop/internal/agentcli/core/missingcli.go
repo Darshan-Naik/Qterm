@@ -43,7 +43,7 @@ func GuardMissingCLI(dataDir string, a Adapter, command string) string {
 	if a == nil || command == "" || CLIPresent(a) {
 		return command
 	}
-	install := CLIInstallCommand(a)
+	install := InstallCommandHere(dataDir, a)
 	bins := a.Binaries()
 	if install == "" || len(bins) == 0 {
 		return command

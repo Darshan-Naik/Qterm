@@ -11,6 +11,9 @@ type About struct {
 	Essential bool
 	// SignInCommand signs the user in, in a terminal.
 	SignInCommand string
+	// SignInAwayCommand does when the user is at another computer, for an agent
+	// whose usual sign-in ends in a browser on its own.
+	SignInAwayCommand string
 	// MemoryFile is the standing-notes file the agent reads in every project.
 	MemoryFile string
 }

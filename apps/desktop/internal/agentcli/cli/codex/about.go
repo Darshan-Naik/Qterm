@@ -14,7 +14,9 @@ func (adapter) About() core.About {
 		Featured:      true,
 		Essential:     true,
 		SignInCommand: signInCommand,
-		MemoryFile:    "~/.codex/AGENTS.md",
+		// Its usual one waits for the browser on a port of its own computer.
+		SignInAwayCommand: signInCommand + " --device-auth",
+		MemoryFile:        "~/.codex/AGENTS.md",
 	}
 }
 

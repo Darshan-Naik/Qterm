@@ -1,6 +1,7 @@
 package agentcli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -101,6 +102,21 @@ func ListCLIs(dataDir string) []core.CLIInfo {
 
 // SignInCommand is what signs the user in to an agent, in a terminal.
 func SignInCommand(a core.Adapter) string { return core.AboutOf(a).SignInCommand }
+
+// SignInAwayCommand is the same for a user who is at another computer.
+func SignInAwayCommand(a core.Adapter) string {
+	about := core.AboutOf(a)
+	return cmp.Or(about.SignInAwayCommand, about.SignInCommand)
+}
+
+// InstallCommandHere installs an agent's CLI on this computer, with what that needs.
+func InstallCommandHere(dataDir, id string) string {
+	a, ok := Find(id)
+	if !ok {
+		return ""
+	}
+	return core.InstallCommandHere(dataDir, a)
+}
 
 // MemoryFile is the standing-notes file an agent reads in every project, ""
 // when it has none.

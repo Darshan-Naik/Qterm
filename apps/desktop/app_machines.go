@@ -240,7 +240,12 @@ func (a *App) MachineInstallAgent(id, adapterID string) (string, error) {
 // MachineSignInAgent signs in to an agent on a machine, in a terminal there:
 // this computer's sign-ins are never sent over.
 func (a *App) MachineSignInAgent(id, adapterID string) (string, error) {
-	return a.machineTerminal(id, "RunAgentSignIn", adapterID)
+	session, err := a.machineTerminal(id, "RunAgentSignInAway", adapterID)
+	if err != nil && strings.Contains(err.Error(), "has no RunAgentSignInAway") {
+		// A Qterm from before there was one.
+		return a.machineTerminal(id, "RunAgentSignIn", adapterID)
+	}
+	return session, err
 }
 
 func (a *App) machineTerminal(id, method, adapterID string) (string, error) {

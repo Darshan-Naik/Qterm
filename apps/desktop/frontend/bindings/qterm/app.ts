@@ -3171,6 +3171,14 @@ export function RunAgentSignIn(adapterID: string): $CancellablePromise<string> {
 }
 
 /**
+ * RunAgentSignInAway is RunAgentSignIn for a user who is at another computer:
+ * it can't count on a browser here.
+ */
+export function RunAgentSignInAway(adapterID: string): $CancellablePromise<string> {
+    return $Call.ByID(2615938739, adapterID);
+}
+
+/**
  * RunAllProviderUpdates updates every enabled provider that is behind.
  */
 export function RunAllProviderUpdates(): $CancellablePromise<$models.ProviderUpdate[] | null> {

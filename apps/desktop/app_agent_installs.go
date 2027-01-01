@@ -8,6 +8,7 @@ import (
 
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/cli/acp"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 )
@@ -51,7 +52,7 @@ func (a *App) RunAgentCLIInstaller(adapterID string) (string, error) {
 	if !ok || row.Command == "" {
 		return "", fmt.Errorf("No installer for this agent.")
 	}
-	return a.runAgentSetup("Install", adapterID, row.Command, false, func() bool {
+	return a.runAgentSetup("Install", adapterID, agentcli.InstallCommandHere(a.store.DataDir(), adapterID), false, func() bool {
 		row, ok := agentcli.CLIInstallFor(adapterID)
 		return ok && row.Installed
 	})
@@ -60,12 +61,22 @@ func (a *App) RunAgentCLIInstaller(adapterID string) (string, error) {
 // RunAgentSignIn runs an agent's sign-in in a new visible terminal and
 // returns its session id.
 func (a *App) RunAgentSignIn(adapterID string) (string, error) {
+	return a.runAgentSignIn(adapterID, agentcli.SignInCommand)
+}
+
+// RunAgentSignInAway is RunAgentSignIn for a user who is at another computer:
+// it can't count on a browser here.
+func (a *App) RunAgentSignInAway(adapterID string) (string, error) {
+	return a.runAgentSignIn(adapterID, agentcli.SignInAwayCommand)
+}
+
+func (a *App) runAgentSignIn(adapterID string, commandOf func(core.Adapter) string) (string, error) {
 	adapterID = strings.TrimSpace(adapterID)
 	ad, ok := agentcli.Find(adapterID)
 	if !ok {
 		return "", fmt.Errorf("Unknown agent.")
 	}
-	command := agentcli.SignInCommand(ad)
+	command := commandOf(ad)
 	if command == "" {
 		return "", fmt.Errorf("Sign in from the agent’s own terminal.")
 	}
