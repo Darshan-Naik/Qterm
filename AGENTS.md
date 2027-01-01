@@ -156,6 +156,10 @@ apps/desktop/internal/machines/, app_machines.go, packages/ui/src/features/machi
   # A machine's page in Settings is the same panels this Mac's pages are, told which computer
   # to ask (callOn in lib/onMachine.ts, MachineCall): ProvidersPanel does both. A call that
   # names a session or project finds its way by itself and needs none of that.
+  # A server running there is opened at localhost here (forward.go, app_machine_ports.go): an
+  # ssh of its own per port, on this computer's loopback only, taken up again with the
+  # connection. A localhost link in a session there means that machine's: pass the session's
+  # folder to openWebLink. What runs there is found by internal/openports.
   # Hosts are published with the release and downloaded when first needed (hosts.go); the
   # app carries only their checksums.
 

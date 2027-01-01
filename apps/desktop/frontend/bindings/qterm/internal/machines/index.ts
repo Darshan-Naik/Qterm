@@ -7,5 +7,6 @@ export {
 } from "./models.js";
 
 export type {
+    Forward,
     State
 } from "./models.js";

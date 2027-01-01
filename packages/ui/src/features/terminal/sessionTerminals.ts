@@ -413,7 +413,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   };
   const linkHandler: ILinkHandler = {
     activate(event, text) {
-      openTerminalLink(event, text);
+      openTerminalLink(event, text, sessionId);
     },
     hover(_event, text) {
       setHoveredLink(text);
@@ -445,9 +445,10 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
       setHoveredLink(null);
     },
   };
+  const openLink = (event: MouseEvent, uri: string) => openTerminalLink(event, uri, sessionId);
   const links = [
-    new WebLinksAddon(openTerminalLink, linkHover),
-    new WebLinksAddon(openTerminalLink, { ...linkHover, urlRegex: SESSION_LINK_IN_TEXT }),
+    new WebLinksAddon(openLink, linkHover),
+    new WebLinksAddon(openLink, { ...linkHover, urlRegex: SESSION_LINK_IN_TEXT }),
   ];
   for (const addon of links) term.loadAddon(addon);
   // Paths in output open in the viewer. Resolved on hover, not per chunk.

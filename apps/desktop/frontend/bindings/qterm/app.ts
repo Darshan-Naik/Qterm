@@ -82,6 +82,9 @@ import * as memory$0 from "./internal/memory/models.js";
 import * as notch$0 from "./internal/notch/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as openports$0 from "./internal/openports/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as orchestrators$0 from "./internal/orchestrators/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -2463,6 +2466,13 @@ export function ListStashedPrompts(): $CancellablePromise<promptstash$0.Prompt[]
     return $Call.ByID(647875338);
 }
 
+/**
+ * ListeningPorts are the servers the user has running on this computer.
+ */
+export function ListeningPorts(): $CancellablePromise<openports$0.Port[] | null> {
+    return $Call.ByID(246086122);
+}
+
 export function LookupPullRequest(path: string, force: boolean): $CancellablePromise<pullrequest$0.Lookup> {
     return $Call.ByID(2454215301, path, force);
 }
@@ -2555,11 +2565,28 @@ export function MachineFolders(id: string, path: string): $CancellablePromise<$m
 }
 
 /**
+ * MachineForward opens a port of a machine's on this computer, now and whenever
+ * the machine is connected. local is the port wanted here, 0 for the same one or
+ * the next that is free.
+ */
+export function MachineForward(id: string, port: number, local: number): $CancellablePromise<machines$0.Forward> {
+    return $Call.ByID(4173745259, id, port, local);
+}
+
+/**
  * MachineInstallAgent installs an agent on a machine, in a terminal there. It
  * gives the terminal's session.
  */
 export function MachineInstallAgent(id: string, adapterID: string): $CancellablePromise<string> {
     return $Call.ByID(775112670, id, adapterID);
+}
+
+/**
+ * MachinePorts lists the servers running on a machine and the ports of it that
+ * are open here.
+ */
+export function MachinePorts(id: string): $CancellablePromise<$models.MachinePorts> {
+    return $Call.ByID(2902013830, id);
 }
 
 /**
@@ -2611,6 +2638,13 @@ export function MachineSetManual(id: string, manual: boolean): $CancellablePromi
  */
 export function MachineSignInAgent(id: string, adapterID: string): $CancellablePromise<string> {
     return $Call.ByID(3005514305, id, adapterID);
+}
+
+/**
+ * MachineStopForward closes a port that was opened here.
+ */
+export function MachineStopForward(id: string, port: number): $CancellablePromise<void> {
+    return $Call.ByID(3986786419, id, port);
 }
 
 /**

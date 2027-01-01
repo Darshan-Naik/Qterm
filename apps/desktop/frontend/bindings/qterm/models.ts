@@ -16,6 +16,12 @@ import * as chat$0 from "./internal/chat/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as config$0 from "./internal/config/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as machines$0 from "./internal/machines/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as openports$0 from "./internal/openports/models.js";
 
 /**
  * ActivityLook is the picked style, ready to draw.
@@ -395,6 +401,14 @@ export interface KeepAwakeStatus {
      * LidSupported is false off macOS.
      */
     "lidSupported": boolean;
+}
+
+/**
+ * MachinePorts is what is open on a machine, and what of it is open here.
+ */
+export interface MachinePorts {
+    "forwards": machines$0.Forward[] | null;
+    "servers": openports$0.Port[] | null;
 }
 
 /**

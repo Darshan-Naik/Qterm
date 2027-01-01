@@ -72,6 +72,8 @@ type Options struct {
 	Event func(name string, data json.RawMessage)
 	// Changed is called when a machine's state changes.
 	Changed func()
+	// PortsChanged is called when what is forwarded from a machine does.
+	PortsChanged func(id string)
 }
 
 // Manager keeps the connections to the user's machines.
@@ -106,6 +108,7 @@ type machine struct {
 	stop    context.CancelFunc // of the loop that keeps it connected
 	stopped chan struct{}
 	refresh refresher
+	ports   forwards
 }
 
 // New makes a manager of no machines.
@@ -137,6 +140,7 @@ func (m *Manager) hold(meta config.MachineMeta) *machine {
 		state: State{ID: meta.ID, Name: meta.Name, Address: meta.Address, Status: Off, Manual: meta.Manual},
 	}
 	mc.refresh.run = mc.reload
+	mc.ports.want = portsOf(meta)
 	m.mu.Lock()
 	m.machines = append(m.machines, mc)
 	m.mu.Unlock()
@@ -528,6 +532,7 @@ func (mc *machine) hold(client *hostlink.Client) {
 		s.Arch = client.Hello.Arch
 		s.OS, s.Version, s.Home = client.Hello.OS, client.Hello.Version, mc.path(client.Hello.Home)
 	})
+	mc.startForwards()
 	// Whatever shows one of its sessions missed what it did meanwhile.
 	id, _ := json.Marshal(mc.id)
 	mc.m.opts.Event(BackEvent, id)
@@ -538,6 +543,7 @@ func (mc *machine) hold(client *hostlink.Client) {
 const BackEvent = "machine:back"
 
 func (mc *machine) letGo() {
+	mc.stopForwards()
 	mc.mu.Lock()
 	client := mc.client
 	mc.client = nil

@@ -11,7 +11,7 @@ export function MachineRow({
   control,
   children,
 }: {
-  name: string;
+  name: ReactNode;
   hint?: ReactNode;
   control?: ReactNode;
   children?: ReactNode;

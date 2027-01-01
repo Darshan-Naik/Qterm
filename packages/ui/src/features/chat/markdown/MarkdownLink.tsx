@@ -9,7 +9,7 @@ const LINK_CLASS = "cursor-pointer rounded-sm text-primary focus-ring underline 
 
 /** A link in a reply: to a session, a page, or a file the agent names. Anything else is just its text. */
 export function MarkdownLink({ href, children }: { href: string; children: ReactNode }) {
-  const { onOpenFile } = useChatTimeline();
+  const { onOpenFile, cwd } = useChatTimeline();
   const sessionId = sessionIdOfHref(href);
   if (sessionId) {
     return (
@@ -27,7 +27,7 @@ export function MarkdownLink({ href, children }: { href: string; children: React
   const url = safeWebUrl(href);
   if (url) {
     return (
-      <a href={url} className={LINK_CLASS} onClick={(e) => openWebLink(url, e)}>
+      <a href={url} className={LINK_CLASS} onClick={(e) => openWebLink(url, e, cwd)}>
         {children}
       </a>
     );

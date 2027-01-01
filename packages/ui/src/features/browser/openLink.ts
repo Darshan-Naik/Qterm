@@ -2,6 +2,9 @@ import { inMacApp } from "@/engine/link";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { BrowserOpen, GetOpenLinksInApp, SetOpenLinksInApp } from "../../../wailsjs/go/main/App";
 import { createLatestSettingWriter } from "@/lib/settingsLive";
+import { localPort, withPort } from "@/lib/localUrl";
+import { openMachinePort } from "@/lib/machinePorts";
+import { machineOfPath } from "@/lib/machineNames";
 import { uiStore } from "@/store/store";
 import { browserProjectOf } from "./project";
 
@@ -38,9 +41,22 @@ export async function setOpensLinksInApp(on: boolean) {
   await writeOpenLinksInApp(on);
 }
 
-/** Open a web link where the user wants it. Call with the click event. */
-export function openWebLink(url: string, event?: { shiftKey?: boolean; preventDefault?: () => void }) {
+type Click = { shiftKey?: boolean; preventDefault?: () => void };
+
+/**
+ * Open a web link where the user wants it. Call with the click event. `cwd` is the
+ * folder of the session that showed it: on another machine, that machine's
+ * localhost is meant, and its port is opened here first.
+ */
+export function openWebLink(url: string, event?: Click, cwd?: string) {
   event?.preventDefault?.();
+  const machineId = machineOfPath(cwd);
+  const port = machineId ? localPort(url) : 0;
+  if (!port) return show(url, event);
+  void openMachinePort(machineId, port, (local) => show(withPort(url, local), event));
+}
+
+function show(url: string, event?: Click) {
   // Only the app's window has a browser built in.
   const useApp = inMacApp() && inApp !== !!event?.shiftKey;
   if (!useApp || !/^https?:\/\//i.test(url)) {

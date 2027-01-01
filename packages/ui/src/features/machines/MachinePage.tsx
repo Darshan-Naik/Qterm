@@ -18,6 +18,7 @@ import {
 } from "./manageMachine";
 import { openMachineFolder } from "./machineDialogs";
 import { MachineDot } from "./MachineDot";
+import { MachinePorts } from "./MachinePorts";
 import { MachinePower } from "./MachinePower";
 import { MachineSignIn } from "./MachineSignIn";
 import { showMachine } from "./shownMachine";
@@ -122,6 +123,8 @@ export function MachinePage({ machine: m }: { machine: Machine }) {
         ) : null}
         {connected && m.os === "darwin" ? <MachinePower machineId={m.id} /> : null}
       </SettingsGroup>
+
+      {connected ? <MachinePorts machineId={m.id} /> : null}
 
       {connected ? (
         <ProvidersPanel key={m.id} machineId={m.id} />

@@ -43,6 +43,7 @@ func (a *App) startMachines() {
 				a.emitHere(machinesChangedEvent, a.machines.States())
 			}
 		},
+		PortsChanged: func(id string) { a.emitHere(eventMachinePorts, id) },
 	})
 	a.machines.Start(a.store.Get().Machines)
 }

@@ -34,6 +34,7 @@ export type {
     HostFolders,
     IDEInfo,
     KeepAwakeStatus,
+    MachinePorts,
     McpServerLog,
     MenuTheme,
     MenuThemes,

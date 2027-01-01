@@ -28,7 +28,7 @@ import type { ChatItem } from "./types";
 
 const URL_RE = /https?:\/\/[^\s<>"'`)\]]+/g;
 
-function renderLinkifiedOutput(text: string): ReactNode[] {
+function renderLinkifiedOutput(text: string, cwd: string): ReactNode[] {
   const parts: ReactNode[] = [];
   URL_RE.lastIndex = 0;
   let last = 0;
@@ -44,7 +44,7 @@ function renderLinkifiedOutput(text: string): ReactNode[] {
       <a
         key={key++}
         href={url}
-        onClick={(e) => openWebLink(url, e)}
+        onClick={(e) => openWebLink(url, e, cwd)}
         className="text-primary underline decoration-primary/50 underline-offset-2 hover:opacity-80"
       >
         {url}
@@ -265,7 +265,7 @@ export function ChatShellCard({
             className="max-h-64 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-meta leading-relaxed text-foreground/85"
           >
             {run.output ? (
-              renderLinkifiedOutput(run.output)
+              renderLinkifiedOutput(run.output, cwd)
             ) : run.running ? (
               <span className="text-muted-foreground">Waiting for output…</span>
             ) : null}

@@ -25,6 +25,7 @@ export type {
     LayoutStore,
     LimitResume,
     MachineMeta,
+    MachinePort,
     NextAgent,
     OrchestratorGateMeta,
     OrchestratorMemberMeta,

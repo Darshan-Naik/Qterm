@@ -747,6 +747,19 @@ export interface MachineMeta {
      * Manual has the app wait to be told, at each launch, before connecting.
      */
     "manual"?: boolean;
+
+    /**
+     * Ports are the ones on it that are open here too while it is connected.
+     */
+    "ports"?: MachinePort[] | null;
+}
+
+/**
+ * MachinePort is a port on a machine, and the one here that leads to it.
+ */
+export interface MachinePort {
+    "port": number;
+    "local": number;
 }
 
 /**

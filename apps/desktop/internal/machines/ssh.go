@@ -78,6 +78,23 @@ func (s shell) command(ctx context.Context, address, remote string, extra ...str
 	return s.asking(ctx, address, remote, append([]string{"-o", "BatchMode=yes"}, extra...)...)
 }
 
+// holding is an ssh that only keeps the connection, for a port to be led over it
+// by way of socket (see lead). A port named here would bring every forward of
+// the user's config along, and take their places.
+func (s shell) holding(ctx context.Context, address, socket string) *exec.Cmd {
+	cmd := s.command(ctx, address, "", "-N", "-M", "-S", socket, "-o", "ControlPersist=no")
+	cmd.Args = cmd.Args[:len(cmd.Args)-1] // nothing to run there
+	return cmd
+}
+
+// lead has a port here go to one on the machine, over a connection held open.
+// Only this computer can reach it.
+func (s shell) lead(ctx context.Context, socket string, local, port int) *exec.Cmd {
+	// Without the user's config, whose forwards it would ask for as well.
+	return exec.CommandContext(ctx, cmp.Or(s.program, "ssh"), "-F", "none", "-S", socket, "-O", "forward",
+		"-L", fmt.Sprintf("127.0.0.1:%d:localhost:%d", local, port), "machine")
+}
+
 // asking is command for an ssh that may ask things (see allow).
 func (s shell) asking(ctx context.Context, address, remote string, extra ...string) *exec.Cmd {
 	args := []string{

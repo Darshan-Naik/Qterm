@@ -353,7 +353,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
           {hoveredLink ? (
             <>
               <ContextMenuItem
-                onSelect={() => openTerminalLink(new MouseEvent("click"), hoveredLink)}
+                onSelect={() => openTerminalLink(new MouseEvent("click"), hoveredLink, sessionId)}
               >
                 <ExternalLink className="size-3.5 opacity-70" />
                 Open link

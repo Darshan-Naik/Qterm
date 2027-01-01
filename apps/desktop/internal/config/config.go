@@ -545,6 +545,14 @@ type MachineMeta struct {
 	Off bool `json:"off,omitempty"`
 	// Manual has the app wait to be told, at each launch, before connecting.
 	Manual bool `json:"manual,omitempty"`
+	// Ports are the ones on it that are open here too while it is connected.
+	Ports []MachinePort `json:"ports,omitempty"`
+}
+
+// MachinePort is a port on a machine, and the one here that leads to it.
+type MachinePort struct {
+	Port  int `json:"port"`
+	Local int `json:"local"`
 }
 
 type ProjectMeta struct {
