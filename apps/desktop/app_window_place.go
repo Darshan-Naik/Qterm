@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"qterm/internal/appmode"
 	"qterm/internal/appwin"
 	"qterm/internal/config"
 	"qterm/internal/loginitem"
@@ -57,10 +58,14 @@ func (a *App) readWindowOpening() {
 	case slices.Contains(os.Args[1:], loginitem.LaunchArg):
 		// Opened with the machine, not by the user: it waits in the Dock.
 		a.opening.as = relaunch.Hidden
+	case appmode.IsDev:
+		// Started by a terminal, and again on every change: never the user
+		// opening it, who is working in something else.
+		a.opening.as = relaunch.Behind
 	}
 }
 
-// opensUnasked: the app restarted by itself, so it stays out of the way.
+// opensUnasked: nobody clicked it open, so it stays out of the way.
 func (a *App) opensUnasked() bool { return a.opening.as != relaunch.Front }
 
 // placeMainWindow fills in where the window opens.
@@ -80,17 +85,22 @@ func (a *App) presentMainWindow(w application.Window) {
 	a.opening.once.Do(func() {
 		go func() {
 			a.moveOntoScreen(w)
+			if a.opening.as == relaunch.Behind && application.InvokeSyncWithResult(fullScreenInFront) {
+				// It waits in the Dock for the user to come to it.
+				a.opening.as = relaunch.Hidden
+			}
+			if a.opensUnasked() {
+				// Before the window shows: it can bring one that does to the front.
+				application.InvokeSync(becomeRegularApp)
+			}
 			switch a.opening.as {
 			case relaunch.Hidden:
 				a.markMainHidden()
 			case relaunch.Minimized:
 				w.Minimise()
 			case relaunch.Behind:
-				w.Show()
+				// Not Show first: that puts it in front, if only for a moment.
 				application.InvokeSync(func() { sendWindowToBack(w.NativeWindow()) })
-			}
-			if a.opensUnasked() {
-				application.InvokeSync(becomeRegularApp)
 			}
 			if a.opening.as == relaunch.Front || a.opening.as == relaunch.Behind {
 				a.enterLastFullScreen(w)
