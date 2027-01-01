@@ -105,10 +105,10 @@ func (a *App) modeOf(sessionID string) string {
 
 // workMode is the mode work handed on runs in: that of whoever hands it on, or
 // what the user last chose for the agent, and never more than the first. From a
-// terminal it starts as the user's own next chat would.
+// terminal, where the mode isn't known, it is what they chose, else it asks.
 func (a *App) workMode(from config.SessionMeta, adapterID string) string {
 	limit := a.modeOf(from.ID)
-	usual := a.usualMode(adapterID)
+	usual := a.pickedMode(adapterID)
 	switch {
 	case limit == "":
 		return usual

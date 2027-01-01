@@ -27,8 +27,9 @@ export async function applyChatChoices(
     await ChatSetEffort(sessionId, choices.effort ?? "").catch(() => undefined);
     updated = true;
   }
-  if (changed("permissionMode")) {
-    await ChatSetPermissionMode(sessionId, choices.permissionMode ?? "").catch(() => undefined);
+  // Left unset it isn't a pick, and the chat keeps the mode it started in.
+  if (choices.permissionMode && changed("permissionMode")) {
+    await ChatSetPermissionMode(sessionId, choices.permissionMode).catch(() => undefined);
     updated = true;
   }
   if (updated) invalidateChatDefaults();

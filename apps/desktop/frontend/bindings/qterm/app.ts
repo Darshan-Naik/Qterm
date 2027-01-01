@@ -845,7 +845,7 @@ export function ChatContextBreakdown(sessionID: string): $CancellablePromise<cha
 
 /**
  * ChatDefaults is what each agent's next chats start with: what the user last
- * chose for one, in the mode they have every new chat start in, if any.
+ * chose for one, and config.DefaultChatMode where they chose no mode.
  */
 export function ChatDefaults(): $CancellablePromise<{ [_ in string]?: config$0.ChatChoices } | null> {
     return $Call.ByID(4275396197);
@@ -3498,14 +3498,6 @@ export function SaveMenuBarIcon(enabled: boolean): $CancellablePromise<void> {
  */
 export function SaveMotionLevel(level: string): $CancellablePromise<void> {
     return $Call.ByID(3723655616, level);
-}
-
-/**
- * SaveNewChatMode has every new chat of the user's start in a mode, whatever was
- * last picked. "" goes back to that.
- */
-export function SaveNewChatMode(mode: string): $CancellablePromise<void> {
-    return $Call.ByID(3447856835, mode);
 }
 
 /**

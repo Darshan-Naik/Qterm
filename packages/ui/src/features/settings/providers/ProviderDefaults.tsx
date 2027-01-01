@@ -4,7 +4,6 @@ import { useSettingsChanged } from "@/hooks/useSettingsChanged";
 import { trackSettingWrite } from "@/lib/settingsLive";
 import { GetConfig, SaveDefaultSessionView } from "../../../../wailsjs/go/main/App";
 import { CommitMessageSetting } from "./CommitMessageSetting";
-import { NewChatModeSetting } from "./NewChatModeSetting";
 import { SETTINGS } from "../settingsCatalog";
 import { SettingsGroup } from "../ui/SettingsGroup";
 import { SettingRow } from "../ui/SettingRow";
@@ -48,7 +47,6 @@ export function ProviderDefaults() {
           <SettingSegmented setting={SETTINGS.defaultSessionView} value={view} options={VIEWS} onChange={changeView} />
         }
       />
-      <SettingRow setting={SETTINGS.newChatMode} control={<NewChatModeSetting />} />
       <SettingRow setting={SETTINGS.commitMessages} control={<CommitMessageSetting />} />
       {release ? (
         <SettingRow

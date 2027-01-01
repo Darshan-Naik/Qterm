@@ -262,8 +262,6 @@ func (a *App) providerSettings() []control.Setting {
 		}
 	}
 	out := []control.Setting{
-		choiceSetting("newChatMode", "Permissions for new chats", "How freely every new chat acts without asking. Empty starts each agent's as last picked.",
-			append([]string{""}, chat.ModeOrder...), modeNames, func() string { return a.store.Get().NewChatMode }, a.SaveNewChatMode),
 		choiceSetting("commitMessageAgent", "Commit messages", "The agent that writes commit messages. Empty is the default agent.",
 			append([]string{""}, commitmsg.Agents()...), names,
 			func() string {
@@ -305,10 +303,10 @@ func (a *App) providerSettings() []control.Setting {
 			out = append(out, choiceSetting("agents."+id+".permissionMode", name+" permission mode",
 				"How freely new "+name+" chats act without asking.", modes, modeNames,
 				func() string {
-					return chat.NormalizePermissionMode(a.store.Get().ChatDefaults[id].PermissionMode)
+					return chat.NormalizePermissionMode(a.nextChat(id).PermissionMode)
 				},
 				func(mode string) error {
-					a.setChatDefaults(id, func(next *config.ChatChoices) { setDefaultMode(next, mode) })
+					a.setChatDefaults(id, func(next *config.ChatChoices) { next.PermissionMode = mode })
 					return nil
 				}))
 		}

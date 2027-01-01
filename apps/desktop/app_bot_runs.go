@@ -85,13 +85,13 @@ func (a *App) startBotRun(in botRunInput) (config.SessionMeta, error) {
 	mode := ""
 	if in.ReadOnly {
 		// With nobody typing in it there is nobody to ask, so it decides for itself,
-		// as a worker does. One made for the user starts as their own chats do.
+		// as a worker does. One made for the user starts as they last chose, else it asks.
 		mode = chat.ModeAuto
 		if err := a.exceedsMode(in.Pick.AdapterID, mode); err != nil {
 			return config.SessionMeta{}, err
 		}
 	} else {
-		mode = a.usualMode(in.Pick.AdapterID)
+		mode = a.pickedMode(in.Pick.AdapterID)
 	}
 	dto, err := a.createAgentSessionWarm(sessionlaunch.Spec{
 		ProjectID: in.Place.projectID, Cwd: in.Place.cwd, Name: in.Name, NameFixed: true,

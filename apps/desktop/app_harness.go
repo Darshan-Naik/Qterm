@@ -225,6 +225,7 @@ func (a *App) createUserSession(projectID, name, adapterID, view, cwd, accountID
 		AdapterID: adapterID,
 		View:      sessionlaunch.NormalizeView(view),
 		AccountID: strings.TrimSpace(accountID),
+		NewChat:   true,
 	}
 	if strings.TrimSpace(view) == "" {
 		spec.View = a.defaultSessionView()
@@ -535,14 +536,15 @@ func (a *App) ChatSetPermissionMode(sessionID, mode string) (chat.State, error) 
 	}
 	if next := a.chat.Next(sessionID); next != nil {
 		next.Chosen.Mode = chat.NormalizePermissionMode(mode)
-		a.startNextChatsWith(sessionID, next.AdapterID, func(c *config.ChatChoices) { setDefaultMode(c, next.Chosen.Mode) })
+		a.startNextChatsWith(sessionID, next.AdapterID, func(c *config.ChatChoices) { c.PermissionMode = next.Chosen.Mode })
 		return a.keepNext(sessionID, *next), nil
 	}
 	was := a.chat.PermissionMode(sessionID)
 	adapterID := a.sessionAdapter(sessionID)
 	mode = chat.ModeInForce(mode, a.agentModes(adapterID), a.knownModel(adapterID, a.chat.Model(sessionID)))
 	st := a.chat.SetPermissionMode(sessionID, mode)
-	a.chooseForChat(sessionID)
+	a.rememberChatChoices(sessionID)
+	a.startNextChatsWith(sessionID, adapterID, func(c *config.ChatChoices) { c.PermissionMode = st.PermissionMode })
 	if s, ok := a.acpSession(sessionID); ok {
 		// Not every mode is available to every account or model: if the agent
 		// refuses, syncConnChoices puts the previous mode back.

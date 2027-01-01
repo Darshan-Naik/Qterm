@@ -245,8 +245,9 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           inChat,
           text,
           attachments: canAttach ? attachments : [],
-          choices,
-          startedWith: defaults,
+          choices: { permissionMode: defaults.permissionMode, ...choices },
+          // Another machine has its own defaults: it is told all that is shown here.
+          startedWith: machineId ? {} : defaults,
           boosts: draft.boosts[adapterId],
           accountId: draft.accounts[`${machineId}:${adapterId}`],
         });

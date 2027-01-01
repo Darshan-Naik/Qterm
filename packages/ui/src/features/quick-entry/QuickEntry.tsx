@@ -316,7 +316,8 @@ export function QuickEntry() {
         text,
         imageDataUrl: screenshot ?? "",
         adapterId: agentId ?? "",
-        chat: inChat && agentId && choices[agentId] ? picked : null,
+        // The mode as shown, whatever the project's machine starts its chats in.
+        chat: inChat ? { ...picked, permissionMode: mode } : null,
         boosts: (inChat && agentId && boosts[agentId]) || {},
       })) as SubmitResult | null;
       if (!result?.ok) {

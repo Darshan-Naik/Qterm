@@ -29,10 +29,14 @@ type Spec struct {
 	AdapterID string
 	// AccountID is which of the agent's accounts it runs on: empty for the one in
 	// use, config.OwnAccount for the CLI's own login.
-	AccountID  string
-	View       string // cli | chat; empty = cli
-	ParentID   string
-	CreatedBy  string // "agent" when spawned by control tools
+	AccountID string
+	View      string // cli | chat; empty = cli
+	ParentID  string
+	CreatedBy string // "agent" when spawned by control tools
+	// NewChat is a chat the user starts themselves, from the New tab or Quick
+	// Entry. Only these start in config.DefaultChatMode: a link, a hand-off or a
+	// team's lead asks first unless the user has picked a mode for the agent.
+	NewChat    bool
 	ScheduleID string
 	BotID      string
 	ExtraArgs  string

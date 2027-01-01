@@ -265,12 +265,6 @@ export interface AppConfig {
     "showLiveUsage"?: boolean | null;
 
     /**
-     * NewChatMode is the permission mode every new chat of the user's starts in.
-     * Empty is the one last picked for its agent.
-     */
-    "newChatMode"?: string;
-
-    /**
      * CommitMessages is what writes them. Nil is the default agent, on a quick
      * model of its own.
      */

@@ -42,41 +42,32 @@ func (a *App) rememberChatChoices(sessionID string) {
 }
 
 // ChatDefaults is what each agent's next chats start with: what the user last
-// chose for one, in the mode they have every new chat start in, if any.
+// chose for one, and config.DefaultChatMode where they chose no mode.
 func (a *App) ChatDefaults() map[string]config.ChatChoices {
 	if a.store == nil {
 		return nil
 	}
-	cfg := a.store.Get()
-	if cfg.NewChatMode == "" {
-		return cfg.ChatDefaults
+	out := maps.Clone(a.store.Get().ChatDefaults)
+	if out == nil {
+		out = map[string]config.ChatChoices{}
 	}
-	out := map[string]config.ChatChoices{}
 	for _, ad := range agentcli.AgentAdapters() {
-		c := cfg.ChatDefaults[ad.ID()]
-		c.PermissionMode = cfg.NewChatMode
-		out[ad.ID()] = c
+		out[ad.ID()] = a.nextChat(ad.ID())
 	}
 	return out
 }
 
-// usualMode is the permission mode an agent's new chats start in; "" asks first.
-func (a *App) usualMode(adapterID string) string {
-	cfg := a.store.Get()
-	return cmp.Or(cfg.NewChatMode, cfg.ChatDefaults[adapterID].PermissionMode)
+// nextChat is what the user's next chat with an agent starts with.
+func (a *App) nextChat(adapterID string) config.ChatChoices {
+	c := a.store.Get().ChatDefaults[adapterID]
+	c.PermissionMode = cmp.Or(c.PermissionMode, config.DefaultChatMode)
+	return c
 }
 
-// SaveNewChatMode has every new chat of the user's start in a mode, whatever was
-// last picked. "" goes back to that.
-func (a *App) SaveNewChatMode(mode string) error {
-	if mode = strings.TrimSpace(mode); mode != "" && !slices.Contains(chat.ModeOrder, mode) {
-		return fmt.Errorf("No such mode.")
-	}
-	if err := a.updateSetting(func(cfg *config.AppConfig) { cfg.NewChatMode = mode }); err != nil {
-		return err
-	}
-	a.emit("chat-defaults:changed")
-	return nil
+// pickedMode is the mode the user last chose for an agent's chats; "" when they
+// never did. What an agent starts goes by this: the default is for the user's own.
+func (a *App) pickedMode(adapterID string) string {
+	return a.store.Get().ChatDefaults[adapterID].PermissionMode
 }
 
 // startingChoices is what a session the user starts begins with. One made for
@@ -87,32 +78,25 @@ func (a *App) startingChoices(spec sessionlaunch.Spec) *config.ChatChoices {
 		return nil
 	}
 	adapterID := strings.TrimSpace(spec.AdapterID)
-	c, ok := a.store.Get().ChatDefaults[adapterID]
-	c.PermissionMode = a.usualMode(adapterID)
-	if !ok && c.PermissionMode == "" {
-		return nil
+	if spec.NewChat {
+		c := a.nextChat(adapterID)
+		return &c
 	}
-	return &c
+	if c, ok := a.store.Get().ChatDefaults[adapterID]; ok {
+		return &c
+	}
+	return nil
 }
 
-// chooseForChat records what the user just picked in a chat: for the session,
-// and as the start of the agent's next chats.
+// chooseForChat records the model and effort the user just picked in a chat: for
+// the session, and as the start of the agent's next chats. The mode goes along
+// only when it is what they picked (ChatSetPermissionMode).
 func (a *App) chooseForChat(sessionID string) {
 	a.rememberChatChoices(sessionID)
 	now := a.chat.Choices(sessionID)
 	a.startNextChatsWith(sessionID, a.sessionAdapter(sessionID), func(next *config.ChatChoices) {
 		next.Model, next.Effort = now.Model, now.Effort
-		setDefaultMode(next, now.Mode)
 	})
-}
-
-// setDefaultMode records the permission mode for an agent's next chats.
-func setDefaultMode(c *config.ChatChoices, mode string) {
-	if mode == chat.ModeAsk {
-		c.PermissionMode = ""
-		return
-	}
-	c.PermissionMode = mode
 }
 
 // startNextChatsWith changes what an agent's next chats start with, after a pick

@@ -288,12 +288,6 @@ export const SETTINGS = {
     description: "Agents without a chat view open in the terminal.",
     terms: ["default", "view", "chat", "terminal"],
   },
-  newChatMode: {
-    page: "agent",
-    label: "Permissions for new chats",
-    description: "How much an agent may do without asking, until you change it in the chat.",
-    terms: ["full access", "yolo", "approve", "skip", "auto", "default", "ask"],
-  },
   commitMessages: {
     page: "agent",
     label: "Commit messages",

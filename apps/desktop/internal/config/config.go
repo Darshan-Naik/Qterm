@@ -70,6 +70,10 @@ const (
 
 	// DefaultShowLiveUsage: the title bar shows live provider limits.
 	DefaultShowLiveUsage = true
+
+	// DefaultChatMode is the permission mode the user's chats with an agent start
+	// in until they pick one in a chat: full access (chat.ModeFullAccess).
+	DefaultChatMode = "full-access"
 )
 
 // NormalizeMotionLevel maps unknown or empty values to the default.
@@ -712,9 +716,6 @@ type AppConfig struct {
 	// ShowLiveUsage shows live provider limits in the title bar. Nil means
 	// DefaultShowLiveUsage.
 	ShowLiveUsage *bool `json:"showLiveUsage,omitempty"`
-	// NewChatMode is the permission mode every new chat of the user's starts in.
-	// Empty is the one last picked for its agent.
-	NewChatMode string `json:"newChatMode,omitempty"`
 	// CommitMessages is what writes them. Nil is the default agent, on a quick
 	// model of its own.
 	CommitMessages *CommitMessageAgent `json:"commitMessages,omitempty"`

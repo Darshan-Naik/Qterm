@@ -198,7 +198,7 @@ func TestNextChatStartsWithWhatWasLastChosen(t *testing.T) {
 	if _, err := a.ChatSetPermissionMode("c1", chat.ModeAsk); err != nil {
 		t.Fatal(err)
 	}
-	if got := a.startingChoices(spec); got == nil || got.PermissionMode != "" {
+	if got := a.startingChoices(spec); got == nil || got.PermissionMode != chat.ModeAsk {
 		t.Fatalf("asking again should be the start of the next chat: %+v", got)
 	}
 }
@@ -280,31 +280,50 @@ func TestRefusedPermissionModeRollsBack(t *testing.T) {
 	}
 }
 
-func TestEveryNewChatStartsInTheModeTheUserSet(t *testing.T) {
-	a, _ := newChatTestApp(t)
-	spec := sessionlaunch.Spec{AdapterID: "codex"}
-	a.setChatDefaults("codex", func(c *config.ChatChoices) { c.PermissionMode, c.Model = chat.ModeAuto, "m" })
-	if got := a.startingChoices(spec); got == nil || got.PermissionMode != chat.ModeAuto {
-		t.Fatalf("as last picked: %+v", got)
+func TestTheUsersNewChatsHaveFullAccessUntilTheyPickAnother(t *testing.T) {
+	a, _ := newChatTestApp(t, chatSession("c1"))
+	meta, _ := a.sessionMeta("c1")
+	mine := sessionlaunch.Spec{AdapterID: meta.AdapterID, NewChat: true}
+	mode := func() string {
+		t.Helper()
+		got := a.startingChoices(mine)
+		if got == nil {
+			t.Fatal("starts with nothing")
+		}
+		return got.PermissionMode
 	}
-	if err := a.SaveNewChatMode(chat.ModeFullAccess); err != nil {
-		t.Fatal(err)
-	}
-	if got := a.startingChoices(spec); got.PermissionMode != chat.ModeFullAccess || got.Model != "m" {
-		t.Errorf("set: %+v", got)
-	}
-	// One nothing was ever picked for, too.
-	if got := a.startingChoices(sessionlaunch.Spec{AdapterID: "claude"}); got == nil || got.PermissionMode != chat.ModeFullAccess {
-		t.Errorf("never used: %+v", got)
+	if config.DefaultChatMode != chat.ModeFullAccess || mode() != chat.ModeFullAccess {
+		t.Fatalf("never picked: %q", mode())
 	}
 	if got := a.ChatDefaults()["claude"].PermissionMode; got != chat.ModeFullAccess {
 		t.Errorf("the page is told %q", got)
 	}
-	// What somebody else sets up is theirs to say.
-	if got := a.startingChoices(sessionlaunch.Spec{AdapterID: "codex", CreatedBy: "bot"}); got != nil {
-		t.Errorf("a bot's: %+v", got)
+	// A model picked in a chat that asks first says nothing about the mode.
+	if _, err := a.ChatSetModel("c1", "big"); err != nil {
+		t.Fatal(err)
 	}
-	// Work handed on never gets more than whoever hands it on.
+	if got := mode(); got != chat.ModeFullAccess {
+		t.Errorf("after a model pick: %q", got)
+	}
+	if _, err := a.ChatSetPermissionMode("c1", chat.ModeAsk); err != nil {
+		t.Fatal(err)
+	}
+	if got := mode(); got != chat.ModeAsk {
+		t.Errorf("asking was picked, and the next starts in %q", got)
+	}
+}
+
+func TestWhatTheUserDidntStartDoesntGetFullAccessByItself(t *testing.T) {
+	a, _ := newChatTestApp(t)
+	for name, spec := range map[string]sessionlaunch.Spec{
+		"a link, a hand-off or a lead": {AdapterID: "codex"},
+		"a bot's":                      {AdapterID: "codex", CreatedBy: "bot", NewChat: true},
+		"a conversation carried on":    {AdapterID: "codex", ResumeID: "r1", NewChat: true},
+	} {
+		if got := a.startingChoices(spec); got != nil {
+			t.Errorf("%s starts with %+v", name, got)
+		}
+	}
 	from := chatSession("s1")
 	from.AdapterID = "codex"
 	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.Sessions = append(cfg.Sessions, from) })
@@ -312,10 +331,11 @@ func TestEveryNewChatStartsInTheModeTheUserSet(t *testing.T) {
 	if got := a.workMode(from, "claude"); chat.ModeRank(got) > chat.ModeRank(chat.ModeAsk) {
 		t.Errorf("handed on in %q", got)
 	}
-	if a.SaveNewChatMode("anything") == nil {
-		t.Error("took a mode there isn't")
-	}
-	if err := a.SaveNewChatMode(""); err != nil || a.startingChoices(spec).PermissionMode != chat.ModeAuto {
-		t.Errorf("back to as last picked: %v", err)
+	// From a terminal, where the mode isn't known.
+	terminal := from
+	terminal.ID, terminal.View = "t1", sessionlaunch.ViewCLI
+	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.Sessions = append(cfg.Sessions, terminal) })
+	if got := a.workMode(terminal, "claude"); chat.ModeRank(got) > chat.ModeRank(chat.ModeAsk) {
+		t.Errorf("handed on from a terminal in %q", got)
 	}
 }

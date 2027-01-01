@@ -354,6 +354,7 @@ func (a *App) submitQuickEntry(req quickEntryRequest) QuickEntrySubmitResult {
 		AdapterID: adapter,
 		View:      view,
 		Name:      truncatePromptTitle(text),
+		NewChat:   true,
 	})
 	if err != nil {
 		return QuickEntrySubmitResult{OK: false, Error: err.Error()}
