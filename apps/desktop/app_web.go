@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,16 +18,32 @@ import (
 // boundName is what the app's calls are bound under, in the page's bindings.
 const boundName = "main.App"
 
+var errNotThere = errors.New("This page doesn't have that.")
+
 // makeWeb sets up what a browser talks to. Before anything else runs, as makeDoor.
 func (a *App) makeWeb() {
+	a.web = a.pagesHost()
+	a.webDoor.Serve = a.web.Serve
+	a.webDoor.Pages = builtPages()
+}
+
+// pagesHost answers pages that aren't in the app's own window, but for the calls
+// that are left out.
+func (a *App) pagesHost(leftOut ...string) *hostlink.Host {
 	methods := hostlink.MethodsOf(a)
 	numbers := methods.Numbers(boundName)
-	a.web = hostlink.NewHost(hostlink.Hello{App: !hosted}, func(method string, args []json.RawMessage) (any, error) {
+	return hostlink.NewHost(hostlink.Hello{App: !hosted}, func(method string, args []json.RawMessage) (any, error) {
 		// The bindings call by number.
 		if number, ok := strings.CutPrefix(method, "#"); ok {
 			if id, err := strconv.ParseUint(number, 10, 32); err == nil {
 				method = numbers[uint32(id)]
 			}
+		}
+		if ownWindowOnly[method] {
+			return nil, errOwnWindowOnly
+		}
+		if slices.Contains(leftOut, method) {
+			return nil, errNotThere
 		}
 		raw, err := a.answerPage(context.Background(), method, args, func(args []json.RawMessage) (json.RawMessage, error) {
 			result, err := methods.Call(method, args)
@@ -39,8 +57,6 @@ func (a *App) makeWeb() {
 		}
 		return raw, nil
 	})
-	a.webDoor.Serve = a.web.Serve
-	a.webDoor.Pages = builtPages()
 }
 
 // OpenInBrowser shows the app in the system's browser. The address lets in the

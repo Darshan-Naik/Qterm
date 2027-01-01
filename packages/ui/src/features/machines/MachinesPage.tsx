@@ -7,6 +7,7 @@ import { MachineCard } from "./MachineCard";
 import { openAddMachine } from "./machineDialogs";
 import { MachinePage } from "./MachinePage";
 import { OpenToMachinesRow } from "./OpenToMachinesRow";
+import { PhoneAccessRows } from "./phone";
 import { useShownMachine } from "./shownMachine";
 import { UseInBrowserRow } from "./UseInBrowserRow";
 
@@ -44,6 +45,7 @@ export function MachinesPage() {
       <SettingsGroup title="This Mac">
         <UseInBrowserRow />
         <OpenToMachinesRow />
+        <PhoneAccessRows />
       </SettingsGroup>
     </>
   );

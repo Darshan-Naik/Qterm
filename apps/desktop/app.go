@@ -35,6 +35,7 @@ import (
 	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
+	"qterm/internal/phonedoor"
 	"qterm/internal/project"
 	"qterm/internal/promptstash"
 	ptymgr "qterm/internal/pty"
@@ -63,6 +64,9 @@ type App struct {
 	releaseDoor      atomic.Pointer[func()]
 	web              *hostlink.Host // pages in a browser on this computer
 	webDoor          webdoor.Server
+	phonePages       *hostlink.Host // pages on the user's other devices
+	phoneDoor        *webdoor.Server
+	phone            *phonedoor.Door
 	machines         *machines.Manager // the user's other computers
 	store            *config.Store
 	pty              *ptymgr.Manager
@@ -255,6 +259,7 @@ func (a *App) startup() {
 	}
 	a.startKeepAwake()
 	a.startMachines()
+	a.startPhone()
 	a.startDesktop()
 
 	a.loadBotPutAway()

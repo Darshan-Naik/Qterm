@@ -1,5 +1,7 @@
 package main
 
+import "qterm/internal/hostlink"
+
 // What the engine has to say, to whoever shows it: this app's own windows, a
 // browser, and the user's other computers.
 
@@ -21,8 +23,10 @@ func (a *App) emitHere(name string, data ...any) {
 		return
 	}
 	a.showInWindows(name, data...)
-	if a.web.Watched() {
-		a.web.Publish(name, eventBody(data))
+	for _, pages := range []*hostlink.Host{a.web, a.phonePages} {
+		if pages.Watched() {
+			pages.Publish(name, eventBody(data))
+		}
 	}
 }
 
@@ -38,4 +42,6 @@ func eventBody(data []any) any {
 }
 
 // watched reports whether anybody is connected to the engine.
-func (a *App) watched() bool { return a != nil && (a.host.Watched() || a.web.Watched()) }
+func (a *App) watched() bool {
+	return a != nil && (a.host.Watched() || a.web.Watched() || a.phonePages.Watched())
+}

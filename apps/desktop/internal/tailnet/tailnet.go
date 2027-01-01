@@ -50,6 +50,8 @@ type Status struct {
 	Others []Computer
 	// HTTPS: the network gives its computers certificates.
 	HTTPS bool
+	// Tagged: this computer belongs to a role there, and not to a person.
+	Tagged bool
 }
 
 // wire is what `tailscale status --json` answers, as far as it is read.
@@ -102,7 +104,7 @@ func parse(out []byte) (Status, error) {
 	if w.Self == nil {
 		return s, nil
 	}
-	s.Self, s.Login = w.Self.computer(), w.User[w.Self.UserID.String()].LoginName
+	s.Self, s.Login, s.Tagged = w.Self.computer(), w.User[w.Self.UserID.String()].LoginName, len(w.Self.Tags) > 0
 	for _, n := range w.Peer {
 		if n == nil || n.ShareeNode || n.DNSName == "" || n.UserID != w.Self.UserID && len(n.Tags) == 0 {
 			continue

@@ -5,11 +5,12 @@
 import { forgetSignIn, keySignIn } from "@qterm/ui/engine/keySignIn";
 import { joinEngine } from "@qterm/ui/engine/socketLink";
 
+const token = await keySignIn();
 await joinEngine({
   address: `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/engine/link`,
-  token: await keySignIn(),
+  token,
   signedOut: () => {
-    forgetSignIn();
+    forgetSignIn(token);
     return "Sign in again to go on.";
   },
 });

@@ -229,6 +229,12 @@ export const SETTINGS = {
     description: "Opens this same Qterm in your browser, on this Mac only.",
     terms: ["web", "chrome", "safari", "page"],
   },
+  useOnPhone: {
+    page: "machines",
+    label: "Use on your phone",
+    description: "Open this Qterm from your phone, or any device of yours, over your own Tailscale network.",
+    terms: ["mobile", "iphone", "android", "tablet", "tailscale", "remote", "anywhere", "qr"],
+  },
   openToMachines: {
     page: "machines",
     label: "Use this Mac from your other computers",

@@ -130,11 +130,17 @@ packages/ui/src/engine/, and the apps that show the page
 
 apps/desktop/internal/hostlink/, app_door.go, app_web.go, app_calls.go
   # Driving the engine from outside. hostlink is the protocol and both its ends (frames.ts
-  # is the page's), and knows nothing of what carries it. Two doors use it: app_door.go for
+  # is the page's), and knows nothing of what carries it. Three doors use it: app_door.go for
   # the user's other computers, over ssh, and app_web.go for a browser on this one
   # (internal/webdoor: a key for one opening, this computer only). Whoever gets in can do
   # all the user can, approvals included, so neither lets in a program that just happens to
   # run here: internal/sshdoor takes only what came over ssh.
+  # A third, for the user's phone and other devices: app_phone.go, internal/phonedoor. Their own
+  # Tailscale brings them to it (`tailscale serve`, never `funnel`, and only our own entry is ever
+  # touched), and webdoor.Outside says who gets in: the owner's Tailscale login, and a token the
+  # device got for a key shown as a QR code. Who gets in is said in the app's own window alone
+  # (ownWindowOnly): no door, agent tool, agent setting or extension may have a way to it. Tests
+  # stand in for Tailscale with internal/tailnet/tailnettest.
   # Every page's calls go through answerPage (app_calls.go), which adds what the machines
   # have. a.emit reaches pages and other computers; what came from one of those goes out
   # with emitHere, or two that show each other echo for ever.

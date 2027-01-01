@@ -2,6 +2,9 @@
 // joins it to the engine. Whoever is let in can do all the user can, so: it
 // answers this computer alone, and only pages of its own; and getting in takes
 // a key the app makes for one opening, which every other program here lacks.
+//
+// A second door, for the user's other devices, is the same with rules of its
+// own (Outside, outside.go).
 package webdoor
 
 import (
@@ -48,21 +51,18 @@ type Server struct {
 	mu     sync.Mutex
 	ln     net.Listener
 	srv    *http.Server
-	keys   map[[32]byte]time.Time // openings not used yet
-	tokens [][32]byte             // pages let in, the latest last
-	links  map[net.Conn]struct{}
+	out    *Outside                   // for the user's other devices, not a browser here
+	keys   map[[32]byte]time.Time     // openings not used yet
+	tokens [][32]byte                 // pages let in, the latest last
+	links  map[*websocket.Conn]string // the device each is on, "" for this computer
+	// Tries that came to nothing, of a key and of a token.
+	badKeys, badTokens tries
 }
 
 // Open gives an address that lets one page in, listening first if need be.
 func (s *Server) Open() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.Pages == nil {
-		return "", errors.New("This build of Qterm has no page to show.")
-	}
-	if _, err := fs.Stat(s.Pages, Page); err != nil {
-		return "", errors.New("The page isn't built yet. Run pnpm build:desktop first.")
-	}
 	if s.ln == nil {
 		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", Port))
 		if err != nil {
@@ -70,17 +70,49 @@ func (s *Server) Open() (string, error) {
 				return "", err
 			}
 		}
-		s.ln = ln
-		s.srv = &http.Server{Handler: s.handler(ln.Addr().String()), ReadHeaderTimeout: 10 * time.Second}
-		go func(srv *http.Server) { _ = srv.Serve(ln) }(s.srv)
+		_, port, _ := net.SplitHostPort(ln.Addr().String())
+		hosts := map[string]string{}
+		for _, name := range []string{"127.0.0.1:" + port, "localhost:" + port} {
+			hosts[name] = "http://" + name
+		}
+		if err := s.listenLocked(ln, s.handler(hosts, nil)); err != nil {
+			return "", err
+		}
 	}
+	// After the "#": it is never sent, or kept in anyone's log.
+	return "http://" + s.ln.Addr().String() + "/#key=" + s.keyLocked(), nil
+}
+
+// listenLocked starts answering on ln, which it closes when it can't.
+func (s *Server) listenLocked(ln net.Listener, answer http.Handler) error {
+	err := s.hasPage()
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
+	s.ln = ln
+	s.srv = &http.Server{Handler: answer, ReadHeaderTimeout: 10 * time.Second}
+	go func(srv *http.Server) { _ = srv.Serve(ln) }(s.srv)
+	return nil
+}
+
+func (s *Server) hasPage() error {
+	if s.Pages == nil {
+		return errors.New("This build of Qterm has no page to show.")
+	}
+	if _, err := fs.Stat(s.Pages, Page); err != nil {
+		return errors.New("The page isn't built yet. Run pnpm build:desktop first.")
+	}
+	return nil
+}
+
+func (s *Server) keyLocked() string {
 	key := secret()
 	if s.keys == nil {
 		s.keys = map[[32]byte]time.Time{}
 	}
 	s.keys[sha256.Sum256([]byte(key))] = time.Now().Add(keyFor)
-	// After the "#": it is never sent, or kept in anyone's log.
-	return "http://" + s.ln.Addr().String() + "/#key=" + key, nil
+	return key
 }
 
 // On reports whether it is listening.
@@ -90,17 +122,19 @@ func (s *Server) On() bool {
 	return s.ln != nil
 }
 
-// Close shuts the door and lets every page go. None gets back in with what it has.
+// Close shuts the door and lets every page go. None gets back in with what it
+// has, but for a device's, once its door is open again.
 func (s *Server) Close() {
 	s.mu.Lock()
 	srv, links := s.srv, s.links
-	s.ln, s.srv, s.keys, s.tokens, s.links = nil, nil, nil, nil, nil
+	s.ln, s.srv, s.out, s.keys, s.tokens, s.links = nil, nil, nil, nil, nil, nil
 	s.mu.Unlock()
 	if srv != nil {
 		_ = srv.Close()
 	}
 	for c := range links {
-		_ = c.Close()
+		// Not a goodbye, which a page could take its time over.
+		_ = c.CloseNow()
 	}
 }
 
@@ -110,8 +144,8 @@ func secret() string {
 	return hex.EncodeToString(b)
 }
 
-// trade turns an opening's key into what its page gets in with from then on.
-func (s *Server) trade(key string) (string, bool) {
+// takeKey uses up an opening's key.
+func (s *Server) takeKey(key string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
@@ -121,11 +155,22 @@ func (s *Server) trade(key string) (string, bool) {
 		}
 	}
 	sum := sha256.Sum256([]byte(key))
-	if _, ok := s.keys[sum]; !ok {
+	_, ok := s.keys[sum]
+	delete(s.keys, sum)
+	if !ok {
+		s.badKeys.add(now)
+	}
+	return ok
+}
+
+// trade turns an opening's key into what its page gets in with from then on.
+func (s *Server) trade(key string) (string, bool) {
+	if !s.takeKey(key) {
 		return "", false
 	}
-	delete(s.keys, sum)
 	token := secret()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.tokens = append(s.tokens, sha256.Sum256([]byte(token)))
 	if len(s.tokens) > maxTokens {
 		s.tokens = s.tokens[len(s.tokens)-maxTokens:]
@@ -136,31 +181,45 @@ func (s *Server) trade(key string) (string, bool) {
 func (s *Server) knows(token string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	_, ok := s.whoLocked(token)
+	return ok
+}
+
+// whoLocked finds who a token is, by the device it was given to.
+func (s *Server) whoLocked(token string) (device string, ok bool) {
 	sum := sha256.Sum256([]byte(token))
+	if s.out != nil {
+		return s.out.Devices.find(sum)
+	}
 	for _, t := range s.tokens {
 		// Of a hash: how long it takes says nothing of the token.
 		if t == sum {
-			return true
+			return "", true
 		}
 	}
-	return false
+	return "", false
 }
 
-func (s *Server) handler(addr string) http.Handler {
-	_, port, _ := net.SplitHostPort(addr)
-	hosts := map[string]bool{"127.0.0.1:" + port: true, "localhost:" + port: true}
+// handler answers at hosts, each with the address its own pages are at. What
+// comes to a door for other devices passes its rules too.
+func (s *Server) handler(hosts map[string]string, out *Outside) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /engine/login", s.login)
 	mux.HandleFunc("GET /engine/link", s.link)
 	mux.HandleFunc("GET /", s.page)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Another name for this address is some site's, pointed here.
-		if !hosts[r.Host] {
+		own, ok := hosts[r.Host]
+		if !ok {
 			http.Error(w, "not here", http.StatusForbidden)
 			return
 		}
+		if out != nil && !out.admits(r) {
+			http.Error(w, "Only a device signed in to Tailscale as the owner of this Qterm can open it.", http.StatusForbidden)
+			return
+		}
 		// A page elsewhere may ask, but its browser says where it is from.
-		if strings.HasPrefix(r.URL.Path, "/engine/") && r.Header.Get("Origin") != "http://"+r.Host {
+		if strings.HasPrefix(r.URL.Path, "/engine/") && r.Header.Get("Origin") != own {
 			http.Error(w, "not from there", http.StatusForbidden)
 			return
 		}
@@ -169,6 +228,13 @@ func (s *Server) handler(addr string) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		if out != nil {
+			h.Set("Content-Security-Policy", out.policy)
+			if strings.HasPrefix(r.URL.Path, "/assets/") {
+				// Their names change with what is in them, and a phone starts over often.
+				h.Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+		}
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -176,12 +242,32 @@ func (s *Server) handler(addr string) http.Handler {
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var ask struct {
 		Key string `json:"key"`
+		// Had is what the page got in with until now, if it did.
+		Had string `json:"had"`
 	}
 	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&ask) != nil {
 		http.Error(w, "unreadable", http.StatusBadRequest)
 		return
 	}
-	token, ok := s.trade(ask.Key)
+	s.mu.Lock()
+	out, tooMany := s.out, s.badKeys.tooMany(time.Now())
+	s.mu.Unlock()
+	if tooMany {
+		http.Error(w, "too many tries", http.StatusTooManyRequests)
+		return
+	}
+	token, ok := "", false
+	if out == nil {
+		token, ok = s.trade(ask.Key)
+	} else if s.takeKey(ask.Key) {
+		var err error
+		if token, err = out.Devices.add(deviceName(r.UserAgent()), ask.Had); err != nil {
+			http.Error(w, "couldn't be kept", http.StatusInternalServerError)
+			return
+		}
+		ok = true
+		out.changed()
+	}
 	if !ok {
 		http.Error(w, "used or out of date", http.StatusUnauthorized)
 		return
@@ -201,27 +287,54 @@ func (s *Server) link(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), sayWithin)
 	_, token, err := c.Read(ctx)
 	cancel()
-	if err != nil || !s.knows(string(token)) {
+	if err != nil {
 		_ = c.Close(websocket.StatusPolicyViolation, "sign in")
 		return
 	}
-	// Pictures go along with what is said.
-	c.SetReadLimit(64 << 20)
-	conn := websocket.NetConn(context.Background(), c, websocket.MessageBinary)
-	s.mu.Lock()
-	if s.ln == nil {
-		s.mu.Unlock()
+	out, device, code := s.join(c, string(token))
+	if code != 0 {
+		_ = c.Close(code, "sign in")
 		return
 	}
-	if s.links == nil {
-		s.links = map[net.Conn]struct{}{}
+	defer func() {
+		s.mu.Lock()
+		delete(s.links, c)
+		s.mu.Unlock()
+		if out != nil {
+			out.Devices.seen(device, true)
+			out.changed()
+		}
+	}()
+	if out != nil {
+		out.Devices.seen(device, true)
+		out.changed()
+		go stillThere(r.Context(), c, func() { out.Devices.seen(device, false) })
 	}
-	s.links[conn] = struct{}{}
-	s.mu.Unlock()
-	s.Serve(conn)
+	// Pictures go along with what is said.
+	c.SetReadLimit(64 << 20)
+	s.Serve(websocket.NetConn(context.Background(), c, websocket.MessageBinary))
+}
+
+// join lets a page in by its token: known and on the list in one step, so that
+// one removed meanwhile is either not known or let go. Otherwise it gives what
+// to close with.
+func (s *Server) join(c *websocket.Conn, token string) (*Outside, string, websocket.StatusCode) {
 	s.mu.Lock()
-	delete(s.links, conn)
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	if s.ln == nil || s.badTokens.tooMany(now) {
+		return nil, "", websocket.StatusTryAgainLater
+	}
+	device, ok := s.whoLocked(token)
+	if !ok {
+		s.badTokens.add(now)
+		return nil, "", websocket.StatusPolicyViolation
+	}
+	if s.links == nil {
+		s.links = map[*websocket.Conn]string{}
+	}
+	s.links[c] = device
+	return s.out, device, 0
 }
 
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {

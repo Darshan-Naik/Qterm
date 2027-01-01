@@ -91,6 +91,9 @@ import * as openports$0 from "./internal/openports/models.js";
 import * as orchestrators$0 from "./internal/orchestrators/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as phonedoor$0 from "./internal/phonedoor/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as projectscripts$0 from "./internal/projectscripts/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -2274,6 +2277,13 @@ export function InstallUpdatesWhenIdle(): $CancellablePromise<boolean> {
 }
 
 /**
+ * InvitePhone gives an address that lets in the one device that opens it.
+ */
+export function InvitePhone(): $CancellablePromise<phonedoor$0.Invite> {
+    return $Call.ByID(2015142180);
+}
+
+/**
  * IsPanelWindowOpen reports whether a named panel window is registered and visible.
  */
 export function IsPanelWindowOpen(kind: string): $CancellablePromise<boolean> {
@@ -2925,6 +2935,14 @@ export function PauseOrchestrator(orchestratorID: string): $CancellablePromise<v
 }
 
 /**
+ * PhoneAccess says how things stand with using this Qterm from the user's other
+ * devices, and which were let in.
+ */
+export function PhoneAccess(): $CancellablePromise<phonedoor$0.Status> {
+    return $Call.ByID(1875887781);
+}
+
+/**
  * PickBot opens a bot's chat from the list.
  */
 export function PickBot(botID: string): $CancellablePromise<void> {
@@ -3098,6 +3116,13 @@ export function RemoveCustomScript(projectID: string, scriptID: string): $Cancel
 
 export function RemoveMcpServer(cliID: string, name: string, scope: string, projectPath: string): $CancellablePromise<void> {
     return $Call.ByID(7192576, cliID, name, scope, projectPath);
+}
+
+/**
+ * RemovePhone takes a device off, and ends the page it has open.
+ */
+export function RemovePhone(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3689455503, id);
 }
 
 export function RemoveProject(id: string): $CancellablePromise<void> {
@@ -3580,6 +3605,13 @@ export function SaveOpenToMachines(on: boolean): $CancellablePromise<void> {
  */
 export function SaveOrchestratorRole(role: config$0.OrchestratorRoleMeta): $CancellablePromise<config$0.OrchestratorRoleMeta> {
     return $Call.ByID(3645430120, role);
+}
+
+/**
+ * SavePhoneAccess turns it on or off. Off, every device's page is let go.
+ */
+export function SavePhoneAccess(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(811081574, on);
 }
 
 /**

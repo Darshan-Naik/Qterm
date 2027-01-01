@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net"
 	"os"
@@ -26,6 +27,7 @@ var errDoorShut = errors.New("This computer doesn't let others use it. Turn that
 // for it from everywhere.
 func (a *App) makeDoor() {
 	a.makeWeb()
+	a.makePhone()
 	name, _ := os.Hostname()
 	home, _ := os.UserHomeDir()
 	build := ""
@@ -35,12 +37,22 @@ func (a *App) makeDoor() {
 	a.host = hostlink.NewHost(hostlink.Hello{
 		Version: appmode.AppVersion, Build: build, OS: hostOS, Arch: hostArch, App: !hosted,
 		Name: strings.TrimSuffix(name, ".local"), Home: home,
-	}, hostlink.MethodsOf(a).Call)
+	}, a.answerComputer(hostlink.MethodsOf(a)))
 	a.host.Admit = func(conn net.Conn) error {
 		if a.store == nil || !config.OpenToMachinesEnabled(a.store.Get()) {
 			return errDoorShut
 		}
 		return sshdoor.Check(conn)
+	}
+}
+
+// answerComputer answers the user's other computers.
+func (a *App) answerComputer(methods *hostlink.Methods) func(string, []json.RawMessage) (any, error) {
+	return func(method string, args []json.RawMessage) (any, error) {
+		if ownWindowOnly[method] {
+			return nil, errOwnWindowOnly
+		}
+		return methods.Call(method, args)
 	}
 }
 
@@ -74,6 +86,7 @@ func (a *App) closeDoor() {
 	if a.web != nil {
 		a.web.Close()
 	}
+	a.closePhone()
 	if a.host != nil {
 		a.host.Close()
 	}

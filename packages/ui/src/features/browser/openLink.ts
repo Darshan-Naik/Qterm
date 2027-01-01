@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { inMacApp } from "@/engine/link";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { BrowserOpen, GetOpenLinksInApp, SetOpenLinksInApp } from "../../../wailsjs/go/main/App";
@@ -59,6 +60,10 @@ export function openWebLink(url: string, event?: Click, cwd?: string) {
 function show(url: string, event?: Click) {
   // Only the app's window has a browser built in.
   const useApp = inMacApp() && inApp !== !!event?.shiftKey;
+  if (localPort(url) && !inMacApp() && !localPort(location.href)) {
+    toast.message("That page is on your Mac, and can't be opened from here.");
+    return;
+  }
   if (!useApp || !/^https?:\/\//i.test(url)) {
     BrowserOpenURL(url);
     return;
