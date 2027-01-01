@@ -1,10 +1,13 @@
 package sharedmcp
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 
 	"qterm/internal/agentcli/core"
 )
@@ -116,6 +119,60 @@ func withoutOwn(env []string) []string {
 		}
 	}
 	return out
+}
+
+// redactingWriter hides a server's secrets in its stderr before the agent sees it.
+type redactingWriter struct {
+	w      io.Writer
+	config core.MCPServer
+	mu     sync.Mutex
+	buf    bytes.Buffer
+}
+
+func newRedactingWriter(w io.Writer, config core.MCPServer) *redactingWriter {
+	return &redactingWriter{w: w, config: config}
+}
+
+func (r *redactingWriter) Write(p []byte) (int, error) {
+	if r.w == nil {
+		return len(p), nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.buf.Write(p)
+	for {
+		b := r.buf.Bytes()
+		nl := bytes.IndexByte(b, '\n')
+		if nl < 0 {
+			if r.buf.Len() < 64<<10 {
+				break
+			}
+			line := r.buf.String()
+			r.buf.Reset()
+			_, err := io.WriteString(r.w, hidden(line, r.config))
+			return len(p), err
+		}
+		line := string(b[:nl+1])
+		r.buf.Next(nl + 1)
+		if _, err := io.WriteString(r.w, hidden(line, r.config)); err != nil {
+			return len(p), err
+		}
+	}
+	return len(p), nil
+}
+
+func (r *redactingWriter) Flush() {
+	if r.w == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.buf.Len() == 0 {
+		return
+	}
+	rest := r.buf.String()
+	r.buf.Reset()
+	_, _ = io.WriteString(r.w, hidden(rest, r.config))
 }
 
 func homeDir() string {

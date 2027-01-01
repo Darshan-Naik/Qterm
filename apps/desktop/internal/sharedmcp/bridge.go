@@ -72,8 +72,8 @@ func (s *Store) runHTTP(ctx context.Context, server Server, in io.Reader, out io
 	b := &bridge{
 		store: s, server: server, hc: newHTTPClient(), out: &lines{w: out}, signedIn: true, calls: map[string]context.CancelFunc{},
 		signInNeeded: opts.signInNeeded,
-		log:          func(text string) { fmt.Fprintln(opts.stderr, server.Name+":", hidden(text, server.Config)) },
 	}
+	b.log = func(text string) { fmt.Fprintln(opts.stderr, server.Name+":", b.redact(text)) }
 	defer b.hc.CloseIdleConnections()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -198,8 +198,13 @@ func (b *bridge) cancelled(ctx context.Context, m message) {
 	})
 }
 
+func (b *bridge) redact(text string) string {
+	a, _ := b.store.auth(b.server)
+	return hidden(text, b.server.Config, a.AccessToken, a.RefreshToken)
+}
+
 func (b *bridge) refuse(m message, err error) {
-	text := b.server.Name + ": " + clip(hidden(err.Error(), b.server.Config), 500)
+	text := b.server.Name + ": " + clip(b.redact(err.Error()), 500)
 	var signIn SignInError
 	if errors.As(err, &signIn) {
 		b.signInNeeded()
@@ -419,7 +424,10 @@ func (b *bridge) post(ctx context.Context, m message, deliver func([]byte)) erro
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		body, _ := io.ReadAll(io.LimitReader(res.Body, errorMost))
 		if got, err := readMessages(body); err == nil && m.isRequest() && len(got) == 1 && len(got[0].Error) > 0 {
-			return take(body)
+			if err := take([]byte(b.redact(string(body)))); err == nil {
+				return nil
+			}
+			return errors.New(plainError(got[0].Error))
 		}
 		said := clip(string(body), 200)
 		if said == "" || strings.HasPrefix(said, "<") { // a page for people

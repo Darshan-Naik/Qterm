@@ -218,6 +218,25 @@ func TestWhatWentWrongIsSaidWithoutTheKeys(t *testing.T) {
 	}
 }
 
+func TestNon2xxJSONRPCErrorAndAuthTokensAreHidden(t *testing.T) {
+	f := newFake(t)
+	f.onCall = func(w http.ResponseWriter, r *http.Request, m message) bool {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"bad token ` + r.Header.Get("X-Key") + ` / oauth-access-secret"}}`))
+		return true
+	}
+	s := testStore(t)
+	server := share(t, s, "Fake", core.MCPServer{URL: f.URL + "/mcp", Headers: map[string]string{"X-Key": "the-secret-key"}})
+	if err := writeJSON(s.authPath(server.ID), auth{For: server.Config.URL, AccessToken: "oauth-access-secret", RefreshToken: "oauth-refresh-secret"}); err != nil {
+		t.Fatal(err)
+	}
+	got := serve(t, s, server.ID).hello()
+	if text := string(got.Error); strings.Contains(text, "the-secret-key") || strings.Contains(text, "oauth-access-secret") || !strings.Contains(text, "•••") {
+		t.Fatalf("secrets leaked to agent: %s", text)
+	}
+}
+
 func TestACheckListsEveryPageOfTools(t *testing.T) {
 	f := newFake(t)
 	f.pages = 3

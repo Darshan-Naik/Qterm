@@ -38,9 +38,10 @@ func (s *Store) runStdio(ctx context.Context, server Server, in io.Reader, out i
 	if err != nil {
 		return 1, startError{err}
 	}
+	stderr := newRedactingWriter(opts.stderr, config)
 	cmd := exec.Command(bin, config.Args...)
 	cmd.Dir, cmd.Env = opts.dir, env
-	cmd.Stdout, cmd.Stderr = out, opts.stderr
+	cmd.Stdout, cmd.Stderr = out, stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// What it leaves behind may hold its output open.
 	cmd.WaitDelay = closeGrace
@@ -95,6 +96,7 @@ func (s *Store) runStdio(ctx context.Context, server Server, in io.Reader, out i
 		}
 	}()
 	err = cmd.Wait()
+	stderr.Flush()
 	close(ended)
 	_ = syscall.Kill(group, syscall.SIGKILL)
 	if status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && status.Signaled() {

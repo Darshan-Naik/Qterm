@@ -1,6 +1,7 @@
 package sharedmcp
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -125,6 +126,15 @@ func TestWhyACommandDidntStart(t *testing.T) {
 	broken := share(t, s, "Broken", core.MCPServer{Command: script(t, "echo \"no good: $KEY\" >&2; exit 1"), Env: map[string]string{"KEY": "the-secret-key"}})
 	if check, _ := s.Ask(t.Context(), broken); check.Status != StatusFailed || check.Detail != "no good: •••" {
 		t.Fatalf("check = %+v", check)
+	}
+	cmd := exec.Command(os.Args[0], Command, broken.ID)
+	cmd.Dir = t.TempDir()
+	cmd.Env = append(os.Environ(), EnvDataDir+"="+filepath.Dir(s.dir))
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	_ = cmd.Run()
+	if got := stderr.String(); strings.Contains(got, "the-secret-key") || !strings.Contains(got, "no good: •••") {
+		t.Fatalf("agent stderr leaked secret: %q", got)
 	}
 	_, a = started(t, s, "nobody")
 	if got := a.hello(); !strings.Contains(string(got.Error), "any more") {
