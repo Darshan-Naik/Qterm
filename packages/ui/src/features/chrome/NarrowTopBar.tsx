@@ -27,7 +27,8 @@ export function NarrowTopBar() {
   const accent = bot?.color ?? (project?.color ? projectAccent(project.color) : null);
 
   const title = (
-    <div className="flex min-w-0 flex-1 flex-col items-start justify-center">
+    // All of it opens the menu of the name, not only the words.
+    <div className="relative flex h-full min-w-0 flex-1 flex-col items-start justify-center [&_button]:after:absolute [&_button]:after:inset-0">
       <ContextBreadcrumb place={{ ...place, segments: place.segments.slice(-1) }} />
       <PlaceLine place={place} />
     </div>

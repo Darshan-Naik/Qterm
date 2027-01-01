@@ -26,7 +26,7 @@ export function ChatTurnFooter({
           type="button"
           onClick={() => onReview(files[0])}
           title={files.slice(0, 8).join("\n")}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover hover:text-foreground focus-ring"
+          className="pointer-coarse:min-h-10 inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-hover hover:text-foreground focus-ring"
         >
           <FileDiff className="size-3 shrink-0 opacity-75" />
           <span>{files.length === 1 ? "1 file changed" : `${files.length} files changed`}</span>

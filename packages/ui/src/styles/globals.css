@@ -465,6 +465,14 @@ html[data-narrow] {
   [data-sidebar-root] {
     --row-grow: 4px;
   }
+  [data-sonner-toast] [data-button] {
+    height: 40px;
+  }
+  [data-sonner-toast] [data-close-button]::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
 }
 
 body {

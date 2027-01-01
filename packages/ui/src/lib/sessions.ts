@@ -32,6 +32,7 @@ import { pickedFromSidebar } from "@/lib/sidebars";
 import { inBotSpace } from "@/lib/botSpace";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
+import { phoneFront } from "@/lib/phoneLayout";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { isPanelTab, livePanelTabs } from "@/lib/panelTabs";
 import { IN_PANEL_WINDOW, showSessionInMainWindow } from "@/lib/panelWindow";
@@ -97,19 +98,21 @@ export async function setActiveScope(scope: string) {
 export async function loadScopeLayout(scope: string) {
   uiStore.set({ activeScope: scope });
   void SaveActiveScope(scope);
+  const wasInFront = phoneFront();
   const layout = (await GetLayout(scope)) as SplitNode | null;
   const keep = new Set(uiStore.get().sessions.map((s) => s.id));
   for (const id of await restorableWorkspaceTabs(layout)) keep.add(id);
   const pruned = pruneLayoutSessions(layout, keep);
   if (pruned) {
-    const first = findFirstLeaf(pruned);
-    const focused = first && first.type === "leaf" ? first.sessionId : null;
+    const left = wasInFront ? findLeafBySession(pruned, wasInFront) : null;
+    const first = left ?? findFirstLeaf(pruned);
+    const focused = left ? wasInFront : first && first.type === "leaf" ? first.sessionId : null;
     uiStore.set({
-      splitTree: pruned,
+      splitTree: left && focused ? activateTabInPane(pruned, left.id, focused) : pruned,
       previewSessionId: null,
       focusedPaneId: first?.id ?? null,
       focusedSessionId: focused,
-      lastSessionId: firstSessionIn(pruned),
+      lastSessionId: uiStore.get().sessions.some((s) => s.id === wasInFront) ? wasInFront : firstSessionIn(pruned),
     });
     if (focused) void SetFocusedSession(focused);
     return;

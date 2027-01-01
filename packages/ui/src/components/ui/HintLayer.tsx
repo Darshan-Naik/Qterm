@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isTouch } from "@/lib/narrow";
 import { PortalZoom } from "@/lib/portalZoom";
 import { viewportRect } from "@/lib/viewportRect";
 import { HINT_LOOK } from "./surfaces";
@@ -41,6 +42,8 @@ export function HintLayer() {
   const bubble = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // A finger points at nothing it doesn't press.
+    if (isTouch()) return;
     let held: Held | null = null;
     let timer = 0;
     let shown = false;

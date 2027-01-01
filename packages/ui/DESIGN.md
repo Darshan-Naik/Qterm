@@ -91,7 +91,7 @@ and the notch, which is always black, are the exceptions.
 - `focus-ring`, or `focus-ring-inset` where it would be clipped.
 - The main action is the last button on the right, at the bottom, in every dialog,
   card and toast; what steps back is to its left. Never two of them.
-- Toasts come in at the bottom right, above the prompt box where it reaches there
+- Toasts come in at the bottom right (on a phone under the title bar), above the prompt box where it reaches there
   (`data-composer` marks one). The top right belongs to the title bar.
 - `EmptyState` for anything empty: what this is and the one thing to do. `look` is
   `page`, `compact` in a panel, `inline` in a list.
@@ -101,6 +101,15 @@ and the notch, which is always black, are the exceptions.
   idle (`app/lazyParts.ts`), so it never opens on an empty box.
 - `FindBar` for finding in a view, `DiskNotice` for text that changed underneath,
   `RelativeTime` for how long ago.
+
+## On a phone (`lib/narrow.ts`)
+
+- The same components, with `narrow:` and `pointer-coarse:` classes. The type scale is one
+  step larger and fields are 16px by themselves.
+- 40px to hit. Nothing shows only under the pointer, and nothing needs a key: Enter is a
+  new line and the button sends.
+- A sidebar lies over the one pane and goes once something is picked in it. What is at the
+  bottom is in reach of the thumb: the message box and what answers the agent.
 
 ## Icons
 

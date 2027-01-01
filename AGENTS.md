@@ -128,6 +128,17 @@ packages/ui/src/engine/, and the apps that show the page
   # isn't drawn. The bindings (@bindings/) are generated from the Go code and stay with it, in
   # apps/desktop/frontend/bindings: Wails writes nowhere else.
 
+packages/ui/src/lib/narrow.ts, app/followNarrow.ts, lib/phoneLayout.ts, lib/longPress.ts
+  # The page on a phone. Up to 600px wide it is narrow: one pane (the tree stays split),
+  # the sidebars over it (lib/sidebarRoom), no strip of tabs, NarrowTopBar. By width, never by
+  # device, and no Mac window gets that small. Say it with `narrow:` classes, or useNarrow()
+  # where another thing is drawn; what a finger needs is `pointer-coarse:` and isTouch().
+  # One component for both, not a phone's copy. New UI: nothing that only shows on hover
+  # (a row's actions are its context menu, with a TouchMenuButton), 40px to hit (a control
+  # of a standard height, h-6 to h-8, gets that by itself), no fixed width over 320px, and
+  # what goes somewhere from a sidebar calls pickedFromSidebar(). What a phone has open is
+  # kept on it: save a layout only through the calls in phoneLayout.ts (App.js stands them in).
+
 apps/desktop/internal/hostlink/, app_door.go, app_web.go, app_calls.go
   # Driving the engine from outside. hostlink is the protocol and both its ends (frames.ts
   # is the page's), and knows nothing of what carries it. Three doors use it: app_door.go for
