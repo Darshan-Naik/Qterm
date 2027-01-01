@@ -340,7 +340,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                 {firstRun ? <NewChatFirstRun onAdd={() => void addProject()} /> : null}
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <h1 className="flex items-center gap-2 text-base font-semibold text-foreground">
                     <look.Icon className="size-4 shrink-0 text-muted-foreground" />

@@ -3,6 +3,7 @@ import {
   OrchestratorRosterField,
   type OrchestratorRoleOpt,
 } from "@/features/orchestrators";
+import { FormGrid } from "@/components/form/FormGrid";
 import { FormRow } from "@/components/form/FormRow";
 import type { OrchestratorSetupState } from "./setupDefaults";
 
@@ -17,18 +18,19 @@ type OrchestratorSetupProps = {
 /** An orchestrator's settings the prompt box doesn't cover: who the lead may hire, and gates. */
 export function OrchestratorSetup({ roles, roleIds, value, onChange }: OrchestratorSetupProps) {
   return (
-    <div className="flex flex-col gap-3">
-      <FormRow label="Team">
+    <FormGrid>
+      <FormRow label="Team" compact>
         <OrchestratorRosterField
           roles={roles}
           roleIds={roleIds}
           value={value.roster}
           onChange={(roster) => onChange({ roster })}
+          alwaysOpen
         />
       </FormRow>
       <FormRow label="Involvement" compact>
         <ApprovalModeField value={value.approvalMode} onChange={(approvalMode) => onChange({ approvalMode })} />
       </FormRow>
-    </div>
+    </FormGrid>
   );
 }

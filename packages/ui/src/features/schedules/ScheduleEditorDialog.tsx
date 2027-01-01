@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { CreateSchedule, UpdateSchedule } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormGrid } from "@/components/form/FormGrid";
 import { FormRow } from "@/components/form/FormRow";
 import { onSubmitKey } from "@/components/form/submitKey";
 import {
@@ -198,97 +199,99 @@ export function ScheduleEditorDialog({
             void save();
           }}
         >
-          <DialogBody className="flex flex-col gap-3">
-            <FormRow label="Name">
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Morning status"
-                aria-label="Name"
-                autoFocus
-              />
-            </FormRow>
-            <FormRow label="Prompt">
-              <PromptField
-                ariaLabel="Prompt"
-                value={prompt}
-                onChange={setPrompt}
-                onSubmit={() => void save()}
-                projectId={isUnbound(projectId) ? undefined : projectId}
-                folder={(sessionMode === "same" && boundSession?.cwd) || undefined}
-                adapterId={(sessionMode === "same" && boundSession?.adapterId) || adapterId || defaultAdapterId}
-                onPickModel={modelPicker.show}
-                rows={3}
-                placeholder="What to check, where, and what is worth reporting"
-              />
-            </FormRow>
-            <FormRow label="Runs">
-              <TimingFields draft={timing} onChange={setTiming} preview={preview} />
-            </FormRow>
-            {/* It stays where it was made: in its bot, or its project. */}
-            <FormRow label="In">
-              <span className="flex h-8 items-center gap-2 text-sm text-foreground">
-                <span
-                  aria-hidden
-                  className="size-2.5 shrink-0 rounded-[3px] bg-muted-foreground/40"
-                  style={place.color ? { backgroundColor: place.color } : undefined}
+          <DialogBody>
+            <FormGrid>
+              <FormRow label="Name">
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Morning status"
+                  aria-label="Name"
+                  autoFocus
                 />
-                <span className="truncate">{place.name}</span>
-              </span>
-            </FormRow>
-            {adapters.length > 0 ? (
-              <FormRow label="Agent">
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <AgentModelPicker
-                      control={modelPicker.control}
-                      look="field"
-                      align="start"
-                      // A bot's schedule runs under the bot's own agent.
-                      agents={boundBot ? adapters.filter((a) => a.id === boundBot.adapterId) : adapters}
-                      value={picked}
-                      withDefault
-                      onClear={
-                        boundBot
-                          ? undefined
-                          : () => {
-                              setAdapterId("");
-                              setChoices(({ permissionMode }) => ({ permissionMode }));
-                            }
-                      }
-                      onChange={(next) => {
-                        if (!boundBot) setAdapterId(next.adapterId);
-                        setChoices(({ permissionMode }) => ({ permissionMode, model: next.model, effort: next.effort }));
-                      }}
-                    />
-                    {execution?.chat === false ? null : (
-                      <ChatModeChoice
-                        agent={adapters.find((a) => a.id === (execution?.adapterId || agentId))}
-                        value={choices}
-                        onChange={setChoices}
-                        unsetLabel="Session default"
+              </FormRow>
+              <FormRow label="Prompt">
+                <PromptField
+                  ariaLabel="Prompt"
+                  value={prompt}
+                  onChange={setPrompt}
+                  onSubmit={() => void save()}
+                  projectId={isUnbound(projectId) ? undefined : projectId}
+                  folder={(sessionMode === "same" && boundSession?.cwd) || undefined}
+                  adapterId={(sessionMode === "same" && boundSession?.adapterId) || adapterId || defaultAdapterId}
+                  onPickModel={modelPicker.show}
+                  rows={3}
+                  placeholder="What to check, where, and what is worth reporting"
+                />
+              </FormRow>
+              <FormRow label="Runs" compact>
+                <TimingFields draft={timing} onChange={setTiming} preview={preview} />
+              </FormRow>
+              {/* It stays where it was made: in its bot, or its project. */}
+              <FormRow label="In">
+                <span className="flex h-8 items-center gap-2 text-sm text-foreground">
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-[3px] bg-muted-foreground/40"
+                    style={place.color ? { backgroundColor: place.color } : undefined}
+                  />
+                  <span className="truncate">{place.name}</span>
+                </span>
+              </FormRow>
+              {adapters.length > 0 ? (
+                <FormRow label="Agent">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <AgentModelPicker
+                        control={modelPicker.control}
+                        look="field"
+                        align="start"
+                        // A bot's schedule runs under the bot's own agent.
+                        agents={boundBot ? adapters.filter((a) => a.id === boundBot.adapterId) : adapters}
+                        value={picked}
+                        withDefault
+                        onClear={
+                          boundBot
+                            ? undefined
+                            : () => {
+                                setAdapterId("");
+                                setChoices(({ permissionMode }) => ({ permissionMode }));
+                              }
+                        }
+                        onChange={(next) => {
+                          if (!boundBot) setAdapterId(next.adapterId);
+                          setChoices(({ permissionMode }) => ({ permissionMode, model: next.model, effort: next.effort }));
+                        }}
                       />
-                    )}
+                      {execution?.chat === false ? null : (
+                        <ChatModeChoice
+                          agent={adapters.find((a) => a.id === (execution?.adapterId || agentId))}
+                          value={choices}
+                          onChange={setChoices}
+                          unsetLabel="Session default"
+                        />
+                      )}
+                    </div>
+                    <ScheduleAccessHint execution={execution} isNew={!editing} />
                   </div>
-                  <ScheduleAccessHint execution={execution} isNew={!editing} />
-                </div>
+                </FormRow>
+              ) : null}
+              {boundBot ? null : (
+                <FormRow label="Session" compact>
+                  <SessionModeField value={sessionMode} onChange={setSessionMode} sessionName={boundSession?.name} />
+                </FormRow>
+              )}
+              <FormRow label="Notify">
+                <NotifySelect value={notify} onChange={setNotify} />
               </FormRow>
-            ) : null}
-            {boundBot ? null : (
-              <FormRow label="Session" compact>
-                <SessionModeField value={sessionMode} onChange={setSessionMode} sessionName={boundSession?.name} />
-              </FormRow>
-            )}
-            <FormRow label="Notify">
-              <NotifySelect value={notify} onChange={setNotify} />
-            </FormRow>
-            {/* A one-off is over after its run. */}
-            {once ? null : (
-              <FormRow label="Stop">
-                <ExpirySelect value={expiry} onChange={setExpiry} current={editing?.expiresAt} />
-              </FormRow>
-            )}
-            {error ? <p className="text-meta text-destructive">{error}</p> : null}
+              {/* A one-off is over after its run. */}
+              {once ? null : (
+                <FormRow label="Stop">
+                  <ExpirySelect value={expiry} onChange={setExpiry} current={editing?.expiresAt} />
+                </FormRow>
+              )}
+              {error ? <p className="col-start-2 narrow:col-start-1 text-meta text-destructive">{error}</p> : null}
+            </FormGrid>
           </DialogBody>
 
           <DialogFooter>

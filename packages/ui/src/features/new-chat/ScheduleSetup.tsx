@@ -8,6 +8,7 @@ import {
   type ScheduleExecution,
   type TimingPreview,
 } from "@/features/schedules";
+import { FormGrid } from "@/components/form/FormGrid";
 import { FormRow } from "@/components/form/FormRow";
 import type { ScheduleSetupState } from "./setupDefaults";
 
@@ -23,7 +24,7 @@ type ScheduleSetupProps = {
 /** A schedule's settings the prompt box doesn't cover. */
 export function ScheduleSetup({ value, onChange, namePlaceholder, preview, execution }: ScheduleSetupProps) {
   return (
-    <div className="flex flex-col gap-3">
+    <FormGrid>
       <FormRow label="Name">
         <Input
           value={value.name}
@@ -32,7 +33,7 @@ export function ScheduleSetup({ value, onChange, namePlaceholder, preview, execu
           aria-label="Name"
         />
       </FormRow>
-      <FormRow label="Runs">
+      <FormRow label="Runs" compact>
         <TimingFields
           draft={value.timing}
           onChange={(timing) => onChange({ timing })}
@@ -52,10 +53,10 @@ export function ScheduleSetup({ value, onChange, namePlaceholder, preview, execu
         </FormRow>
       )}
       {execution ? (
-        <div className="pl-24">
+        <div className="col-start-2 narrow:col-start-1">
           <ScheduleAccessHint execution={execution} isNew />
         </div>
       ) : null}
-    </div>
+    </FormGrid>
   );
 }

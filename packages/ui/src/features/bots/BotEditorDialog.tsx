@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { DocumentNotice } from "@/components/DocumentNotice";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
+import { FormGrid } from "@/components/form/FormGrid";
 import { FormRow } from "@/components/form/FormRow";
 import { onSubmitKey } from "@/components/form/submitKey";
 import { Button } from "@/components/ui/button";
@@ -272,98 +273,101 @@ export function BotEditorDialog({
             void submit();
           }}
         >
-          <DialogBody className="space-y-3.5">
-            {!editing ? (
-              <FormRow label="Start">
-                <BotTemplatePicker className="max-w-sm" value={templateId} onPick={applyTemplate} />
+          <DialogBody>
+            <FormGrid>
+              {!editing ? (
+                <FormRow label="Start">
+                  <BotTemplatePicker className="max-w-sm" value={templateId} onPick={applyTemplate} />
+                </FormRow>
+              ) : null}
+
+              <FormRow label="Face">
+                <Suspense fallback={<div className="h-8 max-w-sm rounded-md border border-input" />}>
+                  <BotFacePicker
+                    className="max-w-sm"
+                    name={name}
+                    value={icon}
+                    onChange={(next, color) => {
+                      setIcon(next);
+                      setFaceColor(color);
+                    }}
+                  />
+                </Suspense>
               </FormRow>
-            ) : null}
 
-            <FormRow label="Face">
-              <Suspense fallback={<div className="h-[88px]" />}>
-                <BotFacePicker
-                  name={name}
-                  value={icon}
-                  onChange={(next, color) => {
-                    setIcon(next);
-                    setFaceColor(color);
-                  }}
-                />
-              </Suspense>
-            </FormRow>
+              <FormRow label="Name">
+                <BotNameField name={name} icon={icon} autoFocus onChange={setName} />
+              </FormRow>
 
-            <FormRow label="Name">
-              <BotNameField name={name} icon={icon} autoFocus onChange={setName} />
-            </FormRow>
-
-            <FormRow label="Purpose">
-              <Input
-                value={purpose}
-                onChange={(e) => setPurpose(e.target.value)}
-                placeholder="One line: what this bot is for"
-                aria-label="Purpose"
-              />
-            </FormRow>
-
-            <FormRow label="Soul">
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                {clashNotice("soul")}
-                <Textarea
-                  className="min-h-[168px]"
-                  value={soul}
-                  onChange={(e) => setSoul(e.target.value)}
-                  placeholder="Who it is and how it works."
-                  aria-label="Soul"
-                  rows={8}
-                />
-              </div>
-            </FormRow>
-
-            {adaptersLoaded && adapters.length === 0 ? (
-              <p className="pl-[96px] text-sm text-status-waiting">
-                No installed agent can run a bot. Install one in Settings.
-              </p>
-            ) : adapters.length > 0 ? (
-              <FormRow label="Agent">
-                <ProviderPicker
-                  className="h-8 w-full max-w-sm"
-                  providers={adapters}
-                  value={adapterId}
-                  defaultId={defaultAdapterId}
-                  onChange={setAdapterId}
+              <FormRow label="Purpose">
+                <Input
+                  value={purpose}
+                  onChange={(e) => setPurpose(e.target.value)}
+                  placeholder="One line: what this bot is for"
+                  aria-label="Purpose"
                 />
               </FormRow>
-            ) : null}
 
-            {editing ? (
-              <FormRow label="Memory">
+              <FormRow label="Soul">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  {clashNotice("memory")}
+                  {clashNotice("soul")}
                   <Textarea
-                    className="min-h-[96px]"
-                    value={memory}
-                    disabled={loadedMemory === null}
-                    onChange={(e) => setMemory(e.target.value)}
-                    placeholder={loadedMemory === null ? "Loading memory…" : "Standing notes this bot keeps."}
-                    aria-label="Memory"
-                    rows={4}
+                    className="min-h-[168px]"
+                    value={soul}
+                    onChange={(e) => setSoul(e.target.value)}
+                    placeholder="Who it is and how it works."
+                    aria-label="Soul"
+                    rows={8}
                   />
                 </div>
               </FormRow>
-            ) : null}
 
-            <FormRow label="Bubble" compact>
-              <div className="flex items-center gap-3 pt-1">
-                <Switch
-                  checked={showBubble}
-                  onCheckedChange={setShowBubble}
-                  aria-label="Show floating bubble"
-                />
-                <span className="text-xs text-muted-foreground">Floating face on the desktop</span>
-              </div>
-            </FormRow>
+              {adaptersLoaded && adapters.length === 0 ? (
+                <p className="col-start-2 narrow:col-start-1 text-sm text-status-waiting">
+                  No installed agent can run a bot. Install one in Settings.
+                </p>
+              ) : adapters.length > 0 ? (
+                <FormRow label="Agent">
+                  <ProviderPicker
+                    className="h-8 w-full max-w-sm"
+                    providers={adapters}
+                    value={adapterId}
+                    defaultId={defaultAdapterId}
+                    onChange={setAdapterId}
+                  />
+                </FormRow>
+              ) : null}
 
-            {error ? <p className="pl-[96px] text-sm text-destructive">{error}</p> : null}
+              {editing ? (
+                <FormRow label="Memory">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    {clashNotice("memory")}
+                    <Textarea
+                      className="min-h-[96px]"
+                      value={memory}
+                      disabled={loadedMemory === null}
+                      onChange={(e) => setMemory(e.target.value)}
+                      placeholder={loadedMemory === null ? "Loading memory…" : "Standing notes this bot keeps."}
+                      aria-label="Memory"
+                      rows={4}
+                    />
+                  </div>
+                </FormRow>
+              ) : null}
+
+              <FormRow label="Bubble" compact>
+                <label className="flex h-7 w-fit cursor-pointer items-center gap-2.5">
+                  <Switch
+                    checked={showBubble}
+                    onCheckedChange={setShowBubble}
+                    aria-label="Show floating bubble"
+                  />
+                  <span className="text-xs text-muted-foreground">Floating face on the desktop</span>
+                </label>
+              </FormRow>
+
+              {error ? <p className="col-start-2 narrow:col-start-1 text-sm text-destructive">{error}</p> : null}
+            </FormGrid>
           </DialogBody>
 
           <DialogFooter>

@@ -1,10 +1,11 @@
-import { Check, ChevronDown, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FIELD } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 import { BotFace } from "./BotFace";
 import { BOT_TEMPLATES, type BotTemplate } from "./botTemplates";
@@ -37,13 +38,13 @@ export function BotTemplatePicker({ value, onPick, className }: Props) {
       <DropdownMenuTrigger
         aria-label="Start from"
         className={cn(
-          "flex h-8 w-full items-center gap-2 rounded-lg border border-input/90 bg-background/60 px-2.5 text-left text-sm shadow-xs transition-colors hover:border-foreground/20 hover:bg-background/80 focus-ring",
+          `flex h-8 w-full cursor-pointer items-center gap-2 px-2.5 text-left text-sm hover:bg-hover/40 ${FIELD}`,
           className
         )}
       >
         <TemplateFace template={picked} size={20} />
         <span className="min-w-0 flex-1 truncate">{picked.label}</span>
-        <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground/80" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-80 overflow-y-auto">
         {BOT_TEMPLATES.map((t) => (

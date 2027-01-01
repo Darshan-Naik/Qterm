@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { AgentModelPicker, useModelPicker, type AgentPick } from "@/features/agent-choices";
+import { FormGrid } from "@/components/form/FormGrid";
 import { FormRow } from "@/components/form/FormRow";
 import { onSubmitKey } from "@/components/form/submitKey";
 import { ApprovalModeField } from "./ApprovalModeField";
@@ -149,79 +150,81 @@ export function OrchestratorEditorDialog({
             void submit();
           }}
         >
-          <DialogBody className="flex flex-col gap-3">
-            <FormRow label="Brief">
-              <PromptField
-                autoFocus
-                ariaLabel="Brief"
-                value={brief}
-                onChange={setBrief}
-                onSubmit={() => void submit()}
-                projectId={isUnbound(projectId) ? undefined : checkoutId(projectId, worktree)}
-                folder={worktree || undefined}
-                adapterId={adapterId || defaultAdapterId}
-                onPickModel={modelPicker.show}
-                placeholder="What needs doing? Describe the outcome, not the steps"
-              />
-            </FormRow>
-            <FormRow label="Name">
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="From the brief"
-                aria-label="Name"
-              />
-            </FormRow>
-            <FormRow label="In">
-              <div className="flex items-center gap-2">
-                <PillSelect
-                  className="min-w-0 flex-1"
-                  value={projectId}
-                  options={projectOptions}
-                  onChange={(id) => {
-                    setProjectId(id);
-                    setWorktree("");
-                  }}
+          <DialogBody>
+            <FormGrid>
+              <FormRow label="Brief">
+                <PromptField
+                  autoFocus
+                  ariaLabel="Brief"
+                  value={brief}
+                  onChange={setBrief}
+                  onSubmit={() => void submit()}
+                  projectId={isUnbound(projectId) ? undefined : checkoutId(projectId, worktree)}
+                  folder={worktree || undefined}
+                  adapterId={adapterId || defaultAdapterId}
+                  onPickModel={modelPicker.show}
+                  placeholder="What needs doing? Describe the outcome, not the steps"
                 />
-                {linked.length > 0 ? (
+              </FormRow>
+              <FormRow label="Name">
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="From the brief"
+                  aria-label="Name"
+                />
+              </FormRow>
+              <FormRow label="In">
+                <div className="flex items-center gap-2">
                   <PillSelect
                     className="min-w-0 flex-1"
-                    value={worktree}
-                    options={[
-                      { value: "", label: branch ? `Project folder (${branch})` : "Project folder" },
-                      ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
-                    ]}
-                    onChange={setWorktree}
+                    value={projectId}
+                    options={projectOptions}
+                    onChange={(id) => {
+                      setProjectId(id);
+                      setWorktree("");
+                    }}
                   />
-                ) : branch ? (
-                  <span
-                    title="The branch the team works on"
-                    className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    <GitBranch className="size-3.5 shrink-0" />
-                    <span className="truncate">{branch}</span>
-                  </span>
-                ) : null}
-              </div>
-            </FormRow>
-            <FormRow label="Agent">
-              <AgentModelPicker
-                control={modelPicker.control}
-                look="field"
-                align="start"
-                agents={adapters}
-                value={picked}
-                withDefault
-                onClear={() => setPicked(null)}
-                onChange={setPicked}
-              />
-            </FormRow>
-            <FormRow label="Team">
-              <OrchestratorRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
-            </FormRow>
-            <FormRow label="Involvement" compact>
-              <ApprovalModeField value={approvalMode} onChange={setApprovalMode} />
-            </FormRow>
+                  {linked.length > 0 ? (
+                    <PillSelect
+                      className="min-w-0 flex-1"
+                      value={worktree}
+                      options={[
+                        { value: "", label: branch ? `Project folder (${branch})` : "Project folder" },
+                        ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
+                      ]}
+                      onChange={setWorktree}
+                    />
+                  ) : branch ? (
+                    <span
+                      title="The branch the team works on"
+                      className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+                    >
+                      <GitBranch className="size-3.5 shrink-0" />
+                      <span className="truncate">{branch}</span>
+                    </span>
+                  ) : null}
+                </div>
+              </FormRow>
+              <FormRow label="Agent">
+                <AgentModelPicker
+                  control={modelPicker.control}
+                  look="field"
+                  align="start"
+                  agents={adapters}
+                  value={picked}
+                  withDefault
+                  onClear={() => setPicked(null)}
+                  onChange={setPicked}
+                />
+              </FormRow>
+              <FormRow label="Team">
+                <OrchestratorRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
+              </FormRow>
+              <FormRow label="Involvement" compact>
+                <ApprovalModeField value={approvalMode} onChange={setApprovalMode} />
+              </FormRow>
+            </FormGrid>
           </DialogBody>
 
           <DialogFooter>

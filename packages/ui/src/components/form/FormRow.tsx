@@ -8,14 +8,19 @@ type FormRowProps = {
   children: ReactNode;
 };
 
-/** A labelled row of a setup form: the New tab's settings and each kind's own dialog, so they read as one family. */
+/** A labelled row of a `FormGrid`: the New tab's settings and each kind's own dialog, so they read as one family. */
 export function FormRow({ label, compact, children }: FormRowProps) {
   return (
-    <div className="flex items-start gap-3">
-      <span className={cn("w-[84px] shrink-0 text-meta font-medium text-muted-foreground", compact ? "pt-1.5" : "pt-[9px]")}>
+    <>
+      <span
+        className={cn(
+          "shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground narrow:mt-2 narrow:pt-0 first:narrow:mt-0",
+          compact ? "pt-1.5" : "pt-[7px]"
+        )}
+      >
         {label}
       </span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+      <div className="min-w-0">{children}</div>
+    </>
   );
 }

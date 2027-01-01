@@ -35,9 +35,9 @@ export function TimingFields({ draft, onChange, preview, className }: TimingFiel
             key={id}
             type="button"
             className={cn(
-              "h-8 cursor-pointer rounded-lg border px-3 text-sm transition-colors",
+              "h-7 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors focus-ring",
               draft.preset === id
-                ? "border-foreground/30 bg-accent font-medium text-foreground"
+                ? "border-foreground/30 bg-accent text-foreground"
                 : "border-input/80 text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
             onClick={() => set({ preset: id })}
@@ -47,7 +47,7 @@ export function TimingFields({ draft, onChange, preview, className }: TimingFiel
         ))}
       </div>
       {draft.preset === "interval" ? (
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Input
             inputMode="numeric"
             value={draft.every}
