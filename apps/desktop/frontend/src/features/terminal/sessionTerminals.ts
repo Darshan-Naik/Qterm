@@ -34,6 +34,7 @@ import { openTerminalLink } from "@/features/terminal/openTerminalLink";
 import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
 import { acquireGpuRenderer } from "@/features/terminal/gpuRenderer";
 import { SESSION_LINK_IN_TEXT } from "@/features/terminal/terminalLink";
+import { createInputQueue } from "@/features/terminal/inputQueue";
 import { entries, notifyExitState, pendingFindListeners, syncScrolledUp, type Entry } from "@/features/terminal/terminalEntries";
 
 const textEncoder = new TextEncoder();
@@ -145,6 +146,9 @@ function tryExpandSnippetKeyword(term: Terminal, sessionId: string): boolean {
   return true;
 }
 
+// Two calls under way at once can land the wrong way round.
+const typed = createInputQueue((sessionId, bytes) => WriteSessionBytes(sessionId, b64encode(bytes)));
+
 /**
  * Forward xterm→PTY bytes.
  *
@@ -160,7 +164,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
     // During seed, don't forward anything to PTY. An exited shell has none.
     if (entry.seeding || entry.exited) return;
     const bytes = textEncoder.encode(data);
-    void WriteSessionBytes(sessionId, b64encode(bytes)).catch(() => {});
+    typed.send(sessionId, bytes);
   });
 
   entry.binaryDisposable = entry.term.onBinary((data) => {
@@ -168,7 +172,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
     if (entry.seeding || entry.exited) return;
     const bytes = new Uint8Array(data.length);
     for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i) & 0xff;
-    void WriteSessionBytes(sessionId, b64encode(bytes)).catch(() => {});
+    typed.send(sessionId, bytes);
   });
 }
 
