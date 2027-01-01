@@ -200,6 +200,24 @@ func TestOwnFilesAreTheOnesTheMainCheckoutLacks(t *testing.T) {
 	}
 }
 
+func TestAnIgnoredFolderIsItsOwnUnlessItIsBuiltOrTheSame(t *testing.T) {
+	root, wt := worktreeRepo(t)
+	commitFile(t, root, ".gitignore", "data/\ncerts/\nempty/\ndist/\nnode_modules/\n")
+	gitCmd(t, wt, "merge", "--ff-only", "main")
+	putFile(t, root, "certs/dev.pem", "pem")
+	putFile(t, wt, "certs/dev.pem", "pem")
+	putFile(t, wt, "dist/app.js", "built")
+	putFile(t, wt, "pkg/node_modules/x/index.js", "x")
+	putFile(t, wt, "data/.cache/x", "cached")
+	if s := stateOf(t, wt); len(s.OwnFiles) > 0 || s.Uncommitted {
+		t.Fatalf("nothing is its own: %+v", s)
+	}
+	putFile(t, wt, "data/app.sqlite", "rows")
+	if s := stateOf(t, wt); !slices.Equal(s.OwnFiles, []string{"data/"}) {
+		t.Fatalf("its data goes with it: %+v", s)
+	}
+}
+
 func TestAFileGitWasToldNotToLookAtIsItsOwn(t *testing.T) {
 	root, wt := worktreeRepo(t)
 	commitFile(t, root, "config.json", "{}")

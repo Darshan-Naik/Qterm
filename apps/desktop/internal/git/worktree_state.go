@@ -302,8 +302,12 @@ func onlyHere(root, main string) (uncommitted bool, own []string, err error) {
 		case entry == "":
 		case !ignored:
 			uncommitted = true
-		// A folder is what was installed or built.
-		case len(own) < maxOwnFiles && !strings.HasSuffix(path, "/") && !remade(path) && differs(root, main, path):
+		case len(own) >= maxOwnFiles || remade(path):
+		case strings.HasSuffix(path, "/"):
+			if folderDiffers(root, main, path) {
+				own = append(own, path)
+			}
+		case differs(root, main, path):
 			own = append(own, path)
 		}
 	}
@@ -311,13 +315,54 @@ func onlyHere(root, main string) (uncommitted bool, own []string, err error) {
 	return uncommitted, append(own, hidden...), err
 }
 
-// remade reports files programs write again by themselves.
+// remadeNames are files and folders programs write again by themselves: what was
+// installed, built or cached. A folder that isn't here may be anything, a
+// database or notes, and is looked into.
+var remadeNames = map[string]bool{
+	".DS_Store": true, ".eslintcache": true, "next-env.d.ts": true,
+	"node_modules": true, "bower_components": true, "vendor": true, "Pods": true, "Carthage": true,
+	".venv": true, "venv": true, ".tox": true, ".nox": true, ".eggs": true, ".gradle": true, ".bundle": true,
+	"dist": true, "build": true, "out": true, "target": true, "bin": true, "obj": true, "DerivedData": true,
+	".next": true, ".nuxt": true, ".output": true, ".svelte-kit": true, ".astro": true, ".angular": true,
+	".vite": true, ".vercel": true, ".expo": true, ".dart_tool": true, "storybook-static": true,
+	".turbo": true, ".nx": true, ".cache": true, ".parcel-cache": true, ".sass-cache": true, ".swc": true,
+	"__pycache__": true, ".pytest_cache": true, ".mypy_cache": true, ".ruff_cache": true, ".ipynb_checkpoints": true,
+	"coverage": true, ".nyc_output": true, "htmlcov": true, "test-results": true, "playwright-report": true,
+}
+
 func remade(path string) bool {
-	switch filepath.Base(path) {
-	case ".DS_Store", ".eslintcache", "next-env.d.ts":
-		return true
-	}
-	return strings.HasSuffix(path, ".tsbuildinfo") || strings.HasSuffix(path, ".pyc")
+	name := filepath.Base(path)
+	return remadeNames[name] || strings.HasSuffix(name, ".tsbuildinfo") || strings.HasSuffix(name, ".pyc") || strings.HasSuffix(name, ".egg-info")
+}
+
+// maxFolderFiles is how many files of an ignored folder are compared. One with
+// more counts as having its own.
+const maxFolderFiles = 500
+
+// folderDiffers reports an ignored folder with anything in it the main checkout
+// has no identical one of. What can't be read counts as that.
+func folderDiffers(root, main, folder string) bool {
+	seen := 0
+	found := errors.New("has its own")
+	err := filepath.WalkDir(filepath.Join(root, folder), func(at string, d os.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && remade(at):
+			return filepath.SkipDir
+		case d.IsDir() || remade(at):
+			return nil
+		}
+		path, err := filepath.Rel(root, at)
+		if err != nil {
+			return err
+		}
+		if seen++; seen > maxFolderFiles || differs(root, main, path) {
+			return found
+		}
+		return nil
+	})
+	return err != nil
 }
 
 // differs reports a file of root's own that main has no identical one of. Links
