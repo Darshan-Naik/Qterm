@@ -1,5 +1,4 @@
 import { CHAT_PROVIDER_COUNT, PROVIDER_COUNT, TERMINAL_PROVIDER_COUNT } from "./providers";
-import { SITE } from "./site";
 
 export type FaqItem = {
   question: string;
@@ -8,7 +7,7 @@ export type FaqItem = {
 
 export const HOME_FAQ: FaqItem[] = [
   {
-    question: `What is Qterm ${SITE.version}?`,
+    question: "What is Qterm?",
     answer: `Qterm is a free, open source Mac app for working with coding agents. It runs ${PROVIDER_COUNT} of them, on your Mac or on your other computers, with projects, git worktrees, chat and terminal views, code review, a built-in browser, teams, bots and schedules.`,
   },
   {
@@ -54,7 +53,7 @@ export const AGENT_TERMINAL_FAQ: FaqItem[] = [
       "An agent harness is everything around a coding agent: the projects and worktrees it works in, the terminal or chat you talk to it through, the review of what it changed, the tools it can reach, and the limits it runs under. Qterm is that, as a Mac app.",
   },
   {
-    question: `How is Qterm ${SITE.version} different from a plain terminal?`,
+    question: "How is Qterm different from a plain terminal?",
     answer: `A plain terminal runs shells. Qterm keeps the shell and adds what agents need: ${PROVIDER_COUNT} agents ready to install, a chat view for ${CHAT_PROVIDER_COUNT} of them, alerts when one needs you, diff and pull request review, a browser beside the chat, shared MCP servers, and sessions on your other computers.`,
   },
   {

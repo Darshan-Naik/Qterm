@@ -1,15 +1,11 @@
 import { PROVIDER_COUNT } from "./providers";
 
-/** The release the site is about. Everything that names a version reads this. */
-const VERSION = "2.12";
-
 export const SITE = {
   name: "Qterm",
-  version: VERSION,
   tagline: "One Mac app for your coding agents, wherever they run.",
   /** Under the headline. Claude Code and Codex are two of the count. */
   description: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more agents side by side, on this Mac or on your other computers over your own SSH. You keep the subscriptions you already pay for.`,
-  seoTitle: `Qterm ${VERSION}: One Mac App for All Your Coding Agents`,
+  seoTitle: "Qterm: One Mac App for All Your Coding Agents",
   seoDescription: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more coding agents in one Mac app, on this Mac or your other computers over SSH. Free, open source, no token markup.`,
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",

@@ -31,7 +31,7 @@ export default async function OpengraphImage() {
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           <img src={src} width={84} height={84} alt="" />
           <div style={{ display: "flex", fontSize: 30, color: "#d4d4d8" }}>
-            {SITE.name} {SITE.version}
+            {SITE.name}
           </div>
         </div>
 

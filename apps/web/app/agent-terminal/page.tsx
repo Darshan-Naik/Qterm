@@ -10,7 +10,7 @@ import { articleLd, breadcrumbLd, faqPageLd, pageMeta } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 
 const title = "Native AI Agent Harness for Mac";
-const description = `Qterm ${SITE.version} is a Mac app that holds everything around your coding agents: ${PROVIDER_COUNT} of them, on this Mac or on your other computers over SSH, with worktrees, review, a browser and shared MCP servers.`;
+const description = `Qterm is a Mac app that holds everything around your coding agents: ${PROVIDER_COUNT} of them, on this Mac or on your other computers over SSH, with worktrees, review, a browser and shared MCP servers.`;
 const path = "/agent-terminal";
 const crumbs = [
   { href: "/", label: "Qterm" },
@@ -28,7 +28,7 @@ export default function AgentTerminalPage() {
       <JsonLd data={faqPageLd(AGENT_TERMINAL_FAQ)} />
       <JsonLd data={articleLd({ title, description, path })} />
       <PageHero
-        kicker={`Qterm ${SITE.version}`}
+        kicker="Qterm"
         title="Native AI agent harness for Mac"
         body={description}
         crumbs={crumbs}
@@ -92,7 +92,7 @@ export default function AgentTerminalPage() {
           {
             href: "/#download",
             label: "Download",
-            body: `Get Qterm ${SITE.version} for Apple Silicon Macs.`,
+            body: "Get Qterm for Apple Silicon Macs.",
           },
         ]}
       />

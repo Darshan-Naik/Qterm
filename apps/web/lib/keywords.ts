@@ -1,5 +1,3 @@
-import { SITE } from "./site";
-
 export const PRIMARY_KEYWORDS = [
   "agent harness",
   "coding agent Mac app",
@@ -16,7 +14,6 @@ export const PRIMARY_KEYWORDS = [
 
 export const SITE_KEYWORDS = [
   "Qterm",
-  `Qterm ${SITE.version}`,
   "macOS",
   "Apple Silicon",
   "Claude Code",

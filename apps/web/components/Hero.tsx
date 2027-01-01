@@ -10,7 +10,7 @@ export async function Hero() {
     <section id="top" className="overflow-hidden">
       <div className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:pt-22">
         <p className="mb-4 font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted-foreground">
-          Qterm {SITE.version} for macOS
+          Qterm for macOS
         </p>
         <h1 className="max-w-3xl text-balance text-[38px] font-semibold leading-[1.06] tracking-tight sm:text-[54px]">
           {SITE.tagline}

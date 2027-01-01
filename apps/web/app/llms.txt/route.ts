@@ -15,7 +15,7 @@ export function GET() {
   const chat = names("chat");
   const terminal = names("terminal");
   const lines = [
-    `# ${SITE.name} ${SITE.version}`,
+    `# ${SITE.name}`,
     "",
     `> ${SITE.seoDescription}`,
     "",
