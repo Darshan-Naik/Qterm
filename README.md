@@ -1,8 +1,8 @@
 # Qterm
 
-**The best agentic terminal.**
+**One Mac app for your coding agents, wherever they run.**
 
-Fast, clean, and light. Projects, splits, and your agents in one quiet window.
+Claude Code, Codex and dozens more, on this Mac or on your other computers, with the subscriptions you already pay for. Free and open source.
 
 [Download for Mac](https://qterm.darshannaik.com) · [Latest release](https://github.com/Darshan-Naik/Qterm/releases/latest)
 
@@ -16,34 +16,13 @@ Fast, clean, and light. Projects, splits, and your agents in one quiet window.
 
 ---
 
-## Why Qterm
+## What it does
 
-**Projects, not clutter.**
-Map local folders as projects. Open as many terminals as you need under each one, rename them, and keep home shells separate when you’re just experimenting.
-
-**Splits that feel native.**
-Split right or down and work side by side. Each pane has its own title and menu. No crowded tab strip fighting for attention.
-
-**Built for flow.**
-Command palette, thoughtful shortcuts, dark and light themes, and a sidebar that stays out of the way until you need it.
-
-**Ready for agents.**
-Keep your coding agents in the same window as your terminals, without turning Qterm into another chat app.
-
----
-
-## Designed for Mac
-
-Qterm is built for Apple Silicon. Traffic lights, menus, and chrome that feel at home next to the tools you already use.
-
----
-
-## A quieter workspace
-
-- Simple sidebar: new terminals and projects
-- Git branch awareness on project folders
-- Sessions that remember where you left off
-- Settings that stay out of the main view until you open them
+- **Any agent.** More than 40 agent CLIs, installed from the app. Many have a chat view as well as a terminal.
+- **Your other computers.** Run sessions on a Linux box or another Mac over your own SSH, with no server of ours in between.
+- **Set up once.** MCP servers added and signed in to once for every agent that takes them. Several accounts side by side for Claude Code and Codex.
+- **Parallel work.** A git worktree per task, cleanup by hand or by rule, teams of agents, bots and schedules.
+- **Check the work.** Diff review with line notes, pull requests, a built-in browser, and replies from the MacBook notch.
 
 ---
 
@@ -80,7 +59,3 @@ Qterm is licensed under the [MIT License](LICENSE).
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, coding guidelines, and pull request expectations.
-
----
-
-*Qterm: terminal, without the noise.*
