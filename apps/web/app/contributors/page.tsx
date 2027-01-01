@@ -17,7 +17,7 @@ const crumbs = [
   { href: path, label: "Contributors" },
 ];
 
-export const metadata: Metadata = pageMeta({ title, description, path });
+export const metadata: Metadata = pageMeta({ title, description, path, siteImage: true });
 export const revalidate = 43200;
 
 function maintainerCardPerson(person: Maintainer): Maintainer {

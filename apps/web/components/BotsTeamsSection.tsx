@@ -13,18 +13,18 @@ const MODES: ReadonlyArray<{
 }> = [
   {
     id: "teams",
-    title: "Multi-agent orchestrators",
-    body: "Hand a big task to a team tab. Watch specialized roles coordinate with live message sparks, drag to relay work, or dictate straight to any teammate.",
+    title: "Teams",
+    body: "A lead agent takes a big task and hires a team. Watch messages move between members, drag to relay one, or dictate to any of them.",
   },
   {
     id: "bots",
-    title: "Standing desktop bots",
-    body: "Give always-on teammates a custom soul, persistent memory, and optional floating bubbles. They run jobs in a space of their own, learn how you like things done, and ping you only when they need a decision.",
+    title: "Bots",
+    body: "Standing teammates with their own instructions and memory. They run jobs in a space of their own and ask when they need a decision. They can float over other apps.",
   },
   {
     id: "schedules",
     title: "Schedules",
-    body: "Run recurring prompts on a schedule as first-class tabs under each project for nightly triage, dependency checks, or morning PR digests.",
+    body: "A prompt that runs once or again and again: nightly triage, a dependency check, a morning pull request digest.",
   },
 ];
 
@@ -35,21 +35,20 @@ export function BotsTeamsSection() {
     <section id="teams" className="border-t border-white/6 py-20">
       <div className="mx-auto max-w-6xl px-5">
         <SectionHeading
-          kicker="Teams, bots, and schedules"
-          title="Agents that collaborate and keep moving"
-          body="Coordinate parallel agents on a live team canvas, keep standing bots on your desktop, or schedule recurring runs under any project using the subscriptions you already pay for."
+          kicker="Teams, bots and schedules"
+          title="Hand work on, and let it run"
+          body="One session can hand a task to another agent and get the result back. For more than that, there are teams, bots and schedules."
         />
 
         <div className="mt-12 grid gap-6 lg:grid-cols-[340px_1fr] lg:items-stretch">
-          <div role="tablist" aria-label="Agent collaboration modes" className="flex flex-col gap-2.5">
+          <div role="group" aria-label="Agent collaboration modes" className="flex flex-col gap-2.5">
             {MODES.map((mode) => {
               const selected = active === mode.id;
               return (
                 <button
                   key={mode.id}
                   type="button"
-                  role="tab"
-                  aria-selected={selected}
+                  aria-pressed={selected}
                   onClick={() => setActive(mode.id)}
                   className={`cursor-pointer rounded-2xl border px-5 py-4 text-left transition-colors ${
                     selected
@@ -87,9 +86,9 @@ export function BotsTeamsSection() {
                 <span className="size-2 rounded-full bg-white/15" />
                 <span className="ml-2 font-mono text-[11px] text-foreground/85">
                   {active === "teams"
-                    ? "Orchestrator: Checkout v2"
+                    ? "Team: Checkout v2"
                     : active === "bots"
-                      ? "Standing Bot: Scout"
+                      ? "Bot: Scout"
                       : "Schedules: acme-web"}
                 </span>
               </div>
@@ -151,7 +150,7 @@ export function BotsTeamsSection() {
 
                 <div className="hidden flex-col justify-between border-l border-white/8 bg-card/30 p-4 md:flex">
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                       Live Relay Feed
                     </p>
                     <div className="mt-3 space-y-2.5 text-[11.5px]">
@@ -166,7 +165,7 @@ export function BotsTeamsSection() {
                     </div>
                   </div>
                   <div className="rounded-lg border border-white/8 bg-background/70 px-2.5 py-2 text-[10.5px] text-muted-foreground">
-                    Project remembers excluded roles per team.
+                    Each member reports back to the lead.
                   </div>
                 </div>
               </div>
@@ -175,7 +174,7 @@ export function BotsTeamsSection() {
             {active === "bots" ? (
               <div className="grid flex-1 grid-cols-1 md:grid-cols-[220px_1fr]">
                 <div className="border-b border-white/8 bg-card/30 p-4 md:border-b-0 md:border-r">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/80">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                     Queue
                   </p>
                   <div className="mt-3 space-y-2 text-[12px]">
@@ -208,7 +207,7 @@ export function BotsTeamsSection() {
                       <AgentStatusOrb state="action_required" />
                       <span className="font-medium">Scout</span>
                       <span className="font-mono text-[10px] text-muted-foreground">
-                        memory.md · floating bubble on
+                        MEMORY.md · floating bubble on
                       </span>
                     </div>
                     <div className="rounded-xl border border-white/10 bg-card/70 p-4 text-[12.5px] leading-relaxed text-muted-foreground">
@@ -227,7 +226,7 @@ export function BotsTeamsSection() {
                     </div>
                   </div>
                   <p className="mt-4 text-[11.5px] text-muted-foreground">
-                    Standing bots keep memory across sessions and can stay tucked into a quiet floating desktop bubble.
+                    A bot keeps its memory between sessions, and can stay in a small bubble over your other apps.
                   </p>
                 </div>
               </div>
@@ -279,7 +278,7 @@ export function BotsTeamsSection() {
                   ))}
                 </div>
                 <p className="mt-4 text-[11.5px] text-muted-foreground">
-                  Every schedule lives right under its project in the sidebar, opens as a workspace tab, and keeps its full run history.
+                  The sessions a schedule runs in are listed under it in the sidebar.
                 </p>
               </div>
             ) : null}

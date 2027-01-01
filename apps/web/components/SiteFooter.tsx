@@ -10,7 +10,7 @@ export function SiteFooter() {
             {SITE.name}: {SITE.tagline}
           </p>
           <p className="mt-1 max-w-sm">
-            Fast native AI agent workspace for Mac. Free and open source.
+            Free and open source under MIT, for Apple Silicon Macs.
           </p>
         </div>
         <nav className="flex flex-wrap gap-x-5 gap-y-2">

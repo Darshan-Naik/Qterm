@@ -23,10 +23,8 @@ export async function ContributorGlanceSection() {
   const people = await glancePeople();
   if (people.length === 0) return null;
   return (
-    <section className="border-t border-white/6 py-16">
-      <div className="mx-auto max-w-6xl px-5">
-        <ContributorGlance people={people} />
-      </div>
-    </section>
+    <div className="mt-10 border-t border-white/6 pt-8">
+      <ContributorGlance people={people} />
+    </div>
   );
 }

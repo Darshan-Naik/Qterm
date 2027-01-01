@@ -1,37 +1,40 @@
+import type { AgentStatus } from "./AgentStatusOrb";
+import { MockIcon } from "./MockIcon";
+import { MockPlaceHeader } from "./MockPlaceHeader";
 import { MockProjectRow } from "./MockProjectRow";
-import { MockSidebarFooter } from "./MockSidebarFooter";
 import { MockSidebarRow } from "./MockSidebarRow";
 
-export function MockSidebar({ agent }: { agent: "thinking" | "input" }) {
+/** The sidebar, with projects listed by the computer they are on. */
+export function MockSidebar({ focused }: { focused: AgentStatus | null }) {
   return (
-    <aside className="hidden w-[220px] shrink-0 flex-col border-r border-white/6 bg-sidebar sm:flex">
-      <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-muted-foreground">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="opacity-55">
-          <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-        New
+    <aside className="hidden w-[212px] shrink-0 flex-col border-r border-white/7 bg-rail px-2 pt-2 sm:flex">
+      <div className="flex items-center gap-1 text-muted-foreground">
+        <span className="flex h-8 flex-1 items-center gap-2 rounded-md bg-white/4 px-2.5 text-[12px] text-foreground/85">
+          <MockIcon name="compose" />
+          New
+        </span>
+        <span className="flex size-7 items-center justify-center">
+          <MockIcon name="search" />
+        </span>
+        <span className="flex size-7 items-center justify-center">
+          <MockIcon name="more" />
+        </span>
       </div>
-      <div className="min-h-0 flex-1 px-3 pb-2">
-        <div className="px-2 pb-1 text-[11px] uppercase tracking-wider text-muted-foreground/70">Projects</div>
-        <MockProjectRow name="acme" branch="main" />
-        <div className="mt-0.5 space-y-0.5">
-          <MockSidebarRow label="shell" focused open indent />
-          <MockSidebarRow
-            label="review"
-            agent="agent"
-            open
-            indent
-            thinking={agent === "thinking"}
-            needsInput={agent === "input"}
-          />
-          <MockSidebarRow label="bot · fix-auth" agent="agent" indent status="background" />
-        </div>
-        <div className="mt-2">
-          <MockProjectRow name="notes" />
-          <MockSidebarRow label="shell" indent />
-        </div>
+      <div className="mt-3 space-y-0.5">
+        <MockPlaceHeader name="This Mac" />
+        <MockProjectRow name="acme-web" color="#fbbf24" />
+        <MockSidebarRow label="Checkout flow" agent="agent" status={focused} time="now" focused />
+        <MockSidebarRow label="shell" time="2m" />
       </div>
-      <MockSidebarFooter />
+      <div className="mt-3 space-y-0.5">
+        <MockPlaceHeader name="devbox" status="ok" />
+        <MockProjectRow name="acme-api" color="#34d399" />
+        <MockSidebarRow label="Fix flaky spec" agent="agent" status="thinking" />
+        <MockSidebarRow label="dev server" time="1h" />
+      </div>
+      <div className="mt-3">
+        <MockPlaceHeader name="build vm" status="off" folded />
+      </div>
     </aside>
   );
 }

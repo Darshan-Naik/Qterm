@@ -1,12 +1,16 @@
-import { ALL_PROVIDERS, CHAT_PROVIDER_COUNT, PROVIDER_COUNT } from "./providers";
+import { PROVIDER_COUNT } from "./providers";
+
+/** The release the site is about. Everything that names a version reads this. */
+const VERSION = "2.12";
 
 export const SITE = {
   name: "Qterm",
-  version: "2.9",
-  tagline: "One calm Mac workspace for every coding agent.",
-  description: `Use the subscriptions you already pay for with zero markup. Run ${PROVIDER_COUNT} coding agents in parallel across isolated git worktrees, dual-mode chat and terminals, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
-  seoTitle: "Qterm 2.9: Fast Native AI Agent Workspace for Mac",
-  seoDescription: `Qterm 2.9 is a fast, lightweight native AI agent workspace for Mac. Use your existing subscriptions with zero markup across ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal), isolated git worktrees, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
+  version: VERSION,
+  tagline: "One Mac app for your coding agents, wherever they run.",
+  /** Under the headline. Claude Code and Codex are two of the count. */
+  description: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more agents side by side, on this Mac or on your other computers over your own SSH. You keep the subscriptions you already pay for.`,
+  seoTitle: `Qterm ${VERSION}: One Mac App for All Your Coding Agents`,
+  seoDescription: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more coding agents in one Mac app, on this Mac or your other computers over SSH. Free, open source, no token markup.`,
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",
   repo: "Darshan-Naik/Qterm",
@@ -29,104 +33,98 @@ export function siteUrl() {
 }
 
 export const NAV = [
+  { href: "/#machines", label: "Machines" },
   { href: "/#providers", label: "Agents" },
-  { href: "/#teams", label: "Teams & Bots" },
+  { href: "/#teams", label: "Teams" },
   { href: "/#features", label: "Features" },
   { href: "/agent-terminal", label: "Agent harness" },
   { href: "/contributors", label: "Contributors" },
 ] as const;
 
-export const SUPPORTED_AGENTS = ALL_PROVIDERS;
+export const MACHINE_POINTS = [
+  {
+    title: "Your SSH, nothing of ours in between",
+    body: "Add a Linux box or another Mac by its address, from your SSH config, or from your Tailscale network. There is no server of ours.",
+  },
+  {
+    title: "Set up from your Mac",
+    body: "Type the password once if it doesn't know your Mac yet. It isn't saved. Then install agents there and sign in to them from the app.",
+  },
+  {
+    title: "Sessions carry on",
+    body: "Agents there keep working when your Mac sleeps or the connection drops. Projects are listed by computer.",
+  },
+  {
+    title: "Its servers, on your localhost",
+    body: "Open a dev server running there at localhost here, from the machine's page or by clicking a link in a session.",
+  },
+] as const;
 
-export const PERFORMANCE_PILLARS = [
+export const PLACES = [
   {
-    eyebrow: "Lightweight & Native",
-    title: "Fast launch, quiet fans",
-    body: "Low memory usage and instant startup keep your Mac cool and responsive even with multiple coding agents running all day.",
+    title: "On this Mac",
+    body: "The native app, with the notch, global shortcuts and a built-in browser.",
   },
   {
-    eyebrow: "Instant Search",
-    title: "Immediate files, symbols, and search",
-    body: "Quick Open, live file tracking, and project-wide search stay instant across large repositories.",
+    title: "In a browser on this Mac",
+    body: "Open the same Qterm in a browser tab, with the same sessions.",
   },
   {
-    eyebrow: "Zero-Lag Output",
-    title: "Smooth under heavy logs",
-    body: "Switch tabs, split terminal drawers, and scroll massive build or test output without stutter.",
+    title: "From your other computers",
+    body: "Add this Mac in Qterm there to see and run the sessions here. It needs Remote Login on.",
   },
 ] as const;
 
 export const FEATURES = [
   {
-    title: "Projects, worktrees, and New tab",
-    visual: "projects" as const,
-    body: "Organize repos, isolated git worktrees, and pinned tabs in a quiet left rail. Start any chat or terminal-only agent from a unified New tab with dropped files.",
-  },
-  {
-    title: "Steering, /btw side chat, and handoff",
-    visual: "chat" as const,
-    body: "Steer mid-turn or queue follow-ups, ask quick /btw side questions without interrupting, and switch models or providers mid-thread with remembered defaults.",
-  },
-  {
-    title: "Live orchestrators and standing bots",
-    visual: "orchestrators" as const,
-    body: "Open multi-agent orchestrator teams as workspace tabs with live message sparks, drag-to-relay, voice dictation to members, and standing bots that learn how you work and keep the app in order when asked.",
-  },
-  {
-    title: "Editor, diagnostics, diff review, and PRs",
+    title: "Review and pull requests",
     visual: "review" as const,
-    body: "Theme-synced editing that never loses unsaved text, a clickable file trail, code diagnostics, right-click blame and history, line-anchored diff notes, and GitHub PR queues.",
+    body: "Read diffs with diagnostics and blame, leave notes on lines, and send them to the agent. Commit messages come from the agent and model you choose.",
   },
   {
-    title: "Browser beside chat and annotations",
+    title: "Worktrees, and cleaning them up",
+    visual: "worktrees" as const,
+    body: "Give a task its own branch. See which worktrees are merged, unchanged or unused, remove several, or set rules. Branches are never deleted.",
+  },
+  {
+    title: "Chat or terminal",
+    visual: "chat" as const,
+    body: "Use an agent's own terminal, or a chat view where you can queue or steer, ask a /btw side question, and hand off to another agent.",
+  },
+  {
+    title: "A browser your agent can use",
     visual: "browser" as const,
-    body: "Pages an agent opens appear right beside its chat and stay awake while it works. Annotate elements, sketch feedback onto snapshots, inspect Network and Console logs, and import profiles.",
+    body: "Pages open beside the chat. Annotate elements, sketch on a snapshot, and read the Network and Console logs.",
   },
   {
-    title: "MacBook notch and Quick Entry",
+    title: "The notch and Quick Entry",
     visual: "notch" as const,
-    body: "Track live agent status and notifications around the MacBook notch, reply inline with commands, skills, MCP servers, and files, or capture Quick Entry screenshots from any app.",
+    body: "See who is working or waiting, and reply from the MacBook notch. Send a prompt with a screenshot from any app.",
   },
   {
-    title: "Live usage, skills, and MCP chips",
+    title: "Usage and plugins",
     visual: "usage" as const,
-    body: "Monitor live token totals, context meters, and provider plan windows across agents. Attach skills and MCP servers right in the composer with one-click CLI installs and updates.",
+    body: "Watch tokens, context and plan limits. Install and update agent CLIs and their plugins from the app.",
   },
   {
-    title: "Schedules and scripts",
-    visual: "schedules" as const,
-    body: "Run recurring prompts on cron schedules as first-class tabs under each project, inspect background extension runs, and trigger project scripts from the command palette.",
+    title: "Agents can run the app",
+    visual: "control" as const,
+    body: "Ask an agent to open a session, hand work to another agent, schedule a run or change a setting. Scripts in a pane can use the q-term command.",
   },
   {
-    title: "Extensions, unified themes, and windows",
+    title: "Keys, files and panels",
+    visual: "palette" as const,
+    body: "Jump anywhere with ⌘⇧P, find with ⌘F, split the bottom panel to any side, and read PDFs next to your code.",
+  },
+  {
+    title: "Extensions, themes and windows",
     visual: "windows" as const,
-    body: "Install app extensions from the catalog, like The Office, a 3D room where your sessions and bots work, or themes unified across editor, terminal, and UI. Customize global shortcuts, and undock sessions, diffs, or browser tabs into native Mac windows.",
-  },
-] as const;
-
-export const QUIET_POINTS = [
-  "One left rail for Home, projects, worktrees, schedules, bots, and orchestrators",
-  "Split panes, persistent pinned tabs, and a split bottom terminal drawer",
-  "MacBook notch companion with live status and inline reply box from any desktop space",
-  "Customizable global shortcuts and universal Cmd+F across editor, diff, chat, terminal, browser, and PRs",
-] as const;
-
-export const WORKSPACE_POINTS = [
-  {
-    title: "42 agents, one calm workflow",
-    body: "Run chat-ready and terminal coding agents side by side. Each agent remembers its last mode, model, and effort while tracking live usage and updates.",
-  },
-  {
-    title: "Review and preview in flow",
-    body: "Spot code diagnostics inline, attach notes directly to diff lines, queue GitHub PR review threads, and inspect the live page an agent opened right beside its chat.",
-  },
-  {
-    title: "Notch, voice, and global shortcuts",
-    body: "Reply from the MacBook notch with slash commands and @files, dictate into chat or team members, capture Quick Entry screenshots, and remap every global hotkey.",
+    body: "Add tools and themes from the catalog, remap shortcuts, and pull sessions or diffs into windows of their own.",
   },
 ] as const;
 
 export const FOOTER_LINKS = [
+  { href: "/#machines", label: "Machines" },
   { href: "/#providers", label: "Agents" },
   { href: "/#features", label: "Features" },
   { href: "/agent-terminal", label: "Agent harness" },

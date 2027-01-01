@@ -11,22 +11,28 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-sidebar: var(--sidebar);
   --color-accent: var(--accent);
+  --color-rail: var(--rail);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
   --font-sans: var(--font-ibm-plex-sans), "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), "SF Mono", Menlo, monospace;
 }
 
 :root {
-  --background: oklch(0.145 0 0);
+  /* The app's dark theme, so the page and its pictures look like it. */
+  --background: oklch(0.15 0.005 270);
+  --rail: oklch(0.124 0.005 270);
   --foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
   --border: oklch(1 0 0 / 10%);
-  --card: oklch(0.185 0 0);
+  --card: oklch(0.18 0.005 270);
   --primary: oklch(0.72 0.14 250);
   --primary-foreground: oklch(0.145 0 0);
-  --sidebar: oklch(0.185 0 0);
-  --accent: oklch(0.22 0 0);
-  --brand: #1c1c1b;
+  --sidebar: var(--rail);
+  --accent: oklch(0.25 0 0);
+  --ok: oklch(0.72 0.16 150);
+  --warn: oklch(0.78 0.16 75);
   --brand-ink: #f3f0e8;
 }
 
@@ -42,24 +48,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 ::selection {
   background: color-mix(in oklab, var(--primary) 35%, transparent);
-}
-
-.site-grid {
-  background-image:
-    linear-gradient(to right, oklch(1 0 0 / 4%) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(1 0 0 / 4%) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 20%, transparent 70%);
-}
-
-.brand-glow {
-  background: radial-gradient(
-    ellipse 55% 42% at 50% 0%,
-    color-mix(in oklab, var(--brand-ink) 8%, transparent),
-    transparent 70%
-  );
 }
 
 .term-caret {
@@ -91,14 +86,6 @@ body {
     opacity: 1;
     transform: none;
   }
-}
-
-.hero-window-glow {
-  background: radial-gradient(
-    ellipse 72% 42% at 50% 100%,
-    oklch(1 0 0 / 9%),
-    transparent 72%
-  );
 }
 
 @keyframes mock-line-in {
@@ -197,24 +184,6 @@ body {
   animation: mock-spark-dash 1.8s linear infinite;
 }
 
-@keyframes mock-spark-pulse {
-  0%,
-  100% {
-    opacity: 0.65;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.2);
-  }
-}
-
-.mock-spark-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mock-spark-pulse 1.8s ease-in-out infinite;
-}
-
 @keyframes feature-rise {
   from {
     opacity: 0;
@@ -236,20 +205,6 @@ body {
 
 .feature-split-rule {
   animation: split-breathe 3.6s ease-in-out infinite;
-}
-
-@keyframes palette-glow {
-  0%,
-  100% {
-    border-color: oklch(1 0 0 / 10%);
-  }
-  50% {
-    border-color: oklch(1 0 0 / 22%);
-  }
-}
-
-.feature-palette {
-  animation: palette-glow 3.2s ease-in-out infinite;
 }
 
 .dialog-overlay {
@@ -305,12 +260,10 @@ body {
   .mock-prompt-yes,
   .feature-card,
   .feature-split-rule,
-  .feature-palette,
   .dialog-overlay,
   .dialog-panel,
   .guide-click,
-  .mock-spark-edge,
-  .mock-spark-dot {
+  .mock-spark-edge {
     animation: none;
   }
   .mock-line,

@@ -11,7 +11,7 @@ export async function SiteHeader() {
           <BrandMark size={26} />
           {SITE.name}
         </Link>
-        <nav className="hidden items-center gap-7 text-[13px] text-muted-foreground sm:flex">
+        <nav className="hidden items-center gap-6 text-[13px] text-muted-foreground md:flex">
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className="transition hover:text-foreground">
               {item.label}

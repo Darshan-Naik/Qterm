@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SITE, siteUrl } from "./site";
 import { SITE_KEYWORDS } from "./keywords";
+import { PROVIDER_COUNT } from "./providers";
 
 export function absUrl(path = "/") {
   const base = siteUrl();
@@ -13,14 +14,20 @@ export function pageMeta({
   description,
   path,
   type = "website",
+  siteImage = false,
 }: {
   title: string;
   description: string;
   path: string;
   type?: "website" | "article";
+  /** For a page with no opengraph-image file of its own: its openGraph block drops the site's. */
+  siteImage?: boolean;
 }): Metadata {
   const url = absUrl(path);
   const branded = `${title} | ${SITE.name}`;
+  const images = siteImage
+    ? [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${SITE.name}: ${SITE.tagline}` }]
+    : undefined;
   return {
     title,
     description,
@@ -33,11 +40,13 @@ export function pageMeta({
       siteName: SITE.name,
       type,
       locale: "en_US",
+      ...(images ? { images } : {}),
     },
     twitter: {
       card: "summary_large_image",
       title: branded,
       description,
+      ...(images ? { images } : {}),
     },
     robots: {
       index: true,
@@ -60,8 +69,8 @@ export function softwareApplicationLd(): JsonLd {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: SITE.name,
-    softwareVersion: "2.9.0",
-    alternateName: ["Qterm 2.9", "Qterm Agent Harness", "Qterm Native AI Workspace"],
+    softwareVersion: SITE.version,
+    alternateName: [`${SITE.name} ${SITE.version}`, `${SITE.name} Agent Harness`],
     applicationCategory: "DeveloperApplication",
     applicationSubCategory: "AI Coding Agent Workspace",
     operatingSystem: "macOS 12+",
@@ -72,17 +81,16 @@ export function softwareApplicationLd(): JsonLd {
     softwareRequirements: "macOS on Apple Silicon",
     author: { "@type": "Person", name: SITE.author, url: SITE.website },
     featureList: [
-      "Fast, lightweight native Mac app with low memory usage and instant startup",
-      "42 supported coding agents including Claude Code, Codex, Antigravity, OpenCode, GitHub Copilot, Gemini CLI, Cursor, Grok, Pi, Kiro, Cline, Goose, and Aider",
-      "Dual-mode chat and terminal with mid-turn steering, /btw side chat, and mid-conversation provider handoff",
-      "MacBook notch live status and inline reply box with slash commands, skills, MCP servers, and file mentions",
-      "Live token usage meters, provider plan windows, and one-click agent CLI installation and updates",
-      "Live Orchestrator Mission Control tabs with message sparks, drag-to-relay, and team voice dictation",
-      "Standing desktop bots, schedule tabs, and background extension runs",
-      "Theme-synced syntax-highlighted editor with built-in code diagnostics, right-click git blame, and file history",
-      "Inline line-anchored diff review notes and GitHub Pull Request thread queues",
-      "Built-in developer browser beside chat with element annotations, sketch markup, Network, and Console panels",
-      "Unified extension themes, customizable global shortcuts, Quick Entry screenshots, and undocked native macOS windows",
+      `${PROVIDER_COUNT} coding agents, including Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Grok, OpenCode and GitHub Copilot`,
+      "Sessions on your other computers over your own SSH, with their local servers opened at localhost",
+      "MCP servers added and signed in to once for every agent that takes them",
+      "Several Claude Code or Codex accounts side by side, picked per session",
+      "Chat and terminal views, with steering, queued messages, side questions and hand off",
+      "Git worktrees per task, with cleanup by hand or by rule",
+      "Diff review with line notes, diagnostics, blame and GitHub pull requests",
+      "Built-in browser with element annotations, sketches, Network and Console logs",
+      "Teams of agents, standing bots and scheduled runs",
+      "MacBook notch replies, Quick Entry and global shortcuts",
     ],
   };
 }

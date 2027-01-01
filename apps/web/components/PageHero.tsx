@@ -19,10 +19,10 @@ export function PageHero({
           {kicker}
         </p>
       ) : null}
-      <h1 className="text-[36px] font-semibold leading-[1.08] tracking-tight sm:text-[48px]">
+      <h1 className="text-balance text-[36px] font-semibold leading-[1.08] tracking-tight sm:text-[48px]">
         {title}
       </h1>
-      <p className="mt-5 text-[16px] leading-relaxed text-muted-foreground sm:text-[18px]">{body}</p>
+      <p className="mt-5 text-pretty text-[16px] leading-relaxed text-muted-foreground sm:text-[18px]">{body}</p>
     </header>
   );
 }

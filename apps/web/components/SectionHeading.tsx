@@ -14,8 +14,8 @@ export function SectionHeading({
           {kicker}
         </p>
       ) : null}
-      <h2 className="text-[28px] font-semibold tracking-tight sm:text-[34px]">{title}</h2>
-      {body ? <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{body}</p> : null}
+      <h2 className="text-balance text-[28px] font-semibold tracking-tight sm:text-[34px]">{title}</h2>
+      {body ? <p className="mt-3 text-pretty text-[15px] leading-relaxed text-muted-foreground">{body}</p> : null}
     </div>
   );
 }

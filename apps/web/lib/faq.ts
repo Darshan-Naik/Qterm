@@ -1,4 +1,5 @@
 import { CHAT_PROVIDER_COUNT, PROVIDER_COUNT, TERMINAL_PROVIDER_COUNT } from "./providers";
+import { SITE } from "./site";
 
 export type FaqItem = {
   question: string;
@@ -7,38 +8,42 @@ export type FaqItem = {
 
 export const HOME_FAQ: FaqItem[] = [
   {
-    question: "What is Qterm 2.9?",
-    answer:
-      "Qterm 2.9 is a fast native AI coding workspace for Mac. It brings 42 coding agents, projects, git worktrees, dual-mode chat and terminals, MacBook notch replies, standing bots, multi-agent orchestrators, code diagnostics, diff review, pull requests, a built-in browser, and extensions into one calm window.",
+    question: `What is Qterm ${SITE.version}?`,
+    answer: `Qterm is a free, open source Mac app for working with coding agents. It runs ${PROVIDER_COUNT} of them, on your Mac or on your other computers, with projects, git worktrees, chat and terminal views, code review, a built-in browser, teams, bots and schedules.`,
   },
   {
     question: "Which coding agents work with Qterm?",
-    answer: `Qterm supports ${PROVIDER_COUNT} coding agents on Mac: ${CHAT_PROVIDER_COUNT} in dual-mode chat and terminal (including Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Grok, OpenCode, GitHub Copilot, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code, Devin, Kilocode, Auggie, Hermes, and DeepSeek Harness) plus ${TERMINAL_PROVIDER_COUNT} terminal-native CLIs such as Aider, Amp, Muse Code, Charm Crush, Continue, Mistral Vibe, and Rovo Dev.`,
+    answer: `${PROVIDER_COUNT} in all. ${CHAT_PROVIDER_COUNT} have a chat view as well as a terminal, including Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Grok, OpenCode, GitHub Copilot, Pi and Kiro. The other ${TERMINAL_PROVIDER_COUNT} run in a terminal, including Aider, Amp, Charm Crush and Mistral Vibe.`,
   },
   {
-    question: "How does the MacBook notch companion work?",
+    question: "Can agents run on another computer?",
     answer:
-      "Qterm shows live agent status and notifications right around the MacBook notch. Expand it from any space or app to reply inline with slash commands, skills, MCP servers, and file mentions without switching windows.",
+      "Yes. Add a Linux box or another Mac (64-bit Intel or ARM) under Settings, Machines. Qterm connects with your own SSH. If that computer has Qterm, you see what is open there. If not, a small program is put in its home folder, and its sessions keep going while your Mac sleeps or the connection is down.",
   },
   {
-    question: "Why does Qterm feel faster and lighter than other AI workspaces?",
+    question: "Do I have to set up MCP servers for each agent?",
     answer:
-      "Qterm is designed as a lightweight native Mac app from the ground up. Memory stays low, launches are immediate, repository file and symbol search stays instant, and heavy terminal output or large diffs scroll smoothly without lag.",
+      "No. Add a server once under Settings, MCP servers, and sign in once. Every chat agent that takes MCP servers gets it, and so do Claude Code and Codex in the terminal. Keys and sign-ins stay in private files and are not handed to the agents. Servers your agents already have can be moved in.",
   },
   {
-    question: "How do bots, orchestrators, and schedules work?",
+    question: "Can I use two accounts of the same agent?",
     answer:
-      "Open multi-agent orchestrator teams and schedules as workspace tabs alongside sessions and files. Watch live message sparks on the Mission Control canvas, drag to relay tasks, dictate to teammates, or keep standing bots with memory and floating desktop bubbles. Ask a session or a bot to tidy the app itself: projects, sessions, teams, and settings.",
+      "Yes, for Claude Code and Codex. Add the accounts in Settings and pick one for each session. They share your setup and conversations. Qterm never moves a session to another account on its own.",
   },
   {
-    question: "Can I review code, diffs, and GitHub pull requests inside Qterm?",
+    question: "Do agents ask before they act?",
     answer:
-      "Yes. Open files with theme-synced syntax highlighting and built-in code diagnostics, right-click for inline git blame and file history, attach line-anchored notes inside diffs and changes review, and queue GitHub PR review threads straight into any agent session.",
+      "Not by default. New chats start with full access, so the agent edits files and runs commands without asking. Pick another mode in the chat box, and your next chats with that agent start that way.",
   },
   {
-    question: "Is Qterm free and open source for Mac?",
+    question: "Do I pay for tokens through Qterm?",
     answer:
-      "Yes. Qterm is free and open source for macOS on Apple Silicon. Install it with one Terminal command or download the latest DMG, open a folder, install or connect your agent CLIs, and start a session in seconds.",
+      "No. Each agent uses its own sign-in or API key, and bills you the way it already does. Qterm adds no markup and has no account to make.",
+  },
+  {
+    question: "How do I install it?",
+    answer:
+      "Qterm runs on Apple Silicon Macs with macOS 12 or later. Paste the install command into Terminal, or download the DMG. The build isn't signed by Apple, so macOS blocks a copy that came through a browser until you allow it.",
   },
 ];
 
@@ -46,25 +51,25 @@ export const AGENT_TERMINAL_FAQ: FaqItem[] = [
   {
     question: "What does agent harness mean?",
     answer:
-      "An agent harness wraps coding agents with the workspace around them: projects, isolated worktrees, chat and terminal dual-mode, steering and side chat, live usage meters, diff review, built-in browser, MCP servers, and calm chrome. Qterm is that native workspace on Mac.",
+      "An agent harness is everything around a coding agent: the projects and worktrees it works in, the terminal or chat you talk to it through, the review of what it changed, the tools it can reach, and the limits it runs under. Qterm is that, as a Mac app.",
   },
   {
-    question: "How is Qterm 2.9 different from a plain terminal?",
-    answer: `A plain terminal runs shells. Qterm keeps the shell first-class while connecting ${PROVIDER_COUNT} coding agents with chat steering, /btw side chat, inline live shell cards, charts and Mermaid diagrams, MacBook notch replies, orchestrators and bots, code diagnostics, diff review, pull requests, and a browser beside chat.`,
+    question: `How is Qterm ${SITE.version} different from a plain terminal?`,
+    answer: `A plain terminal runs shells. Qterm keeps the shell and adds what agents need: ${PROVIDER_COUNT} agents ready to install, a chat view for ${CHAT_PROVIDER_COUNT} of them, alerts when one needs you, diff and pull request review, a browser beside the chat, shared MCP servers, and sessions on your other computers.`,
   },
   {
-    question: "Can I run multiple agents in parallel without file conflicts?",
+    question: "Can I run several agents at once without file conflicts?",
     answer:
-      "Yes. Open sessions under any project, create isolated git worktrees right from the New tab, switch providers mid-thread with context handoff, and coordinate parallel workers through bots or a live team canvas.",
+      "Yes. Give each task a git worktree of its own from the New tab, so each agent works on its own branch in its own folder. When the work is merged, Settings, Worktrees shows which ones can go.",
   },
   {
-    question: "Does Qterm support voice dictation, Quick Entry, and global shortcuts?",
+    question: "Does Qterm support voice dictation, Quick Entry and global shortcuts?",
     answer:
-      "Yes. Dictate straight into the chat composer or orchestrator team members, invoke Quick Entry from anywhere on macOS to send a prompt and optional screenshot directly to a project, and customize or disable every global shortcut.",
+      "Yes. Dictate into the chat box, send a prompt with an optional screenshot from any app with Quick Entry, and change or switch off the global shortcuts.",
   },
   {
-    question: "Can I undock sessions or diffs into multiple Mac windows?",
+    question: "Can I use Qterm outside its own window?",
     answer:
-      "Yes. Undock multiple sessions, diffs, changes reviews, or browser tabs into native macOS windows while keeping the main workspace fast, light, and uncluttered.",
+      "You can pull sessions, diffs and browser tabs into Mac windows of their own, open the same Qterm in a browser on the same Mac, or reach this Mac from Qterm on another computer of yours over SSH.",
   },
 ];

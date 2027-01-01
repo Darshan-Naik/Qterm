@@ -1,38 +1,24 @@
-const TONE: Record<"muted" | "fg" | "dim" | "cmd", string> = {
+const TONE = {
   muted: "text-muted-foreground",
   fg: "text-foreground/90",
-  dim: "text-muted-foreground/70",
-  cmd: "text-primary/80",
-};
+  ok: "text-ok",
+} as const;
 
-export function MockTerminal({
-  lines,
-  caret,
-  reveal = false,
-  working = false,
-}: {
-  lines: Array<{ text: string; tone: "muted" | "fg" | "dim" | "cmd" }>;
-  caret?: boolean;
-  reveal?: boolean;
-  working?: boolean;
-}) {
+export function MockTerminal({ lines }: { lines: ReadonlyArray<{ text: string; tone: keyof typeof TONE }> }) {
   return (
-    <div className="flex-1 p-3 font-mono text-[12px] leading-6">
+    <div className="min-w-0 flex-1 overflow-hidden p-3 font-mono text-[11.5px] leading-6">
       {lines.map((line, index) => (
         <div
           key={`${line.text}-${index}`}
-          className={`${TONE[line.tone]} ${reveal ? "mock-line" : ""}`}
-          style={reveal ? { animationDelay: `${0.28 + index * 0.32}s` } : undefined}
+          className={`mock-line truncate ${TONE[line.tone]}`}
+          style={{ animationDelay: `${0.25 + index * 0.18}s` }}
         >
           {line.text}
         </div>
       ))}
-      {working ? <div className="text-muted-foreground/80">Working</div> : null}
-      {caret ? (
-        <div className="text-muted-foreground">
-          ~/acme % <span className="term-caret" />
-        </div>
-      ) : null}
+      <div className="text-muted-foreground">
+        acme-web % <span className="term-caret" />
+      </div>
     </div>
   );
 }

@@ -1,31 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MockBottomBar } from "./MockBottomBar";
 import { MockBrowserScene } from "./MockBrowserScene";
+import { MockChatScene } from "./MockChatScene";
+import { MockOrchestratorScene } from "./MockOrchestratorScene";
 import { MockReviewScene } from "./MockReviewScene";
 import { MockSceneTabs, PRODUCT_SCENES, type ProductSceneId } from "./MockSceneTabs";
 import { MockSidebar } from "./MockSidebar";
-import { MockSplit } from "./MockSplit";
-import { MockOrchestratorScene } from "./MockOrchestratorScene";
+import { MockTabStrip } from "./MockTabStrip";
+import { MockToolPanel } from "./MockToolPanel";
 import { MockTopBar } from "./MockTopBar";
 
 export function ProductWindow() {
-  const [scene, setScene] = useState<"thinking" | "input">("thinking");
+  const [needsInput, setNeedsInput] = useState(false);
   const [activeTab, setActiveTab] = useState<ProductSceneId>("chat");
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (media.matches) {
-      setScene("input");
+      setNeedsInput(true);
       return;
     }
 
-    const id = window.setInterval(() => {
-      setScene((current) => (current === "thinking" ? "input" : "thinking"));
-    }, 6000);
-
+    const id = window.setInterval(() => setNeedsInput((current) => !current), 6000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -34,14 +32,16 @@ export function ProductWindow() {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (media.matches) return;
 
-    const order: ProductSceneId[] = ["chat", "review", "orchestrators", "browser"];
     const id = window.setInterval(() => {
-      setActiveTab((cur) => order[(order.indexOf(cur) + 1) % order.length]);
+      setActiveTab((current) => {
+        const index = PRODUCT_SCENES.findIndex((scene) => scene.id === current);
+        return PRODUCT_SCENES[(index + 1) % PRODUCT_SCENES.length].id;
+      });
     }, 8500);
     return () => window.clearInterval(id);
   }, [paused]);
 
-  const currentMeta = PRODUCT_SCENES.find((s) => s.id === activeTab) ?? PRODUCT_SCENES[0];
+  const scene = PRODUCT_SCENES.find((s) => s.id === activeTab) ?? PRODUCT_SCENES[0];
 
   const handleSelect = (id: ProductSceneId) => {
     setPaused(true);
@@ -49,25 +49,27 @@ export function ProductWindow() {
   };
 
   return (
-    <div className="hero-window relative">
-      <div className="hero-window-glow pointer-events-none absolute inset-x-8 -bottom-10 h-24 blur-2xl" />
+    <div className="hero-window">
       <div
         aria-hidden="true"
-        className="relative overflow-hidden rounded-xl border border-white/10 bg-background shadow-[0_40px_90px_-28px_rgba(0,0,0,0.78)] ring-1 ring-white/6"
+        className="overflow-hidden rounded-xl border border-white/12 bg-background shadow-[0_40px_90px_-28px_rgba(0,0,0,0.8)]"
       >
-        <MockTopBar title={currentMeta.title} />
-        <div className="flex min-h-[380px] sm:min-h-[430px]">
-          <MockSidebar agent={scene} />
-          {activeTab === "chat" ? <MockSplit agent={scene} /> : null}
-          {activeTab === "review" ? <MockReviewScene /> : null}
-          {activeTab === "orchestrators" ? <MockOrchestratorScene /> : null}
-          {activeTab === "browser" ? <MockBrowserScene /> : null}
+        <MockTopBar place="acme-web" title={scene.title} />
+        <div className="flex h-[440px] sm:h-[470px]">
+          <MockSidebar focused={needsInput ? "action_required" : "thinking"} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <MockTabStrip tabs={scene.tabs} />
+            {activeTab === "chat" ? <MockChatScene needsInput={needsInput} /> : null}
+            {activeTab === "review" ? <MockReviewScene /> : null}
+            {activeTab === "orchestrators" ? <MockOrchestratorScene /> : null}
+            {activeTab === "browser" ? <MockBrowserScene /> : null}
+          </div>
+          <MockToolPanel view={activeTab === "review" ? "git" : "files"} />
         </div>
-        <MockBottomBar />
       </div>
       <MockSceneTabs active={activeTab} onSelect={handleSelect} />
       <p className="mx-auto mt-3 max-w-xl text-center text-[13px] leading-relaxed text-muted-foreground">
-        {currentMeta.caption}
+        {scene.caption}
       </p>
     </div>
   );
