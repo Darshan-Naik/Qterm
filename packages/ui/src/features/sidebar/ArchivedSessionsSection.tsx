@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Archive, ChevronRight } from "lucide-react";
 import { readDeviceRecord, writeDeviceJSON } from "@/lib/deviceStore";
+import { machineOfPath } from "@/lib/machineNames";
+import { useHiddenMachines } from "@/lib/machines";
 import { CHEVRON_TURN, fold } from "@/lib/motion";
 import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
@@ -27,7 +29,12 @@ type ArchiveGroup = {
 
 /** Archived sessions, orchestrators and schedules docked under the tree, grouped by project in sidebar order. */
 export function ArchivedSessionsSection() {
-  const archived = useUI((s) => s.archivedSessions);
+  const allArchived = useUI((s) => s.archivedSessions);
+  const hidden = useHiddenMachines();
+  const archived = useMemo(
+    () => (hidden.size === 0 ? allArchived : allArchived.filter((s) => !hidden.has(machineOfPath(s.cwd)))),
+    [allArchived, hidden]
+  );
   const projects = useUI((s) => s.projects);
   const { orchestrators } = useOrchestratorsData();
   const { data: schedulesData } = useSchedules();

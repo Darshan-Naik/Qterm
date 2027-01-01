@@ -749,6 +749,12 @@ export interface MachineMeta {
     "manual"?: boolean;
 
     /**
+     * Hidden keeps it out of the sidebar. It stays connected, and what runs there
+     * goes on.
+     */
+    "hidden"?: boolean;
+
+    /**
      * Ports are the ones on it that are open here too while it is connected.
      */
     "ports"?: MachinePort[] | null;

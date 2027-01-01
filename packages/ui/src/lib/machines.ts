@@ -7,6 +7,8 @@ import { machineOfPath, type Machine } from "./machineNames";
 /** The user's other computers, as the app stands with each. */
 
 let machines: readonly Machine[] = [];
+/** Those kept out of the sidebar: the same set until that changes. */
+let hidden: ReadonlySet<string> = new Set();
 let bound = false;
 const listeners = new Set<() => void>();
 
@@ -19,6 +21,8 @@ async function relist() {
 function apply(next: readonly Machine[] | null | undefined) {
   const before = machines;
   machines = next ?? [];
+  const nowHidden = machines.filter((m) => m.hidden).map((m) => m.id);
+  if (nowHidden.length !== hidden.size || nowHidden.some((id) => !hidden.has(id))) hidden = new Set(nowHidden);
   const names = (list: readonly Machine[]) => list.map((m) => `${m.id}:${m.name}`).join("|");
   if (names(before) !== names(machines)) void relist().catch(() => undefined);
   for (const listener of listeners) listener();
@@ -68,6 +72,10 @@ export function awayMachine(id: string): Machine | undefined {
   const machine = id ? machines.find((m) => m.id === id) : undefined;
   return machine && machine.status !== "connected" ? machine : undefined;
 }
+
+/** The machines the user keeps out of the sidebar, by id. */
+export const hiddenMachines = (): ReadonlySet<string> => hidden;
+export const useHiddenMachines = (): ReadonlySet<string> => useSyncExternalStore(subscribe, hiddenMachines);
 
 /** The sessions on a machine, by id. */
 export function sessionsOnMachine(machineId: string): string[] {

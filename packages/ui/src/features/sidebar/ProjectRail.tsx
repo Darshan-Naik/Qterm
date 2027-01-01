@@ -13,18 +13,18 @@ import { ProjectRailTile } from "./ProjectRailTile";
 import { railShowsNames } from "./projectRailModel";
 import { RailPlaceHeader } from "./RailPlaceHeader";
 import { useCurrentRailProject } from "./useCurrentRailProject";
+import { useListedProjects } from "./useListedProjects";
 import { useSessionsByPlace } from "./useSessionsByPlace";
 
 /** One-project layout: a project switcher down the sidebar's edge. */
 export function ProjectRail() {
   const currentId = useCurrentRailProject();
-  const projects = useUI((s) => s.projects);
+  const { projects, groups } = useListedProjects();
   const width = useUI((s) => s.projectRailWidth);
   const showName = railShowsNames(width);
   const listRef = useRef<HTMLDivElement>(null);
   const order = useMemo(() => projects.map((p) => p.id).join("|"), [projects]);
   const shown = useTransitionedList(projects, order, true, listRef);
-  const groups = useUI((s) => s.projectGroups);
   const collapsed = useUI((s) => s.collapsedProjects);
   const sections = useMemo(() => projectSections(projectBuckets(shown, groups)), [shown, groups]);
   const byComputer = groups.some((g) => g.machine);

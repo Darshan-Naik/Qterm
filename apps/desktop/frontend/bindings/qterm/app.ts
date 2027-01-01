@@ -2626,6 +2626,14 @@ export function MachineSetAddress(id: string, address: string): $CancellableProm
 }
 
 /**
+ * MachineSetHidden keeps a machine out of the sidebar, or lists it again. It
+ * stays connected, and what runs there goes on.
+ */
+export function MachineSetHidden(id: string, hidden: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2718598614, id, hidden);
+}
+
+/**
  * MachineSetManual has a machine wait for the user at each launch.
  */
 export function MachineSetManual(id: string, manual: boolean): $CancellablePromise<void> {

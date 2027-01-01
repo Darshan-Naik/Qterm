@@ -9,11 +9,14 @@ import {
   Layers,
   ListTree,
   Palette,
+  Server,
   Settings,
   type LucideIcon,
 } from "lucide-react";
 import { addProjectFolder } from "@/lib/menuActions";
 import { dispatchNewBot } from "@/lib/workspaceEvents";
+import { listMachine } from "@/features/machines";
+import { useMachines } from "@/lib/machines";
 import { applyThemeChoice, useThemeChoices } from "@/features/themes";
 import { openNewSchedule } from "@/features/schedules";
 import {
@@ -69,6 +72,8 @@ export function useAppMenuEntries(): AppMenuEntry[] {
   const layout = useUI((s) => s.sidebarLayout);
   // Project groups only exist in the all-projects tree.
   const showsGroups = layout === "grouped" && groupBy === "project";
+
+  const machines = useMachines();
 
   return useMemo<AppMenuEntry[]>(
     () => [
@@ -134,6 +139,24 @@ export function useAppMenuEntries(): AppMenuEntry[] {
           onSelect: () => glideSidebar(() => setSidebarGroupBy(value)),
         })),
       },
+      ...(machines.length > 0
+        ? [
+            {
+              kind: "sub" as const,
+              id: "machines",
+              label: "Machines",
+              icon: Server,
+              // Only what the sidebar lists: one left out stays connected and at work.
+              items: machines.map((m) => ({
+                id: m.id,
+                label: m.name,
+                checked: !m.hidden,
+                keepOpen: true,
+                onSelect: () => listMachine(m, !!m.hidden),
+              })),
+            },
+          ]
+        : []),
       {
         kind: "sub",
         id: "theme",
@@ -158,6 +181,6 @@ export function useAppMenuEntries(): AppMenuEntry[] {
         onSelect: () => openSettings(),
       },
     ],
-    [themes, groupBy, showsGroups]
+    [themes, groupBy, showsGroups, machines]
   );
 }

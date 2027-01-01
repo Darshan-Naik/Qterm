@@ -545,6 +545,9 @@ type MachineMeta struct {
 	Off bool `json:"off,omitempty"`
 	// Manual has the app wait to be told, at each launch, before connecting.
 	Manual bool `json:"manual,omitempty"`
+	// Hidden keeps it out of the sidebar. It stays connected, and what runs there
+	// goes on.
+	Hidden bool `json:"hidden,omitempty"`
 	// Ports are the ones on it that are open here too while it is connected.
 	Ports []MachinePort `json:"ports,omitempty"`
 }

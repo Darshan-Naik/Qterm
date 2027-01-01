@@ -138,3 +138,31 @@ func readFile(t *testing.T, path string) string {
 	}
 	return string(raw)
 }
+
+func TestHidingAMachineIsOnlyForTheSidebar(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	store, err := config.NewStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(store.Close)
+	a := machinesApp(t)
+	a.store = store
+	_ = store.Update(func(cfg *config.AppConfig) {
+		cfg.Machines = []config.MachineMeta{{ID: "devbox", Name: "Dev box", Address: "devbox", Manual: true}}
+	})
+	before := a.machines.States()[0]
+	if err := a.MachineSetHidden("devbox", true); err != nil {
+		t.Fatal(err)
+	}
+	saved, now := store.Get().Machines[0], a.machines.States()[0]
+	if !saved.Hidden || !saved.Manual || !now.Hidden || now.Status != before.Status {
+		t.Errorf("saved %+v, now %+v", saved, now)
+	}
+	if err := a.MachineSetHidden("devbox", false); err != nil || store.Get().Machines[0].Hidden {
+		t.Errorf("not back: %v", err)
+	}
+	if err := a.MachineSetHidden("gone", true); err == nil {
+		t.Error("hid a machine that isn't there")
+	}
+}

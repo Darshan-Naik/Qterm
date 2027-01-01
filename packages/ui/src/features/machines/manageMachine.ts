@@ -12,12 +12,17 @@ import {
   MachineRemove,
   MachineRename,
   MachineSetAddress,
+  MachineSetHidden,
   MachineUpdate,
 } from "../../../wailsjs/go/main/App";
 
 const attempt = (work: Promise<unknown>, failed: string) => void work.catch((e) => toast.error(errorMessage(e, failed)));
 
 export const connectMachine = (m: Machine) => attempt(MachineConnect(m.id), "Could not connect");
+/** Lists a machine in the sidebar, or keeps it out of it. What runs there goes on either way. */
+export const listMachine = (m: Machine, listed: boolean) =>
+  attempt(MachineSetHidden(m.id, !listed), "Could not change the sidebar");
+
 /** Gets a machine back that can't be reached: on its page when it has to be signed in to first. */
 export const reachMachine = (m: Machine) => (m.signIn ? openMachineSettings(m.id) : connectMachine(m));
 export const disconnectMachine = (m: Machine) => attempt(MachineDisconnect(m.id), "Could not disconnect");

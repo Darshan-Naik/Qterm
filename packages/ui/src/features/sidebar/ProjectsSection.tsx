@@ -26,6 +26,7 @@ import { projectBuckets, projectSections } from "./projectBuckets";
 import { ProjectRow } from "./ProjectRow";
 import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
 import { projectMatchesSidebarQuery, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
+import { useListedProjects } from "./useListedProjects";
 import { useSessionsByPlace } from "./useSessionsByPlace";
 import {
   SIDEBAR_PROJECTS_STICKY_H,
@@ -36,8 +37,7 @@ const GROUP_ACTION =
   "size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100";
 
 export function ProjectsSection() {
-  const projects = useUI((s) => s.projects);
-  const groups = useUI((s) => s.projectGroups);
+  const { projects, groups } = useListedProjects();
   const sessions = useUI((s) => s.sessions);
   const sidebarSessions = useMemo(
     () => sessions.filter((s) => !isPanelTerminal(s)),

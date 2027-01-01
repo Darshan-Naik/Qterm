@@ -67,7 +67,7 @@ func asking(settings ...control.Setting) []control.Setting {
 
 // agentSettings is every setting an agent can read, the ones that ask last.
 func (a *App) agentSettings() []control.Setting {
-	return slices.Concat(a.lookSettings(), a.screenSettings(), a.behaviourSettings(), asking(a.askedSettings()...),
+	return slices.Concat(a.lookSettings(), a.machineSettings(), a.screenSettings(), a.behaviourSettings(), asking(a.askedSettings()...),
 		asking(a.providerSettings()...), asking(a.updateSettings()...))
 }
 
@@ -112,6 +112,20 @@ func (a *App) activitySetting() control.Setting {
 	}
 	return choiceSetting("activityStyle", "Activity", "What shows an agent at work: dot orbs, simple loaders, or an extension's art.", styles, labels,
 		func() string { return config.NormalizeActivityStyle(a.store.Get().ActivityStyle) }, a.SaveActivityStyle)
+}
+
+// machineSettings are which of the user's machines the sidebar lists.
+func (a *App) machineSettings() []control.Setting {
+	var out []control.Setting
+	for _, m := range a.store.Get().Machines {
+		out = append(out, switchSetting("machines."+m.ID+".inSidebar", m.Name+" in the sidebar",
+			"Whether the sidebar lists "+m.Name+". What runs there goes on either way.",
+			func() bool {
+				return slices.ContainsFunc(a.store.Get().Machines, func(now config.MachineMeta) bool { return now.ID == m.ID && !now.Hidden })
+			},
+			func(listed bool) error { return a.MachineSetHidden(m.ID, !listed) }))
+	}
+	return out
 }
 
 func (a *App) lookSettings() []control.Setting {

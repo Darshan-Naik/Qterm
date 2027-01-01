@@ -46,7 +46,9 @@ type State struct {
 	OS     string `json:"os,omitempty"`
 	Arch   string `json:"arch,omitempty"`
 	// Manual is set when it isn't connected to by itself at launch.
-	Manual  bool   `json:"manual,omitempty"`
+	Manual bool `json:"manual,omitempty"`
+	// Hidden is set when it isn't listed in the sidebar.
+	Hidden  bool   `json:"hidden,omitempty"`
 	Version string `json:"version,omitempty"`
 	// UpdateWaiting is set while the machine runs another build of the host
 	// than this app's, and is too busy to be restarted on it.
@@ -137,7 +139,7 @@ func (m *Manager) Stop() {
 func (m *Manager) hold(meta config.MachineMeta) *machine {
 	mc := &machine{
 		names: names{meta.ID}, m: m, meta: meta, ids: map[string]bool{}, active: map[string]json.RawMessage{},
-		state: State{ID: meta.ID, Name: meta.Name, Address: meta.Address, Status: Off, Manual: meta.Manual},
+		state: State{ID: meta.ID, Name: meta.Name, Address: meta.Address, Status: Off, Manual: meta.Manual, Hidden: meta.Hidden},
 	}
 	mc.refresh.run = mc.reload
 	mc.ports.want = portsOf(meta)
@@ -219,6 +221,16 @@ func (m *Manager) SetManual(id string, manual bool) error {
 		return errUnknown
 	}
 	mc.set(func(s *State) { s.Manual = manual })
+	return nil
+}
+
+// SetHidden keeps a machine out of the sidebar, or lists it again.
+func (m *Manager) SetHidden(id string, hidden bool) error {
+	mc := m.find(id)
+	if mc == nil {
+		return errUnknown
+	}
+	mc.set(func(s *State) { s.Hidden = hidden })
 	return nil
 }
 

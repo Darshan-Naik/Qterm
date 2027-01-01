@@ -6,6 +6,8 @@ import { listedSessions } from "@/lib/listedSession";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
 import { closeTerminalDrawerTab, isTerminalDrawerPaneId } from "@/lib/terminalPanel";
+import { listedPlaces } from "@/lib/machineNames";
+import { hiddenMachines } from "@/lib/machines";
 import { projectsInOrder, sessionsInOrder, stepThrough } from "@/features/sidebar/projectBuckets";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
@@ -25,7 +27,7 @@ export async function cycleTerminal(dir: number) {
   const known = new Set(projects.map((p) => p.id));
   const order = [
     ...sessionsInOrder(live.filter((s) => !s.projectId || !known.has(s.projectId)), ""),
-    ...projectsInOrder(projects, projectGroups).flatMap((p) =>
+    ...projectsInOrder(listedPlaces(projects, hiddenMachines()), projectGroups).flatMap((p) =>
       sessionsInOrder(live.filter((s) => s.projectId === p.id), p.path)
     ),
   ];

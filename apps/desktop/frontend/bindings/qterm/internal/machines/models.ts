@@ -70,6 +70,11 @@ export interface State {
      * Manual is set when it isn't connected to by itself at launch.
      */
     "manual"?: boolean;
+
+    /**
+     * Hidden is set when it isn't listed in the sidebar.
+     */
+    "hidden"?: boolean;
     "version"?: string;
 
     /**

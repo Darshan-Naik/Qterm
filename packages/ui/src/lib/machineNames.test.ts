@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMachineHome, machineAway, machineOfPath, machineStatusLine, machineSystem, machineTone, pathOnMachine, type MachineStatus } from "./machineNames.ts";
+import { isMachineHome, listedPlaces, machineAway, machineOfPath, machineStatusLine, machineSystem, machineTone, pathOnMachine, type MachineStatus } from "./machineNames.ts";
 
 test("a path says which machine it is on", () => {
   assert.equal(machineOfPath("/@devbox/home/me"), "devbox");
@@ -43,4 +43,10 @@ test("what is shown of a machine that can't be reached, and the way back", () =>
   assert.equal(away("off").action, "Connect");
   assert.equal(away("refused", { signIn: "password" }).action, "Sign in");
   assert.deepEqual([away("connecting").busy, away("connecting").action], [true, ""]);
+});
+
+test("a machine kept out of the sidebar takes its projects along, and nothing else", () => {
+  const all = [{ id: "mine" }, { id: "a", machine: "box" }, { id: "b", machine: "home" }];
+  assert.deepEqual(listedPlaces(all, new Set(["box"])).map((p) => p.id), ["mine", "b"]);
+  assert.equal(listedPlaces(all, new Set()), all);
 });

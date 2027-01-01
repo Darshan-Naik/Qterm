@@ -166,6 +166,15 @@ func (a *App) MachineSetManual(id string, manual bool) error {
 	return a.saveMachine(id, func(m *config.MachineMeta) { m.Manual = manual })
 }
 
+// MachineSetHidden keeps a machine out of the sidebar, or lists it again. It
+// stays connected, and what runs there goes on.
+func (a *App) MachineSetHidden(id string, hidden bool) error {
+	if err := a.machines.SetHidden(id, hidden); err != nil {
+		return err
+	}
+	return a.saveMachine(id, func(m *config.MachineMeta) { m.Hidden = hidden })
+}
+
 // MachineCall asks a machine's own app what a page would ask this one: for the
 // settings of that computer, which name nothing that says where it is.
 func (a *App) MachineCall(id, method string, args []any) (any, error) {

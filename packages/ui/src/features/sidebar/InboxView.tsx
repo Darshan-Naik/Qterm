@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { MessageSquareText } from "lucide-react";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { isUnbound } from "@/lib/sessions";
+import { machineOfPath } from "@/lib/machineNames";
+import { useHiddenMachines } from "@/lib/machines";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { inBotSpace } from "@/lib/botSpace";
 import { projectAccent } from "@/lib/projectColors";
@@ -87,6 +89,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
   const contentIds = useSidebarContentMatches().ids;
   const now = useSidebarNow();
   const folded = useFoldedSet();
+  const hidden = useHiddenMachines();
   const listRef = useRef<HTMLDivElement>(null);
   const openIds = useOpenTabs();
 
@@ -108,9 +111,13 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     const orchestratorIds = collectOrchestratorSessionIds(orchestrators);
     return sessions.filter(
       (s) =>
-        !isPanelTerminal(s) && !orchestratorIds.has(s.id) && !inBotSpace(s) && inScope(s.projectId)
+        !isPanelTerminal(s) &&
+        !orchestratorIds.has(s.id) &&
+        !inBotSpace(s) &&
+        inScope(s.projectId) &&
+        !hidden.has(machineOfPath(s.cwd))
     );
-  }, [sessions, orchestrators, inScope]);
+  }, [sessions, orchestrators, inScope, hidden]);
   const startedAt = useMemo(
     () => new Map(listed.map((s) => [s.id, s.createdAt ? Date.parse(s.createdAt) || 0 : 0])),
     [listed]

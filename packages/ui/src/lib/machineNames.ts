@@ -21,6 +21,8 @@ export type Machine = {
   arch?: string;
   /** It isn't connected to by itself at launch. */
   manual?: boolean;
+  /** The user keeps it out of the sidebar. What runs there goes on. */
+  hidden?: boolean;
   version?: string;
   /** It runs another build of Qterm, and is too busy to be restarted on this one. */
   updateWaiting?: boolean;
@@ -103,4 +105,9 @@ export function machineAway(m: Pick<Machine, "name" | "status" | "problem" | "si
   }
   if (m.status === "off") return { busy: false, title: `${m.name} isn't connected`, why: "", action: "Connect" };
   return { busy: false, title: `${m.name} is offline`, why: m.problem ?? "", action: m.signIn ? "Sign in" : "Try again" };
+}
+
+/** The projects, or their groups, the sidebar lists: not those of a machine kept out of it. */
+export function listedPlaces<T extends { machine?: string }>(all: readonly T[], hidden: ReadonlySet<string>): readonly T[] {
+  return hidden.size === 0 ? all : all.filter((x) => !x.machine || !hidden.has(x.machine));
 }

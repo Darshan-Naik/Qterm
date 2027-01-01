@@ -56,12 +56,14 @@ import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
 import { routeAppFind } from "@/features/sidebar/appFind";
+import { listedPlaces } from "@/lib/machineNames";
+import { hiddenMachines } from "@/lib/machines";
 import { projectsInOrder, sessionsInOrder } from "@/features/sidebar/projectBuckets";
 import { focusSidebarSearch } from "@/features/sidebar/sidebarSearchFocus";
 
 async function cycleProject(dir: number) {
   const { projects, projectGroups, activeScope } = uiStore.get();
-  const ordered = projectsInOrder(projects, projectGroups);
+  const ordered = projectsInOrder(listedPlaces(projects, hiddenMachines()), projectGroups);
   if (ordered.length === 0) return;
   const at = ordered.findIndex((p) => p.id === activeScope);
   const next = at < 0 ? (dir > 0 ? 0 : -1) : at + dir;
@@ -378,7 +380,7 @@ function handleIndexShortcut(e: KeyboardEvent): boolean {
     if (!target) return false;
     void focusSession(target.id);
   } else {
-    const project = projectsInOrder(state.projects, state.projectGroups)[idx];
+    const project = projectsInOrder(listedPlaces(state.projects, hiddenMachines()), state.projectGroups)[idx];
     if (!project) return false;
     void goToProject(project.id);
   }
