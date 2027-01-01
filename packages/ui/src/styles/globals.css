@@ -466,7 +466,7 @@ html[data-narrow] {
     --row-grow: 4px;
   }
   [data-sonner-toast] [data-button] {
-    height: 40px;
+    height: 40px !important;
   }
   [data-sonner-toast] [data-close-button]::after {
     content: "";
