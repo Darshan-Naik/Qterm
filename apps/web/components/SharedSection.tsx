@@ -16,7 +16,7 @@ export function SharedSection() {
             <h3 className="text-[17px] font-medium tracking-tight">Shared MCP servers</h3>
             <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
               Add a server once and sign in once. Pick it from the public directory, paste an address or a command, or
-              move in the ones your agents already have. Keys stay in private files and are not handed to the agents.
+              move in the ones your agents already have. Keys stay in files only you can read, not in each agent’s settings.
             </p>
             <div className="mt-auto pt-5">
               <MockSharedServers />

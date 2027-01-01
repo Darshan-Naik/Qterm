@@ -23,7 +23,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: "Do I have to set up MCP servers for each agent?",
     answer:
-      "No. Add a server once under Settings, MCP servers, and sign in once. Every chat agent that takes MCP servers gets it, and so do Claude Code and Codex in the terminal. Keys and sign-ins stay in private files and are not handed to the agents. Servers your agents already have can be moved in.",
+      "No. Add a server once under Settings, MCP servers, and sign in once. Every chat agent that takes MCP servers gets it, and so do Claude Code and Codex in the terminal. Keys and sign-ins stay on your Mac in files only your user account can read, not in each agent's settings. Servers your agents already have can be moved in.",
   },
   {
     question: "Can I use two accounts of the same agent?",

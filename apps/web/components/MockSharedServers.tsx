@@ -1,7 +1,7 @@
 const SERVERS = [
   { name: "linear", target: "https://mcp.linear.app/mcp", status: "Connected", dot: "bg-ok", ink: "text-muted-foreground" },
   { name: "sentry", target: "https://mcp.sentry.dev/mcp", status: "Needs sign-in", dot: "bg-warn", ink: "text-warn" },
-  { name: "postgres", target: "npx -y mcp-postgres", status: "Connected", dot: "bg-ok", ink: "text-muted-foreground" },
+  { name: "postgres", target: "npx -y @modelcontextprotocol/server-postgres", status: "Connected", dot: "bg-ok", ink: "text-muted-foreground" },
 ] as const;
 
 /** Settings, MCP servers: each one added once, with who has it. */
