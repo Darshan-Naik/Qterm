@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
+	"qterm/internal/agentcli"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/sessionlaunch"
@@ -40,12 +42,41 @@ func (a *App) rememberChatChoices(sessionID string) {
 }
 
 // ChatDefaults is what each agent's next chats start with: what the user last
-// chose for one.
+// chose for one, in the mode they have every new chat start in, if any.
 func (a *App) ChatDefaults() map[string]config.ChatChoices {
 	if a.store == nil {
 		return nil
 	}
-	return a.store.Get().ChatDefaults
+	cfg := a.store.Get()
+	if cfg.NewChatMode == "" {
+		return cfg.ChatDefaults
+	}
+	out := map[string]config.ChatChoices{}
+	for _, ad := range agentcli.AgentAdapters() {
+		c := cfg.ChatDefaults[ad.ID()]
+		c.PermissionMode = cfg.NewChatMode
+		out[ad.ID()] = c
+	}
+	return out
+}
+
+// usualMode is the permission mode an agent's new chats start in; "" asks first.
+func (a *App) usualMode(adapterID string) string {
+	cfg := a.store.Get()
+	return cmp.Or(cfg.NewChatMode, cfg.ChatDefaults[adapterID].PermissionMode)
+}
+
+// SaveNewChatMode has every new chat of the user's start in a mode, whatever was
+// last picked. "" goes back to that.
+func (a *App) SaveNewChatMode(mode string) error {
+	if mode = strings.TrimSpace(mode); mode != "" && !slices.Contains(chat.ModeOrder, mode) {
+		return fmt.Errorf("No such mode.")
+	}
+	if err := a.updateSetting(func(cfg *config.AppConfig) { cfg.NewChatMode = mode }); err != nil {
+		return err
+	}
+	a.emit("chat-defaults:changed")
+	return nil
 }
 
 // startingChoices is what a session the user starts begins with. One made for
@@ -55,8 +86,10 @@ func (a *App) startingChoices(spec sessionlaunch.Spec) *config.ChatChoices {
 	if a.store == nil || spec.CreatedBy != "" || spec.BotID != "" || spec.ExtensionID != "" || spec.ResumeID != "" {
 		return nil
 	}
-	c, ok := a.store.Get().ChatDefaults[strings.TrimSpace(spec.AdapterID)]
-	if !ok {
+	adapterID := strings.TrimSpace(spec.AdapterID)
+	c, ok := a.store.Get().ChatDefaults[adapterID]
+	c.PermissionMode = a.usualMode(adapterID)
+	if !ok && c.PermissionMode == "" {
 		return nil
 	}
 	return &c

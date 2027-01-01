@@ -108,7 +108,7 @@ func (a *App) modeOf(sessionID string) string {
 // terminal it starts as the user's own next chat would.
 func (a *App) workMode(from config.SessionMeta, adapterID string) string {
 	limit := a.modeOf(from.ID)
-	usual := a.store.Get().ChatDefaults[adapterID].PermissionMode
+	usual := a.usualMode(adapterID)
 	switch {
 	case limit == "":
 		return usual

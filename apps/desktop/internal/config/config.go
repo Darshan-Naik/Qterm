@@ -259,6 +259,13 @@ type ChatChoices struct {
 	AutoCompactWindow int `json:"autoCompactWindow,omitempty"`
 }
 
+// CommitMessageAgent is the agent that writes commit messages, and how.
+type CommitMessageAgent struct {
+	AdapterID string `json:"adapterId"`
+	Model     string `json:"model,omitempty"`
+	Effort    string `json:"effort,omitempty"`
+}
+
 // EarlierConversation is a conversation a session held with another agent
 // before it was switched to the one it has now. The record stays with the
 // agent that wrote it.
@@ -705,6 +712,12 @@ type AppConfig struct {
 	// ShowLiveUsage shows live provider limits in the title bar. Nil means
 	// DefaultShowLiveUsage.
 	ShowLiveUsage *bool `json:"showLiveUsage,omitempty"`
+	// NewChatMode is the permission mode every new chat of the user's starts in.
+	// Empty is the one last picked for its agent.
+	NewChatMode string `json:"newChatMode,omitempty"`
+	// CommitMessages is what writes them. Nil is the default agent, on a quick
+	// model of its own.
+	CommitMessages *CommitMessageAgent `json:"commitMessages,omitempty"`
 	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.

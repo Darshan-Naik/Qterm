@@ -265,6 +265,18 @@ export interface AppConfig {
     "showLiveUsage"?: boolean | null;
 
     /**
+     * NewChatMode is the permission mode every new chat of the user's starts in.
+     * Empty is the one last picked for its agent.
+     */
+    "newChatMode"?: string;
+
+    /**
+     * CommitMessages is what writes them. Nil is the default agent, on a quick
+     * model of its own.
+     */
+    "commitMessages"?: CommitMessageAgent | null;
+
+    /**
      * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
      */
     "defaultSessionView"?: string;
@@ -628,6 +640,15 @@ export interface ChatChoices {
      * the agent summarises it; 0 leaves it to the agent.
      */
     "autoCompactWindow"?: number;
+}
+
+/**
+ * CommitMessageAgent is the agent that writes commit messages, and how.
+ */
+export interface CommitMessageAgent {
+    "adapterId": string;
+    "model"?: string;
+    "effort"?: string;
 }
 
 /**

@@ -845,7 +845,7 @@ export function ChatContextBreakdown(sessionID: string): $CancellablePromise<cha
 
 /**
  * ChatDefaults is what each agent's next chats start with: what the user last
- * chose for one.
+ * chose for one, in the mode they have every new chat start in, if any.
  */
 export function ChatDefaults(): $CancellablePromise<{ [_ in string]?: config$0.ChatChoices } | null> {
     return $Call.ByID(4275396197);
@@ -1307,6 +1307,13 @@ export function CommentPullRequestLine(path: string, $number: number, target: pu
     return $Call.ByID(2402973024, path, $number, target, body);
 }
 
+/**
+ * CommitMessageAgents are the agents that can write commit messages, by id.
+ */
+export function CommitMessageAgents(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(4194477561);
+}
+
 export function CompleteSetup(): $CancellablePromise<void> {
     return $Call.ByID(507086583);
 }
@@ -1730,8 +1737,8 @@ export function FsWriteFile(checkout: string, path: string, content: string, exp
 }
 
 /**
- * GenerateGitCommitMessage asks the default agent CLI (else the first one
- * installed) to write a message for the staged diff.
+ * GenerateGitCommitMessage has a message written for the staged diff, by the
+ * agent picked for it, else the default one, else the first one installed.
  */
 export function GenerateGitCommitMessage(path: string): $CancellablePromise<commitmsg$0.Result> {
     return $Call.ByID(2986365670, path);
@@ -3383,6 +3390,14 @@ export function SaveBotSoul(botID: string, soul: string, was: string): $Cancella
 }
 
 /**
+ * SaveCommitMessageAgent picks who writes commit messages. No agent leaves it to
+ * the default one.
+ */
+export function SaveCommitMessageAgent(pick: config$0.CommitMessageAgent): $CancellablePromise<void> {
+    return $Call.ByID(2267413861, pick);
+}
+
+/**
  * SaveComposerGlow turns the chat box's working glow on or off.
  */
 export function SaveComposerGlow(on: boolean): $CancellablePromise<void> {
@@ -3483,6 +3498,14 @@ export function SaveMenuBarIcon(enabled: boolean): $CancellablePromise<void> {
  */
 export function SaveMotionLevel(level: string): $CancellablePromise<void> {
     return $Call.ByID(3723655616, level);
+}
+
+/**
+ * SaveNewChatMode has every new chat of the user's start in a mode, whatever was
+ * last picked. "" goes back to that.
+ */
+export function SaveNewChatMode(mode: string): $CancellablePromise<void> {
+    return $Call.ByID(3447856835, mode);
 }
 
 /**

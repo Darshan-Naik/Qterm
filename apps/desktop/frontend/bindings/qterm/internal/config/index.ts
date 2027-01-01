@@ -17,6 +17,7 @@ export type {
     BubblePlace,
     ChatBoosts,
     ChatChoices,
+    CommitMessageAgent,
     CustomScript,
     DelegatedTask,
     EarlierConversation,

@@ -9,6 +9,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/commitmsg"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/instructions"
@@ -261,6 +262,17 @@ func (a *App) providerSettings() []control.Setting {
 		}
 	}
 	out := []control.Setting{
+		choiceSetting("newChatMode", "Permissions for new chats", "How freely every new chat acts without asking. Empty starts each agent's as last picked.",
+			append([]string{""}, chat.ModeOrder...), modeNames, func() string { return a.store.Get().NewChatMode }, a.SaveNewChatMode),
+		choiceSetting("commitMessageAgent", "Commit messages", "The agent that writes commit messages. Empty is the default agent.",
+			append([]string{""}, commitmsg.Agents()...), names,
+			func() string {
+				if c := a.store.Get().CommitMessages; c != nil {
+					return c.AdapterID
+				}
+				return ""
+			},
+			func(id string) error { return a.SaveCommitMessageAgent(config.CommitMessageAgent{AdapterID: id}) }),
 		choiceSetting("defaultAgent", "Default agent", "The agent new sessions start on.", on, names, a.defaultAdapterID, a.SaveDefaultAdapterID),
 		textSetting("instructions", "Instructions for every agent", "What every agent is always told.",
 			func() string { return a.GetAgentInstructions().Shared },

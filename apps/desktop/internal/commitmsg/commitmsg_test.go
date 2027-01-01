@@ -111,7 +111,7 @@ func TestGenerateRunsAgentOnStagedDiff(t *testing.T) {
 	}
 	fakeAgent(t, `cat > "$(dirname "$0")/prompt.txt"; printf '%s\n' '`+"```"+`' 'feat(hello): add package' '`+"```"+`'`)
 
-	if r := Generate(dir, "claude", nil); r.OK || !strings.Contains(r.Error, "Stage") {
+	if r := Generate(dir, Choice{Agent: "claude"}, nil); r.OK || !strings.Contains(r.Error, "Stage") {
 		t.Fatalf("nothing staged: %+v", r)
 	}
 	cmd := exec.Command("git", "add", "hello.go")
@@ -119,7 +119,7 @@ func TestGenerateRunsAgentOnStagedDiff(t *testing.T) {
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
-	r := Generate(dir, "claude", nil)
+	r := Generate(dir, Choice{Agent: "claude"}, nil)
 	if !r.OK || r.Message != "feat(hello): add package" || r.Agent != "Claude Code" {
 		t.Fatalf("generate: %+v", r)
 	}
@@ -136,7 +136,7 @@ func TestGenerateReportsAgentFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	fakeAgent(t, "cat >/dev/null; echo 'Not logged in'; exit 1")
-	r := Generate(dir, "", nil)
+	r := Generate(dir, Choice{Agent: ""}, nil)
 	if r.OK || r.Error != "Claude Code: Not logged in" {
 		t.Fatalf("failure: %+v", r)
 	}
@@ -154,8 +154,42 @@ func TestGenerateFallsBackWithoutAgent(t *testing.T) {
 	}
 	lookPath = func([]string) (string, bool) { return "", false }
 	defer func() { lookPath = defaultLookPath }()
-	r := Generate(dir, "", nil)
+	r := Generate(dir, Choice{Agent: ""}, nil)
 	if !r.OK || !strings.Contains(r.Message, "a.txt") || r.Agent != "" {
 		t.Fatalf("fallback: %+v", r)
+	}
+}
+
+func TestTheModelPickedIsTheOneThatWrites(t *testing.T) {
+	agent := func(id string) pick {
+		for _, r := range runners {
+			if r.id == id {
+				return pick{runner: r}
+			}
+		}
+		t.Fatalf("no %s", id)
+		return pick{}
+	}
+	has := func(args []string, want ...string) bool {
+		return strings.Contains(strings.Join(args, " "), strings.Join(want, " "))
+	}
+	if args, _ := (Choice{}).argv(agent("claude"), "p", ""); !has(args, "--model haiku") {
+		t.Errorf("left to itself: %v", args)
+	}
+	picked := Choice{Agent: "claude", Model: "sonnet", Effort: "low"}
+	if args, _ := picked.argv(agent("claude"), "p", ""); !has(args, "--model sonnet --effort low") || has(args, "haiku") {
+		t.Errorf("picked: %v", args)
+	}
+	// Standing in for it, another agent knows nothing of that model.
+	if args, _ := picked.argv(agent("codex"), "p", ""); has(args, "sonnet") {
+		t.Errorf("stand-in: %v", args)
+	}
+	if args, _ := (Choice{Agent: "codex", Model: "gpt-x", Effort: "low"}).argv(agent("codex"), "p", "f"); !has(args, `-c model="gpt-x" -c model_reasoning_effort="low"`) {
+		t.Errorf("codex: %v", args)
+	}
+	for _, r := range runners {
+		if r.on == nil {
+			t.Errorf("%s has no way to be given a model", r.id)
+		}
 	}
 }

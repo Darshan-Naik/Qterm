@@ -91,7 +91,7 @@ func (a *App) startBotRun(in botRunInput) (config.SessionMeta, error) {
 			return config.SessionMeta{}, err
 		}
 	} else {
-		mode = a.store.Get().ChatDefaults[in.Pick.AdapterID].PermissionMode
+		mode = a.usualMode(in.Pick.AdapterID)
 	}
 	dto, err := a.createAgentSessionWarm(sessionlaunch.Spec{
 		ProjectID: in.Place.projectID, Cwd: in.Place.cwd, Name: in.Name, NameFixed: true,

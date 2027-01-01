@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -44,6 +45,10 @@ type runner struct {
 	// build returns argv (without the binary) and what to write to stdin.
 	// out is a temp file path for CLIs that write their answer to a file.
 	build func(prompt, out string) (args []string, stdin string)
+	// quick is the model it runs on unless told otherwise; "" leaves that to it.
+	quick string
+	// on are the flags for a model and an effort, either of them empty.
+	on func(model, effort string) []string
 	// usesOutFile: the answer is read from out instead of stdout.
 	usesOutFile bool
 }
@@ -55,10 +60,11 @@ var runners = []runner{
 			// No tools (the diff is in the prompt), no saved session, and only
 			// the user's own settings so a broken project file can't abort it.
 			return []string{
-				"-p", "--output-format", "text", "--model", "haiku",
+				"-p", "--output-format", "text",
 				"--no-session-persistence", "--setting-sources", "user", "--tools", "",
 			}, prompt
 		},
+		quick: "haiku", on: flags("--model", "--effort"),
 	},
 	{
 		id: "codex", name: "Codex", bins: []string{"codex"},
@@ -69,31 +75,87 @@ var runners = []runner{
 			}, prompt
 		},
 		usesOutFile: true,
+		on: func(model, effort string) []string {
+			// As settings: a flag of its own before "exec" may not reach it.
+			var args []string
+			if model != "" {
+				args = append(args, "-c", "model="+strconv.Quote(model))
+			}
+			if effort != "" {
+				args = append(args, "-c", "model_reasoning_effort="+strconv.Quote(effort))
+			}
+			return args
+		},
 	},
 	{
 		id: "cursor", name: "Cursor Agent", bins: []string{"cursor-agent"},
 		build: func(prompt, _ string) ([]string, string) {
 			return []string{"-p", "--output-format", "text", "--mode", "ask", prompt}, ""
 		},
+		on: flags("--model", ""),
 	},
 	{
 		id: "gemini", name: "Gemini CLI", bins: []string{"gemini"},
 		build: func(prompt, _ string) ([]string, string) {
 			return []string{"-p", prompt}, ""
 		},
+		on: flags("-m", ""),
 	},
 	{
 		id: "agy", name: "Antigravity", bins: []string{"agy", "antigravity"},
 		build: func(prompt, _ string) ([]string, string) {
 			return []string{"--print", "--output-format", "text", "--disable-slash-commands"}, prompt
 		},
+		on: flags("--model", "--effort"),
 	},
 	{
 		id: "grok", name: "Grok Build", bins: []string{"grok"},
 		build: func(prompt, _ string) ([]string, string) {
 			return []string{"-p", prompt}, ""
 		},
+		on: flags("-m", ""),
 	},
+}
+
+// flags is how most CLIs take a model and an effort: a flag each, "" for one it
+// has none for.
+func flags(modelFlag, effortFlag string) func(model, effort string) []string {
+	return func(model, effort string) []string {
+		var out []string
+		if model != "" && modelFlag != "" {
+			out = append(out, modelFlag, model)
+		}
+		if effort != "" && effortFlag != "" {
+			out = append(out, effortFlag, effort)
+		}
+		return out
+	}
+}
+
+// Agents are the ones that can write a commit message, by id.
+func Agents() []string {
+	out := make([]string, 0, len(runners))
+	for _, r := range runners {
+		out = append(out, r.id)
+	}
+	return out
+}
+
+// Choice is who writes the message: the agent, with the model and effort if they
+// were picked. Another one stands in when it isn't installed, on its own terms.
+type Choice struct {
+	Agent, Model, Effort string
+}
+
+// argv is how an agent is started for a message.
+func (c Choice) argv(agent pick, prompt, out string) (args []string, stdin string) {
+	args, stdin = agent.build(prompt, out)
+	model, effort := agent.quick, ""
+	if c.Agent == agent.id && c.Model != "" {
+		model, effort = c.Model, c.Effort
+	}
+	// First, as some take the prompt itself last.
+	return append(agent.on(model, effort), args...), stdin
 }
 
 // lookPath finds an installed binary; tests swap it for a fake.
@@ -141,7 +203,7 @@ type call struct {
 // Generate writes a message for what is staged in the repo at path. Two
 // requests for the same repo share one agent run.
 // env changes what an agent is run with, by its id: the account it works on.
-func Generate(path, preferred string, env func(agentID string) core.EnvChange) Result {
+func Generate(path string, choice Choice, env func(agentID string) core.EnvChange) Result {
 	root, err := repoRoot(path)
 	if err != nil {
 		return Result{Error: "Not a git repository."}
@@ -156,7 +218,7 @@ func Generate(path, preferred string, env func(agentID string) core.EnvChange) R
 	inflight[root] = c
 	inflightMu.Unlock()
 
-	c.res = generate(root, preferred, env)
+	c.res = generate(root, choice, env)
 
 	inflightMu.Lock()
 	delete(inflight, root)
@@ -165,7 +227,7 @@ func Generate(path, preferred string, env func(agentID string) core.EnvChange) R
 	return c.res
 }
 
-func generate(root, preferred string, env func(string) core.EnvChange) Result {
+func generate(root string, choice Choice, env func(string) core.EnvChange) Result {
 	diff, err := gitRead(root, "diff", "--cached", "--no-color", "-M")
 	if err != nil {
 		return Result{Error: "Could not read the staged changes."}
@@ -173,14 +235,14 @@ func generate(root, preferred string, env func(string) core.EnvChange) Result {
 	if strings.TrimSpace(diff) == "" {
 		return Result{Error: "Stage files to suggest a message."}
 	}
-	agent, ok := choose(preferred)
+	agent, ok := choose(choice.Agent)
 	if !ok {
 		// No agent CLI on this machine: a plain summary beats nothing.
 		local := git.SuggestCommitMessage(root)
 		return Result{OK: local.OK, Message: local.Message, Error: local.Error}
 	}
 	prompt := buildPrompt(root, diff)
-	msg, err := runAgent(root, agent, prompt, env)
+	msg, err := runAgent(root, agent, choice, prompt, env)
 	if err != nil {
 		return Result{Error: agent.name + ": " + err.Error(), Agent: agent.name}
 	}
@@ -227,7 +289,7 @@ func truncateDiff(diff string, max int) string {
 
 var errTimeout = errors.New("took too long. Try again")
 
-func runAgent(root string, agent pick, prompt string, env func(string) core.EnvChange) (string, error) {
+func runAgent(root string, agent pick, choice Choice, prompt string, env func(string) core.EnvChange) (string, error) {
 	outFile := ""
 	if agent.usesOutFile {
 		dir, err := os.MkdirTemp("", "qterm-commitmsg-")
@@ -237,7 +299,7 @@ func runAgent(root string, agent pick, prompt string, env func(string) core.EnvC
 		defer os.RemoveAll(dir)
 		outFile = filepath.Join(dir, "message.txt")
 	}
-	args, stdin := agent.build(prompt, outFile)
+	args, stdin := choice.argv(agent, prompt, outFile)
 
 	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
 	defer cancel()

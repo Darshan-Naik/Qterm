@@ -1,7 +1,12 @@
 package main
 
 import (
+	"fmt"
+	"slices"
+	"strings"
+
 	"qterm/internal/commitmsg"
+	"qterm/internal/config"
 	"qterm/internal/git"
 )
 
@@ -33,10 +38,32 @@ func (a *App) SuggestGitCommitMessage(path string) git.CommitMessageSuggestion {
 	return git.SuggestCommitMessage(path)
 }
 
-// GenerateGitCommitMessage asks the default agent CLI (else the first one
-// installed) to write a message for the staged diff.
+// GenerateGitCommitMessage has a message written for the staged diff, by the
+// agent picked for it, else the default one, else the first one installed.
 func (a *App) GenerateGitCommitMessage(path string) commitmsg.Result {
-	return commitmsg.Generate(path, a.defaultAdapterID(), a.accountInUseEnv)
+	choice := commitmsg.Choice{Agent: a.defaultAdapterID()}
+	if c := a.store.Get().CommitMessages; c != nil && !a.isProviderDisabled(c.AdapterID) {
+		choice = commitmsg.Choice{Agent: c.AdapterID, Model: c.Model, Effort: c.Effort}
+	}
+	return commitmsg.Generate(path, choice, a.accountInUseEnv)
+}
+
+// CommitMessageAgents are the agents that can write commit messages, by id.
+func (a *App) CommitMessageAgents() []string { return commitmsg.Agents() }
+
+// SaveCommitMessageAgent picks who writes commit messages. No agent leaves it to
+// the default one.
+func (a *App) SaveCommitMessageAgent(pick config.CommitMessageAgent) error {
+	pick.AdapterID = strings.TrimSpace(pick.AdapterID)
+	if pick.AdapterID != "" && !slices.Contains(commitmsg.Agents(), pick.AdapterID) {
+		return fmt.Errorf("That agent can't write commit messages.")
+	}
+	return a.updateSetting(func(cfg *config.AppConfig) {
+		cfg.CommitMessages = nil
+		if pick.AdapterID != "" {
+			cfg.CommitMessages = &pick
+		}
+	})
 }
 
 func (a *App) GetGitCommitDetail(path, hash string) git.CommitDetail {

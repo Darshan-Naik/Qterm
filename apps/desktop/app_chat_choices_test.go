@@ -279,3 +279,43 @@ func TestRefusedPermissionModeRollsBack(t *testing.T) {
 		t.Fatalf("expected rollback to accept-edits, got %q", got)
 	}
 }
+
+func TestEveryNewChatStartsInTheModeTheUserSet(t *testing.T) {
+	a, _ := newChatTestApp(t)
+	spec := sessionlaunch.Spec{AdapterID: "codex"}
+	a.setChatDefaults("codex", func(c *config.ChatChoices) { c.PermissionMode, c.Model = chat.ModeAuto, "m" })
+	if got := a.startingChoices(spec); got == nil || got.PermissionMode != chat.ModeAuto {
+		t.Fatalf("as last picked: %+v", got)
+	}
+	if err := a.SaveNewChatMode(chat.ModeFullAccess); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.startingChoices(spec); got.PermissionMode != chat.ModeFullAccess || got.Model != "m" {
+		t.Errorf("set: %+v", got)
+	}
+	// One nothing was ever picked for, too.
+	if got := a.startingChoices(sessionlaunch.Spec{AdapterID: "claude"}); got == nil || got.PermissionMode != chat.ModeFullAccess {
+		t.Errorf("never used: %+v", got)
+	}
+	if got := a.ChatDefaults()["claude"].PermissionMode; got != chat.ModeFullAccess {
+		t.Errorf("the page is told %q", got)
+	}
+	// What somebody else sets up is theirs to say.
+	if got := a.startingChoices(sessionlaunch.Spec{AdapterID: "codex", CreatedBy: "bot"}); got != nil {
+		t.Errorf("a bot's: %+v", got)
+	}
+	// Work handed on never gets more than whoever hands it on.
+	from := chatSession("s1")
+	from.AdapterID = "codex"
+	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.Sessions = append(cfg.Sessions, from) })
+	a.chat.SyncMeta("s1", chat.ModeAsk, "", "")
+	if got := a.workMode(from, "claude"); chat.ModeRank(got) > chat.ModeRank(chat.ModeAsk) {
+		t.Errorf("handed on in %q", got)
+	}
+	if a.SaveNewChatMode("anything") == nil {
+		t.Error("took a mode there isn't")
+	}
+	if err := a.SaveNewChatMode(""); err != nil || a.startingChoices(spec).PermissionMode != chat.ModeAuto {
+		t.Errorf("back to as last picked: %v", err)
+	}
+}
