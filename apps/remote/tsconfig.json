@@ -1,0 +1,8 @@
+{
+  "extends": "../../packages/ui/tsconfig.json",
+  "include": [
+    "src",
+    "../../packages/ui/src/vite-env.d.ts"
+  ],
+  "references": []
+}

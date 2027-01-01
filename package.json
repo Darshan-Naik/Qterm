@@ -5,6 +5,8 @@
   "packageManager": "pnpm@10.33.4",
   "scripts": {
     "dev": "cd apps/desktop && WAILS_EXP_USE_WAKE=1 wails3 dev",
+    "dev:remote": "pnpm --filter @qterm/remote dev",
+    "build:remote": "pnpm --filter @qterm/remote build",
     "dev:web": "pnpm --filter @qterm/web dev",
     "build:web": "pnpm --filter @qterm/web build",
     "start:web": "pnpm --filter @qterm/web start",
@@ -12,7 +14,7 @@
     "build:desktop": "pnpm --filter @qterm/desktop build",
     "engine": "pnpm --filter @qterm/desktop build && cd apps/desktop && go run -tags 'engine pages' . web",
     "build:hosts": "apps/desktop/scripts/build-hosts.sh build/bin/hosts",
-    "test:desktop": "pnpm --filter @qterm/desktop test",
+    "test:desktop": "pnpm --filter @qterm/ui test",
     "test:go": "cd apps/desktop && go test ./...",
     "test:contributors": "node --test .github/scripts/contributors/recognition.test.mjs"
   },

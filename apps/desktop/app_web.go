@@ -11,7 +11,7 @@ import (
 
 // The same page in a browser on this computer, joined to this engine. It gets
 // what the app's own windows do; what only a Mac's window can show it leaves
-// out by itself (frontend/src/engine/native.ts).
+// out by itself (inMacApp in packages/ui/src/engine/link.ts).
 
 // boundName is what the app's calls are bound under, in the page's bindings.
 const boundName = "main.App"

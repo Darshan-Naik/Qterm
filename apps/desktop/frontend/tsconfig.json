@@ -1,29 +1,24 @@
 {
+  "extends": "../../../packages/ui/tsconfig.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "useDefineForClassFields": true,
-    "lib": ["DOM", "DOM.Iterable", "ESNext"],
-    "allowJs": false,
-    "skipLibCheck": true,
-    "esModuleInterop": false,
-    "allowSyntheticDefaultImports": true,
-    "strict": true,
-    "forceConsistentCasingInFileNames": true,
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "jsx": "react-jsx",
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"],
-      "@wailsio/runtime": ["./src/engine/runtime.ts"],
-      "@wails/runtime": ["./node_modules/@wailsio/runtime/types/index.d.ts"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@bindings/*": [
+        "../../apps/desktop/frontend/bindings/*"
+      ],
+      "@wailsio/runtime": [
+        "./src/engine/runtime.ts"
+      ],
+      "@wails/runtime": [
+        "../../apps/desktop/frontend/node_modules/@wailsio/runtime/types/index.d.ts"
+      ]
     }
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "include": [
+    "src",
+    "../../../packages/ui/src/vite-env.d.ts"
+  ],
+  "references": []
 }

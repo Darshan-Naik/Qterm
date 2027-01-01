@@ -11,7 +11,9 @@ Thanks for helping improve Qterm. This guide covers how to set up the repo, make
 ## Repo layout
 
 ```
-apps/desktop/   # Wails desktop app (Go backend + Vite/React frontend)
+packages/ui/    # All of the UI (React), shared by the apps
+apps/desktop/   # Mac app (Go engine and Wails windows)
+apps/remote/    # The UI as a web app, not hosted yet
 apps/web/       # Marketing site (Next.js)
 ```
 
@@ -69,7 +71,7 @@ Browse [open issues](https://github.com/Darshan-Naik/Qterm/issues). Bug reports 
 2. Keep the change focused. Prefer one logical change per PR.
 3. Match existing structure and naming:
    - One React component per file
-   - Feature code under `apps/desktop/frontend/src/features/<name>/`
+   - Feature code under `packages/ui/src/features/<name>/`
    - Shared domain helpers in `lib/`
    - App shell stays thin (`app/`)
 4. Do not put PTY output through React state or the UI store. Terminal data stays on the xterm path.

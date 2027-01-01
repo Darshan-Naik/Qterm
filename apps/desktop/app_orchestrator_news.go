@@ -16,7 +16,7 @@ import (
 // as one, twice: when it is held at an approval, and when it is done.
 
 // orchestratorTabPrefix is how the window names an orchestrator's tab, an id no
-// session can have (see frontend/src/lib/workspaceTabs.ts).
+// session can have (see packages/ui/src/lib/workspaceTabs.ts).
 const orchestratorTabPrefix = "qterm-orchestrator:"
 
 // orchestratorNewsMax is how much of a summary fits on a banner.

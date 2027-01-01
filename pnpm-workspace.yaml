@@ -1,3 +1,5 @@
 packages:
+  - "packages/*"
   - "apps/desktop/frontend"
+  - "apps/remote"
   - "apps/web"

@@ -7,7 +7,9 @@ Qterm must feel **lightning fast**. That is why the stack is **Go + TypeScript**
 This repo is a pnpm + Go monorepo:
 
 ```
-apps/desktop/   # Wails desktop app (Go + Vite frontend)
+packages/ui/    # Qterm's page: all of its UI, for every app that shows it
+apps/desktop/   # The Mac app: the Go engine, its windows (Wails), and the entries of its pages
+apps/remote/    # The page on the web, for an engine that is somewhere else. Not hosted yet
 apps/web/       # Marketing site (Next.js, Vercel)
 apps/extensions/ # The extension catalog, read live from main by the app
 apps/doodles/   # The doodles over the chat box, read live from main (see its README)
@@ -29,7 +31,7 @@ apps/doodles/   # The doodles over the chat box, read live from main (see its RE
 ## Code structure
 
 ```
-apps/desktop/frontend/src/
+packages/ui/src/
   app/           # thin shell: App, providers, bootstrap, hotkeys, layout
   features/      # sidebar, panes, settings, terminal, palette, hooks
   store/         # types, store, prefs, theme, splits (+ ui barrel)
@@ -37,7 +39,7 @@ apps/desktop/frontend/src/
                  # Files, diffs, reviews and pull requests are tabs of the pane tree:
                  # panelTabs.ts (the tab's id says all it shows), openWorkspaceTab.ts.
                  # With one in front, the session being worked with is workingSession.ts.
-  components/ui/ # shadcn primitives. How it looks and moves is in apps/desktop/DESIGN.md: read it before any UI work
+  components/ui/ # shadcn primitives. How it looks and moves is in packages/ui/DESIGN.md: read it before any UI work
   hooks/         # shared React hooks
 
 apps/desktop/internal/agentcli/
@@ -47,12 +49,12 @@ apps/desktop/internal/agentcli/
   api.go         # app/bridge facade — ListCLIs, Install, ListSessions, Resume
   bridge/        # HTTP hook server + stdio MCP
 
-apps/desktop/app_checkouts.go, frontend/src/lib/checkout.ts
+apps/desktop/app_checkouts.go, packages/ui/src/lib/checkout.ts
   # A project's files are in its own folder or one of its worktrees: a checkout.
   # What works on files takes a checkout id, never a bare path, and follows
   # checkoutInFront (the focused session's or file's, else the one picked in the sidebar).
 
-apps/desktop/frontend/src/features/prompt/
+packages/ui/src/features/prompt/
   # Every box that takes a prompt is PromptInput (PromptField in a form) with usePromptMenu:
   # never a textarea. Outside it a prompt is one plain string, tags and all (references.ts,
   # features/review/noteText.ts). Show one with PromptText, name one with readablePrompt
@@ -91,7 +93,7 @@ apps/desktop/app_control_manage.go, app_settings.go
   # team members aren't offered these. A setting changed there reaches the windows as
   # settings:changed (app/followSettings.ts, useSettingsChanged).
 
-apps/desktop/app_question.go, frontend/src/lib/appQuestions.ts
+apps/desktop/app_question.go, packages/ui/src/lib/appQuestions.ts
   # What Go has to ask the user, asked in the main window with its own dialog. The system's
   # dialog is only the fallback, for when no page answers.
 
@@ -113,12 +115,18 @@ apps/desktop/*.go: the engine, and its windows
   # serves the page to a browser (`pnpm engine`). TestTheEngineKnowsNoWindows fails if it
   # comes to need Wails. Run `go test -tags engine .` beside the usual.
 
-apps/desktop/frontend/src/engine/
-  # How the page reaches the engine, and the only place that differs between the app's
-  # window and a browser: wailsLink.ts or webLink.ts, picked by the entry (window.ts,
-  # browser.ts). Everything else calls through the bindings and EventsOn and can't tell.
-  # Never import Wails elsewhere (engine.test.ts). What only the window can show asks
-  # inMacApp() and has something else to offer, or isn't drawn.
+packages/ui/src/engine/, and the apps that show the page
+  # The page is one, and knows neither Wails nor which app it is in (engine.test.ts). An app
+  # is its HTML files, an entry for each that sets the link to the engine before importing
+  # @qterm/ui/main, and a vite.config.ts of qtermPages (packages/ui/build/vite.ts).
+  #   apps/desktop/frontend: window.ts and notchWindow.ts over Wails (wailsLink.ts, the only
+  #     file that knows it), browser.ts over a socket (socketLink.ts) for a browser on this Mac.
+  #   apps/remote: the same socket. Only development has an engine behind it so far:
+  #     `pnpm engine`, then `pnpm dev:remote` with the #key=... of the address it printed.
+  # UI goes in packages/ui, never in an app. The rest calls through the bindings and EventsOn.
+  # What only the Mac's window can show asks inMacApp() and has something else to offer, or
+  # isn't drawn. The bindings (@bindings/) are generated from the Go code and stay with it, in
+  # apps/desktop/frontend/bindings: Wails writes nowhere else.
 
 apps/desktop/internal/hostlink/, app_door.go, app_web.go, app_calls.go
   # Driving the engine from outside. hostlink is the protocol and both its ends (frames.ts
@@ -133,7 +141,7 @@ apps/desktop/internal/hostlink/, app_door.go, app_web.go, app_calls.go
   # A machine without the app gets the engine alone. Installing the app there takes over
   # its sessions and removes it (takeInHost).
 
-apps/desktop/internal/machines/, app_machines.go, frontend/src/features/machines/
+apps/desktop/internal/machines/, app_machines.go, packages/ui/src/features/machines/
   # The user's other computers over their own ssh: installing the host, staying connected,
   # and sending each window call to where its session or project is (route.go). Neither the
   # page nor the app's code asks where that is: ids are unique, a path there is

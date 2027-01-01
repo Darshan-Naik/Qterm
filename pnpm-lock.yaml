@@ -18,6 +18,78 @@ importers:
 
   apps/desktop/frontend:
     dependencies:
+      '@qterm/ui':
+        specifier: workspace:*
+        version: link:../../../packages/ui
+      '@wailsio/runtime':
+        specifier: 3.1.0
+        version: 3.1.0
+    devDependencies:
+      '@types/node':
+        specifier: ^26.1.1
+        version: 26.6.12
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+      vite:
+        specifier: ^7.0.0
+        version: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)
+
+  apps/remote:
+    dependencies:
+      '@qterm/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      '@types/node':
+        specifier: ^26.1.1
+        version: 26.6.12
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+      vite:
+        specifier: ^7.0.0
+        version: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)
+
+  apps/web:
+    dependencies:
+      mixpanel-browser:
+        specifier: ^2.82.1
+        version: 2.87.0
+      next:
+        specifier: ^15.5.2
+        version: 15.5.29(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.1.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.3.1(react@19.3.1)
+      thinking-orbs:
+        specifier: ^0.3.2
+        version: 0.3.2(patch_hash=13dd9c2204e9c70d9c51ba8974673194ddd740b07a97cec0aa2bacfc2f63d815)(react@19.3.1)
+    devDependencies:
+      '@tailwindcss/postcss':
+        specifier: ^4.3.3
+        version: 4.3.5
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.8
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.1.0
+        version: 19.3.0(@types/react@19.3.3)
+      tailwindcss:
+        specifier: ^4.3.3
+        version: 4.3.5
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
+  packages/ui:
+    dependencies:
       '@fontsource-variable/ibm-plex-sans':
         specifier: 6.0.1
         version: 6.0.1
@@ -54,9 +126,6 @@ importers:
       '@tanstack/react-virtual':
         specifier: 3.13.12
         version: 3.13.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wailsio/runtime':
-        specifier: 3.1.0
-        version: 3.1.0
       '@xterm/addon-fit':
         specifier: ^0.11.0
         version: 0.11.0
@@ -190,43 +259,6 @@ importers:
       vite:
         specifier: ^7.0.0
         version: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)
-
-  apps/web:
-    dependencies:
-      mixpanel-browser:
-        specifier: ^2.82.1
-        version: 2.87.0
-      next:
-        specifier: ^15.5.2
-        version: 15.5.29(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react:
-        specifier: ^19.1.0
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.1.0
-        version: 19.3.1(react@19.3.1)
-      thinking-orbs:
-        specifier: ^0.3.2
-        version: 0.3.2(patch_hash=13dd9c2204e9c70d9c51ba8974673194ddd740b07a97cec0aa2bacfc2f63d815)(react@19.3.1)
-    devDependencies:
-      '@tailwindcss/postcss':
-        specifier: ^4.3.3
-        version: 4.3.5
-      '@types/node':
-        specifier: ^22.15.0
-        version: 22.20.8
-      '@types/react':
-        specifier: ^19.1.0
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: ^19.1.0
-        version: 19.3.0(@types/react@19.3.3)
-      tailwindcss:
-        specifier: ^4.3.3
-        version: 4.3.5
-      typescript:
-        specifier: ^5.6.3
-        version: 5.9.3
 
 packages:
 

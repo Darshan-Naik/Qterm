@@ -4,7 +4,7 @@ import "qterm/internal/chat"
 
 // Reply is what a bot said in one turn of its conversation. The unread ones are
 // counted by it, and the chat views place their New line the same way
-// (frontend/src/features/chat/botReplies.ts): change the two together.
+// (packages/ui/src/features/chat/botReplies.ts): change the two together.
 type Reply struct {
 	// FirstID and ItemID are the first and last things said in the turn.
 	FirstID string

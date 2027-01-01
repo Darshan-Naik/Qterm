@@ -1,0 +1,1451 @@
+/* The page's own sources: what builds it is an app elsewhere. */
+@import "tailwindcss" source("../");
+@import "@xterm/xterm/css/xterm.css";
+@import "./fonts.css";
+
+@custom-variant dark (&:is(.dark *));
+
+html.drag-resize,
+html.drag-resize * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+html.drag-resize .motion-sidebar {
+  transition: none !important;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-titlebar: var(--titlebar);
+  --color-rail: var(--rail);
+  --color-panel: var(--panel);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-status-idle: var(--status-idle);
+  --color-status-running: var(--status-running);
+  --color-status-waiting: var(--status-waiting);
+  --color-status-error: var(--status-error);
+  --color-status-success: var(--status-success);
+  --color-chat: var(--chat);
+  --color-chat-user: var(--chat-user);
+  --color-chat-user-foreground: var(--chat-user-foreground);
+  --color-chat-assistant: var(--chat-assistant);
+  --color-composer: var(--composer);
+  /* What git says about a file, the same in the tree, diffs and pull requests. */
+  --color-git-added: var(--status-success);
+  --color-git-modified: var(--status-waiting);
+  --color-git-deleted: var(--status-error);
+  --color-git-renamed: var(--status-running);
+  --color-git-untracked: var(--status-success);
+  --color-git-conflict: var(--status-error);
+  /* What the pointer is over. Picked or open is `accent`. */
+  --color-hover: var(--hover);
+  /* What a dialog dims the app with. */
+  --color-scrim: var(--scrim);
+  --shadow-menu: var(--elevation-menu);
+  --shadow-dialog: var(--elevation-dialog);
+  /* The app's one curve (see lib/motion): `ease-snappy`. */
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Not `inline`, so `font-sans` / `font-mono` read the token and an extension
+   theme's fonts reach them. */
+@theme {
+  --font-sans: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
+
+  /* The app's whole type scale; nothing in between. `lib/utils` names the
+     ones Tailwind doesn't ship, so `cn` can tell them from colours. */
+  --text-tiny: 9px;
+  --text-tiny--line-height: 12px;
+  --text-micro: 10px;
+  --text-micro--line-height: 14px;
+  --text-meta: 11px;
+  --text-meta--line-height: 16px;
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-read: 13.5px;
+  --text-read--line-height: 1.6;
+  --text-base: 15px;
+  --text-base--line-height: 22px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-xl: 22px;
+  --text-xl--line-height: 30px;
+
+  /* A bare `transition-*` moves at the app's quick pace, on its curve. */
+  --default-transition-duration: var(--motion-quick);
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The one focus ring. An outline, so it never fights a shadow or shifts what
+   is around it, and it follows the corners of whatever it is on. */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--ring) 75%, transparent);
+    outline-offset: 1px;
+  }
+}
+
+/* For what sits flush in a list or a clipped box, where an outside ring would
+   be cut off. */
+@utility focus-ring-inset {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--ring) 75%, transparent);
+    outline-offset: -2px;
+  }
+}
+
+/* The chat's own surfaces. Built-in themes draw them from the shared ladder;
+   they are tokens of their own so an extension theme can set them apart. */
+:root {
+  --chat: var(--panel);
+  --chat-user: color-mix(in oklab, var(--muted) 50%, transparent);
+  --chat-user-foreground: var(--foreground);
+  --chat-assistant: transparent;
+  --composer: var(--rail);
+
+  /* Diff rows and the words changed in them, and a lift that keeps syntax
+     colours readable on both. */
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 7%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 7%, transparent);
+  --diff-add-word: color-mix(in oklab, var(--status-success) 16%, transparent);
+  --diff-del-word: color-mix(in oklab, var(--status-error) 16%, transparent);
+  --diff-token-filter: brightness(0.8) contrast(1.08);
+
+  /* From the text colour, so it reads the same on every surface and theme. */
+  --hover: color-mix(in oklab, var(--foreground) 7%, transparent);
+  /* How much of the text colour goes into coloured text (`inkOf`). Project
+     colours are picked to glow on dark; on white, yellow can't be read. */
+  --ink-mix: 52%;
+  /* How strongly a second line in such a colour is drawn. */
+  --ink-fade: 1;
+  --scrim: rgb(0 0 0 / 0.28);
+  /* A tight shadow that draws the edge, a wide one that lifts. */
+  --elevation-menu: 0 2px 6px -1px rgb(0 0 0 / 0.07), 0 14px 36px -10px rgb(0 0 0 / 0.2);
+  --elevation-dialog: 0 4px 14px -2px rgb(0 0 0 / 0.08), 0 32px 80px -20px rgb(0 0 0 / 0.3);
+}
+
+.dark {
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 8%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 8%, transparent);
+  --diff-add-word: color-mix(in oklab, var(--status-success) 20%, transparent);
+  --diff-del-word: color-mix(in oklab, var(--status-error) 20%, transparent);
+  --diff-token-filter: brightness(1.08);
+  --ink-mix: 0%;
+  --ink-fade: 0.7;
+  --scrim: rgb(0 0 0 / 0.5);
+  /* And a lit top edge. */
+  --elevation-menu:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.07), 0 2px 6px -1px rgb(0 0 0 / 0.3),
+    0 14px 36px -10px rgb(0 0 0 / 0.55);
+  --elevation-dialog:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.08), 0 4px 14px -2px rgb(0 0 0 / 0.35),
+    0 32px 80px -20px rgb(0 0 0 / 0.7);
+}
+
+/* Replies are flat; a theme that colours them gets them as cards. */
+html[data-chat-replies="card"] [data-chat-reply] {
+  padding: 0.625rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  border-radius: 1rem;
+  border-bottom-left-radius: 0;
+}
+
+/* `.light` draws a piece of the app in the light theme inside a dark one (the theme cards). */
+:root,
+.light {
+  --ui-zoom: 1;
+  --titlebar: #eeeef0;
+  --rail: #eeeef0;
+  --panel: #ffffff;
+  --background: #ffffff;
+  --foreground: #1f2328;
+  --card: #fafafa;
+  --card-foreground: #1f2328;
+  --popover: #ffffff;
+  --popover-foreground: #1f2328;
+  --primary: oklch(0.55 0.18 250);
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #1f2328;
+  --muted: #f5f5f5;
+  --muted-foreground: #5c6370;
+  --accent: #e5e7eb;
+  --accent-foreground: #1f2328;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e5e7eb;
+  --input: #d1d5db;
+  --ring: oklch(0.55 0.18 250);
+  --status-idle: #6b7280;
+  --status-running: oklch(0.55 0.18 250);
+  --status-waiting: #b45309;
+  --status-error: #dc2626;
+  --status-success: #15803d;
+  --chart-1: oklch(0.809 0.105 251.813);
+  --chart-2: oklch(0.623 0.214 259.815);
+  --chart-3: oklch(0.546 0.245 262.881);
+  --chart-4: oklch(0.488 0.243 264.376);
+  --chart-5: oklch(0.424 0.199 265.638);
+  --radius: 0.6rem;
+  --sidebar: #eeeef0;
+  --sidebar-foreground: #1f2328;
+  --sidebar-primary: oklch(0.55 0.18 250);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4e5e9;
+  --sidebar-accent-foreground: #1f2328;
+  --sidebar-border: #e0e2e6;
+  --sidebar-ring: oklch(0.55 0.18 250);
+  /*
+   * Compact unified macOS titlebar: 40pt tall, traffic lights centered at y=20pt
+   * (top=13pt, height=14pt) and cluster ends at x=72pt.
+   * Do not use env(titlebar-area-height): WKWebView can report a mismatched area.
+   */
+  --titlebar-height: 40px;
+  --traffic-inset: 80px;
+  /* The app's two timings, as in lib/motion: quick for appearing, move for
+     travelling. --motion-scale is the Motion setting's. */
+  --motion-quick: calc(140ms * var(--motion-scale, 1));
+  --motion-move: calc(220ms * var(--motion-scale, 1));
+}
+
+html[data-fullscreen],
+html[data-browser] {
+  --traffic-inset: 8px;
+}
+
+.dark {
+  --titlebar: oklch(0.124 0.005 270);
+  --rail: oklch(0.124 0.005 270);
+  --panel: oklch(0.150 0.005 270);
+  --background: oklch(0.150 0.005 270);
+  --foreground: oklch(0.81 0 0);
+  --card: oklch(0.167 0.005 270);
+  --card-foreground: oklch(0.81 0 0);
+  --popover: oklch(0.176 0.005 270);
+  --popover-foreground: oklch(0.81 0 0);
+  --primary: oklch(0.60 0.17 250);
+  --primary-foreground: #ffffff;
+  --secondary: oklch(0.213 0.005 270);
+  --secondary-foreground: oklch(0.81 0 0);
+  --muted: oklch(0.188 0.005 270);
+  --muted-foreground: oklch(0.66 0.005 270);
+  --accent: oklch(0.250 0.005 270);
+  --accent-foreground: oklch(0.96 0 0);
+  --destructive: oklch(0.60 0.21 25);
+  --destructive-foreground: #ffffff;
+  --border: oklch(0.250 0.005 270);
+  --input: oklch(0.270 0.005 270);
+  --ring: oklch(0.60 0.17 250);
+  --status-idle: oklch(0.62 0.01 270);
+  --status-running: oklch(0.70 0.16 250);
+  --status-waiting: oklch(0.78 0.16 75);
+  --status-error: oklch(0.66 0.21 25);
+  --status-success: oklch(0.72 0.16 150);
+  --chart-1: oklch(0.809 0.105 251.813);
+  --chart-2: oklch(0.623 0.214 259.815);
+  --chart-3: oklch(0.546 0.245 262.881);
+  --chart-4: oklch(0.488 0.243 264.376);
+  --chart-5: oklch(0.424 0.199 265.638);
+  --sidebar: oklch(0.124 0.005 270);
+  --sidebar-foreground: oklch(0.84 0 0);
+  --sidebar-primary: oklch(0.60 0.17 250);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: oklch(0.205 0.005 270);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(0.250 0.005 270);
+  --sidebar-ring: oklch(0.60 0.17 250);
+}
+
+/* Dark Modern workbench palette */
+.dark.theme-modern-dark {
+  --titlebar: #151515;
+  --rail: #151515;
+  --panel: #1b1b1b;
+  --background: #1b1b1b;
+  --foreground: #cccccc;
+  --card: #1f1f1f;
+  --card-foreground: #cccccc;
+  --popover: #212121;
+  --popover-foreground: #cccccc;
+  --primary: #0078d4;
+  --primary-foreground: #ffffff;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #cccccc;
+  --muted: #242424;
+  --muted-foreground: #9d9d9d;
+  --accent: #04395e;
+  --accent-foreground: #ffffff;
+  --destructive: #f85149;
+  --destructive-foreground: #ffffff;
+  --border: #272727;
+  --input: #2d2d2d;
+  --ring: #0078d4;
+  --status-idle: #858585;
+  --status-running: #3794ff;
+  --status-waiting: #cca700;
+  --status-error: #f85149;
+  --status-success: #4ec9b0;
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 6%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 7%, transparent);
+  --diff-add-word: color-mix(in oklab, var(--status-success) 16%, transparent);
+  --diff-del-word: color-mix(in oklab, var(--status-error) 17%, transparent);
+  --diff-token-filter: brightness(1.12);
+  --chart-1: #4daafc;
+  --chart-2: #0078d4;
+  --chart-3: #2ea043;
+  --chart-4: #bb8009;
+  --chart-5: #f85149;
+  --sidebar: #151515;
+  --sidebar-foreground: #cccccc;
+  --sidebar-primary: #0078d4;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #2a2d2e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #272727;
+  --sidebar-ring: #0078d4;
+}
+
+/* Pure black, white text and a coloured edge on everything. */
+.dark.theme-high-contrast {
+  --titlebar: #000000;
+  --rail: #000000;
+  --panel: #000000;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0a0a0a;
+  --card-foreground: #ffffff;
+  --popover: #000000;
+  --popover-foreground: #ffffff;
+  --primary: #f38518;
+  --primary-foreground: #000000;
+  --secondary: #0f4a85;
+  --secondary-foreground: #ffffff;
+  --muted: #141414;
+  --muted-foreground: #d4d4d4;
+  --accent: #0f4a85;
+  --hover: #0f4a85;
+  --accent-foreground: #ffffff;
+  --destructive: #f48771;
+  --destructive-foreground: #000000;
+  --border: #5a9fb5;
+  --input: #5a9fb5;
+  --ring: #f38518;
+  --status-idle: #d0d0d0;
+  --status-running: #6fc3df;
+  --status-waiting: #ffba00;
+  --status-error: #f48771;
+  --status-success: #b5cea8;
+  --diff-add-bg: color-mix(in oklab, var(--status-success) 9%, transparent);
+  --diff-del-bg: color-mix(in oklab, var(--status-error) 9%, transparent);
+  --diff-token-filter: brightness(1.12);
+  --sidebar: #000000;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #f38518;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #0f4a85;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #5a9fb5;
+  --sidebar-ring: #f38518;
+  --terminal-cursor: #ffffff;
+  --terminal-cursorAccent: #000000;
+  --terminal-selectionBackground: #ffffff;
+  --terminal-selectionForeground: #000000;
+  --terminal-black: #000000;
+  --terminal-red: #cd0000;
+  --terminal-green: #00cd00;
+  --terminal-yellow: #cdcd00;
+  --terminal-blue: #5c5cff;
+  --terminal-magenta: #cd00cd;
+  --terminal-cyan: #00cdcd;
+  --terminal-white: #e5e5e5;
+  --terminal-brightBlack: #7f7f7f;
+  --terminal-brightRed: #ff0000;
+  --terminal-brightGreen: #00ff00;
+  --terminal-brightYellow: #ffff00;
+  --terminal-brightBlue: #8f8fff;
+  --terminal-brightMagenta: #ff00ff;
+  --terminal-brightCyan: #00ffff;
+  --terminal-brightWhite: #ffffff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 1.55;
+  font-feature-settings: "cv11", "ss01", "ss03", "tnum", "zero";
+  font-variation-settings: "opsz" 14;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Subtle custom scrollbars for app chrome and timelines */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--foreground) 28%, transparent);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.surface-elevated {
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 8px 28px -10px rgb(0 0 0 / 0.55);
+}
+
+/* In the base layer, or they would win over every `border-*` and `font-*` class. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  button,
+  input,
+  textarea {
+    font-weight: 400;
+  }
+
+  /* The app's own words aren't text to select; what is written, said or logged
+     is. A place with more of that says `select-text`. */
+  input,
+  textarea,
+  [contenteditable="true"],
+  pre,
+  code,
+  .markdown-view,
+  .diff-code,
+  :is(p, div, span).text-destructive,
+  [data-sonner-toast] [data-content] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* Columns of digits don't dance. */
+  [data-tabular="true"],
+  kbd,
+  time,
+  .font-mono {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+}
+
+/* Actionable cursor defaults — keep UI controls feeling clickable */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="menuitem"]:not([data-disabled="true"]),
+[role="option"]:not([data-disabled="true"]):not([aria-disabled="true"]),
+[role="tab"],
+[role="switch"],
+[role="checkbox"],
+[role="radio"],
+[role="combobox"],
+summary,
+label[for],
+a[href],
+select:not(:disabled),
+input[type="button"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="file"]:not(:disabled),
+input[type="color"]:not(:disabled),
+input[type="range"]:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"],
+[data-disabled="true"],
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+}
+
+input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]):not([type="hidden"]),
+textarea {
+  cursor: text;
+}
+
+/* Number input steppers — follow color-scheme; keep them quiet */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.65;
+  margin-left: 2px;
+  cursor: pointer;
+}
+
+
+.xterm,
+.xterm-viewport,
+.xterm-screen {
+  height: 100% !important;
+  width: 100% !important;
+  background-color: transparent !important;
+}
+
+/* Hide native viewport scrollbar — xterm draws its own slider. */
+.xterm-viewport {
+  background-color: transparent !important;
+  scrollbar-width: none;
+}
+
+.xterm-viewport::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Keep the custom xterm slider hairline if JS options aren't applied yet. */
+.xterm .xterm-scrollable-element > .scrollbar.vertical {
+  width: 4px !important;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar > .slider {
+  border-radius: 999px;
+}
+
+.xterm-helpers {
+  position: absolute !important;
+}
+
+.titlebar-drag {
+  --wails-draggable: drag;
+  -webkit-app-region: drag;
+}
+.titlebar-no-drag {
+  --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
+}
+
+/* --- UI motion (sidebar, collapse, dialogs) --- */
+/* A row made elsewhere (the New tab) flashes once so the eye can find it. */
+@keyframes row-arrive {
+  0% {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.row-arrive {
+  animation: row-arrive 1.1s var(--ease-snappy);
+}
+
+/* Something just said in a chat lifts into its place. */
+@keyframes chat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.chat-enter {
+  animation: chat-enter var(--motion-quick) var(--ease-snappy);
+}
+
+/* List view transitions (lib/viewTransition): rows glide to their new place
+   on the app's curve. The overlay never takes the pointer, so a click
+   mid-glide lands where things are going, not where they were. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--motion-move);
+  animation-timing-function: var(--ease-snappy);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-quick);
+  animation-timing-function: var(--ease-snappy);
+  /* A row that changes height between states keeps its top edge still
+     rather than stretching. */
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+}
+/* A document-level list transition: the page itself holds still and stays
+   live under the gliding rows. */
+html.vt-list::view-transition-group(root),
+html.vt-list::view-transition-new(root) {
+  animation: none;
+}
+html.vt-list::view-transition-old(root) {
+  animation: none;
+  opacity: 0;
+}
+
+/* --- First-run welcome --- */
+.setup-welcome-bg {
+  background: #0b0b0a;
+}
+.setup-welcome-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.setup-welcome-orb-a {
+  width: 58%;
+  height: 50%;
+  left: 12%;
+  top: -12%;
+  background: radial-gradient(circle, rgb(99 102 241 / 0.38), transparent 70%);
+  animation: setup-orb-drift-a 18s ease-in-out infinite;
+}
+.setup-welcome-orb-b {
+  width: 48%;
+  height: 42%;
+  right: -4%;
+  top: 18%;
+  background: radial-gradient(circle, rgb(56 189 248 / 0.22), transparent 70%);
+  animation: setup-orb-drift-b 22s ease-in-out infinite;
+}
+.setup-welcome-orb-c {
+  width: 62%;
+  height: 46%;
+  left: 4%;
+  bottom: -16%;
+  background: radial-gradient(circle, rgb(167 139 250 / 0.2), transparent 72%);
+  animation: setup-orb-drift-c 26s ease-in-out infinite;
+}
+.setup-welcome-wave-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  will-change: transform;
+}
+.setup-welcome-wave-line-a {
+  animation: setup-wave-shift 14s ease-in-out infinite;
+}
+.setup-welcome-wave-line-b {
+  opacity: 0.55;
+  animation: setup-wave-shift 19s ease-in-out infinite reverse;
+}
+.setup-welcome-wave-line-c {
+  opacity: 0.35;
+  animation: setup-wave-shift 24s ease-in-out infinite;
+}
+.setup-welcome-mark-glow {
+  background: radial-gradient(circle, rgb(243 240 232 / 0.2), transparent 68%);
+  animation: setup-mark-glow 3.6s ease-in-out infinite;
+}
+.setup-welcome-mark-tile {
+  fill: #1c1c1b;
+  stroke: rgb(255 255 255 / 0.1);
+  stroke-width: 8;
+}
+.setup-wire {
+  fill: none;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: setup-wire-draw 1.8s var(--ease-snappy) both;
+}
+.setup-wire-a { animation-delay: 0.05s; }
+.setup-wire-b { animation-delay: 0.28s; }
+.setup-wire-c { animation-delay: 0.22s; }
+.setup-wire-d { animation-delay: 0.34s; }
+.setup-wire-e { animation-delay: 0.4s; }
+.setup-wire-f { animation-delay: 0.55s; }
+.setup-wire-g { animation-delay: 0.7s; }
+.setup-wire-h { animation-delay: 0.48s; }
+.setup-wire-i { animation-delay: 0.62s; }
+.setup-wire-spark {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-dasharray: 0.12 0.88;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px rgb(243 240 232 / 0.9));
+  animation: setup-spark 2.8s linear 2.05s infinite;
+}
+.setup-wire-spark-b {
+  animation-delay: 2.15s;
+  animation-duration: 3.2s;
+}
+.setup-wire-spark-c {
+  animation-delay: 2.7s;
+  animation-duration: 3.6s;
+}
+.setup-node {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: setup-node-on 0.35s ease-out both, setup-node-pulse 2.4s ease-in-out infinite;
+}
+.setup-node-a { animation-delay: 1.45s, 1.8s; }
+.setup-node-b { animation-delay: 1.58s, 1.95s; }
+.setup-node-c { animation-delay: 1.72s, 2.1s; }
+.setup-node-d { animation-delay: 1.35s, 1.75s; }
+.setup-letter {
+  opacity: 0;
+  transform: translateY(6px);
+  animation: setup-letter-in 0.42s var(--ease-snappy) both;
+}
+.setup-welcome-cta {
+  opacity: 0;
+  animation: setup-cta-in 0.7s var(--ease-snappy) 2.7s both;
+}
+
+@keyframes setup-orb-drift-a {
+  0%,
+  100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(4%, 6%) scale(1.08); }
+}
+@keyframes setup-orb-drift-b {
+  0%,
+  100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-6%, 4%) scale(1.1); }
+}
+@keyframes setup-orb-drift-c {
+  0%,
+  100% { transform: translate(0, 0); }
+  50% { transform: translate(5%, -5%); }
+}
+@keyframes setup-wave-shift {
+  0%,
+  100% { transform: translateX(0); }
+  50% { transform: translateX(-8%); }
+}
+@keyframes setup-mark-glow {
+  0%,
+  100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+@keyframes setup-wire-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes setup-spark {
+  0% { opacity: 0; stroke-dashoffset: 0.08; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { opacity: 0; stroke-dashoffset: -1; }
+}
+@keyframes setup-node-on {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes setup-node-pulse {
+  0%,
+  100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes setup-letter-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes setup-cta-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* What goes round and round holds still. */
+html:is([data-motion="reduced"], [data-motion="off"]) {
+  .setup-welcome-orb,
+  .setup-welcome-wave-line,
+  .setup-welcome-mark-glow,
+  .setup-wire,
+  .setup-wire-spark,
+  .setup-node,
+  .setup-letter,
+  .setup-welcome-cta {
+    animation: none !important;
+  }
+  .setup-wire {
+    stroke-dashoffset: 0;
+  }
+  .setup-wire-spark {
+    opacity: 0;
+  }
+  .setup-node,
+  .setup-letter,
+  .setup-welcome-cta {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.motion-sidebar {
+  transition: width var(--motion-move) var(--ease-snappy);
+  pointer-events: auto;
+}
+.motion-sidebar[aria-hidden="true"] {
+  pointer-events: none;
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes motion-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes motion-dialog-content-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes motion-dialog-content-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+.motion-dialog-overlay[data-state="open"] {
+  animation: motion-fade-in var(--motion-quick) var(--ease-snappy) both;
+}
+.motion-dialog-overlay[data-state="closed"] {
+  animation: motion-fade-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
+}
+.motion-dialog-content[data-state="open"] {
+  animation: motion-dialog-content-in var(--motion-quick) var(--ease-snappy) both;
+}
+.motion-dialog-content[data-state="closed"] {
+  animation: motion-dialog-content-out var(--motion-quick) cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* What floats grows out of what opened it, from the side it is on. */
+@keyframes motion-float-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--float-x, 0), var(--float-y, 0)) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes motion-float-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--float-x, 0), var(--float-y, 0)) scale(0.97);
+  }
+}
+.motion-menu {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-context-menu-content-transform-origin, top left));
+}
+.motion-popover {
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.motion-tooltip {
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+}
+:is(.motion-menu, .motion-popover, .motion-tooltip) {
+  &[data-side="top"] {
+    --float-y: 4px;
+  }
+  &[data-side="bottom"] {
+    --float-y: -4px;
+  }
+  &[data-side="left"] {
+    --float-x: 4px;
+  }
+  &[data-side="right"] {
+    --float-x: -4px;
+  }
+  &:is([data-state="open"], [data-state="delayed-open"], [data-state="instant-open"]) {
+    animation: motion-float-in var(--motion-quick) var(--ease-snappy) both;
+  }
+  &[data-state="closed"] {
+    animation: motion-float-out 95ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+}
+
+/* The window's one tooltip (components/ui/HintLayer). */
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+.hint:not([data-instant]) {
+  animation: hint-in var(--motion-quick) var(--ease-snappy);
+}
+
+/* A toast floats like a menu does. Its colours are set in app/ThemedToaster. */
+[data-sonner-toast] {
+  box-shadow: var(--elevation-menu) !important;
+  transition-duration: var(--motion-move) !important;
+  transition-timing-function: var(--ease-snappy) !important;
+}
+
+/* Breadcrumb text slides up into place when a segment changes. */
+@keyframes motion-crumb-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.motion-crumb {
+  animation: motion-crumb-in 180ms var(--ease-snappy) both;
+}
+
+/* Motion setting (Settings > Appearance), set as html[data-motion].
+   reduced: transitions run short, status animations slow down.
+   off: state changes are instant. Orbs and bot faces read the same
+   attribute: reduced slows them, off holds them still. */
+html[data-motion="reduced"] {
+  --motion-scale: 0.5;
+}
+html[data-motion="off"] {
+  --motion-scale: 0;
+}
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  transition-duration: 80ms !important;
+  animation-duration: 0.8s !important;
+}
+/* What only opens or closes is quicker than in full, never slowed to 0.8s. */
+html[data-motion="reduced"]
+  :is(
+    .motion-dialog-overlay,
+    .motion-dialog-content,
+    .motion-popover,
+    .motion-menu,
+    .motion-tooltip,
+    .motion-crumb,
+    .hint,
+    .chat-enter
+  ) {
+  animation-duration: 80ms !important;
+}
+/* And it stays where it is: a fade is all that is left of it. */
+html[data-motion="reduced"]
+  :is(.motion-dialog-content, .motion-popover, .motion-menu, .motion-tooltip, .motion-crumb, .hint:not([data-instant])) {
+  animation-name: motion-fade-in;
+  &[data-state="closed"] {
+    animation-name: motion-fade-out;
+  }
+}
+/* What repeats would only go round faster for being shorter. */
+html[data-motion="reduced"] .animate-spin {
+  animation-duration: 2s !important;
+}
+html[data-motion="reduced"] .animate-pulse {
+  animation-duration: 4s !important;
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  /* Not zero: a hair of time still fires animationend for menus and dialogs. */
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+/* Floating bot windows (face, note, popover): only what they draw shows. */
+html[data-transparent],
+html[data-transparent] body,
+html[data-transparent] #root {
+  background: transparent !important;
+}
+
+/* The editor's own find box, looking like the app's (components/ui/find-bar). Its
+   own rules are as specific and come later, hence the importants. */
+.monaco-editor .find-widget {
+  top: 8px !important;
+  right: 12px !important;
+  padding-inline: 4px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-lg) !important;
+  background: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+  box-shadow: var(--elevation-menu) !important;
+
+  & .monaco-inputbox {
+    border: 1px solid var(--input) !important;
+    border-radius: var(--radius-sm) !important;
+    background: var(--background) !important;
+    color: var(--foreground) !important;
+  }
+  & .monaco-inputbox.synthetic-focus {
+    border-color: transparent !important;
+    outline: 2px solid color-mix(in oklab, var(--ring) 75%, transparent) !important;
+    outline-offset: -1px !important;
+  }
+  & .button {
+    border-radius: var(--radius-sm) !important;
+    color: var(--muted-foreground) !important;
+  }
+  & .button:not(.disabled):hover {
+    background: var(--hover) !important;
+    color: var(--foreground) !important;
+  }
+  & .monaco-custom-toggle.checked {
+    border-color: color-mix(in oklab, var(--primary) 45%, transparent) !important;
+    background: color-mix(in oklab, var(--primary) 18%, transparent) !important;
+    color: var(--primary) !important;
+  }
+}
+
+/* Find in chat: every match, and the one being looked at. */
+::highlight(chat-find) {
+  background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+::highlight(chat-find-current) {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* A diff's rows and the words that changed in them (features/diff). A changed
+   word is in the plain text colour, not its token's: on the stronger tint a dim
+   token (a comment, a regex) can't be read. */
+.diff-row-add {
+  background-color: var(--diff-add-bg);
+}
+.diff-row-del {
+  background-color: var(--diff-del-bg);
+}
+.diff-row-add .diff-code,
+.diff-row-del .diff-code {
+  filter: var(--diff-token-filter);
+}
+.diff-word-add,
+.diff-word-del {
+  border-radius: 2px;
+  background-color: var(--diff-add-word);
+  color: var(--foreground);
+}
+.diff-word-del {
+  background-color: var(--diff-del-word);
+}
+/* The same diffs in the editor: where a note can be added, and lines that have one. */
+.diff-note-add {
+  cursor: pointer;
+}
+.diff-note-add::before {
+  content: "+";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin: 2px auto 0;
+  border-radius: 4px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: 600 12px/1 var(--font-sans);
+}
+.diff-noted-line {
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+.diff-noted-mark {
+  border-left: 2px solid var(--primary);
+}
+
+/* A rendered markdown document (components/markdown). Sizes follow the text size it is given. */
+.markdown-view {
+  color: var(--foreground);
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+.markdown-view > :first-child {
+  margin-top: 0;
+}
+.markdown-view > :last-child {
+  margin-bottom: 0;
+}
+.markdown-view :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.4em 0 0.6em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.markdown-view :is(h1, h2) {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border);
+}
+.markdown-view h1 {
+  font-size: 1.6em;
+}
+.markdown-view h2 {
+  font-size: 1.35em;
+}
+.markdown-view h3 {
+  font-size: 1.15em;
+}
+.markdown-view :is(p, ul, ol, blockquote, pre, table, details) {
+  margin: 0.75em 0;
+}
+.markdown-view :is(ul, ol) {
+  padding-left: 1.6em;
+}
+.markdown-view ul {
+  list-style: disc;
+}
+.markdown-view ol {
+  list-style: decimal;
+}
+.markdown-view li + li {
+  margin-top: 0.25em;
+}
+.markdown-view li > :is(ul, ol, p) {
+  margin: 0.25em 0;
+}
+.markdown-view li:has(> input[type="checkbox"]) {
+  margin-left: -1.4em;
+  list-style: none;
+}
+.markdown-view input[type="checkbox"] {
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+.markdown-view a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.markdown-view :is(code, kbd) {
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
+  font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+  font-size: 0.88em;
+}
+.markdown-view pre {
+  overflow: auto;
+  padding: 0.85em 1em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
+}
+.markdown-view .code-block {
+  margin: 0.75em 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
+}
+.markdown-view .code-block pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.markdown-view pre code {
+  padding: 0;
+  background: transparent;
+}
+.markdown-view blockquote {
+  padding: 0.1em 0.9em;
+  border-left: 3px solid var(--border);
+  color: var(--muted-foreground);
+}
+.markdown-view hr {
+  margin: 1.4em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.markdown-view table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.markdown-view :is(th, td) {
+  padding: 0.4em 0.75em;
+  border: 1px solid var(--border);
+}
+.markdown-view th {
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+  font-weight: 600;
+}
+.markdown-view img {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 4px;
+}
+.markdown-view summary {
+  cursor: pointer;
+}
+
+/* The editor's button tooltips (its find box). It measures one on a single line,
+   then places it where the pane's edge wraps it: taller than measured, it lands
+   on its own button, takes the mouse from it and flickers. So it keeps its
+   width, and what doesn't fit goes left, away from the edge. */
+.workbench-hover-container:has(> .workbench-hover.with-pointer) {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+}
+.workbench-hover-container > .workbench-hover.with-pointer {
+  width: max-content;
+  justify-self: end;
+}
+
+.line-blame-note {
+  color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  font-style: italic;
+  font-size: 12px;
+}
+
+/* An extension's line note. */
+.line-ext-note {
+  color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  font-size: 12px;
+}
+
+/* --- Live team canvas sparks, ripples, and link flow --- */
+@keyframes orchestrator-node-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+.orchestrator-node-enter {
+  animation: orchestrator-node-enter 280ms var(--ease-snappy) both;
+}
+
+@keyframes orchestrator-node-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-status-waiting) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-status-waiting) 0%, transparent);
+  }
+}
+
+.orchestrator-node-waiting {
+  animation: orchestrator-node-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes orchestrator-edge-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.orchestrator-edge-flow {
+  animation: orchestrator-edge-flow 0.9s linear infinite;
+}
+
+.orchestrator-edge-flow-rev {
+  animation: orchestrator-edge-flow 0.9s linear infinite reverse;
+}
+
+@keyframes orchestrator-edge-pending-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.orchestrator-edge-pending {
+  animation:
+    orchestrator-edge-flow 1.6s linear infinite,
+    orchestrator-edge-pending-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes orchestrator-node-ping {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--ping) 72%, transparent);
+    opacity: 1;
+  }
+  to {
+    box-shadow: 0 0 0 14px color-mix(in oklab, var(--ping) 0%, transparent);
+    opacity: 0;
+  }
+}
+
+.orchestrator-node-ping {
+  outline: 1.5px solid color-mix(in oklab, var(--ping) 82%, transparent);
+  animation: orchestrator-node-ping 900ms var(--ease-snappy) both;
+}
+
+@keyframes orchestrator-bubble-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.96);
+  }
+}
+
+@keyframes orchestrator-bubble-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.orchestrator-node-bubble {
+  transform: translateX(-50%);
+  animation:
+    orchestrator-bubble-in 220ms var(--ease-snappy) both,
+    orchestrator-bubble-out 350ms ease-in 2.4s forwards;
+}
+
+@keyframes orchestrator-status-dot-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.orchestrator-status-dot-live {
+  animation: orchestrator-status-dot-live 1.6s ease-in-out infinite;
+}
+
+html:is([data-motion="reduced"], [data-motion="off"]) {
+  .orchestrator-node-enter,
+  .orchestrator-node-waiting,
+  .orchestrator-edge-flow,
+  .orchestrator-edge-flow-rev,
+  .orchestrator-edge-pending,
+  .orchestrator-node-ping,
+  .orchestrator-node-bubble,
+  .orchestrator-status-dot-live {
+    animation: none !important;
+  }
+}
+
+/* A diagram in a chat reply (features/chat/chatDiagram.ts), coloured from the
+   theme so one drawing suits them all. */
+.chat-diagram {
+  --pele-bg: var(--card);
+  --pele-fg: var(--foreground);
+  --pele-muted: var(--muted-foreground);
+  --pele-line: var(--muted-foreground);
+  --pele-surface: var(--muted);
+  --pele-surface-alt: var(--accent);
+  --pele-border: color-mix(in oklab, var(--foreground) 28%, transparent);
+  --pele-accent: var(--primary);
+  --pele-font: inherit;
+  --pele-series-1: var(--chat-chart-1, #3b82f6);
+  --pele-series-2: var(--chat-chart-2, #f59e0b);
+  --pele-series-3: var(--chat-chart-3, #14b8a6);
+  --pele-series-4: var(--chat-chart-4, #ec4899);
+  --pele-series-5: var(--chat-chart-5, #8b5cf6);
+  --pele-series-6: var(--chat-chart-6, #22c55e);
+  --pele-series-7: var(--chat-chart-7, #ef4444);
+  --pele-series-8: var(--chat-chart-8, #06b6d4);
+}
+.chat-diagram > svg {
+  display: block;
+  margin: 0 auto;
+}
+.chat-diagram-fit > svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Prompt boxes (features/prompt/PromptInput). The editor's own element is the
+   text field; the class sits on what holds it. */
+.prompt-input {
+  cursor: text;
+}
+.prompt-input .ProseMirror {
+  position: relative;
+  min-height: calc(var(--prompt-rows, 1) * 1lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+  font-variant-ligatures: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.prompt-input .ProseMirror p {
+  margin: 0;
+}
+/* Holds the caret where a line has nothing in it, or ends on a chip. */
+.prompt-input .ProseMirror-separator {
+  display: inline !important;
+  border: none !important;
+  margin: 0 !important;
+  width: 0;
+  height: 0;
+}
+.prompt-input .ProseMirror-selectednode > * {
+  box-shadow: 0 0 0 1.5px var(--ring);
+}
