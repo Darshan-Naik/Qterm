@@ -2439,10 +2439,25 @@ export function MachineAdd(name: string, address: string): $CancellablePromise<s
 }
 
 /**
+ * MachineAgentInstalls says which agents on a machine are installed and signed in.
+ */
+export function MachineAgentInstalls(id: string): $CancellablePromise<$models.AgentCLIInstall[] | null> {
+    return $Call.ByID(921929891, id);
+}
+
+/**
  * MachineAgents are the agents on a machine, and those it could have.
  */
 export function MachineAgents(id: string): $CancellablePromise<agentcli$0.CLIInfo[] | null> {
     return $Call.ByID(3523186784, id);
+}
+
+/**
+ * MachineAllow has a machine let this computer in, with the password there, and
+ * connects to it. The password goes to ssh and nowhere else.
+ */
+export function MachineAllow(id: string, password: string): $CancellablePromise<void> {
+    return $Call.ByID(2660583115, id, password);
 }
 
 /**
@@ -2474,6 +2489,13 @@ export function MachineFolders(id: string, path: string): $CancellablePromise<$m
  */
 export function MachineInstallAgent(id: string, adapterID: string): $CancellablePromise<string> {
     return $Call.ByID(775112670, id, adapterID);
+}
+
+/**
+ * MachinePublicKey is this computer's key, for a machine that takes no password.
+ */
+export function MachinePublicKey(id: string): $CancellablePromise<string> {
+    return $Call.ByID(3869821142, id);
 }
 
 /**

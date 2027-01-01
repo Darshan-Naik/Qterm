@@ -39,6 +39,10 @@ type State struct {
 	Status  Status `json:"status"`
 	// Problem is why it isn't connected.
 	Problem string `json:"problem,omitempty"`
+	// SignIn is set when that is because the machine doesn't know this computer,
+	// and Login is who it was asked for there.
+	SignIn  SignIn `json:"signIn,omitempty"`
+	Login   string `json:"login,omitempty"`
 	OS      string `json:"os,omitempty"`
 	Version string `json:"version,omitempty"`
 	// UpdateWaiting is set while the machine runs another build of the host
@@ -212,6 +216,28 @@ func (m *Manager) Connect(id string) error {
 	return nil
 }
 
+// Allow has a machine let this computer in from now on, with the password there,
+// and connects to it. The password is used for that alone.
+func (m *Manager) Allow(ctx context.Context, id, password string) error {
+	mc := m.find(id)
+	if mc == nil {
+		return errUnknown
+	}
+	if err := m.shell.allow(ctx, mc.meta.Address, password); err != nil {
+		return err
+	}
+	return m.Connect(id)
+}
+
+// PublicKey is what a machine has to be given to let this computer in.
+func (m *Manager) PublicKey(ctx context.Context, id string) (string, error) {
+	mc := m.find(id)
+	if mc == nil {
+		return "", errUnknown
+	}
+	return m.shell.publicKey(ctx, mc.meta.Address)
+}
+
 // Disconnect lets go of a machine until told otherwise.
 func (m *Manager) Disconnect(id string) error {
 	mc := m.find(id)
@@ -319,7 +345,9 @@ func (mc *machine) disconnect(as Status) {
 		stop()
 		<-stopped
 	}
-	mc.set(func(s *State) { s.Status, s.Problem, s.UpdateWaiting = as, "", false })
+	mc.set(func(s *State) {
+		s.Status, s.Problem, s.UpdateWaiting, s.SignIn, s.Login = as, "", false, "", ""
+	})
 }
 
 // waits are between tries: quick at first, for a network that blinked.
@@ -357,7 +385,9 @@ func (mc *machine) keep(ctx context.Context) {
 		}
 		var refused *Refused
 		if errors.As(err, &refused) {
-			mc.set(func(s *State) { s.Status, s.Problem = StatusRefused, refused.Message })
+			mc.set(func(s *State) {
+				s.Status, s.Problem, s.SignIn, s.Login = StatusRefused, refused.Message, refused.SignIn, refused.Login
+			})
 			<-ctx.Done()
 			return
 		}
@@ -388,14 +418,14 @@ func (mc *machine) open(ctx context.Context) (*hostlink.Client, error) {
 	}
 	if who := mc.m.already(mc, client.Hello.Run); who != "" {
 		client.Close()
-		return nil, &Refused{who}
+		return nil, &Refused{Message: who}
 	}
 	if client.Hello.Protocol != hostlink.Protocol {
 		client.Close()
 		if client.Hello.App {
-			return nil, &Refused{"The Qterm on that computer and this one are too far apart to work together. Update both."}
+			return nil, &Refused{Message: "The Qterm on that computer and this one are too far apart to work together. Update both."}
 		}
-		return nil, &Refused{"The Qterm on this machine is too different from this one. Update it, which ends its sessions."}
+		return nil, &Refused{Message: "The Qterm on this machine is too different from this one. Update it, which ends its sessions."}
 	}
 	return client, nil
 }
@@ -436,7 +466,7 @@ func (mc *machine) dial(ctx context.Context) (*hostlink.Client, error) {
 		_ = st.Close()
 		var no *hostlink.Refusal
 		if errors.As(err, &no) {
-			return nil, &Refused{no.Why}
+			return nil, &Refused{Message: no.Why}
 		}
 		if why := st.why(mc.meta.Address); why != nil && ctx.Err() == nil {
 			return nil, why

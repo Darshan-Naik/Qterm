@@ -5,6 +5,7 @@ import {
   ListProjects,
   ListSessions,
   ListAgentCLIs,
+  MachineAgentInstalls,
   MachineAgents,
   ListArchivedBotJobs,
   ListSchedules,
@@ -147,6 +148,7 @@ export function useAppConfig() {
 }
 
 const MACHINE_AGENTS = "machine-agents";
+const MACHINE_INSTALLS = "machine-agent-installs";
 
 export function useAgentCLIs(enabled = true) {
   return useQueryWhen(["agent-clis"], {
@@ -187,8 +189,19 @@ export function useMachineAgents(machineId: string) {
   });
 }
 
+/** Which of them are installed and signed in: some are asked, so it can take a moment. */
+export function useMachineAgentInstalls(machineId: string) {
+  return useQueryWhen([MACHINE_INSTALLS, machineId], {
+    fetcher: () => MachineAgentInstalls(machineId),
+    enabled: !!machineId,
+    staleTime: 10_000,
+    refetchOnSubscribe: "always",
+  });
+}
+
 export function invalidateMachineAgents(machineId: string) {
   invalidateQuery([MACHINE_AGENTS, machineId]);
+  invalidateQuery([MACHINE_INSTALLS, machineId]);
 }
 
 export function invalidateAgentCLIs() {

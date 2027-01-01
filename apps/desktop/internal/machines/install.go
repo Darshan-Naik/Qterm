@@ -20,7 +20,7 @@ func kindOf(uname string) (string, error) {
 	system := strings.ToLower(words[0])
 	arch, ok := map[string]string{"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[words[1]]
 	if (system != "linux" && system != "darwin") || !ok {
-		return "", &Refused{fmt.Sprintf("Qterm can't run on this kind of machine yet (%s %s). It needs Linux or macOS on a 64-bit Intel or ARM processor.", words[0], words[1])}
+		return "", &Refused{Message: fmt.Sprintf("Qterm can't run on this kind of machine yet (%s %s). It needs Linux or macOS on a 64-bit Intel or ARM processor.", words[0], words[1])}
 	}
 	return system + "-" + arch, nil
 }

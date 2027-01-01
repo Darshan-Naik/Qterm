@@ -73,7 +73,7 @@ func (h *Hosts) open(ctx context.Context, kind string) ([]byte, error) {
 	}
 	sum, ok := h.sum(kind)
 	if !ok {
-		return nil, &Refused{"This build of Qterm has nothing to install on that kind of machine (" + kind + ")."}
+		return nil, &Refused{Message: "This build of Qterm has nothing to install on that kind of machine (" + kind + ")."}
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

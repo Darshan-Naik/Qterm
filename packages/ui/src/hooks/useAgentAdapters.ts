@@ -9,7 +9,7 @@ import {
 } from "@/lib/agentInstalls";
 import { agentStatus, type AgentStatusTone } from "@/lib/agentStatus";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
-import { invalidateAgentCLIs, invalidateMachineAgents, useAgentCLIs, useDisabledProviders, useMachineAgents } from "@/queries";
+import { invalidateAgentCLIs, invalidateMachineAgents, useAgentCLIs, useDisabledProviders, useMachineAgentInstalls, useMachineAgents } from "@/queries";
 import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type AgentAdapter = {
@@ -104,11 +104,14 @@ export function useAgentCatalog(enabled = true) {
 export function useAgentAdapters(enabled = true, machineId = ""): AgentAdapter[] {
   const { clis, disabled, installs } = useAgentCatalog(enabled);
   const { data: there } = useMachineAgents(enabled ? machineId : "");
+  const { data: installsThere } = useMachineAgentInstalls(enabled ? machineId : "");
   return useMemo(
     () =>
       machineId
-        ? agentsInUse((there as AgentCLI[] | null | undefined) ?? undefined, disabled).map((c) => toAgentAdapter(c, null))
+        ? agentsInUse((there as AgentCLI[] | null | undefined) ?? undefined, disabled).map((c) => 
+            toAgentAdapter(c, (installsThere as AgentInstall[] | null | undefined) ?? null)
+          )
         : agentsInUse(clis, disabled).map((c) => toAgentAdapter(c, installs)),
-    [clis, disabled, installs, machineId, there]
+    [clis, disabled, installs, machineId, there, installsThere]
   );
 }

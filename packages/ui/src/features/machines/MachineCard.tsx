@@ -18,6 +18,7 @@ import { MachineConnect, MachineDisconnect, MachineRemove, MachineRename, Machin
 import { MachineAgentList } from "./MachineAgentList";
 import { openMachineFolder } from "./machineDialogs";
 import { MachineDot } from "./MachineDot";
+import { MachineSignIn } from "./MachineSignIn";
 
 const attempt = (work: Promise<unknown>, failed: string) => void work.catch((e) => toast.error(errorMessage(e, failed)));
 
@@ -71,7 +72,7 @@ export function MachineCard({ machine: m }: { machine: Machine }) {
               Add project
             </Button>
           </>
-        ) : machineTone(m.status) !== "busy" ? (
+        ) : machineTone(m.status) !== "busy" && m.signIn !== "password" ? (
           <Button size="sm" variant="outline" onClick={() => attempt(MachineConnect(m.id), "Could not connect")}>
             Connect
           </Button>
@@ -100,6 +101,7 @@ export function MachineCard({ machine: m }: { machine: Machine }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {m.signIn ? <MachineSignIn machine={m} /> : null}
       {connected && agentsOpen ? <MachineAgentList machineId={m.id} /> : null}
     </div>
   );

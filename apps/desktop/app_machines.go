@@ -156,6 +156,21 @@ func (a *App) MachineConnect(id string) error {
 	return a.saveMachine(id, func(m *config.MachineMeta) { m.Off = false })
 }
 
+// MachineAllow has a machine let this computer in, with the password there, and
+// connects to it. The password goes to ssh and nowhere else.
+func (a *App) MachineAllow(id, password string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	return a.machines.Allow(ctx, id, password)
+}
+
+// MachinePublicKey is this computer's key, for a machine that takes no password.
+func (a *App) MachinePublicKey(id string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return a.machines.PublicKey(ctx, id)
+}
+
 // MachineDisconnect lets go of a machine until the user connects it again. What
 // it runs goes on.
 func (a *App) MachineDisconnect(id string) error {
@@ -200,6 +215,16 @@ func (a *App) MachineFolders(id, path string) (HostFolders, error) {
 func (a *App) MachineAgents(id string) ([]agentcli.CLIInfo, error) {
 	out := []agentcli.CLIInfo{}
 	raw, err := a.machines.Ask(context.Background(), id, "ListAgentCLIs")
+	if err != nil {
+		return out, err
+	}
+	return out, json.Unmarshal(raw, &out)
+}
+
+// MachineAgentInstalls says which agents on a machine are installed and signed in.
+func (a *App) MachineAgentInstalls(id string) ([]AgentCLIInstall, error) {
+	out := []AgentCLIInstall{}
+	raw, err := a.machines.Ask(context.Background(), id, "AgentCLIInstalls", false)
 	if err != nil {
 		return out, err
 	}

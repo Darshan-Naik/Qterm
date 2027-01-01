@@ -74,9 +74,14 @@ var appPlaces = []string{"/Applications/Qterm.app", "$HOME/Applications/Qterm.ap
 func HostProgram(home string) string { return filepath.Join(home, remoteDir, "qterm-host") }
 
 func (s shell) command(ctx context.Context, address, remote string, extra ...string) *exec.Cmd {
+	// Nobody is there to answer ssh. Of an option said twice, it takes the first.
+	return s.asking(ctx, address, remote, append([]string{"-o", "BatchMode=yes"}, extra...)...)
+}
+
+// asking is command for an ssh that may ask things (see allow).
+func (s shell) asking(ctx context.Context, address, remote string, extra ...string) *exec.Cmd {
 	args := []string{
 		"-T", "-a", "-x",
-		"-o", "BatchMode=yes",
 		"-o", "ConnectTimeout=" + strconv.Itoa(connectTimeout),
 		"-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3",
@@ -201,7 +206,7 @@ func (s *stream) why(address string) error {
 		return errNoHost
 	}
 	if exit != nil && exit.ExitCode() == tooOld {
-		return &Refused{"The Qterm on that computer is too old to connect to. Update it there, then connect again."}
+		return &Refused{Message: "The Qterm on that computer is too old to connect to. Update it there, then connect again."}
 	}
 	if s.err == nil {
 		return nil
@@ -210,7 +215,40 @@ func (s *stream) why(address string) error {
 }
 
 // Refused is a failure that trying again won't mend: the user has to.
-type Refused struct{ Message string }
+type Refused struct {
+	Message string
+	// SignIn is set when the machine doesn't know this computer yet, and is how
+	// it can be let in.
+	SignIn SignIn
+	// Login is who the machine was asked for, as user@host.
+	Login string
+}
+
+// SignIn is a way to be let in by a machine.
+type SignIn string
+
+const (
+	// ByPassword: with the password there, this computer's key can be added.
+	ByPassword SignIn = "password"
+	// ByKey: the machine takes nothing but keys, so somebody who is on it has to.
+	ByKey SignIn = "key"
+)
+
+// denied is ssh's word for it, with who was asked for and what would do.
+var denied = regexp.MustCompile(`(?m)^(?:(\S+@\S+): )?Permission denied \(([^)]*)\)`)
+
+func notLetIn(said string) *Refused {
+	r := &Refused{Message: "It doesn't know this Mac yet, and only takes SSH keys.", SignIn: ByKey}
+	m := denied.FindStringSubmatch(said)
+	if m == nil {
+		return r
+	}
+	r.Login = m[1]
+	if strings.Contains(m[2], "password") || strings.Contains(m[2], "keyboard-interactive") {
+		r.Message, r.SignIn = "It doesn't know this Mac yet. Its password lets this Mac in.", ByPassword
+	}
+	return r
+}
 
 func (r *Refused) Error() string { return r.Message }
 
@@ -224,9 +262,9 @@ func explain(ctx context.Context, address string, err error, said string) error 
 	}
 	switch {
 	case has("REMOTE HOST IDENTIFICATION HAS CHANGED", "Host key verification failed"):
-		return &Refused{"This machine's identity isn't the one SSH knows. If you rebuilt it, connect to it once in a terminal and accept it."}
+		return &Refused{Message: "This machine's identity isn't the one SSH knows. If you rebuilt it, connect to it once in a terminal and accept it."}
 	case has("Permission denied", "Too many authentication failures"):
-		return &Refused{"The machine didn't accept your SSH key. Check that \"ssh " + address + "\" works in a terminal without asking for a password."}
+		return notLetIn(said)
 	case has("Could not resolve hostname"):
 		return errors.New("There is no machine by that address.")
 	case has("Connection refused"):

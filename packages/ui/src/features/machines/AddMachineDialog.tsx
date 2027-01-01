@@ -17,6 +17,7 @@ import { machineStatusLine } from "@/lib/machineNames";
 import { MachineAdd, MachineConnect, MachineRemove, MachineSSHHosts } from "../../../wailsjs/go/main/App";
 import { openMachineFolder } from "./machineDialogs";
 import { MachineDot } from "./MachineDot";
+import { MachineSignIn } from "./MachineSignIn";
 
 /** Adds a computer by its SSH address, and stays until it is connected or can't be. */
 export function AddMachineDialog({ onClose }: { onClose: () => void }) {
@@ -78,6 +79,7 @@ export function AddMachineDialog({ onClose }: { onClose: () => void }) {
                   <div className="mt-0.5 select-text text-xs leading-relaxed text-muted-foreground">
                     {machine ? machineStatusLine(machine) : "Connecting…"}
                   </div>
+                  {machine?.signIn ? <MachineSignIn machine={machine} autoFocus /> : null}
                 </div>
               </div>
             </DialogBody>
@@ -87,9 +89,12 @@ export function AddMachineDialog({ onClose }: { onClose: () => void }) {
                   <Button size="sm" variant="ghost" onClick={() => void change()}>
                     Change address
                   </Button>
-                  <Button size="sm" onClick={() => void MachineConnect(machineId)}>
-                    Try again
-                  </Button>
+                  {/* With a password to give, that is what there is to try. */}
+                  {machine?.signIn === "password" ? null : (
+                    <Button size="sm" onClick={() => void MachineConnect(machineId)}>
+                      Try again
+                    </Button>
+                  )}
                 </>
               ) : (
                 <>

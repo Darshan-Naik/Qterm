@@ -13,6 +13,10 @@ export type Machine = {
   status: MachineStatus;
   /** Why it isn't connected. */
   problem?: string;
+  /** Set when that is because it doesn't know this Mac: how it can be let in. */
+  signIn?: "password" | "key";
+  /** Who it was asked for there, as user@host. */
+  login?: string;
   os?: string;
   version?: string;
   /** It runs another build of Qterm, and is too busy to be restarted on this one. */
@@ -34,7 +38,10 @@ export function pathOnMachine(path: string): string {
   return path.replace(ON_MACHINE, "") || "/";
 }
 
-/** A machine's own Home, which is no folder to rename, colour or remove. */
+/** A machine's own Home, as a project. */
+export const homeOnMachine = (machineId: string): string => `home@${machineId}`;
+
+/** Whether a project is one: it is no folder to rename, colour or remove. */
 export function isMachineHome(projectId: string): boolean {
   return projectId.startsWith("home@");
 }
