@@ -301,3 +301,22 @@ func writeInlineTable(b *strings.Builder, key string, m map[string]string) {
 	}
 	fmt.Fprintf(b, "%s = { %s }\n", key, strings.Join(pairs, ", "))
 }
+
+// MCPInlineTOML is servers as the value of mcp_servers, on one line.
+func MCPInlineTOML(servers []NamedMCPServer) string {
+	entries := make([]string, len(servers))
+	for i, s := range servers {
+		args := make([]string, len(s.Args))
+		for j, arg := range s.Args {
+			args[j] = tomlQuote(arg)
+		}
+		var env strings.Builder
+		writeInlineTable(&env, "env", s.Env)
+		entry := "command = " + tomlQuote(s.Command) + ", args = [" + strings.Join(args, ", ") + "]"
+		if env.Len() > 0 {
+			entry += ", " + strings.TrimSpace(env.String())
+		}
+		entries[i] = tomlQuote(s.Name) + " = { " + entry + " }"
+	}
+	return "{ " + strings.Join(entries, ", ") + " }"
+}

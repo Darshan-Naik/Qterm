@@ -37,6 +37,9 @@ func (m mcpServers) ListProject(projectPath string) []core.ToolItem {
 	return append(out, localServers(project)...)
 }
 
+// PortMCP implements core.MCPPorter.
+func (m mcpServers) PortMCP(name string) (core.MCPServer, bool) { return m.userStore().PortMCP(name) }
+
 func localServers(project map[string]any) []core.ToolItem {
 	raw, err := json.Marshal(project["mcpServers"])
 	if err != nil {
@@ -138,4 +141,15 @@ func (mcpServers) run(scope, projectPath, action string, args ...string) error {
 	cliArgs := append([]string{"mcp", action, "--scope", scope, "--"}, args...)
 	_, err = core.RunCLIIn(dir, mcpCommandTimeout, bin, cliArgs...)
 	return err
+}
+
+// MCPOption implements core.MCPTaker. With "=" the flag takes this one file;
+// without, it takes every word that follows it.
+func (adapter) MCPOption(servers []core.NamedMCPServer) core.MCPOption {
+	byName := map[string]any{}
+	for _, s := range servers {
+		byName[s.Name] = map[string]any{"type": "stdio", "command": s.Command, "args": s.Args, "env": s.Env}
+	}
+	file, _ := json.Marshal(map[string]any{"mcpServers": byName})
+	return core.MCPOption{Flag: "--mcp-config=", File: string(file)}
 }

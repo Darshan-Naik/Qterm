@@ -370,9 +370,11 @@ type LaunchOptions struct {
 	Cwd       string
 	ResumeID  string
 	ExtraArgs string
-	// Instructions are the user's standing ones; DataDir is where the app
-	// keeps the file they are handed over in.
+	// Instructions are the user's standing ones, and MCPServers what it gets
+	// besides its own; DataDir is where the app keeps the files they are handed
+	// over in.
 	Instructions string
+	MCPServers   []NamedMCPServer
 	DataDir      string
 }
 

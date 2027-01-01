@@ -136,6 +136,15 @@ func Env(dir string) []string {
 	return overlay(os.Environ(), Load(dir))
 }
 
+// Once is Env for a process that needs it a single time: nothing is kept, nor
+// captured again.
+func Once(dir string) []string {
+	if !enabled() {
+		return os.Environ()
+	}
+	return overlay(os.Environ(), captureShell(dir))
+}
+
 // overlay lays captured over base; PATH is captured's followed by base's.
 func overlay(base, captured []string) []string {
 	if captured == nil {

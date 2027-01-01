@@ -21,6 +21,16 @@ type MCPServer struct {
 	Env     map[string]string `json:"env,omitempty"`
 	URL     string            `json:"url,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
+	// ClientID and ClientSecret are what a shared server's sign-in uses where
+	// the app can't register itself. No agent's own configuration has them.
+	ClientID     string `json:"clientId,omitempty"`
+	ClientSecret string `json:"clientSecret,omitempty"`
+}
+
+// NamedMCPServer is a server under the name an agent is to know it by.
+type NamedMCPServer struct {
+	Name string
+	MCPServer
 }
 
 // MCPEdit adds a server, or changes the one named by PreviousName.

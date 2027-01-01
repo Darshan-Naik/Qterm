@@ -17,6 +17,6 @@ var guideLines = []string{
 	"- Work for another agent or model, or alongside yours: delegate_task, on any agent from list_agents. Its result comes back to you as a message.",
 	"- Several substantial pieces that need coordinating as they go, or the user asks for a team: become_orchestrator makes this session the lead of one.",
 	"- Work that should not touch this checkout: switch_to_worktree moves this session to a branch of its own.",
-	"- The app itself, when the user asks: update_settings for its theme and any other setting, add_project, update_project and remove_project, archive_session, reopen_session and pin_session, manage_orchestrator. list_agents says how much of each agent's usage is left.",
+	"- The app itself, when the user asks: update_settings for its theme and any other setting, update_shared_mcp for the MCP servers all agents share, add_project, update_project and remove_project, archive_session, reopen_session and pin_session, manage_orchestrator. list_agents says how much of each agent's usage is left.",
 	"- A tag in the user's message names something here: `@session:<name>:<id>` a session (read_session_output), `@project:<name>:<id>` a project (its id is projectId), `@agent:<name>:<agent>/<model>` who to give work to (delegate_task).",
 }

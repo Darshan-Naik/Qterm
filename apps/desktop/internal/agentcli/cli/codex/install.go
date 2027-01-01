@@ -403,5 +403,11 @@ func (adapter) InstructionOption(text string) (string, string) {
 	return "-c developer_instructions=", string(quoted)
 }
 
+// MCPOption implements core.MCPTaker. The CLI lays the value over the servers
+// of the user's own configuration, which stay.
+func (adapter) MCPOption(servers []core.NamedMCPServer) core.MCPOption {
+	return core.MCPOption{Flag: "-c mcp_servers=", File: core.MCPInlineTOML(servers), Inline: true}
+}
+
 // CLIInstallCommand installs the Codex CLI from npm.
 func (adapter) CLIInstallCommand() string { return "npm install -g @openai/codex" }

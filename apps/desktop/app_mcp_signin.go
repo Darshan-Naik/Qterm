@@ -51,6 +51,9 @@ func (a *App) SignInToMcpServer(sessionID, projectID, adapterID, server, label s
 	if in.Label == "" {
 		in.Label = in.Server
 	}
+	if first := a.sharedSignInFirst(in.SessionID, in.Server); first != "" {
+		return "", errors.New(first)
+	}
 	command := a.mcpLoginCommand(in.ProjectID, in.AdapterID, in.Server)
 	if command == "" {
 		return "", errors.New("This agent has no sign-in for that server.")

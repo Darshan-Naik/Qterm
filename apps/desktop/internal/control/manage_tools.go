@@ -13,7 +13,12 @@ type ManageHost interface {
 	ManageOrchestrator(callerSessionID string, args map[string]any) (any, error)
 	ReadSettings(callerSessionID string, args map[string]any) (any, error)
 	UpdateSettings(callerSessionID string, args map[string]any) (any, error)
+	ListSharedMCP(callerSessionID string, args map[string]any) (any, error)
+	UpdateSharedMCP(callerSessionID string, args map[string]any) (any, error)
 }
+
+// SharedMCPActions is what update_shared_mcp does.
+var SharedMCPActions = []any{"add", "move", "remove", "on", "off"}
 
 type manageTool struct {
 	Tool
@@ -86,6 +91,25 @@ var manageToolList = []manageTool{
 			"changes": map[string]any{"type": "object", "description": "Setting key to its new value."},
 		}),
 	}, ManageHost.UpdateSettings},
+	{Tool{
+		Name:        "list_shared_mcp",
+		Description: "The MCP servers the user shares between all their agents, how each is doing, and those an agent has only for itself, which can be moved to the shared ones.",
+		InputSchema: objectSchema(nil, map[string]any{}),
+	}, ManageHost.ListSharedMCP},
+	{Tool{
+		Name:        "update_shared_mcp",
+		Description: "Add an MCP server for all the user's agents, make one an agent has shared (move), remove a shared one, or switch it on or off for one agent. Only when the user asked; they are asked to confirm. Agents have it from their next start. Never ask for a key in the chat: leave its value empty in env or headers and have the user fill it in under Settings, MCP servers, which is also where they sign in.",
+		InputSchema: objectSchema([]string{"action", "name"}, map[string]any{
+			"action":  map[string]any{"type": "string", "enum": SharedMCPActions},
+			"name":    map[string]any{"type": "string", "description": "The server's name."},
+			"command": map[string]any{"type": "string", "description": "To add one that runs here: its command, without arguments."},
+			"args":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Its arguments."},
+			"env":     map[string]any{"type": "object", "description": "Its environment variables."},
+			"url":     map[string]any{"type": "string", "description": "To add one that is reached over the network: its address."},
+			"headers": map[string]any{"type": "object", "description": "Headers it is called with."},
+			"agentId": map[string]any{"type": "string", "description": "For move, on and off: the agent, from list_shared_mcp."},
+		}),
+	}, ManageHost.UpdateSharedMCP},
 }
 
 const archiveSession = "archive_session"

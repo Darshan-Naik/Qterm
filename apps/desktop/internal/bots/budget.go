@@ -49,6 +49,8 @@ var handOverTools = map[string]bool{
 	"manage_orchestrator": true,
 	"read_settings":       true,
 	"update_settings":     true,
+	"list_shared_mcp":     true,
+	"update_shared_mcp":   true,
 	"notify_user":         true,
 	"create_schedule":     true,
 	"list_schedules":      true,

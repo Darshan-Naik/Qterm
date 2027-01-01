@@ -62,7 +62,7 @@ func (a *App) liveServers(sessionID string) ([]mcp.ChatServer, core.ChatConnecti
 	if err != nil || rows == nil {
 		return nil, conn, false
 	}
-	return liveChatServers(rows), conn, true
+	return a.showShared(sessionID, liveChatServers(rows)), conn, true
 }
 
 // diagnoseServerCall is told about a tool server call that failed: when

@@ -139,7 +139,8 @@ func (a *App) writeResumeCommand(qtermID, cli, sessionID string) {
 	if qtermID == "" || cli == "" || sessionID == "" {
 		return
 	}
-	cmd, err := a.agentResumeCommand(cli, sessionID)
+	meta, _ := a.sessionMeta(qtermID)
+	cmd, err := a.agentResumeCommand(cli, sessionID, meta.Cwd)
 	if err != nil {
 		return
 	}

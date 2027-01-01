@@ -47,13 +47,13 @@ func (a *App) ChatMcpServers(sessionID string) any {
 	mcpConn, ok := core.AsChatMCP(conn)
 	if !ok {
 		// Fall back to configured bridge servers for this session.
-		return chatServersFromConfig(a.acpMCPServers(sessionID))
+		return a.showShared(sessionID, chatServersFromConfig(a.acpMCPServers(sessionID)))
 	}
 	rows, err := mcpConn.MCPServers()
 	if err != nil || rows == nil {
-		return chatServersFromConfig(a.acpMCPServers(sessionID))
+		return a.showShared(sessionID, chatServersFromConfig(a.acpMCPServers(sessionID)))
 	}
-	out := liveChatServers(rows)
+	out := a.showShared(sessionID, liveChatServers(rows))
 	_, canToggle := conn.(core.ChatMCPToggler)
 	_, hasTools := conn.(core.ChatMCPTools)
 	hasLogs := a.keepsServerLogs(sessionID)
@@ -112,6 +112,10 @@ func (a *App) ChatMcpReconnect(sessionID, name string) mcp.ReconnectResult {
 	name = strings.TrimSpace(name)
 	if sessionID == "" || name == "" {
 		return mcp.ReconnectResult{OK: false, Error: "Need a session and server name.", Servers: nil}
+	}
+	if first := a.sharedSignInFirst(sessionID, name); first != "" {
+		servers, _ := ChatServersSlice(a.ChatMcpServers(sessionID))
+		return mcp.ReconnectResult{OK: false, Error: first, Servers: servers}
 	}
 	conn, err := a.ensureACP(sessionID)
 	if err != nil {

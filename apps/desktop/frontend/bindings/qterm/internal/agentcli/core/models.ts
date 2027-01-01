@@ -130,6 +130,13 @@ export interface MCPServer {
     "env"?: { [_ in string]?: string } | null;
     "url"?: string;
     "headers"?: { [_ in string]?: string } | null;
+
+    /**
+     * ClientID and ClientSecret are what a shared server's sign-in uses where
+     * the app can't register itself. No agent's own configuration has them.
+     */
+    "clientId"?: string;
+    "clientSecret"?: string;
 }
 
 /**

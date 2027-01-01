@@ -415,6 +415,8 @@ func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
 	return st, nil
 }
 
+// acpMCPServers are the tool servers a chat gets: the app's own, and those the
+// user shares between agents.
 func (a *App) acpMCPServers(sessionID string) []map[string]any {
 	exe, _ := os.Executable()
 	if exe == "" {
@@ -450,12 +452,12 @@ func (a *App) acpMCPServers(sessionID string) []map[string]any {
 		envList = append(envList, map[string]any{"name": k, "value": fmt.Sprint(v)})
 	}
 	args, _ := server["args"].([]any)
-	return []map[string]any{{
+	return append([]map[string]any{{
 		"name":    "qterm",
 		"command": server["command"],
 		"args":    args,
 		"env":     envList,
-	}}
+	}}, a.sharedForChat(sessionID)...)
 }
 
 // closeACP ends a session's chat agent, and whatever it had under way.

@@ -1,6 +1,8 @@
 package core
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,6 +50,50 @@ func InstructionArgs(a Adapter, dataDir, text string) string {
 		return ""
 	}
 	return " " + option + `"$(cat ` + ShellQuote(path) + `)"`
+}
+
+// MCPTaker is an adapter whose terminal command takes MCP servers for the one
+// session, besides those in its own configuration.
+type MCPTaker interface {
+	MCPOption(servers []NamedMCPServer) MCPOption
+}
+
+// MCPOption is how a command line names servers. They are in a file, for the
+// same reasons the instructions are.
+type MCPOption struct {
+	// Flag goes right before the file's path, or with Inline before what is in it.
+	Flag   string
+	File   string
+	Inline bool
+}
+
+// TakesMCPServers reports whether the agent can be given servers when it starts
+// in a terminal.
+func TakesMCPServers(a Adapter) bool {
+	_, ok := a.(MCPTaker)
+	return ok
+}
+
+// MCPArgs is what a typed launch command gets so its agent has the servers, a
+// leading space included; "" when there are none or the CLI can't take them.
+func MCPArgs(a Adapter, dataDir string, servers []NamedMCPServer) string {
+	taker, ok := a.(MCPTaker)
+	if !ok || dataDir == "" || len(servers) == 0 {
+		return ""
+	}
+	option := taker.MCPOption(servers)
+	// Named by what is in it: sessions in other projects may get other servers,
+	// and one that is starting still has its file to read.
+	sum := sha256.Sum256([]byte(option.File))
+	path := filepath.Join(Dir(dataDir), "mcp", a.ID()+"-"+hex.EncodeToString(sum[:6])+".txt")
+	if err := writeIfChanged(path, option.File); err != nil {
+		println("agent MCP servers:", err.Error())
+		return ""
+	}
+	if option.Inline {
+		return " " + option.Flag + `"$(cat ` + ShellQuote(path) + `)"`
+	}
+	return " " + option.Flag + ShellQuote(path)
 }
 
 // writeIfChanged replaces the file in one step, so a shell reading it never

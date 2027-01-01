@@ -22,6 +22,9 @@ import * as machines$0 from "./internal/machines/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as openports$0 from "./internal/openports/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as sharedmcp$0 from "./internal/sharedmcp/models.js";
 
 /**
  * ActivityLook is the picked style, ready to draw.
@@ -334,6 +337,39 @@ export enum DoodleMenu {
     DoodleMenuHide = "hide",
     DoodleMenuShow = "show",
 };
+
+/**
+ * FoundMCPAgent is an agent that has a server.
+ */
+export interface FoundMCPAgent {
+    "adapterId": string;
+    "name": string;
+}
+
+/**
+ * FoundMCPServer is a server in the agents' own configuration.
+ */
+export interface FoundMCPServer {
+    "name": string;
+    "type": string;
+
+    /**
+     * Target is its command or address, without what may be a key.
+     */
+    "target": string;
+    "agents": FoundMCPAgent[] | null;
+
+    /**
+     * Project is the folder of the one it is for, "" when it is for all.
+     */
+    "project": string;
+    "canMove": boolean;
+
+    /**
+     * Shared: there is a shared one with its name or address.
+     */
+    "shared": boolean;
+}
 
 /**
  * HandedText is what TakeHandedText found.
@@ -675,6 +711,65 @@ export interface SessionDTO {
      * LimitResume is set while its agent waits for a usage limit to reset.
      */
     "limitResume"?: config$0.LimitResume | null;
+}
+
+/**
+ * SharedMCPAgent is an agent that can be given shared servers.
+ */
+export interface SharedMCPAgent {
+    "adapterId": string;
+    "name": string;
+
+    /**
+     * Terminal: its terminal sessions get them too, not only its chats.
+     */
+    "terminal": boolean;
+}
+
+/**
+ * SharedMCPServer is a shared server as a page is given it. The keys of Env and
+ * Headers are real; their values never leave the engine.
+ */
+export interface SharedMCPServer {
+    "id": string;
+    "name": string;
+    "type": string;
+    "command": string;
+    "args": string[] | null;
+    "url": string;
+    "env": { [_ in string]?: string } | null;
+    "headers": { [_ in string]?: string } | null;
+
+    /**
+     * ClientID is the user's own, for a server that doesn't let the app register.
+     */
+    "clientId"?: string;
+
+    /**
+     * OffFor are the agents it is switched off for.
+     */
+    "offFor": string[] | null;
+    "oauth": boolean;
+    "signedIn": boolean;
+
+    /**
+     * Status is unknown, checking, connected, needs-auth or failed.
+     */
+    "status": string;
+    "detail": string;
+
+    /**
+     * unix milliseconds
+     */
+    "checkedAt": number;
+    "tools": sharedmcp$0.Tool[] | null;
+}
+
+/**
+ * SharedMCPSignIn is a sign-in under way: the page the user agrees on.
+ */
+export interface SharedMCPSignIn {
+    "url": string;
 }
 
 /**

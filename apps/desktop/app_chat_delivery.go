@@ -257,16 +257,18 @@ func (a *App) stopCLIInPTY(sessionID string) {
 }
 
 // agentLaunchCommand is what is typed to start an agent in a terminal, with
-// the user's standing instructions for it.
+// the user's standing instructions for it and the MCP servers they share.
 func (a *App) agentLaunchCommand(adapterID string, opts agentcli.LaunchOptions) (string, error) {
 	opts.Instructions, opts.DataDir = a.ResolveAgentInstructions(adapterID), a.store.DataDir()
+	opts.MCPServers = a.sharedLaunch(adapterID, opts.Cwd)
 	return agentcli.LaunchCommand(adapterID, opts)
 }
 
 // agentResumeCommand is the same for continuing a conversation.
-func (a *App) agentResumeCommand(adapterID, resumeID string) (string, error) {
+func (a *App) agentResumeCommand(adapterID, resumeID, cwd string) (string, error) {
 	return agentcli.ResumeCommand(adapterID, agentcli.LaunchOptions{
 		ResumeID: resumeID, Instructions: a.ResolveAgentInstructions(adapterID), DataDir: a.store.DataDir(),
+		MCPServers: a.sharedLaunch(adapterID, cwd),
 	})
 }
 
@@ -285,7 +287,7 @@ func (a *App) launchCLIInPTY(sessionID string) {
 		SessionID: sessionID, Cwd: meta.Cwd, ResumeID: meta.AgentSessionID, ExtraArgs: meta.ExtraArgs,
 	})
 	if (err != nil || strings.TrimSpace(cmd) == "") && meta.AgentSessionID != "" {
-		cmd, _ = a.agentResumeCommand(adapterID, meta.AgentSessionID)
+		cmd, _ = a.agentResumeCommand(adapterID, meta.AgentSessionID, meta.Cwd)
 	}
 	if strings.TrimSpace(cmd) == "" {
 		return

@@ -121,6 +121,7 @@ type App struct {
 	failureHooks           []turnFailureHook
 	tasks                  taskTimers // delegated work whose turn has just ended
 	agentLogins            accountBook
+	sharedMCPs             sharedMCP                    // use sharedServers()
 	askLimitReset          func(adapterID string) int64 // overrides the usage service (tests)
 	botBudgetOnce          sync.Once
 	botBudgets             *bots.Budgets
@@ -340,6 +341,9 @@ func (a *App) shutdown() {
 		a.closeSecondaryWindows()
 		a.closeAllSideChats()
 		a.closeAllACP()
+		if a.sharedMCPs.signIns != nil {
+			a.sharedMCPs.signIns.Close()
+		}
 		if a.lsp != nil {
 			a.lsp.ShutdownAll()
 		}

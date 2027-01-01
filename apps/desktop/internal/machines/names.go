@@ -136,7 +136,7 @@ func (n names) argsBack(method string, args []json.RawMessage) []json.RawMessage
 // is relative there, and is left as it is.
 var pathFields = map[string]bool{
 	"path": true, "cwd": true, "worktree": true, "dir": true, "filePath": true, "root": true, "worktreePath": true,
-	"parent": true,
+	"parent": true, "project": true,
 }
 
 // pathCalls answer with paths and nothing around them.

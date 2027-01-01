@@ -161,7 +161,7 @@ func defaultLaunchCommand(a core.Adapter, opts core.LaunchOptions) (string, erro
 		cmd = core.ShellQuote(path)
 	}
 	// Ahead of the extra arguments, so what they say wins.
-	cmd += core.InstructionArgs(a, opts.DataDir, opts.Instructions)
+	cmd += sessionArgs(a, opts)
 	if extra := strings.TrimSpace(opts.ExtraArgs); extra != "" {
 		cmd += " " + extra
 	}
@@ -187,7 +187,12 @@ func resumeCommand(a core.Adapter, opts core.LaunchOptions) (string, error) {
 	if cmd == "" {
 		return "", fmt.Errorf("%s has no resume command", a.Name())
 	}
-	return cmd + core.InstructionArgs(a, opts.DataDir, opts.Instructions), nil
+	return cmd + sessionArgs(a, opts), nil
+}
+
+// sessionArgs is what the app adds to a typed command.
+func sessionArgs(a core.Adapter, opts core.LaunchOptions) string {
+	return core.MCPArgs(a, opts.DataDir, opts.MCPServers) + core.InstructionArgs(a, opts.DataDir, opts.Instructions)
 }
 
 // GuardMissingCLI wraps a typed launch command so a missing agent CLI offers

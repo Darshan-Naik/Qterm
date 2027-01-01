@@ -201,6 +201,17 @@ apps/desktop/app_agent_accounts.go, internal/agentcli/core/accounts.go, packages
   # an agent, are an account's (agentpick.Key). Never move a session to another account
   # without the user saying so, a used up plan included.
 
+apps/desktop/internal/sharedmcp/, app_shared_mcp*.go
+  # MCP servers the user adds and signs in to once, for every agent. An agent is never given
+  # the real one: it starts this app's binary (`mcp-run <id>`, run.go), which runs the command
+  # (stdio.go) or carries the calls over HTTP (bridge.go, oldsse.go) with the keys and the
+  # sign-in (auth.go, oauth.go, signin.go). Those stay in <data>/shared-mcp, 0600: never in an
+  # agent's files, an argument, a log or an error (Said, hidden), and a page gets a key's name
+  # with its value empty. Each agent has a process per server, so a token is renewed under the
+  # file's lock, and kept before it is used. Chats get them in acpMCPServers; a terminal's
+  # command does where the adapter is a core.MCPTaker. A server the agent has itself under the
+  # same name wins. Changes are for sessions that start after them.
+
 apps/desktop/internal/agentusage/
   # token totals and plan limits: one Source per agent (source.go), kept live by Service
 

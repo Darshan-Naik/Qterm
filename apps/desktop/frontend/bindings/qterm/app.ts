@@ -16,6 +16,9 @@ import * as activity$0 from "./internal/activity/models.js";
 import * as agentcli$0 from "./internal/agentcli/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as core$0 from "./internal/agentcli/core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as agentusage$0 from "./internal/agentusage/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -199,6 +202,14 @@ export function AgentAccounts(adapterID: string, fresh: boolean): $CancellablePr
  */
 export function AgentCLIInstalls(fresh: boolean): $CancellablePromise<$models.AgentCLIInstall[] | null> {
     return $Call.ByID(3755477736, fresh);
+}
+
+/**
+ * AgentMCPServers lists the servers the agents on this computer have
+ * themselves, one that several have only once.
+ */
+export function AgentMCPServers(): $CancellablePromise<$models.FoundMCPServer[] | null> {
+    return $Call.ByID(1140930138);
 }
 
 /**
@@ -1263,6 +1274,14 @@ export function CheckProviderUpdates(adapterID: string, fresh: boolean): $Cancel
 }
 
 /**
+ * CheckSharedMCPServer connects to a server as an agent would, and says how
+ * that went.
+ */
+export function CheckSharedMCPServer(id: string): $CancellablePromise<$models.SharedMCPServer> {
+    return $Call.ByID(2992948725, id);
+}
+
+/**
  * CheckoutAt is the checkout of a project that folder is in, or "" when it is
  * in none of them.
  */
@@ -1615,6 +1634,14 @@ export function EndDoodlePreview(): $CancellablePromise<void> {
  */
 export function FetchAppReleaseNotes(version: string): $CancellablePromise<string> {
     return $Call.ByID(3384308604, version);
+}
+
+/**
+ * FinishSharedMCPSignIn ends a sign-in with the address the browser ended on,
+ * for a server of a computer that browser can't reach.
+ */
+export function FinishSharedMCPSignIn(id: string, redirectURL: string): $CancellablePromise<void> {
+    return $Call.ByID(3557051443, id, redirectURL);
 }
 
 /**
@@ -2729,6 +2756,15 @@ export function MoveBotBubble(botID: string, x: number, y: number): $Cancellable
     return $Call.ByID(648051459, botID, x, y);
 }
 
+/**
+ * MoveMCPServerToShared shares a server the agents have themselves, and takes it
+ * out of their own configuration, or with keep leaves it there. An error after
+ * it was shared names who still has it: moving it again finishes that.
+ */
+export function MoveMCPServerToShared(name: string, adapterIDs: string[] | null, keep: boolean): $CancellablePromise<$models.SharedMCPServer> {
+    return $Call.ByID(3505919931, name, adapterIDs, keep);
+}
+
 export function MoveProjectToGroup(projectID: string, groupID: string): $CancellablePromise<void> {
     return $Call.ByID(1943257139, projectID, groupID);
 }
@@ -3059,6 +3095,13 @@ export function RemoveProject(id: string): $CancellablePromise<void> {
 
 export function RemoveProjectGroup(id: string): $CancellablePromise<void> {
     return $Call.ByID(3997384049, id);
+}
+
+/**
+ * RemoveSharedMCPServer takes a server from every agent, its sign-in included.
+ */
+export function RemoveSharedMCPServer(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4116527443, id);
 }
 
 export function RemoveStashedPrompt(id: string): $CancellablePromise<void> {
@@ -3557,6 +3600,14 @@ export function SaveResumeAfterLimit(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(783512982, on);
 }
 
+/**
+ * SaveSharedMCPServer adds a server (id "") or changes one. An env or header
+ * key sent with no value keeps the one it has; a key left out is removed.
+ */
+export function SaveSharedMCPServer(id: string, name: string, config: core$0.MCPServer): $CancellablePromise<$models.SharedMCPServer> {
+    return $Call.ByID(4117200744, id, name, config);
+}
+
 export function SaveShell(shell: string): $CancellablePromise<void> {
     return $Call.ByID(2920745218, shell);
 }
@@ -3910,11 +3961,32 @@ export function SetSessionView(sessionID: string, view: string): $CancellablePro
 }
 
 /**
+ * SetSharedMCPAgent switches a server on or off for one agent.
+ */
+export function SetSharedMCPAgent(id: string, adapterID: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4107066155, id, adapterID, on);
+}
+
+/**
  * SetUnsavedWork is a window saying whether it holds text that was typed but not
  * saved or sent, and which files some of it belongs in.
  */
 export function SetUnsavedWork(window: string, held: boolean, files: $models.UnsavedFile[] | null): $CancellablePromise<void> {
     return $Call.ByID(3847739074, window, held, files);
+}
+
+/**
+ * SharedMCPAgents are the agents on this computer that can be given them.
+ */
+export function SharedMCPAgents(): $CancellablePromise<$models.SharedMCPAgent[] | null> {
+    return $Call.ByID(206362902);
+}
+
+/**
+ * SharedMCPServers lists the shared servers, in the order they were added.
+ */
+export function SharedMCPServers(): $CancellablePromise<$models.SharedMCPServer[] | null> {
+    return $Call.ByID(332081960);
 }
 
 /**
@@ -3968,6 +4040,14 @@ export function ShowQuickEntry(): $CancellablePromise<void> {
 }
 
 /**
+ * SignInSharedMCPServer starts signing in to a server and returns the page to
+ * open for it. How it ends shows in the server's status.
+ */
+export function SignInSharedMCPServer(id: string): $CancellablePromise<$models.SharedMCPSignIn> {
+    return $Call.ByID(4006388017, id);
+}
+
+/**
  * SignInToMcpServer runs the agent's sign-in for one of its tool servers in a
  * new visible terminal (it opens a browser) and returns its session id. Once
  * that is done the server is connected again in the chat, when sessionID is
@@ -3976,6 +4056,13 @@ export function ShowQuickEntry(): $CancellablePromise<void> {
  */
 export function SignInToMcpServer(sessionID: string, projectID: string, adapterID: string, server: string, label: string): $CancellablePromise<string> {
     return $Call.ByID(1570052461, sessionID, projectID, adapterID, server, label);
+}
+
+/**
+ * SignOutSharedMCPServer forgets a server's sign-in, for every agent.
+ */
+export function SignOutSharedMCPServer(id: string): $CancellablePromise<void> {
+    return $Call.ByID(88869416, id);
 }
 
 /**

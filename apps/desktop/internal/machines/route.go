@@ -476,7 +476,7 @@ func (mc *machine) onEvent(name string, data json.RawMessage) {
 		return
 	case "sessions:archived-changed":
 		mc.refresh.ask()
-	case "agent-installs:changed", "providers:changed", "providers:update-changed", "agent-accounts:changed", "settings:changed":
+	case "agent-installs:changed", "providers:changed", "providers:update-changed", "agent-accounts:changed", "shared-mcp:changed", "settings:changed":
 		id, _ := json.Marshal(mc.id)
 		mc.m.opts.Event(AgentsEvent, id)
 		return

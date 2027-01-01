@@ -36,6 +36,10 @@ func (stubHost) ManageOrchestrator(string, map[string]any) (any, error) {
 }
 func (stubHost) ReadSettings(string, map[string]any) (any, error)   { return "read_settings", nil }
 func (stubHost) UpdateSettings(string, map[string]any) (any, error) { return "update_settings", nil }
+func (stubHost) ListSharedMCP(string, map[string]any) (any, error)  { return "list_shared_mcp", nil }
+func (stubHost) UpdateSharedMCP(string, map[string]any) (any, error) {
+	return "update_shared_mcp", nil
+}
 
 func (stubHost) SwitchToWorktree(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
