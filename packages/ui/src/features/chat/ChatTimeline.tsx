@@ -67,7 +67,8 @@ export function ChatTimeline({
   state,
   approvals: liveApprovals,
   loaded,
-  readOnly,
+  readOnly: watched,
+  outOfReach = false,
   adapterId,
   models,
   hiddenItemId,
@@ -97,6 +98,8 @@ export function ChatTimeline({
   approvals?: ChatApproval[];
   loaded: boolean;
   readOnly: boolean;
+  /** The machine it runs on can't be reached: what it is doing now isn't known, and nothing of it can be acted on. */
+  outOfReach?: boolean;
   adapterId: string;
   models?: ChatModelOption[];
   /** An item shown elsewhere (the plan docked above the composer). */
@@ -126,6 +129,7 @@ export function ChatTimeline({
   /** Bumped when the user jumps here for a waiting request, to return to the bottom. */
   scrollToEndToken?: number;
 }) {
+  const readOnly = watched || outOfReach;
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const findOpen = useUI((s) => s.terminalFindOpen && s.focusedSessionId === sessionId);
@@ -626,12 +630,12 @@ export function ChatTimeline({
                 <ChatNextStepCard item={nextStep} shortcut onPick={onPickNextStep} onDismiss={onDismissNextStep} />
               ) : null}
 
-              <ChatBackgroundTasks tasks={backgroundTasks} onOpen={onOpenTask} onStop={readOnly ? undefined : stopTask} />
+              {outOfReach ? null : <ChatBackgroundTasks tasks={backgroundTasks} onOpen={onOpenTask} onStop={readOnly ? undefined : stopTask} />}
 
               {upNext}
 
               {/* Not while it waits on the user: then the step and the request say so. */}
-              {state.working && approvals.length === 0 ? (
+              {state.working && approvals.length === 0 && !outOfReach ? (
                 <ChatWorkingLine
                   activity={state.activity}
                   startedAt={state.turnStartedAt}

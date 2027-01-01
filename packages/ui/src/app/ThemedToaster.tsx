@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type CSSProperties } from "react";
-import { Toaster, useSonner } from "sonner";
+import { Toaster, toast, useSonner } from "sonner";
 import { useRootDark } from "@/lib/rootAttrs";
 import { toastBottom, TOAST_EDGE, TOAST_WIDTH } from "./toastPlace";
 
@@ -22,6 +22,16 @@ export function ThemedToaster() {
   useLayoutEffect(() => {
     if (toasts.length > 0) setBottom(toastBottom());
   }, [toasts.length]);
+  // Said once is enough: what fails again in the same words while they are still
+  // up is the same news.
+  useLayoutEffect(() => {
+    const seen = new Set<string>();
+    for (const t of [...toasts].reverse()) {
+      if (t.type !== "error" || typeof t.title !== "string") continue;
+      if (seen.has(t.title)) toast.dismiss(t.id);
+      else seen.add(t.title);
+    }
+  }, [toasts]);
   const offset = { bottom, right: TOAST_EDGE };
 
   return (

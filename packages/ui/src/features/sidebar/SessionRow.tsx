@@ -18,6 +18,8 @@ import {
   subscribeSessionDrag,
   trackSessionDragPoint,
 } from "@/lib/sessionDrag";
+import { machineOfPath } from "@/lib/machineNames";
+import { useAwayMachine } from "@/lib/machines";
 import { renameSession } from "@/lib/sessionRename";
 import { focusSession, promotePreviewSession } from "@/lib/sessions";
 import { selectOnClick, startSelectionAt } from "@/lib/sessionSelection";
@@ -100,6 +102,9 @@ export const SessionRow = memo(function SessionRow({
   const background = useUI((s) => backgroundDetail(s.sessionStates[id]));
   const menuOpen = useRowMenuOpen("session", id);
   const lock = useSessionLock(session);
+  const away = !!useAwayMachine(machineOfPath(session.cwd));
+  // Somebody else's to change, or out of reach.
+  const fixed = !!lock || away;
 
   const [dropMark, setDropMark] = useState<"before" | "after" | null>(null);
   const [editing, setEditing] = useState(false);
@@ -115,13 +120,13 @@ export const SessionRow = memo(function SessionRow({
   }, [dropMark]);
 
   useEffect(() => {
-    if (lock) return;
+    if (fixed) return;
     const onRename = (e: Event) => {
       if ((e as CustomEvent<string>).detail === id) setEditing(true);
     };
     window.addEventListener(RENAME_SESSION_EVENT, onRename);
     return () => window.removeEventListener(RENAME_SESSION_EVENT, onRename);
-  }, [id, lock]);
+  }, [id, fixed]);
 
   const nested = depth > 0;
   const hasFold = foldable > 0 && !!onToggleFold;
@@ -168,7 +173,8 @@ export const SessionRow = memo(function SessionRow({
       className={cn(
         "group/row relative flex min-h-8 w-full min-w-0 items-center rounded-md",
         rowLook({ active: focused, open: openInPane, selected, menuOpen, status }),
-        dragging && "opacity-50"
+        dragging && "opacity-50",
+        away && !focused && "opacity-55"
       )}
       style={nested ? { paddingLeft: depth * INDENT_PX } : undefined}
       data-session-row={id}
@@ -263,7 +269,7 @@ export const SessionRow = memo(function SessionRow({
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   if (isPreview) promotePreviewSession(id);
-                  else if (!lock) setEditing(true);
+                  else if (!fixed) setEditing(true);
                 }}
               >
                 {session.name}
@@ -272,15 +278,15 @@ export const SessionRow = memo(function SessionRow({
             {lock ? <LockMark owner={lock.owner} color={lock.color} /> : null}
             <SessionPullRequestMark session={session} />
             {/* The orb already says it is live, so its time would only repeat it. */}
-            {live || editing ? null : <SessionRowTail session={session} hideOnHover={!lock} />}
+            {live || editing ? null : <SessionRowTail session={session} hideOnHover={!fixed} />}
             {/* Keeps the archive button clear of the name while there is no time to stand on. */}
-            {live && !lock && !editing ? <span aria-hidden className="hidden w-5 shrink-0 group-hover/row:block" /> : null}
+            {live && !fixed && !editing ? <span aria-hidden className="hidden w-5 shrink-0 group-hover/row:block" /> : null}
           </span>
           {projectLine ? <SessionProjectLine line={projectLine} /> : null}
         </span>
       </div>
 
-      {lock || editing ? null : (
+      {fixed || editing ? null : (
         <button
           type="button"
           tabIndex={-1}

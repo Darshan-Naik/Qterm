@@ -10,10 +10,13 @@ import {
 } from "@/components/ui/context-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { GitDirtyDot } from "@/features/git";
+import { MachineAwayMenuItems } from "@/features/machines";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { checkoutId, checkoutInFront } from "@/lib/checkout";
 import { confirm } from "@/lib/confirm";
 import { goToWorktree, pickWorktree } from "@/lib/goToProject";
+import { machineOfPath } from "@/lib/machineNames";
+import { useAwayMachine } from "@/lib/machines";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { removeWorktree as deleteWorktree } from "@/lib/removeWorktree";
 import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
@@ -58,6 +61,7 @@ export function WorktreeGroup({
 }) {
   const { data } = useGitStatus(worktree.cwd);
   const git = data as { branch?: string; dirty?: boolean } | undefined;
+  const away = useAwayMachine(machineOfPath(worktree.cwd));
   const label = git?.branch || worktree.label;
   const foldKey = worktreeFoldKey(worktree.cwd);
   const folded = useIsFolded(foldKey);
@@ -168,7 +172,7 @@ export function WorktreeGroup({
               {git?.dirty ? <GitDirtyDot /> : null}
             </button>
 
-            {projectId ? (
+            {projectId && !away ? (
               <WithTooltip label="New session">
                 <button
                   type="button"
@@ -187,7 +191,11 @@ export function WorktreeGroup({
           </div>
         </ContextMenuTrigger>
 
-        {projectId ? (
+        {away ? (
+          <ContextMenuContent className="min-w-[13rem]">
+            <MachineAwayMenuItems machine={away} />
+          </ContextMenuContent>
+        ) : projectId ? (
           <ContextMenuContent className="min-w-[13rem]">
             <ContextMenuItem onClick={() => void createAgentChat(projectId, { cwd: worktree.cwd })}>
               <Plus className="size-3.5 opacity-70" />

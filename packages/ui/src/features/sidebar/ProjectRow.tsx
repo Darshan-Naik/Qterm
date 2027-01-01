@@ -6,7 +6,8 @@ import { OrchestratorRow, useOrchestratorsData } from "@/features/orchestrators"
 import { ScheduleRow, useSidebarSchedules } from "@/features/schedules";
 import { formatTime } from "@/lib/formatTime";
 import { goToProject } from "@/lib/goToProject";
-import { isMachineHome } from "@/lib/machineNames";
+import { useAwayMachine } from "@/lib/machines";
+import { isMachineHome, machineOfPath } from "@/lib/machineNames";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { NAV_ROW_FOCUS } from "@/lib/navRows";
 import { projectAccent } from "@/lib/projectColors";
@@ -67,6 +68,7 @@ export const ProjectRow = memo(function ProjectRow({
 }) {
   // Another computer's Home: a project like the rest, but for how it looks.
   const isFarHome = isMachineHome(id);
+  const away = !!useAwayMachine(machineOfPath(path));
   const { orchestrators, roles, clis: orchestratorClis } = useOrchestratorsData();
   const botOwnSessionIds = useBotOwnSessionIds();
   const projectOrchestrators = useMemo(
@@ -317,7 +319,7 @@ export const ProjectRow = memo(function ProjectRow({
             className={cn(
               "relative flex min-w-0 flex-1 cursor-pointer items-center py-1 text-left text-read leading-tight",
               NAV_ROW_FOCUS,
-              active ? "font-medium text-foreground" : "text-foreground/80",
+              active ? "font-medium text-foreground" : away ? "text-muted-foreground" : "text-foreground/80",
               pinnedOpen
                 ? "pr-7"
                 : "pr-1 group-hover:[mask-image:linear-gradient(to_left,transparent_22px,black_46px)]"
@@ -338,7 +340,7 @@ export const ProjectRow = memo(function ProjectRow({
               ) : null}
             </span>
           </button>
-          <button
+          {away ? null : <button
             type="button"
             tabIndex={-1}
             data-no-project-drag
@@ -354,7 +356,7 @@ export const ProjectRow = memo(function ProjectRow({
             }}
           >
             <Plus className="size-3.5" />
-          </button>
+          </button>}
         </div>
       </div>
 

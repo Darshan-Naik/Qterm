@@ -54,6 +54,21 @@ export function useMachine(id: string | undefined): Machine | undefined {
   return useSyncExternalStore(subscribe, () => (id ? machines.find((m) => m.id === id) : undefined));
 }
 
+/**
+ * The machine, while it can't be reached: nothing on it can be worked with until
+ * it is back. Undefined for this computer, and for one that is connected.
+ */
+export function useAwayMachine(id: string | undefined): Machine | undefined {
+  const machine = useMachine(id);
+  return machine && machine.status !== "connected" ? machine : undefined;
+}
+
+/** The same, asked once. */
+export function awayMachine(id: string): Machine | undefined {
+  const machine = id ? machines.find((m) => m.id === id) : undefined;
+  return machine && machine.status !== "connected" ? machine : undefined;
+}
+
 /** The sessions on a machine, by id. */
 export function sessionsOnMachine(machineId: string): string[] {
   return uiStore

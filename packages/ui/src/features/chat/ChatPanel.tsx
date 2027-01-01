@@ -39,6 +39,8 @@ import { ManagedBar } from "@/features/managed";
 import { rememberSessionAgent } from "@/features/new-chat";
 import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
 import { refreshOrchestrators } from "@/features/orchestrators/useOrchestrators";
+import { MachineAwayBar } from "@/features/machines";
+import { useSessionAway } from "@/hooks/useSessionMachine";
 import { machineOfPath } from "@/lib/machineNames";
 import { useSessionViewLocked } from "@/features/panes/viewLock";
 import {
@@ -306,6 +308,7 @@ export function ChatPanel({
     void SetFocusedSession(target);
   }, [paneId, sessionId, focusId]);
 
+  const away = useSessionAway(sessionId);
   const readOnly = !!manager?.readOnly;
   const drop = useChatDrop(composerRef, readOnly);
   // The open task as it runs now (live usage), until it leaves the list.
@@ -346,7 +349,7 @@ export function ChatPanel({
     state.items,
     state.working || approvals.length > 0
   );
-  const nextStep = readOnly || chatParts.timeline ? null : askedNext;
+  const nextStep = readOnly || away || chatParts.timeline ? null : askedNext;
   const recommended = nextStep?.actions?.[0]?.label;
   const pickNextStep = useCallback(
     (answer: string) => {
@@ -378,6 +381,7 @@ export function ChatPanel({
           key={approval.id}
           approval={approval}
           sessionId={sessionId}
+          disabled={!!away}
           onRespond={(resp) => answerApproval(approval.id, resp)}
         />
       ))}
@@ -541,6 +545,14 @@ export function ChatPanel({
       !!chatParts.timeline,
   });
 
+  const awayBar = away ? (
+    <MachineAwayBar
+      machine={away}
+      note={state.working ? "The agent may still be working there." : undefined}
+      className="mb-2"
+    />
+  ) : null;
+
   const composerBlock = (
     <div className={cn(FOOT, SHORT, "flex flex-col")}>
       {/* In a short panel this scrolls, not the box, which stays in reach. */}
@@ -559,11 +571,12 @@ export function ChatPanel({
           />
         ) : null}
         {approvalBanners}
-        {nextAgent ? null : <LimitResumeBar sessionId={sessionId} />}
+        {awayBar}
+        {nextAgent ? null : <LimitResumeBar sessionId={sessionId} readOnly={!!away} />}
         <ApprovalKeysContext.Provider value={approvalKeys}>
           <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
         </ApprovalKeysContext.Provider>
-        {state.canUndoRewind && !locked ? (
+        {state.canUndoRewind && !locked && !away ? (
           <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-sm text-muted-foreground">
             <span>Conversation rewound.</span>
             <button
@@ -586,6 +599,7 @@ export function ChatPanel({
           projectId={sessionProjectId}
           adapterId={answeringId}
           disabled={readOnly}
+          away={away?.name}
           modeLocked={locked}
           working={state.working}
           waiting={approvals.length > 0}
@@ -597,7 +611,7 @@ export function ChatPanel({
           glow
           doodle={loaded ? doodle : undefined}
           toolbarActions={
-            !readOnly ? (
+            !readOnly && !away ? (
               <ExtensionComposerActions sessionId={sessionId} getText={() => composerRef.current?.getText() ?? ""} />
             ) : null
           }
@@ -698,7 +712,7 @@ export function ChatPanel({
               }
             );
           }}
-          onToggleSide={canBranch ? handleToggleSide : undefined}
+          onToggleSide={canBranch && (!away || sideShown) ? handleToggleSide : undefined}
           onSideChat={canBranch ? handleAskSide : undefined}
           onOrchestrate={canOrchestrate ? handleOrchestrate : undefined}
           onSend={composerActions.send}
@@ -754,6 +768,7 @@ export function ChatPanel({
             approvals={approvals}
             loaded={loaded}
             readOnly={readOnly}
+            outOfReach={!!away}
             adapterId={ownAdapterId}
             models={availableModels}
             upNext={
@@ -792,8 +807,8 @@ export function ChatPanel({
             nextStep={nextStep}
             onPickNextStep={pickNextStep}
             onDismissNextStep={dismissNextStep}
-            onRewind={canBranch && !locked ? handleRewind : undefined}
-            onFork={canBranch ? handleFork : undefined}
+            onRewind={canBranch && !locked && !away ? handleRewind : undefined}
+            onFork={canBranch && !away ? handleFork : undefined}
             onOpenTask={setOpenTask}
             onOpenStarted={openStarted}
             scrollToEndToken={scrollToEndToken}
@@ -816,6 +831,7 @@ export function ChatPanel({
               />
             ) : null}
             {approvalBanners}
+            {awayBar}
             <LimitResumeBar sessionId={sessionId} readOnly />
             <ManagedBar manager={manager!} sessionId={sessionId} />
           </div>
@@ -836,7 +852,7 @@ export function ChatPanel({
           sessionId={sessionId}
           task={liveTask ?? openTask}
           running={taskRuns}
-          readOnly={readOnly || !liveTask}
+          readOnly={readOnly || !!away || !liveTask}
           onClose={() => setOpenTask(null)}
         />
       ) : besideId && besideIsWorker ? (
@@ -850,7 +866,7 @@ export function ChatPanel({
         sessionId={sessionId}
         state={side}
         approvals={sideApprovals}
-        readOnly={readOnly}
+        readOnly={readOnly || !!away}
         onClose={closeSide}
         onSend={(text) => ChatSideSend(sessionId, text)}
         onInterrupt={() => {

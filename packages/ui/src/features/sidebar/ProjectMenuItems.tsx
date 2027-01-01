@@ -12,9 +12,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { openMachineFolder } from "@/features/machines";
+import { MachineAwayMenuItems, openMachineFolder } from "@/features/machines";
 import { openNewOrchestrator } from "@/features/orchestrators";
 import { openNewSchedule } from "@/features/schedules";
+import { useAwayMachine } from "@/lib/machines";
 import { isMachineHome, machineOfPath } from "@/lib/machineNames";
 import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
@@ -51,8 +52,10 @@ export function ProjectMenuItems({
   const own = isUnbound(id) ? "" : id;
   // On another machine there is no Finder, and its projects stay listed under it.
   const machineId = machineOfPath(project?.path);
+  const away = useAwayMachine(machineId);
   const named = project && !isMachineHome(id) ? project : undefined;
 
+  if (away) return <MachineAwayMenuItems machine={away} />;
   return (
     <>
       <ContextMenuItem shortcut={ProjectShortcuts.newTerminal.label} onClick={() => void createAgentChat(id)}>

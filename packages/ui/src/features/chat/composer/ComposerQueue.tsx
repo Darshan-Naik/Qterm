@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Reorder } from "motion/react";
 import { PromptText, readablePrompt, type PromptNames } from "@/features/prompt";
+import { cn } from "@/lib/utils";
 import { openChatFile } from "../chatFileLinks";
 import { parseTaskReport } from "../delegation/taskMessages";
 import type { ChatQueuedMessage } from "../types";
@@ -11,6 +12,8 @@ const canGroup = (text: string): boolean => !text.trimStart().startsWith("/");
 
 type ComposerQueueProps = {
   queued: ChatQueuedMessage[];
+  /** They are shown, and nothing can be done with them for now. */
+  disabled?: boolean;
   /** Where the files it names are. */
   cwd: string;
   /** Commands and MCP servers known to this chat, for chip details. */
@@ -29,6 +32,7 @@ type ComposerQueueProps = {
  */
 export const ComposerQueue = memo(function ComposerQueue({
   queued,
+  disabled = false,
   cwd,
   names,
   onReorder,
@@ -76,7 +80,8 @@ export const ComposerQueue = memo(function ComposerQueue({
       values={order}
       onReorder={setOrder}
       aria-label="Queued messages"
-      className="mb-2 max-h-52 divide-y divide-border/40 overflow-y-auto overflow-x-hidden rounded-xl border border-border/60 bg-composer"
+      inert={disabled}
+      className={cn(disabled && "opacity-60", "mb-2 max-h-52 divide-y divide-border/40 overflow-y-auto overflow-x-hidden rounded-xl border border-border/60 bg-composer")}
     >
       {shown.map((message, i) => (
         <ComposerQueueRow

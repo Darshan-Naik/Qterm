@@ -4,6 +4,7 @@ import { errorMessage } from "@/lib/errorMessage";
 import { homeOnMachine, type Machine } from "@/lib/machineNames";
 import { prompt } from "@/lib/prompt";
 import { createTerminal } from "@/lib/sessions";
+import { openMachineSettings } from "./shownMachine";
 import { uiStore } from "@/store/ui";
 import {
   MachineConnect,
@@ -17,6 +18,8 @@ import {
 const attempt = (work: Promise<unknown>, failed: string) => void work.catch((e) => toast.error(errorMessage(e, failed)));
 
 export const connectMachine = (m: Machine) => attempt(MachineConnect(m.id), "Could not connect");
+/** Gets a machine back that can't be reached: on its page when it has to be signed in to first. */
+export const reachMachine = (m: Machine) => (m.signIn ? openMachineSettings(m.id) : connectMachine(m));
 export const disconnectMachine = (m: Machine) => attempt(MachineDisconnect(m.id), "Could not disconnect");
 
 export async function renameMachine(m: Machine) {

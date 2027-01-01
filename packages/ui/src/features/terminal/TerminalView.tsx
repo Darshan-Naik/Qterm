@@ -69,6 +69,8 @@ import {
   scrollTerminalToBottom,
   selectAllTerminal,
 } from "./terminalEntries";
+import { MachineAwayBar } from "@/features/machines";
+import { useSessionAway } from "@/hooks/useSessionMachine";
 import { TerminalFindBar } from "./TerminalFindBar";
 
 /**
@@ -98,6 +100,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   const [scrolledUp, setScrolledUp] = useState(() => isTerminalScrolledUp(sessionId));
   const mountedFontRef = useRef(termFontSize);
   const isDrawer = isTerminalDrawerPaneId(paneId);
+  const away = useSessionAway(sessionId);
   const projectOver = useProjectDropsHere(sessionId);
 
   useEffect(() => {
@@ -314,14 +317,20 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
                 onClick={() => scrollTerminalToBottom(sessionId)}
                 className={cn(
                   "absolute right-3 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-popover px-2.5 py-1 text-meta font-medium text-foreground shadow-menu transition-colors hover:bg-hover focus-ring",
-                  exited ? "bottom-12" : "bottom-3"
+                  away ? "bottom-20" : exited ? "bottom-12" : "bottom-3"
                 )}
               >
                 <ArrowDown className="size-3" />
                 Scroll to bottom
               </button>
             ) : null}
-            {exited ? (
+            {away ? (
+              <MachineAwayBar
+                machine={away}
+                note="What you type isn't sent."
+                className="absolute inset-x-3 bottom-3 z-20 shadow-menu"
+              />
+            ) : exited ? (
               <div
                 role="status"
                 onMouseDown={(e) => e.stopPropagation()}

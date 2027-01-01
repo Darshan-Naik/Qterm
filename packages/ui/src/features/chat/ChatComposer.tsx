@@ -109,6 +109,8 @@ type ChatComposerProps = {
   projectId?: string;
   adapterId?: string;
   disabled?: boolean;
+  /** The machine it runs on, while that can't be reached. It can be written in, and sent once it is back. */
+  away?: string;
   modeLocked?: boolean;
   working?: boolean;
   /** Paused on an approval: the turn is the user's. */
@@ -179,6 +181,7 @@ export function ChatComposer({
   projectId,
   adapterId = "",
   disabled,
+  away,
   modeLocked = false,
   working = false,
   waiting = false,
@@ -287,7 +290,8 @@ export function ChatComposer({
     ];
   }, [compact, onSideChat, canOrchestrate, toggleChrome]);
   const queuedNames = useMemo(() => namesOf(commands), [commands]);
-  const canPickModel = !compact && !!onModel && !!adapterId && !disabled;
+  const held = !!disabled || !!away;
+  const canPickModel = !compact && !!onModel && !!adapterId && !held;
   const modelPicker = useModelPicker(inputRef);
   const menu = usePromptMenu({
     value: text,
@@ -360,7 +364,8 @@ export function ChatComposer({
   const isChromeCommand = !compact && CHROME_COMMAND.test(trimmedText);
   const isSideCommand = !!onSideChat && SIDE_CHAT_COMMAND.test(trimmedText);
   const isLocalCommand = isChromeCommand || isSideCommand || (canOrchestrate && ORCHESTRATE_COMMAND.test(trimmedText));
-  const canSend = !disabled && (!!trimmedText || attachments.length > 0);
+  const hasMessage = !disabled && (!!trimmedText || attachments.length > 0);
+  const canSend = hasMessage && !held;
   const queuedList = queued ?? [];
   const holdsNothing = !text && attachments.length === 0 && notes.length === 0 && queuedList.length === 0 && !dictating;
   useEffect(() => onEmptyChange?.(holdsNothing), [onEmptyChange, holdsNothing]);
@@ -446,7 +451,7 @@ export function ChatComposer({
   const stash = usePromptStash({
     inputRef,
     read: () => {
-      if (!canSend) return null;
+      if (!hasMessage) return null;
       return {
         text: packReviewNotes(inputRef.current?.value ?? text, notes),
         attachments: attachments.map(({ name, mediaType, data }) => ({ name, mediaType, data })),
@@ -483,6 +488,11 @@ export function ChatComposer({
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (menu.handleKey(e) || stash.handleKey(e)) return;
+    // The box keeps what is written; the agent can't be told anything.
+    if (held && (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey))) {
+      e.preventDefault();
+      return;
+    }
     const keyState = { busy, canSend, queuedCount: queuedList.length };
 
     if (e.key === "Escape") {
@@ -562,13 +572,15 @@ export function ChatComposer({
   const agentModes = agents.find((a) => a.id === adapterId)?.permissionModes;
   const currentModel = models.find((m) => m.id === model);
 
-  const showStop = busy && !!onInterrupt && !canSend;
+  const showStop = busy && !!onInterrupt && !canSend && !held;
   const sendDisabled = !canSend || (busy && !canQueue && !isLocalCommand);
 
   const placeholderText =
     placeholder ||
     (disabled
       ? "This session is managed"
+      : away
+        ? `${away} can't be reached. Write now, send once it is back.`
       : waiting
         ? "Answer the request above, or send a message"
         : busy && steers && canQueue
@@ -637,7 +649,7 @@ export function ChatComposer({
             mode={permissionMode}
             agentModes={agentModes}
             model={currentModel}
-            disabled={disabled}
+            disabled={held}
             nextTurnOnly={busy && midTurn?.permissionMode === false}
             onChange={onPermissionMode}
           />
@@ -650,7 +662,7 @@ export function ChatComposer({
             sessionId={sessionKey}
             used={contextUsed}
             max={contextMax}
-            locked={modeLocked || disabled}
+            locked={modeLocked || held}
             busy={busy || queuedList.length > 0 || backgroundWork}
           />
         ) : null}
@@ -660,7 +672,7 @@ export function ChatComposer({
             sessionId={sessionKey}
             adapterId={picked.adapterId}
             busy={busy || backgroundWork}
-            disabled={disabled || modeLocked}
+            disabled={held || modeLocked}
             backTo={inputRef}
           />
         ) : null}
@@ -672,7 +684,7 @@ export function ChatComposer({
             value={picked}
             emptyLabel="Select agent"
             models={models}
-            disabled={disabled}
+            disabled={held}
             onChange={pickAgent}
             switchBlocked={busy ? "Stop the agent to switch to another" : undefined}
             boosts={boosts}
@@ -736,6 +748,7 @@ export function ChatComposer({
 
       {canQueue ? (
         <ComposerQueue
+          disabled={held}
           queued={queuedList}
           cwd={projectRoot}
           names={queuedNames}

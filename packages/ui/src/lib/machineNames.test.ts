@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMachineHome, machineOfPath, machineStatusLine, machineSystem, machineTone, pathOnMachine } from "./machineNames.ts";
+import { isMachineHome, machineAway, machineOfPath, machineStatusLine, machineSystem, machineTone, pathOnMachine, type MachineStatus } from "./machineNames.ts";
 
 test("a path says which machine it is on", () => {
   assert.equal(machineOfPath("/@devbox/home/me"), "devbox");
@@ -33,4 +33,14 @@ test("a machine says what it is, once it has said", () => {
   assert.equal(machineSystem({ os: "linux", arch: "amd64" }), "Linux, Intel or AMD");
   assert.equal(machineSystem({ os: "linux" }), "Linux");
   assert.equal(machineSystem({}), "");
+});
+
+test("what is shown of a machine that can't be reached, and the way back", () => {
+  const away = (status: MachineStatus, over = {}) => machineAway({ name: "Home mac", status, ...over });
+  assert.deepEqual(away("unreachable", { problem: "It may be asleep." }), {
+    busy: false, title: "Home mac is offline", why: "It may be asleep.", action: "Try again",
+  });
+  assert.equal(away("off").action, "Connect");
+  assert.equal(away("refused", { signIn: "password" }).action, "Sign in");
+  assert.deepEqual([away("connecting").busy, away("connecting").action], [true, ""]);
 });

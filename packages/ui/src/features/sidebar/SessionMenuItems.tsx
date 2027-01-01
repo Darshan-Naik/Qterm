@@ -21,9 +21,12 @@ import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-m
 import { GiveBackMenuItem } from "@/features/bots/GiveBackMenuItem";
 import { GitMenuLabel, isSessionWorktree, openGitToolkitAt } from "@/features/git";
 import { HandoffContextSubmenu } from "@/features/handoff";
+import { MachineAwayMenuItems } from "@/features/machines";
 import { undockSession } from "@/features/panels";
 import { switchSessionView } from "@/features/panes/switchSessionView";
 import { useSessionViewLocked } from "@/features/panes/viewLock";
+import { useAwayMachine } from "@/lib/machines";
+import { machineOfPath } from "@/lib/machineNames";
 import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { archiveSession, forkSession } from "@/lib/sessionArchive";
@@ -78,9 +81,39 @@ export function SessionMenuItems({ session, onRename }: { session: SessionInfo; 
   const { data: git } = useGitStatus(inWorktree ? session.cwd : "");
   const isAgent = session.kind === "agent" || !!session.adapterId || !!session.agentCli;
   const isChat = session.view === "chat";
+  const away = useAwayMachine(machineOfPath(session.cwd));
   const noun = isAgent ? "session" : "terminal";
 
   const link = `qterm://session/${id}`;
+  const copies = (
+    <>
+      <ContextMenuItem onClick={() => copy(link, "Link copied", link)}>
+        <Link className="size-3.5" />
+        Copy link
+      </ContextMenuItem>
+      <ContextMenuItem onClick={() => copy(id, "Session ID copied")}>
+        <Copy className="size-3.5" />
+        Copy session ID
+      </ContextMenuItem>
+    </>
+  );
+  const closeTab = (
+    <ContextMenuItem shortcut={TerminalShortcuts.close.label} onClick={() => void closeSessionPanes(id)}>
+      <X className="size-3.5" />
+      Close tab
+    </ContextMenuItem>
+  );
+  if (away) {
+    return (
+      <>
+        <MachineAwayMenuItems machine={away} />
+        <ContextMenuSeparator />
+        {copies}
+        <ContextMenuSeparator />
+        {closeTab}
+      </>
+    );
+  }
   return (
     <>
       {manager ? (
@@ -108,14 +141,7 @@ export function SessionMenuItems({ session, onRename }: { session: SessionInfo; 
         </ContextMenuItem>
       )}
       <ContextMenuSeparator />
-      <ContextMenuItem onClick={() => copy(link, "Link copied", link)}>
-        <Link className="size-3.5" />
-        Copy link
-      </ContextMenuItem>
-      <ContextMenuItem onClick={() => copy(id, "Session ID copied")}>
-        <Copy className="size-3.5" />
-        Copy session ID
-      </ContextMenuItem>
+      {copies}
       <ContextMenuSeparator />
       {inWorktree && project ? (
         <ContextMenuItem
@@ -159,10 +185,7 @@ export function SessionMenuItems({ session, onRename }: { session: SessionInfo; 
         <AppWindow className="size-3.5" />
         Open in new window
       </ContextMenuItem>
-      <ContextMenuItem shortcut={TerminalShortcuts.close.label} onClick={() => void closeSessionPanes(id)}>
-        <X className="size-3.5" />
-        Close tab
-      </ContextMenuItem>
+      {closeTab}
       {manager ? null : (
         <>
           <ContextMenuSeparator />

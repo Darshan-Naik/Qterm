@@ -88,3 +88,19 @@ export function machineTone(status: MachineStatus): MachineTone {
       return "bad";
   }
 }
+
+/** What to say where something on a machine is shown, while the machine can't be reached. */
+export function machineAway(m: Pick<Machine, "name" | "status" | "problem" | "signIn">): {
+  busy: boolean;
+  title: string;
+  why: string;
+  /** What the button that gets it back says; "" while that is under way. */
+  action: string;
+} {
+  if (machineTone(m.status) === "busy") {
+    const title = m.status === "installing" ? `Setting up Qterm on ${m.name}…` : `Connecting to ${m.name}…`;
+    return { busy: true, title, why: "", action: "" };
+  }
+  if (m.status === "off") return { busy: false, title: `${m.name} isn't connected`, why: "", action: "Connect" };
+  return { busy: false, title: `${m.name} is offline`, why: m.problem ?? "", action: m.signIn ? "Sign in" : "Try again" };
+}

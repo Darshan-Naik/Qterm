@@ -160,6 +160,9 @@ apps/desktop/internal/machines/, app_machines.go, packages/ui/src/features/machi
   # ssh of its own per port, on this computer's loopback only, taken up again with the
   # connection. A localhost link in a session there means that machine's: pass the session's
   # folder to openWebLink. What runs there is found by internal/openports.
+  # While one can't be reached, what is on it says so in place (useSessionAway, useAwayMachine,
+  # MachineAwayBar, MachineAwayMenuItems): what can't be done is off or not offered, and what
+  # the user writes is kept. Never let it be found out from a failed call.
   # Hosts are published with the release and downloaded when first needed (hosts.go); the
   # app carries only their checksums.
 

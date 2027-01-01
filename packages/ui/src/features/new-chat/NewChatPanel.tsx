@@ -15,7 +15,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentModelPicker, useModelPicker, type ChatBoosts } from "@/features/agent-choices";
 import { ChatModeChoice } from "@/features/chat";
 import { runAgentInstaller } from "@/features/agent-installs";
-import { useMachine } from "@/lib/machines";
+import { useAwayMachine, useMachine } from "@/lib/machines";
 import { homeOnMachine } from "@/lib/machineNames";
 import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
@@ -42,7 +42,7 @@ import { NewChatBranchField } from "./NewChatBranchField";
 import { NewChatFirstRun } from "./NewChatFirstRun";
 import { NewChatGreeting } from "./NewChatGreeting";
 import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
-import { openMachineFolder } from "@/features/machines";
+import { MachineAwayBar, openMachineFolder } from "@/features/machines";
 import { AccountPicker } from "@/features/agent-accounts";
 import { NewChatMachinePicker } from "./NewChatMachinePicker";
 import { NewChatProjectPicker } from "./NewChatProjectPicker";
@@ -85,7 +85,8 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const { machineId, projects, projectId, project, worktrees, worktree, folder, branch, isRepo } = useNewChatPlace(draft);
   const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft, machineId);
   const machine = useMachine(machineId || undefined);
-  const missing = agent && !agent.installed ? agent : undefined;
+  const away = useAwayMachine(machineId);
+  const missing = !away && agent && !agent.installed ? agent : undefined;
   const boostsRef = useRef({ agentId: "", boosts: draft.boosts });
   boostsRef.current = { agentId: agent?.id ?? "", boosts: draft.boosts };
   const setBoosts = useCallback(
@@ -213,7 +214,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
         : kind === "schedule"
           ? Boolean(agent) && text.length > 0 && preview?.ok === true
           : draft.bot.name.trim().length > 0;
-  const canSend = ready && !sending && !missing;
+  const canSend = ready && !sending && !missing && !away;
 
   /** The worktree it was asked for, made; null when it couldn't be, which is said by its branch. */
   const makeWorktree = async (): Promise<{ path: string; setupCommand: string } | null> => {
@@ -432,6 +433,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           )}
         </div>
 
+        {away ? <MachineAwayBar machine={away} note="What you write here is kept." /> : null}
         {/* On the box itself: takes back the column's gap. */}
         <div className="-mb-1.5">
           <Doodle place={kind === "session" ? "full" : "strip"} />
