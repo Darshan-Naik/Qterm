@@ -18,7 +18,3 @@ export function dispatchNewOrchestrator(projectId = ""): void {
 export function dispatchNewSchedule(projectId?: string): void {
   window.dispatchEvent(new CustomEvent("qterm:new-schedule", { detail: { projectId } }));
 }
-
-export function dispatchManageSchedules(projectId?: string): void {
-  window.dispatchEvent(new CustomEvent("qterm:manage-schedules", { detail: { projectId } }));
-}

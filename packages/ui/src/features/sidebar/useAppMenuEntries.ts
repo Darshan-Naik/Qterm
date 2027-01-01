@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import {
   BarChart3,
   Bot,
-  Clock,
   Command,
   FolderPlus,
   History,
@@ -18,7 +17,6 @@ import { dispatchNewBot } from "@/lib/workspaceEvents";
 import { listMachine } from "@/features/machines";
 import { useMachines } from "@/lib/machines";
 import { applyThemeChoice, useThemeChoices } from "@/features/themes";
-import { openNewSchedule } from "@/features/schedules";
 import {
   openSettings,
   setSidebarGroupBy,
@@ -97,13 +95,6 @@ export function useAppMenuEntries(): AppMenuEntry[] {
         : []),
       { kind: "separator", id: "sep-new" },
       { kind: "item", id: "new-bot", label: "New bot", icon: Bot, onSelect: () => dispatchNewBot() },
-      {
-        kind: "item",
-        id: "new-schedule",
-        label: "New schedule",
-        icon: Clock,
-        onSelect: () => openNewSchedule(""),
-      },
       {
         kind: "item",
         id: "history",

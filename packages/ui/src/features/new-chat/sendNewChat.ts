@@ -4,7 +4,7 @@ import { ChatSend, ChatSetBoosts, CreateBot, SendFirstPrompt } from "../../../wa
 import type { ChatBoosts } from "@/features/agent-choices";
 import { applyChatChoices, hasChatChoices, type ChatChoices } from "@/features/chat";
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
-import { expiresAtFor, openSchedulesManager, timingFromDraft } from "@/features/schedules";
+import { expiresAtFor, timingFromDraft } from "@/features/schedules";
 import { resolveBotFace } from "@/features/bots/resolveBotFace";
 import { refreshOrchestrators } from "@/features/orchestrators";
 import { errorMessage } from "@/lib/errorMessage";
@@ -136,9 +136,7 @@ export async function createSchedule(opts: {
     await handOver(() => openWorkspaceTab(tabId, projectId, { replaceTabId: NEW_CHAT_TAB_ID }));
     return true;
   }
-  toast.success(`Scheduled "${name}"`, {
-    action: { label: "View", onClick: () => openSchedulesManager(opts.projectId) },
-  });
+  toast.success(`Scheduled "${name}"`);
   await closeNewChat();
   return true;
 }

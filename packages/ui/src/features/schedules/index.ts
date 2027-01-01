@@ -1,5 +1,4 @@
-export { SchedulesHost, openSchedulesManager, openNewSchedule } from "./SchedulesHost";
-export { SchedulesManagerDialog } from "./SchedulesManagerDialog";
+export { SchedulesHost, openNewSchedule } from "./SchedulesHost";
 export { ScheduleEditorDialog } from "./ScheduleEditorDialog";
 export { ScheduleRow } from "./ScheduleRow";
 export { scheduleActions } from "./scheduleActions";

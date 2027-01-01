@@ -80,7 +80,6 @@ import { errorMessage } from "@/lib/errorMessage";
 import { formatChord, shortcutLabelFor, type ShortcutId } from "@/lib/shortcuts";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import {
-  dispatchManageSchedules,
   dispatchNewSchedule,
   dispatchNewBot,
   dispatchNewOrchestrator,
@@ -958,14 +957,6 @@ export function usePaletteCommands(
         hotkey: key("newSchedule"),
         keywords: ["automation", "cron", "recurring", "once", "later", "prompt"],
         run: () => dispatchNewSchedule(resolveProjectId() || undefined),
-      },
-      {
-        id: "manage-schedules",
-        label: "Schedules",
-        group: "Agents",
-        icon: Clock,
-        keywords: ["automation", "cron", "manage"],
-        run: () => dispatchManageSchedules(),
       },
 
       // ── Settings pages ────────────────────────────────────────────────────
