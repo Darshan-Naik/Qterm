@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -31,10 +31,7 @@ type OrderedTab = {
   disabled?: boolean;
 };
 
-/**
- * Flat underline section tabs inside the right tools panel. Every name shows
- * when they all fit, and they all drop to icons when they don't: never cut.
- */
+/** The sections of the right tools panel, an icon each. Its name is in the tooltip. */
 export function ToolPanelTabs() {
   const view = useUI((s) => s.sidebarView);
   const focusedTabId = useUI((s) => s.focusedSessionId);
@@ -64,7 +61,9 @@ export function ToolPanelTabs() {
     ? "Add a project to use Git"
     : !isGit
       ? "Current folder is not a Git repository"
-      : "Git";
+      : gitChangeCount > 0
+        ? `Git · ${gitChangeCount === 1 ? "1 change" : `${gitChangeCount} changes`}`
+        : "Git";
 
   const tabs: OrderedTab[] = useMemo(() => {
     const items: OrderedTab[] = [
@@ -72,10 +71,10 @@ export function ToolPanelTabs() {
         id: "files",
         order: APP_TAB_ORDER.files,
         label: "Files",
-        tooltip: projectId ? "Project files" : "Add a project to browse files",
+        tooltip: projectId ? "Files" : "Add a project to browse files",
         active: view === "files",
         onClick: () => selectToolsSection("files"),
-        icon: <Files className="size-3.5 shrink-0" />,
+        icon: <Files className="size-4 shrink-0" />,
         disabled: !projectId && view !== "files",
       },
       {
@@ -85,7 +84,7 @@ export function ToolPanelTabs() {
         tooltip: gitTooltip,
         active: view === "git",
         onClick: () => selectToolsSection("git"),
-        icon: <GitBranch className="size-3.5 shrink-0" />,
+        icon: <GitBranch className="size-4 shrink-0" />,
         badge: gitChangeCount > 0 ? gitChangeCount : undefined,
         disabled: (!projectId || !isGit) && view !== "git",
       },
@@ -93,10 +92,10 @@ export function ToolPanelTabs() {
         id: "session",
         order: APP_TAB_ORDER.session,
         label: "Session",
-        tooltip: sessionId ? "Session inspector" : "Focus a session to inspect it",
+        tooltip: sessionId ? "Session" : "Focus a session to inspect it",
         active: view === "session",
         onClick: () => selectToolsSection("session"),
-        icon: <SquareStack className="size-3.5 shrink-0" />,
+        icon: <SquareStack className="size-4 shrink-0" />,
         disabled: !sessionId && view !== "session",
       },
       ...extTabs.map((slot) => {
@@ -113,7 +112,7 @@ export function ToolPanelTabs() {
               <ExtensionIcon
                 extensionId={slot.extension.id}
                 icon={slot.view.icon}
-                className="size-3.5 shrink-0"
+                className="size-4 shrink-0"
               />
             </ExtensionBoundary>
           ),
@@ -123,39 +122,12 @@ export function ToolPanelTabs() {
     return items.sort((a, b) => a.order - b.order);
   }, [extTabs, sessionId, gitTooltip, gitChangeCount, isGit, projectId, view]);
 
-  const navRef = useRef<HTMLElement>(null);
-  const namesRef = useRef<HTMLDivElement>(null);
-  const [iconOnly, setIconOnly] = useState(false);
-  // Measured, since how much room the names need depends on which tabs
-  // extensions add and what they are called.
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    const names = namesRef.current;
-    if (!nav || !names) return;
-    const fit = () => setIconOnly(names.offsetWidth > nav.clientWidth);
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(nav);
-    observer.observe(names);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <nav
-      ref={navRef}
       role="tablist"
-      className="relative flex h-[35px] shrink-0 items-stretch gap-0.5 overflow-hidden border-b border-border/60 px-1"
+      className="flex h-[35px] shrink-0 items-center gap-1 overflow-x-auto border-b border-border/60 px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="Tool sections"
     >
-      <div ref={namesRef} aria-hidden className="pointer-events-none invisible absolute left-0 flex gap-0.5 px-1">
-        {tabs.map((item) => (
-          <span key={item.id} className="flex items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium">
-            <span className="size-3.5" />
-            {item.label}
-            {item.badge ? <span className="text-micro tabular-nums">{item.badge}</span> : null}
-          </span>
-        ))}
-      </div>
       {tabs.map((item) => (
         <WithTooltip key={item.id} label={item.tooltip} side="bottom">
           <button
@@ -163,29 +135,31 @@ export function ToolPanelTabs() {
             role="tab"
             disabled={item.disabled}
             aria-selected={item.active}
-            aria-label={item.label}
+            aria-label={item.badge ? `${item.label}, ${item.badge}` : item.label}
             className={cn(
-              "focus-ring-inset relative flex h-full min-w-0 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors",
-              item.active
-                ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+              "focus-ring relative flex h-7 w-8 shrink-0 items-center justify-center rounded-md transition-colors",
+              item.active ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground",
               item.disabled && "opacity-40"
             )}
             onClick={item.onClick}
           >
-            {item.icon}
-            {!iconOnly ? <span className="whitespace-nowrap">{item.label}</span> : null}
-            {item.badge ? (
-              <span className="text-micro tabular-nums text-muted-foreground">{item.badge}</span>
-            ) : null}
             {item.active ? (
               <motion.span
                 layoutId="tool-panel-tab-indicator"
                 transition={follow}
-                className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-primary"
+                className="absolute inset-0 rounded-md bg-accent"
                 aria-hidden
               />
             ) : null}
+            <span className="relative flex">
+              {item.icon}
+              {/* On its corner, clear of the drawing. */}
+              {item.badge ? (
+                <span className="absolute -right-2.5 -top-1.5 min-w-3.5 rounded-full bg-muted px-0.5 text-center text-tiny font-medium tabular-nums text-foreground">
+                  {item.badge > 99 ? "99+" : item.badge}
+                </span>
+              ) : null}
+            </span>
           </button>
         </WithTooltip>
       ))}
