@@ -13,7 +13,7 @@ var AppVersion = "dev"
 const HostDataDir = "q-term-host"
 
 // AppDescription is the short tagline shown in About dialogs.
-const AppDescription = "One calm workspace for every coding agent, on all your machines."
+const AppDescription = "One place for all your agentic development."
 
 // AppAuthor is shown in About dialogs.
 const AppAuthor = "Darshan Naik"
