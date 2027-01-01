@@ -1,9 +1,10 @@
+//go:build !engine
+
 package main
 
 import (
 	"path/filepath"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -14,38 +15,6 @@ import (
 	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 )
-
-// badgePoster records what it is asked, from any goroutine as the real one is.
-type badgePoster struct {
-	mu      sync.Mutex
-	active  bool
-	badge   int
-	posted  []notify.Note
-	removed []string
-}
-
-func (p *badgePoster) RequestAuth() {}
-func (p *badgePoster) Post(n notify.Note) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.posted = append(p.posted, n)
-}
-func (p *badgePoster) sent() []notify.Note {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return append([]notify.Note(nil), p.posted...)
-}
-func (p *badgePoster) Remove(ids ...string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.removed = append(p.removed, ids...)
-}
-func (p *badgePoster) SetBadge(n int)                       { p.mu.Lock(); defer p.mu.Unlock(); p.badge = n }
-func (p *badgePoster) SetOnActivate(notify.ActivateHandler) {}
-func (p *badgePoster) SetOnActiveChange(func())             {}
-func (p *badgePoster) SetOnAnswer(notify.AnswerHandler)     {}
-func (p *badgePoster) AppActive() bool                      { return p.active }
-func (p *badgePoster) BringToFront()                        {}
 
 func TestMarkWaitingBadgesBackgroundFocus(t *testing.T) {
 	p := &badgePoster{active: false}
@@ -63,7 +32,7 @@ func TestMarkWaitingBadgesBackgroundFocus(t *testing.T) {
 
 func TestMarkWaitingHiddenWindowBadges(t *testing.T) {
 	p := &badgePoster{active: true}
-	a := trackActivity(&App{poster: p, focusedSessionID: "s1", windowHidden: true})
+	a := trackActivity(&App{poster: p, focusedSessionID: "s1", nativeShell: nativeShell{windowHidden: true}})
 	block(a, "s1")
 	if p.badge != 1 {
 		t.Fatalf("hidden badge = %d, want 1", p.badge)
@@ -101,7 +70,7 @@ func TestHiddenWindowStillPostsNotificationWhenAppActive(t *testing.T) {
 		store:            store,
 		poster:           p,
 		focusedSessionID: "s1",
-		windowHidden:     true,
+		nativeShell:      nativeShell{windowHidden: true},
 	})
 
 	block(a, "s1")
@@ -128,7 +97,7 @@ func TestFocusedVisibleSessionSuppressesNotification(t *testing.T) {
 		store:            store,
 		poster:           p,
 		focusedSessionID: "s1",
-		windowHidden:     false,
+		nativeShell:      nativeShell{windowHidden: false},
 	})
 
 	// Same focused session in a visible front window -> suppressed.

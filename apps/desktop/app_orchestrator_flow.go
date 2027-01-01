@@ -333,7 +333,7 @@ func (a *App) hireOrchestratorMember(in teamHireInput) (config.OrchestratorMembe
 		fromRole, fromName = hirer.Role, hirer.Name
 	}
 	a.tellMember(t.ID, sess.ID, orchestrators.FormatOrchestratorMessage("charter", fromRole, fromName, "Begin your charter.\n\n"+charter, nil))
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 		a.emit("sessions:changed")
 	}
@@ -370,7 +370,7 @@ func (a *App) interruptOrchestratorMember(orchestratorID, memberID, bySession, r
 	body := "Stopped you mid-turn. " + reason
 	a.logOrchestrator(orchestratorID, orchestrators.MessageKindNote, &by, &target, body, nil)
 	a.tellMember(orchestratorID, target.SessionID, orchestrators.FormatOrchestratorMessage("interrupt", by.Role, by.Name, reason, nil))
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return target, nil
@@ -411,7 +411,7 @@ func (a *App) releaseOrchestratorMember(orchestratorID, memberID, bySession, rea
 	if lead, ok := leadSeat(seats); ok && hasBy && by.SessionID != lead.SessionID {
 		a.tellSeat(orchestratorID, orchestrators.MessageKindNote, &by, lead, "I released "+memberLabel(target)+"."+suffix)
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 		a.emit("sessions:changed")
 	}
@@ -471,7 +471,7 @@ func (a *App) finishOrchestrator(orchestratorID, bySession, summary string) (int
 	a.announceOrchestratorDone(orchestratorID, summary)
 	by, _ := seatBySession(a.orchestratorSeats(orchestratorID), bySession)
 	a.logOrchestrator(orchestratorID, orchestrators.MessageKindResult, &by, nil, summary, nil)
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 		a.emit("sessions:changed")
 	}
@@ -525,7 +525,7 @@ func (a *App) cancelOrchestrator(orchestratorID, reason string) error {
 		tm.EndedReason = reason
 	})
 	a.logOrchestrator(orchestratorID, orchestrators.MessageKindNote, nil, nil, reason, nil)
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 		a.emit("sessions:changed")
 	}
@@ -559,7 +559,7 @@ func (a *App) setOrchestratorArchived(orchestratorID string, archived bool, why 
 			tm.ArchivedAt = 0
 		}
 	})
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 	return nil
@@ -701,7 +701,7 @@ func (a *App) noteSkillUse(sessionID, skill string) {
 	a.updateSeat(t.ID, sessionID, func(m *config.OrchestratorMemberMeta) {
 		m.SkillsSeen = append(m.SkillsSeen, required)
 	})
-	if a.app != nil {
+	if a.running() {
 		a.emit("orchestrators:changed")
 	}
 }

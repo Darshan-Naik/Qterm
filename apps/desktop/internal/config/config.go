@@ -529,6 +529,19 @@ type OrchestratorRoleMeta struct {
 	Enabled      bool   `json:"enabled"`
 }
 
+// MachineMeta is another computer of the user's, reached over their own ssh.
+type MachineMeta struct {
+	// ID is made from the name it was added under and never changes: the names
+	// of what is on the machine are built on it.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Address is a host from the user's SSH config, or user@host[:port].
+	Address string    `json:"address"`
+	AddedAt time.Time `json:"addedAt,omitempty"`
+	// Off keeps the app from connecting to it by itself.
+	Off bool `json:"off,omitempty"`
+}
+
 type ProjectMeta struct {
 	ID      string    `json:"id"`
 	Name    string    `json:"name"`
@@ -584,6 +597,11 @@ type KeybindingOverrides map[string][]KeyChord
 type AppConfig struct {
 	// DataVersion is how many of the migrations this config has been through.
 	DataVersion int `json:"dataVersion,omitempty"`
+
+	// Machines are the user's other computers that sessions can run on.
+	Machines []MachineMeta `json:"machines,omitempty"`
+	// OpenToMachines lets the user's other computers use this one. Unset is on.
+	OpenToMachines *bool `json:"openToMachines,omitempty"`
 
 	Projects []ProjectMeta  `json:"projects"`
 	Groups   []ProjectGroup `json:"groups,omitempty"`

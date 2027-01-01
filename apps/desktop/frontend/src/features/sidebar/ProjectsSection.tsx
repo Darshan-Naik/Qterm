@@ -17,6 +17,7 @@ import { useTransitionedList, vtKey } from "@/lib/viewTransition";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useSidebarSchedules } from "@/features/schedules";
+import { MachineGroupHeader } from "@/features/machines";
 import { useOrchestratorsData } from "@/features/orchestrators";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { projectBuckets } from "./projectBuckets";
@@ -171,24 +172,30 @@ export function ProjectsSection() {
               className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2"
               {...vtKey(`group-${bucket.key}`)}
             >
-              <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
-                {bucket.label}
-              </span>
-              <IconButton
-                label={`Rename group ${bucket.label}`}
-                className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
-                onClick={() => setGroupDialog({ mode: "rename", group: bucket.group! })}
-              >
-                <Pencil />
-              </IconButton>
-              <IconButton
-                label={`Delete group ${bucket.label}`}
-                tone="danger"
-                className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
-                onClick={() => void removeGroup(bucket.group!)}
-              >
-                <Trash2 />
-              </IconButton>
+              {bucket.group.machine ? (
+                <MachineGroupHeader machineId={bucket.group.machine} name={bucket.label} />
+              ) : (
+                <>
+                  <span className="min-w-0 flex-1 truncate text-meta font-medium uppercase tracking-[0.08em] text-muted-foreground/70">
+                    {bucket.label}
+                  </span>
+                  <IconButton
+                    label={`Rename group ${bucket.label}`}
+                    className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
+                    onClick={() => setGroupDialog({ mode: "rename", group: bucket.group! })}
+                  >
+                    <Pencil />
+                  </IconButton>
+                  <IconButton
+                    label={`Delete group ${bucket.label}`}
+                    tone="danger"
+                    className="size-5 opacity-0 [&_svg]:size-3 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
+                    onClick={() => void removeGroup(bucket.group!)}
+                  >
+                    <Trash2 />
+                  </IconButton>
+                </>
+              )}
             </div>
           ) : null}
           {bucket.projects.map((p) => (

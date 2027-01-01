@@ -223,6 +223,12 @@ export const SETTINGS = {
     description: "Shift-click a link to open it the other way.",
     terms: ["external", "urls", "web"],
   },
+  openToMachines: {
+    page: "machines",
+    label: "Use this Mac from your other computers",
+    description: "Add it in Qterm there to see and run the sessions here. Needs Remote Login in System Settings, under Sharing.",
+    terms: ["remote", "ssh", "share", "laptop", "connect"],
+  },
   importBrowser: {
     page: "browser",
     label: "Import from another browser",

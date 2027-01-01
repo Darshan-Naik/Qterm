@@ -17,7 +17,11 @@
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "baseUrl": ".",
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@wailsio/runtime": ["./src/engine/runtime.ts"],
+      "@wails/runtime": ["./node_modules/@wailsio/runtime/types/index.d.ts"]
+    }
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"],

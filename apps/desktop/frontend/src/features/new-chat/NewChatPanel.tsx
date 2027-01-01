@@ -15,6 +15,8 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentModelPicker, useModelPicker, type ChatBoosts } from "@/features/agent-choices";
 import { ChatModeChoice } from "@/features/chat";
 import { runAgentInstaller } from "@/features/agent-installs";
+import { useMachine } from "@/lib/machines";
+import { machineOfPath } from "@/lib/machineNames";
 import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
 import { useComposerAttachments } from "@/features/chat/composer/useComposerAttachments";
@@ -78,7 +80,8 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const look = NEW_CHAT_KIND_LOOKS[kind];
 
   const { projects, projectId, project, worktrees, worktree, folder, branch, isRepo } = useNewChatPlace(draft);
-  const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft);
+  const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft, machineOfPath(project?.path));
+  const machine = useMachine(machineOfPath(project?.path) || undefined);
   const missing = agent && !agent.installed ? agent : undefined;
   const boostsRef = useRef({ agentId: "", boosts: draft.boosts });
   boostsRef.current = { agentId: agent?.id ?? "", boosts: draft.boosts };
@@ -260,7 +263,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     setInstalling(true);
     try {
       // The installer opens beside it, so without a tab it takes one.
-      await runAgentInstaller(missing.id, paneId ?? openNewChatTab());
+      await runAgentInstaller(missing.id, paneId ?? openNewChatTab(), machine?.id);
     } finally {
       setInstalling(false);
     }
@@ -510,7 +513,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           </p>
         ) : null}
         {missing ? (
-          <p className="px-2 text-xs text-muted-foreground">{missing.name} isn't installed on this Mac.</p>
+          <p className="px-2 text-xs text-muted-foreground">{missing.name} isn't installed on {machine?.name ?? "this Mac"}.</p>
         ) : null}
       </div>
     </motion.div>

@@ -45,6 +45,16 @@ export interface AppConfig {
      * DataVersion is how many of the migrations this config has been through.
      */
     "dataVersion"?: number;
+
+    /**
+     * Machines are the user's other computers that sessions can run on.
+     */
+    "machines"?: MachineMeta[] | null;
+
+    /**
+     * OpenToMachines lets the user's other computers use this one. Unset is on.
+     */
+    "openToMachines"?: boolean | null;
     "projects": ProjectMeta[] | null;
     "groups"?: ProjectGroup[] | null;
 
@@ -683,6 +693,29 @@ export interface LimitResume {
      * ItemID is the notice in the chat that said so.
      */
     "itemId"?: string;
+}
+
+/**
+ * MachineMeta is another computer of the user's, reached over their own ssh.
+ */
+export interface MachineMeta {
+    /**
+     * ID is made from the name it was added under and never changes: the names
+     * of what is on the machine are built on it.
+     */
+    "id": string;
+    "name": string;
+
+    /**
+     * Address is a host from the user's SSH config, or user@host[:port].
+     */
+    "address": string;
+    "addedAt"?: string;
+
+    /**
+     * Off keeps the app from connecting to it by itself.
+     */
+    "off"?: boolean;
 }
 
 /**

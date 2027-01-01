@@ -62,7 +62,7 @@ func (a *App) cancelConnectNudgeChecks(sessionID string) {
 }
 
 func (a *App) scanConnectNudgeSession(sessionID string) {
-	if a.app == nil || a.shuttingDown || a.pty == nil || sessionID == "" {
+	if !a.running() || a.shuttingDown || a.pty == nil || sessionID == "" {
 		return
 	}
 

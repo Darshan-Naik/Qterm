@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { openMcpLog, openSessionInspector, signInToMcpServer } from "@/features/session-inspector";
 import { ChatMcpReconnect } from "@/features/session-inspector/api";
 import { errorMessage } from "@/lib/errorMessage";
+import { machineOfPath } from "@/lib/machineNames";
 import { providerSignInCommand } from "@/lib/providers";
 import { useUI } from "@/store/ui";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
@@ -25,6 +26,8 @@ function safeUrl(raw?: string): string | null {
 export function useChatFixes(sessionId: string, paneId?: string) {
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
+  // An agent is installed and signed in to where the chat runs.
+  const machineId = machineOfPath(cwd);
   const adapterId = useUI(
     (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
   );
@@ -56,7 +59,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
       switch (fix.kind) {
         case "sign-in": {
           // Main watches a sign-in it started, and tries waiting chats again after.
-          if (adapterId && providerSignInCommand(adapterId)) return runAgentSignIn(adapterId, paneId);
+          if (adapterId && providerSignInCommand(adapterId)) return runAgentSignIn(adapterId, paneId, machineId);
           const command = fix.command;
           if (!command) {
             toast.error("No sign-in command for this agent");
@@ -69,7 +72,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
         case "run":
           return fix.command ? inTerminal(fix.label || "Fix", fix.command) : false;
         case "install":
-          return adapterId ? runAgentInstaller(adapterId, paneId) : false;
+          return adapterId ? runAgentInstaller(adapterId, paneId, machineId) : false;
         case "reconnect":
           return reconnect(fix.server);
         case "authenticate": {
@@ -101,6 +104,6 @@ export function useChatFixes(sessionId: string, paneId?: string) {
           return false;
       }
     },
-    [sessionId, paneId, projectId, cwd, adapterId]
+    [sessionId, paneId, projectId, cwd, adapterId, machineId]
   );
 }

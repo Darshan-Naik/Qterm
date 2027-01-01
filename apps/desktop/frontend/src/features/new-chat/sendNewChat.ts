@@ -1,4 +1,4 @@
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { toast } from "sonner";
 import { ChatSend, ChatSetBoosts, CreateBot, SendFirstPrompt } from "../../../wailsjs/go/main/App";
 import type { ChatBoosts } from "@/features/agent-choices";

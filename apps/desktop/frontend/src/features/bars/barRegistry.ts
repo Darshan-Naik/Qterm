@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { BarChart3, Coffee, GitBranch, Globe, Play, SquareTerminal, Zap, type LucideIcon } from "lucide-react";
+import { inMacApp } from "@/engine/link";
 import { BrowserTopChrome } from "@/features/browser";
 import { BranchBarItem } from "@/features/chrome/BranchBarItem";
 import { SnippetsButton } from "@/features/chrome/SnippetsButton";
@@ -42,7 +43,7 @@ export const APP_BAR_ITEMS: ReadonlyArray<AppBarItem> = [
   { id: "branch", title: "Branch", icon: GitBranch, component: BranchBarItem },
   { id: "keep-awake", title: "Keep awake", icon: Coffee, component: KeepAwakeButton },
   { id: "terminal", title: "Terminal", icon: SquareTerminal, component: TerminalToggleButton },
-  { id: "browser", title: "Browser", icon: Globe, component: BrowserTopChrome },
+  { id: "browser", title: "Browser", icon: Globe, component: BrowserTopChrome, available: inMacApp },
   { id: "run-script", title: "Run script", icon: Play, component: RunScriptButton },
   {
     id: "snippets",

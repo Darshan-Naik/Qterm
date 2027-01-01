@@ -357,7 +357,7 @@ func (a *App) killSessionUnchecked(id string) error {
 	// Persist removal before kill so onPtyExit doesn't race incorrectly.
 	a.removeSessionMeta(id)
 	a.stopSession(id)
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 	}
 	return nil

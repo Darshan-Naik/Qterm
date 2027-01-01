@@ -108,6 +108,14 @@ for helper in qterm-computer-use qterm-dictation rg; do
 done
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 
+echo "==> Hosts for the user's other machines"
+# Published beside the DMG, which has only their checksums: see build-hosts.sh.
+rm -rf "$BIN_DIR/hosts"
+./scripts/build-hosts.sh "$BIN_DIR/hosts"
+cp "$BIN_DIR/hosts/hosts.json" "$APP_BUNDLE/Contents/Resources/hosts.json"
+# Says to other computers that this app can be attached to (machines/ssh.go).
+echo 1 > "$APP_BUNDLE/Contents/Resources/attach"
+
 # Ad hoc: there is no paid certificate. Such a signature is known by its hash,
 # which changes with every build, and so would every privacy grant given to the
 # app (Accessibility, microphone, notifications). Naming the app by its id

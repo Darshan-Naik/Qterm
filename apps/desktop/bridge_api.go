@@ -49,7 +49,7 @@ func (a *App) startAgentBridge() {
 		a.trySlashAutoTitle(intent.SessionID)
 		a.observeHarnessIntent(intent.Type, intent.SessionID, intent.Payload)
 		a.noteAgentEvent(intent)
-		if a.app == nil {
+		if !a.running() {
 			return
 		}
 		a.emitHookIntent(intent)
@@ -253,7 +253,7 @@ func (a *App) SetProviderEnabled(id string, enabled bool) (map[string]bool, erro
 			}
 		}
 	}
-	if a.app != nil && !a.shuttingDown {
+	if a.running() && !a.shuttingDown {
 		a.providersChanged()
 		if enabled {
 			go a.lookForMissingModels()
@@ -280,7 +280,7 @@ func (a *App) autoConnectAvailableCLIs() {
 		println("agent auto-connected:", cli.ID)
 		connected = true
 	}
-	if connected && a.app != nil && !a.shuttingDown {
+	if connected && a.running() && !a.shuttingDown {
 		a.providersChanged()
 	}
 }
@@ -335,7 +335,7 @@ func (a *App) notePluginRefresh(names []string) {
 	a.pluginRefreshMu.Lock()
 	a.pluginRefresh = cp
 	a.pluginRefreshMu.Unlock()
-	if a.app != nil && !a.shuttingDown {
+	if a.running() && !a.shuttingDown {
 		a.emit("app:plugins-refreshed", cp)
 	}
 }
@@ -426,7 +426,7 @@ func (b *bridgeAPI) FocusSession(id string) error {
 		return fmt.Errorf("session not found")
 	}
 	b.app.SetFocusedSession(id)
-	if b.app.app != nil {
+	if b.app.running() {
 		b.app.emit("app:focus-session", id)
 	}
 	return nil
@@ -452,7 +452,7 @@ func (b *bridgeAPI) SplitTerminal(id, direction, name string) (map[string]any, e
 	if err != nil {
 		return nil, err
 	}
-	if b.app.app != nil {
+	if b.app.running() {
 		b.app.emit("app:split-session", map[string]any{
 			"besideId":  id,
 			"newId":     sess.ID,
@@ -497,7 +497,7 @@ func (b *bridgeAPI) NotifyUser(title, body, sessionID string, focus bool) error 
 	})
 	if focus {
 		b.app.revealWindow()
-		if sessionID != "" && b.app.app != nil {
+		if sessionID != "" && b.app.running() {
 			b.app.emit("app:focus-session", sessionID)
 		}
 	}

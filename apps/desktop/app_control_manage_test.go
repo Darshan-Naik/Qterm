@@ -265,6 +265,7 @@ func TestAnAgentChangesSettings(t *testing.T) {
 }
 
 func TestEverySettingReadsAsItTakes(t *testing.T) {
+	needsAScreen(t)
 	a, h, _ := newTestControl(t)
 	a.ReportWindowSetting(windowAutoSave, true)
 	seen := map[string]bool{}

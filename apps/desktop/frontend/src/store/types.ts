@@ -63,6 +63,7 @@ export type SettingsPage =
   | "instructions"
   | "permissions"
   | "account"
+  | "machines"
   | "updates";
 export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
@@ -152,6 +153,8 @@ export type ProjectInfo = {
   color?: string;
   /** Sidebar group membership. */
   groupId?: string;
+  /** The machine it is on; unset for this computer. */
+  machine?: string;
   worktreeSetup?: string;
   worktreeCleanup?: string;
   worktreeShared?: string;
@@ -161,6 +164,8 @@ export type ProjectGroupInfo = {
   id: string;
   name: string;
   createdAt?: string;
+  /** Set when it is a machine, with what is on it. */
+  machine?: string;
 };
 
 export type HookIntent = {

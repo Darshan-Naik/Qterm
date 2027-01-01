@@ -11,6 +11,8 @@ import { closeProjectPanes, closeSessionPanes, requestDeleteSession } from "@/li
 import { confirm } from "@/lib/confirm";
 import { prompt } from "@/lib/prompt";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
+import { inMacApp } from "@/engine/link";
+import { openComputerFolder } from "@/features/machines/machineDialogs";
 import { addProjects } from "@/lib/addProjects";
 import { errorMessage } from "@/lib/errorMessage";
 import { uiStore, type ProjectInfo } from "@/store/ui";
@@ -102,6 +104,11 @@ export async function removeActiveProject() {
 
 /** Project — pick a folder to add, and go to it. Null when none was. */
 export async function addProjectFolder(): Promise<ProjectInfo | null> {
+  if (!inMacApp()) {
+    // A browser can't see the disk: the page lists its folders itself, and adds.
+    openComputerFolder();
+    return null;
+  }
   try {
     const path = await PickFolder();
     return path ? ((await addProjects([path]))?.last ?? null) : null;

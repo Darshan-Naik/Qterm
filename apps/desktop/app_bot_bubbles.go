@@ -35,7 +35,7 @@ func (a *App) SaveBotBubbles(on bool) error {
 	} else {
 		a.HideAllBotOverlays()
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("bot-overlay:enabled", on)
 	}
 	return a.SyncBotOverlays()

@@ -10,6 +10,7 @@ import { useMcpLogTarget } from "@/features/session-inspector/mcpLogTarget";
 import { PluginAutoUpdateListener } from "@/features/plugin-updates";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { UnsavedHost } from "@/lib/askUnsaved";
+import { MachineDialogsHost } from "@/features/machines";
 import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
 import { useUsagesPanelOpen } from "@/features/files/navigation";
@@ -105,6 +106,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <ExtensionDialogHost />
         <ExtensionMenuHost />
         <ConfirmHost />
+        <MachineDialogsHost />
         <UnsavedHost />
         <PromptHost />
         <ExclusiveMenuDismiss />

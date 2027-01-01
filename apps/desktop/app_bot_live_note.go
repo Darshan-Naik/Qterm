@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"qterm/internal/appwin"
 	"qterm/internal/bots"
 	"qterm/internal/config"
 	"qterm/internal/mdtext"
@@ -28,14 +27,6 @@ func (a *App) botForSession(sessionID string) (config.BotMeta, bool) {
 		}
 	}
 	return config.BotMeta{}, false
-}
-
-func (a *App) botChatVisible(botID string) bool {
-	if a == nil || a.windows == nil {
-		return false
-	}
-	w, ok := a.windows.Get(appwin.BotChat(botID))
-	return ok && w != nil && w.IsVisible()
 }
 
 // setBotChatNote records a note from a bot's own chat and offers it beside the face.

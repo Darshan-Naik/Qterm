@@ -28,6 +28,8 @@ export type {
     ChatSendResult,
     CreateOrchestratorInput,
     HandedText,
+    HostFolder,
+    HostFolders,
     IDEInfo,
     KeepAwakeStatus,
     McpServerLog,

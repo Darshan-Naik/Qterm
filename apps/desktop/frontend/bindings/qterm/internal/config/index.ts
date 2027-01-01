@@ -23,6 +23,7 @@ export type {
     KeybindingOverrides,
     LayoutStore,
     LimitResume,
+    MachineMeta,
     NextAgent,
     OrchestratorGateMeta,
     OrchestratorMemberMeta,

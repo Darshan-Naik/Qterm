@@ -91,6 +91,7 @@ func TestTwoMembersCanWaitForApprovalAtOnce(t *testing.T) {
 }
 
 func TestFinishedOrchestratorIsAnnouncedOnce(t *testing.T) {
+	needsAScreen(t)
 	a, h, p := newGatedTeam(t)
 	a.activity.Apply("lead-s", activity.Event{Kind: activity.Prompt})
 	if _, err := control.RunTool(h, "team_finish", "lead-s", map[string]any{"summary": "Rate limiting is in.\n\nDetails."}); err != nil {

@@ -1,0 +1,73 @@
+/**
+ * How what is on another machine is named here (internal/machines/names.go
+ * writes it): a path is "/@devbox/home/me/api", and a machine's own Home is
+ * the project "home@devbox". Pure.
+ */
+
+export type MachineStatus = "off" | "connecting" | "installing" | "connected" | "unreachable" | "refused";
+
+export type Machine = {
+  id: string;
+  name: string;
+  address: string;
+  status: MachineStatus;
+  /** Why it isn't connected. */
+  problem?: string;
+  os?: string;
+  version?: string;
+  /** It runs another build of Qterm, and is too busy to be restarted on this one. */
+  updateWaiting?: boolean;
+  /** The app itself is what answers there. */
+  app?: boolean;
+  home?: string;
+};
+
+const ON_MACHINE = /^\/@([a-z0-9-]+)(?=\/|$)/;
+
+/** The machine a path is on, "" for this computer. */
+export function machineOfPath(path: string | undefined): string {
+  return ON_MACHINE.exec(path ?? "")?.[1] ?? "";
+}
+
+/** A path as the machine itself writes it. */
+export function pathOnMachine(path: string): string {
+  return path.replace(ON_MACHINE, "") || "/";
+}
+
+/** A machine's own Home, which is no folder to rename, colour or remove. */
+export function isMachineHome(projectId: string): boolean {
+  return projectId.startsWith("home@");
+}
+
+/** One line on how things stand, for under its name. */
+export function machineStatusLine(m: Pick<Machine, "status" | "problem" | "updateWaiting" | "app">): string {
+  switch (m.status) {
+    case "connected":
+      if (m.app) return "Connected to the Qterm on it";
+      return m.updateWaiting ? "Connected. Updates when its agents are done." : "Connected";
+    case "connecting":
+      return "Connecting…";
+    case "installing":
+      return "Setting up Qterm on it…";
+    case "off":
+      return "Not connected";
+    default:
+      return m.problem || "Can't connect";
+  }
+}
+
+export type MachineTone = "ok" | "busy" | "bad" | "off";
+
+export function machineTone(status: MachineStatus): MachineTone {
+  switch (status) {
+    case "connected":
+      return "ok";
+    case "connecting":
+    case "installing":
+      return "busy";
+    case "off":
+      return "off";
+    default:
+      return "bad";
+  }
+}

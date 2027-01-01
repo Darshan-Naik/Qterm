@@ -1,3 +1,5 @@
+import { inMacApp } from "@/engine/link";
+import { pickFilesInPage } from "@/engine/pickFiles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/errorMessage";
@@ -121,12 +123,16 @@ export function useComposerAttachments({
   );
 
   const pick = useCallback(() => {
+    if (!inMacApp()) {
+      void pickFilesInPage().then(dropFiles);
+      return;
+    }
     void ChatPickFiles()
       .then((paths) => {
         if (paths?.length) attachPaths(paths);
       })
       .catch((err) => toast.error(errorText(err)));
-  }, [attachPaths]);
+  }, [attachPaths, dropFiles]);
 
   return { attachments, setAttachments, add, remove, attachFiles, attachPaths, dropFiles, pick };
 }

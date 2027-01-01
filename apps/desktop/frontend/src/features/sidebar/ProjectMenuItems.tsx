@@ -12,8 +12,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { openMachineFolder } from "@/features/machines";
 import { openNewOrchestrator } from "@/features/orchestrators";
 import { openNewSchedule } from "@/features/schedules";
+import { isMachineHome, machineOfPath } from "@/lib/machineNames";
 import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { requestDeleteProjectSessions } from "@/lib/panes";
@@ -47,6 +49,9 @@ export function ProjectMenuItems({
   // What "Archive all" takes: the user's own, not the pinned ones.
   const archivable = sessions.filter((s) => !s.pinned && !s.botId && !locks.has(s.id));
   const own = isUnbound(id) ? "" : id;
+  // On another machine there is no Finder, and its projects stay listed under it.
+  const machineId = machineOfPath(project?.path);
+  const named = project && !isMachineHome(id) ? project : undefined;
 
   return (
     <>
@@ -59,39 +64,45 @@ export function ProjectMenuItems({
         <SquareTerminal className="size-3.5" />
         New terminal
       </ContextMenuItem>
-      <ContextMenuItem onClick={() => openNewOrchestrator(own)}>
-        <Network className="size-3.5" />
-        New orchestrator
-      </ContextMenuItem>
-      <ContextMenuItem onClick={() => openNewSchedule(own)}>
-        <CalendarClock className="size-3.5" />
-        New schedule
-      </ContextMenuItem>
-      <ContextMenuSeparator />
-      {project ? (
+      {machineId ? null : (
         <>
-          <ProjectColorMenu projectId={id} color={project.color} />
+          <ContextMenuItem onClick={() => openNewOrchestrator(own)}>
+            <Network className="size-3.5" />
+            New orchestrator
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => openNewSchedule(own)}>
+            <CalendarClock className="size-3.5" />
+            New schedule
+          </ContextMenuItem>
+        </>
+      )}
+      <ContextMenuSeparator />
+      {named ? (
+        <>
+          <ProjectColorMenu projectId={id} color={named.color} />
           <ContextMenuItem
             shortcut={ProjectShortcuts.rename.label}
-            onClick={() => void renameProjectById(id, project.name)}
+            onClick={() => void renameProjectById(id, named.name)}
           >
             <Pencil className="size-3.5" />
             Rename project
           </ContextMenuItem>
-          <ProjectGroupMenu projectId={id} groupId={project.groupId} onNewGroup={onNewGroup} />
+          {machineId ? null : <ProjectGroupMenu projectId={id} groupId={named.groupId} onNewGroup={onNewGroup} />}
           {isRepo ? (
             <ContextMenuItem onSelect={onNewWorktree}>
               <GitBranch className="size-3.5" />
               New worktree
             </ContextMenuItem>
           ) : null}
-          <ContextMenuItem shortcut={ProjectShortcuts.reveal.label} onClick={() => void OpenInFinder(project.path)}>
-            <FolderOpen className="size-3.5" />
-            Reveal in Finder
-          </ContextMenuItem>
+          {machineId ? null : (
+            <ContextMenuItem shortcut={ProjectShortcuts.reveal.label} onClick={() => void OpenInFinder(named.path)}>
+              <FolderOpen className="size-3.5" />
+              Reveal in Finder
+            </ContextMenuItem>
+          )}
         </>
       ) : null}
-      <ContextMenuItem onClick={() => void addProjectFolder()}>
+      <ContextMenuItem onClick={() => (machineId ? openMachineFolder(machineId) : void addProjectFolder())}>
         <FolderPlus className="size-3.5" />
         Add project
       </ContextMenuItem>
@@ -114,7 +125,7 @@ export function ProjectMenuItems({
           Delete all sessions
         </ContextMenuItem>
       ) : null}
-      {project ? (
+      {named ? (
         <ContextMenuItem
           tone="danger"
           shortcut={ProjectShortcuts.remove.label}

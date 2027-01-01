@@ -1,3 +1,5 @@
+//go:build !engine
+
 #import "agent_view_darwin.h"
 #import <QuartzCore/QuartzCore.h>
 

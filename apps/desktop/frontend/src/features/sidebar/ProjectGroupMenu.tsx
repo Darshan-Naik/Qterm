@@ -25,7 +25,8 @@ export function ProjectGroupMenu({
   groupId?: string;
   onNewGroup: () => void;
 }) {
-  const groups = useUI((s) => s.projectGroups);
+  const all = useUI((s) => s.projectGroups);
+  const groups = all.filter((g) => !g.machine);
   return (
     <ContextMenuSub>
       <ContextMenuSubTrigger>

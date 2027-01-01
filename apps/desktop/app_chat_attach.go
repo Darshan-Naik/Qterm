@@ -28,13 +28,10 @@ var attachmentTypes = map[string]string{
 // ChatPickFiles asks for files to go with a chat message. Empty when the
 // user cancels.
 func (a *App) ChatPickFiles() ([]string, error) {
-	if a == nil || a.app == nil {
+	if a == nil || !a.running() {
 		return []string{}, nil
 	}
-	dialog := a.app.Dialog.OpenFile()
-	dialog.SetTitle("Attach files")
-	dialog.CanChooseDirectories(false).CanChooseFiles(true)
-	paths, err := dialog.PromptForMultipleSelection()
+	paths, err := a.pickFiles("Attach files")
 	if err != nil || paths == nil {
 		return []string{}, err
 	}

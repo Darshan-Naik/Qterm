@@ -1,3 +1,5 @@
+//go:build !engine
+
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <QuartzCore/QuartzCore.h>

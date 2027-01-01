@@ -286,18 +286,18 @@ func (c *appextCallbacks) ShowNotification(b appext.Banner) error {
 }
 
 func (c *appextCallbacks) ClipboardRead() (string, error) {
-	if c.app == nil || c.app.app == nil {
+	if !c.app.running() {
 		return "", fmt.Errorf("The app is not ready.")
 	}
-	text, _ := c.app.app.Clipboard.Text()
+	text, _ := c.app.clipboardText()
 	return text, nil
 }
 
 func (c *appextCallbacks) ClipboardWrite(text string) error {
-	if c.app == nil || c.app.app == nil {
+	if !c.app.running() {
 		return fmt.Errorf("The app is not ready.")
 	}
-	c.app.app.Clipboard.SetText(text)
+	c.app.copyText(text)
 	return nil
 }
 
@@ -305,7 +305,7 @@ func (c *appextCallbacks) ClipboardWrite(text string) error {
 // answer, however long they take. Nil when the window went, or was reloaded,
 // with it still up.
 func (c *appextCallbacks) UIAsk(extensionID, action string, params map[string]any) (any, error) {
-	if c.app == nil || c.app.app == nil {
+	if !c.app.running() {
 		return nil, fmt.Errorf("The app is not ready.")
 	}
 	reqID := fmt.Sprintf("ask-%d", appextAskSeq.Add(1))

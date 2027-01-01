@@ -2,6 +2,7 @@ package main
 
 import (
 	"qterm/internal/chat"
+	"qterm/internal/machines"
 	"qterm/internal/notch"
 	"qterm/internal/notify"
 )
@@ -50,6 +51,9 @@ func (a *App) announce(n announcement) bool {
 
 // withdraw takes an announcement down wherever it was shown.
 func (a *App) withdraw(tag string) {
+	if a.host.Watched() {
+		a.host.Publish(machines.NewsEvent, machineNews{Tag: tag, Gone: true})
+	}
 	if a.poster != nil {
 		a.poster.Remove(tag)
 	}

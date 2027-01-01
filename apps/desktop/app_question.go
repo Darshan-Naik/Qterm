@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // Asks in the app's own window, with its own dialog. When there is no window to
@@ -102,12 +101,12 @@ func (a *App) askInWindow(q AppQuestion) (AppAnswer, bool) {
 }
 
 func (a *App) sayQuestion(q AppQuestion) bool {
-	if a.app == nil {
+	if !a.running() {
 		return false
 	}
 	// Only the main window follows it.
 	a.emit(questionEvent, q)
-	application.InvokeAsync(a.revealWindow)
+	a.bringForward()
 	return true
 }
 

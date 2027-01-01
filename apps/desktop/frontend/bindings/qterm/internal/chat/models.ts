@@ -220,6 +220,16 @@ export interface Form {
 export interface FormField {
     "id": string;
     "label": string;
+
+    /**
+     * What it is for, in the asker's own words.
+     */
+    "description"?: string;
+
+    /**
+     * The JSON type it takes ("boolean", "number", …). Empty is text.
+     */
+    "type"?: string;
     "value"?: string;
     "options"?: string[] | null;
     "required"?: boolean;

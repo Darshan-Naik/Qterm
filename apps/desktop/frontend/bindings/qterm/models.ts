@@ -298,6 +298,28 @@ export interface HandedText {
 }
 
 /**
+ * HostFolder is a folder to pick.
+ */
+export interface HostFolder {
+    "name": string;
+    "path": string;
+    "repo"?: boolean;
+}
+
+/**
+ * HostFolders are the folders in one, to pick from.
+ */
+export interface HostFolders {
+    "path": string;
+
+    /**
+     * Parent is "" at the top.
+     */
+    "parent"?: string;
+    "folders": HostFolder[] | null;
+}
+
+/**
  * IDEInfo is an installed editor from the Open in IDE catalog.
  */
 export interface IDEInfo {

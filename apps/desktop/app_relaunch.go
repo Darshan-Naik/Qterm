@@ -16,27 +16,6 @@ const (
 	tabsWait = 1500 * time.Millisecond
 )
 
-// mainWindowAs is how the window stands now, to come back the same way and not
-// in the user's face.
-func (a *App) mainWindowAs() relaunch.As {
-	w, ok := a.mainWindow()
-	if !ok {
-		return relaunch.Hidden
-	}
-	a.windowMu.Lock()
-	hidden := a.windowHidden
-	a.windowMu.Unlock()
-	switch {
-	case w.IsMinimised():
-		return relaunch.Minimized
-	case hidden || !w.IsVisible():
-		return relaunch.Hidden
-	case a.appIsFront():
-		return relaunch.Front
-	}
-	return relaunch.Behind
-}
-
 func (a *App) leaveRelaunchNote(as relaunch.As) {
 	if a.store == nil {
 		return
@@ -63,7 +42,7 @@ func (a *App) discardRelaunchNote() {
 // askForTabs has the main window hand over what is open in it. A window that
 // doesn't answer just starts on its last session.
 func (a *App) askForTabs() json.RawMessage {
-	if a.app == nil {
+	if !a.running() {
 		return nil
 	}
 	answer := make(chan json.RawMessage, 1)

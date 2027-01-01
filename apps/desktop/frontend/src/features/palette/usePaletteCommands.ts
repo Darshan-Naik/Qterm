@@ -1,3 +1,4 @@
+import { inMacApp } from "@/engine/link";
 import { useMemo } from "react";
 import {
   Activity,
@@ -317,6 +318,7 @@ export function usePaletteCommands(
         icon: Globe,
         hotkey: key("browserPanel"),
         keywords: ["web", "preview", "localhost"],
+        available: inMacApp(),
         run: async () => {
           const { openBrowserPanel } = await import("@/features/browser");
           const projectId = resolveProjectId() || DEFAULT_SCOPE;

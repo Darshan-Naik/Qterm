@@ -191,11 +191,11 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 	} else {
 		a.chooseForChat(sessionID)
 	}
-	if a.app != nil {
+	if a.running() {
 		a.emit("sessions:changed")
 	}
 	snap := a.buildChatModelsSnap(sessionID, adapterID, nil)
-	if a.app != nil {
+	if a.running() {
 		a.emit("chat:models", snap)
 	}
 	a.warmChat(sessionID)

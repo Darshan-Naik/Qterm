@@ -29,7 +29,7 @@ func (a *App) ListProjects() []config.ProjectMeta {
 
 func (a *App) AddProject(path, name string) (config.ProjectMeta, error) {
 	p, err := a.projects.Add(path, name)
-	if err == nil && a.app != nil {
+	if err == nil && a.running() {
 		a.emit("projects:changed")
 	}
 	return p, err
@@ -55,7 +55,7 @@ func (a *App) RemoveProject(id string) error {
 		symbols.Invalidate(oldPath)
 	}
 	a.LspShutdown(id)
-	if a.app != nil {
+	if a.running() {
 		a.emit("projects:changed")
 	}
 	return nil
@@ -63,7 +63,7 @@ func (a *App) RemoveProject(id string) error {
 
 func (a *App) RenameProject(id, name string) error {
 	err := a.projects.Rename(id, name)
-	if err == nil && a.app != nil {
+	if err == nil && a.running() {
 		a.emit("projects:changed")
 	}
 	return err

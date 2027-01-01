@@ -368,7 +368,7 @@ func (a *App) renameSession(id, name string, mode renameMode) bool {
 				}
 			})
 		}
-		if a.app != nil {
+		if a.running() {
 			a.emit("session:renamed", map[string]any{"id": id, "name": name})
 			a.emit("sessions:changed")
 		}

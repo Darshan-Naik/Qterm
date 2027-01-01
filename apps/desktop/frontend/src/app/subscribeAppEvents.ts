@@ -1,4 +1,4 @@
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 import { toast } from "sonner";
 import { noteApprovalReveal } from "@/features/approvals";
 import { NAV } from "@/features/settings/nav";

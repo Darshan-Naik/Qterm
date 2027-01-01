@@ -172,21 +172,7 @@ func (a *App) someoneThere() bool {
 	if a.unsaved.any() || (a.notch != nil && a.notch.Writing()) {
 		return true
 	}
-	if a.app == nil {
-		return false
-	}
-	for _, w := range a.app.Window.GetAll() {
-		if reopensNever(w.Name()) && w.IsVisible() {
-			return true
-		}
-	}
-	// Going full screen again takes the user to the app's Space. With the app
-	// behind something else, that waits until nobody is at the machine.
-	if w, ok := a.mainWindow(); ok && w.IsFullscreen() && !a.appIsFront() {
-		idle, known := sysidle.Idle()
-		return !known || idle < sysidle.Away
-	}
-	return false
+	return a.screenInUse()
 }
 
 func reopensNever(window string) bool {

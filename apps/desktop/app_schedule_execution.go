@@ -72,7 +72,7 @@ func (a *App) unattendedMode(sessionID string) string {
 // noteScheduledSession tells the views when what a session is on changes, and
 // a schedule's runs go on in it.
 func (a *App) noteScheduledSession(sessionID string) {
-	if a.schedules == nil || a.app == nil || a.shuttingDown {
+	if a.schedules == nil || !a.running() || a.shuttingDown {
 		return
 	}
 	for _, s := range a.schedules.List() {

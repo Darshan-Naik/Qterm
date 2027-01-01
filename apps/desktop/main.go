@@ -1,15 +1,16 @@
+//go:build !engine
+
 package main
 
 import (
 	"embed"
+	"io/fs"
 	"os"
 	"runtime"
 	"strings"
 
-	"qterm/internal/agentcli/bridge"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
-	"qterm/internal/qtcli"
 	"qterm/internal/shellenv"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -19,29 +20,34 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// builtPages is the page, for a browser.
+func builtPages() fs.FS {
+	pages, err := fs.Sub(assets, "frontend/dist")
+	if err != nil {
+		return nil
+	}
+	return pages
+}
+
 //go:embed build/appicon.png
 var appIcon []byte
 
 func main() {
 	var pendingDeepLink string
 	pendingFolder := folderArg(os.Args)
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "mcp":
-			bridge.RunMCP()
-			return
-		case "help", "-h", "--help",
-			"notify", "list", "list-terminals", "focus", "split",
-			"jump-unread", "unread", "create", "write":
-			os.Exit(qtcli.Run(os.Args[1:]))
-		default:
-			if strings.HasPrefix(os.Args[1], "qterm://") {
-				pendingDeepLink = os.Args[1]
-			}
-		}
+	if runCommand(os.Args) {
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "attach" {
+		attachToApp()
+		return
+	}
+	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "qterm://") {
+		pendingDeepLink = os.Args[1]
 	}
 
 	host := NewApp()
+	host.makeDoor()
 	host.readWindowOpening()
 	policy := application.ActivationPolicyRegular
 	if host.opensUnasked() {
@@ -55,7 +61,8 @@ func main() {
 		Description: appmode.AboutMessage(),
 		Icon:        appIcon,
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler:    application.AssetFileServerFS(assets),
+			Middleware: host.routeCalls,
 		},
 		Services: []application.Service{
 			application.NewService(host),

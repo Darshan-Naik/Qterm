@@ -241,7 +241,8 @@ html[data-chat-replies="card"] [data-chat-reply] {
   --motion-move: calc(220ms * var(--motion-scale, 1));
 }
 
-html[data-fullscreen] {
+html[data-fullscreen],
+html[data-browser] {
   --traffic-inset: 8px;
 }
 

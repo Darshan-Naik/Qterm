@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ChatSessionModels, GetChatSideState, GetChatState } from "../../../wailsjs/go/main/App";
+import { sessionsOnMachine } from "@/lib/machines";
 import { createChatSessions, type OptimisticChoice } from "./chatSessions";
 import type { ChatApproval, ChatCommand, ChatEvent, ChatModelOption, ChatModelsSnap, ChatState } from "./types";
 
@@ -31,6 +32,7 @@ function listen() {
     if (snap?.sessionId) chats.setModels(snap);
   });
   EventsOn("providers:changed", () => chats.refreshModels());
+  EventsOn("machine:back", (machineId: string) => chats.reread(sessionsOnMachine(machineId)));
 }
 
 /** One session's chat as Go has it: timeline, side chat, slash commands, models and approvals. */

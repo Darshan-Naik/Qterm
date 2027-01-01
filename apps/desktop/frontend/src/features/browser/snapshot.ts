@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Call } from "@wailsio/runtime";
+import { Call } from "@/engine/runtime";
 
 const MAX_CACHED_TABS = 20;
 const FRESH_MS = 250;

@@ -13,9 +13,9 @@ const FITS: Record<AgentUse, (a: AgentAdapter) => boolean> = {
 };
 
 /** The agents a picker offers for one use, and the one it starts on. */
-export function useInstalledAdapters(enabled = true, use: AgentUse = "any") {
+export function useInstalledAdapters(enabled = true, use: AgentUse = "any", machineId = "") {
   const cliQuery = useAgentCLIs(enabled);
-  const offered = useAgentAdapters(enabled);
+  const offered = useAgentAdapters(enabled, machineId);
   const [preferredId, setPreferredId] = useState("");
 
   const adapters = useMemo(() => offered.filter(FITS[use]), [offered, use]);
