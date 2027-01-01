@@ -115,24 +115,46 @@ export function renderContributorCard({ username, name, mergedPRs, firstContribu
 }
 
 function qtermLogo(x, y, size) {
-  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 1024 1024">
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 1024 1024" fill="none">
+    <defs>
+      <linearGradient id="qt-card-tile" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#29292B"/>
+        <stop offset="50%" stop-color="#131314"/>
+        <stop offset="100%" stop-color="#020203"/>
+      </linearGradient>
+      <linearGradient id="qt-card-rim" x1="80" y1="40" x2="944" y2="984" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.76"/>
+        <stop offset="18%" stop-color="#BEBEBE" stop-opacity="0.34"/>
+        <stop offset="50%" stop-color="#4A4A4C" stop-opacity="0.14"/>
+        <stop offset="82%" stop-color="#8A8A8E" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#E6E6E4" stop-opacity="0.64"/>
+      </linearGradient>
+      <linearGradient id="qt-card-ivory" x1="160" y1="840" x2="860" y2="170" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#D2D0C9"/>
+        <stop offset="22%" stop-color="#F6F3EC"/>
+        <stop offset="52%" stop-color="#EFECE3"/>
+        <stop offset="82%" stop-color="#FAF8F2"/>
+        <stop offset="100%" stop-color="#E3DFD4"/>
+      </linearGradient>
+      <linearGradient id="qt-card-flank-l" x1="180" y1="680" x2="600" y2="160" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#191A1C"/>
+        <stop offset="38%" stop-color="#404246"/>
+        <stop offset="76%" stop-color="#585A60"/>
+        <stop offset="100%" stop-color="#2A2B2E"/>
+      </linearGradient>
+      <linearGradient id="qt-card-flank-r" x1="420" y1="860" x2="840" y2="340" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#131416"/>
+        <stop offset="38%" stop-color="#323438"/>
+        <stop offset="76%" stop-color="#4F5157"/>
+        <stop offset="100%" stop-color="#222326"/>
+      </linearGradient>
+    </defs>
     <g transform="translate(512, 512) scale(0.82) translate(-512, -512)">
-      <rect width="1024" height="1024" rx="228" fill="#1C1C1B" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="10"/>
-      <g transform="translate(232, 232) scale(23.333)" fill="none" stroke="#F3F0E8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/>
-        <path d="M9 13a4.5 4.5 0 0 0 3-4"/>
-        <path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/>
-        <path d="M3.477 10.896a4 4 0 0 1 .585-.396"/>
-        <path d="M6 18a4 4 0 0 1-1.967-.516"/>
-        <path d="M12 13h4"/>
-        <path d="M12 18h6a2 2 0 0 1 2 2v1"/>
-        <path d="M12 8h8"/>
-        <path d="M16 8V5a2 2 0 0 1 2-2"/>
-        <circle cx="16" cy="13" r=".5" fill="#F3F0E8" stroke="none"/>
-        <circle cx="18" cy="3" r=".5" fill="#F3F0E8" stroke="none"/>
-        <circle cx="20" cy="21" r=".5" fill="#F3F0E8" stroke="none"/>
-        <circle cx="20" cy="8" r=".5" fill="#F3F0E8" stroke="none"/>
-      </g>
+      <rect x="6" y="6" width="1012" height="1012" rx="236" fill="url(#qt-card-tile)"/>
+      <rect x="10" y="10" width="1004" height="1004" rx="232" stroke="url(#qt-card-rim)" stroke-width="18"/>
+      <path d="M 176 664 C 282 612, 326 522, 360 404 C 396 280, 468 192, 594 170 C 492 222, 444 306, 412 426 C 378 550, 316 640, 176 664 Z" fill="url(#qt-card-flank-l)"/>
+      <path d="M 430 854 C 532 802, 580 718, 612 598 C 646 474, 708 384, 848 360 C 742 412, 698 502, 664 620 C 628 744, 556 832, 430 854 Z" fill="url(#qt-card-flank-r)"/>
+      <path d="M 140 834 C 308 784, 404 674, 466 504 C 526 338, 610 218, 884 184 C 716 238, 620 348, 558 518 C 498 684, 414 804, 140 834 Z" fill="url(#qt-card-ivory)"/>
     </g>
   </svg>`;
 }
