@@ -276,6 +276,9 @@ type CommitMessageAgent struct {
 type EarlierConversation struct {
 	AdapterID string `json:"adapterId"`
 	ResumeID  string `json:"resumeId"`
+	// AccountID is the account that held it ("own" for the CLI's own login),
+	// so switching back to this agent keeps its account.
+	AccountID string `json:"accountId,omitempty"`
 	// Cwd is where it was held: the session may have moved since.
 	Cwd string `json:"cwd,omitempty"`
 	// FromModel is the model it was held with, and ToModel the one it was handed

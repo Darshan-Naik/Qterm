@@ -112,7 +112,8 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 	earlier := slices.Clone(meta.EarlierConversations)
 	toModel := a.modelLabel(adapterID, model)
 	was := config.EarlierConversation{
-		AdapterID: current, ResumeID: meta.AgentSessionID, Cwd: a.chatCwd(meta),
+		AdapterID: current, ResumeID: meta.AgentSessionID, AccountID: cmp.Or(meta.AccountID, config.OwnAccount),
+		Cwd:       a.chatCwd(meta),
 		FromModel: a.modelLabel(current, a.chat.Model(sessionID)), ToModel: toModel,
 	}
 	switch {
@@ -142,7 +143,7 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 			// Those rewinds were of the old agent's record.
 			s.RewoundFrom = nil
 			if adapterID != current {
-				s.AccountID = cfg.AccountInUse(adapterID)
+				s.AccountID = accountForSwitchedAgent(cfg, earlier, adapterID)
 				s.Boosts = savedBoosts(to.boosts) // those on were the old one's
 			}
 			if to.to == nil {
@@ -201,6 +202,25 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 	}
 	a.warmChat(sessionID)
 	return snap, nil
+}
+
+// accountForSwitchedAgent keeps the account this session last used for
+// adapterID when switching back to it, falling back to the account in use.
+func accountForSwitchedAgent(cfg *config.AppConfig, earlier []config.EarlierConversation, adapterID string) string {
+	for i := len(earlier) - 1; i >= 0; i-- {
+		part := earlier[i]
+		if part.AdapterID != adapterID || part.AccountID == "" {
+			continue
+		}
+		if part.AccountID == config.OwnAccount {
+			return ""
+		}
+		if acc, ok := cfg.Account(adapterID, part.AccountID); ok {
+			return acc.ID
+		}
+		break
+	}
+	return cfg.AccountInUse(adapterID)
 }
 
 // savedEffort is the effort the user last chose for an agent. A session somebody

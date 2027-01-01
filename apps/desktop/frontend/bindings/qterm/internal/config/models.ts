@@ -697,6 +697,12 @@ export interface EarlierConversation {
     "resumeId": string;
 
     /**
+     * AccountID is the account that held it ("own" for the CLI's own login),
+     * so switching back to this agent keeps its account.
+     */
+    "accountId"?: string;
+
+    /**
      * Cwd is where it was held: the session may have moved since.
      */
     "cwd"?: string;

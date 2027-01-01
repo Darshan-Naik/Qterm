@@ -192,3 +192,49 @@ func TestAnAccountThatCantReadTheConversationStartsOver(t *testing.T) {
 		t.Errorf("started over as %+v", meta)
 	}
 }
+
+func TestSwitchingAgentsAndBackKeepsTheSessionsAccount(t *testing.T) {
+	a, prov := accountsApp(t, codexChat("c1", "work"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		switch id {
+		case "codex":
+			return prov, true
+		case "fake2":
+			return other, true
+		}
+		return nil, false
+	}
+	a.chatCatalog = chat.NewCatalog("")
+	// New codex sessions now go to the CLI's own login, not "work".
+	if err := a.AgentAccountUse("codex", config.OwnAccount); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.submitPrompt("c1", "Start on work account"); err != nil {
+		t.Fatal(err)
+	}
+	a.chat.AppendAssistant("c1", "a1", "Done.")
+	a.chat.SetWorking("c1", false)
+
+	// Switch codex ("work") -> fake2, then send a message so the hand-off runs.
+	if _, err := a.ChatSwitchAdapter("c1", "fake2", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChatSend("c1", "Continue on fake2", nil); err != nil {
+		t.Fatal(err)
+	}
+	a.updateSessionMeta("c1", func(s *config.SessionMeta) { s.AgentSessionID = "rec-f2" })
+	a.chat.SetWorking("c1", false)
+
+	// Switch back fake2 -> codex: must restore "work", not AccountInUse ("").
+	if _, err := a.ChatSwitchAdapter("c1", "codex", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChatSend("c1", "Back to codex", nil); err != nil {
+		t.Fatal(err)
+	}
+	meta, _ := a.sessionMeta("c1")
+	if meta.AccountID != "work" {
+		t.Fatalf("after switching back, AccountID = %q, want %q (earlier=%+v)", meta.AccountID, "work", meta.EarlierConversations)
+	}
+}
