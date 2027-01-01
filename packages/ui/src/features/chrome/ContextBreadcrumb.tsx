@@ -1,5 +1,7 @@
-import { ChevronRight, GitBranch } from "lucide-react";
+import { ChevronRight, GitBranch, Home } from "lucide-react";
+import { ProjectDot } from "@/components/project";
 import { LiveBotFace } from "@/features/bots/LiveBotFace";
+import { isMachineHome } from "@/lib/machineNames";
 import { cn } from "@/lib/utils";
 import type { CrumbSegment } from "./breadcrumb";
 import { CrumbBots } from "./CrumbBots";
@@ -44,6 +46,20 @@ export function ContextBreadcrumb({ place, className }: { place: WorkspacePlace;
     );
   };
 
+  const iconFor = (kind: CrumbSegment["kind"]) => {
+    if (kind === "bot" && bot) return <LiveBotFace bot={bot} size={16} />;
+    if (kind === "project") {
+      if (!project || isMachineHome(project.id)) {
+        return <Home aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />;
+      }
+      return <ProjectDot color={project.color} className="size-2.5 rounded-[3px]" />;
+    }
+    if (kind === "worktree") {
+      return <GitBranch aria-hidden className="size-3 shrink-0 text-muted-foreground/80" />;
+    }
+    return null;
+  };
+
   return (
     <nav
       aria-label="Breadcrumb"
@@ -57,18 +73,7 @@ export function ContextBreadcrumb({ place, className }: { place: WorkspacePlace;
             className={cn("flex min-w-0 items-center gap-0.5", current ? "shrink" : "[flex-shrink:2]")}
           >
             {index > 0 ? <ChevronRight aria-hidden className="size-3 shrink-0 text-muted-foreground/70" /> : null}
-            <CrumbMenu
-              label={label}
-              hint={HINT[kind]}
-              current={current}
-              icon={
-                kind === "bot" && bot ? (
-                  <LiveBotFace bot={bot} size={16} />
-                ) : kind === "worktree" ? (
-                  <GitBranch aria-hidden className="size-3 shrink-0 text-muted-foreground/80" />
-                ) : null
-              }
-            >
+            <CrumbMenu label={label} hint={HINT[kind]} current={current} icon={iconFor(kind)}>
               {(query, close) => listFor(kind, query, close)}
             </CrumbMenu>
           </span>

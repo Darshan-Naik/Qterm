@@ -46,7 +46,7 @@ export function CrumbMenu({
             change(true);
           }}
           className={cn(
-            "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 leading-none transition-colors titlebar-no-drag hover:bg-hover hover:text-foreground focus-ring data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
+            "inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 leading-none transition-colors titlebar-no-drag hover:bg-hover hover:text-foreground focus-ring data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
             current ? "font-medium text-foreground/95" : "max-w-40 text-foreground/75"
           )}
         >
