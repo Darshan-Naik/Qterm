@@ -60,6 +60,7 @@ static void qtermAskMedia(const char *media) {
 import "C"
 import (
 	"os/exec"
+	"sync"
 	"unsafe"
 
 	"qterm/internal/keepawake"
@@ -129,34 +130,61 @@ func stateForID(snap Snapshot, id ID) State {
 	}
 }
 
-// Request prompts or opens System Settings for one permission.
+// asked are the permissions macOS has asked for since the app was opened.
+var asked struct {
+	sync.Mutex
+	ids map[ID]bool
+}
+
+func askedBefore(id ID) bool {
+	asked.Lock()
+	defer asked.Unlock()
+	before := asked.ids[id]
+	if asked.ids == nil {
+		asked.ids = map[ID]bool{}
+	}
+	asked.ids[id] = true
+	return before
+}
+
+// Request has macOS ask for one permission, or opens where it is switched on.
 func Request(id ID) Snapshot {
 	before := Get()
-	if stateForID(before, id) == Granted {
+	state := stateForID(before, id)
+	if state == Granted {
 		return before
 	}
-	// If denied, reset any stale TCC grant from an earlier build before re-prompting.
-	if stateForID(before, id) == Denied {
-		if svc := id.TCCService(); svc != "" {
-			_ = ResetTCC(svc)
-			before = Get()
+	again := askedBefore(id)
+	// A grant left by an earlier build looks denied, and is only asked for anew
+	// once it is cleared. Not after asking: that would take the app off the page
+	// the user is sent to.
+	if state == Denied && !again {
+		if svc := id.TCCService(); svc != "" && ResetTCC(svc) == nil {
+			state = Unset
 		}
 	}
+	system := nextStep(state, again) == bySystem
 	switch id {
 	case Accessibility:
-		_ = C.qtermAXTrusted(true)
-		openPrivacyPane("Privacy_Accessibility")
+		if system {
+			_ = C.qtermAXTrusted(true)
+		} else {
+			openPrivacyPane("Privacy_Accessibility")
+		}
 	case ScreenRecording:
-		_ = C.qtermScreenOK(true)
-		openPrivacyPane("Privacy_ScreenCapture")
+		if system {
+			_ = C.qtermScreenOK(true)
+		} else {
+			openPrivacyPane("Privacy_ScreenCapture")
+		}
 	case Microphone:
-		if before.Microphone == Unset {
+		if system {
 			askMedia("audio")
 		} else {
 			openPrivacyPane("Privacy_Microphone")
 		}
 	case Camera:
-		if before.Camera == Unset {
+		if system {
 			askMedia("video")
 		} else {
 			openPrivacyPane("Privacy_Camera")

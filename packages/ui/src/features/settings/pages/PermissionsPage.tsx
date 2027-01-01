@@ -126,12 +126,12 @@ export function PermissionsPage() {
     );
   }
 
-  const control = (state: PermState, onAllow: () => void, busy = false) => (
+  const control = (state: PermState, onAllow: () => void, busy = false, label = state === "unset" ? "Allow" : "Open Settings") => (
     <div className="flex items-center gap-2">
       <StateBadge state={state} />
       {state === "granted" || state === "unsupported" ? null : (
         <Button size="sm" variant="outline" disabled={busy} onClick={onAllow}>
-          {state === "unset" ? "Allow" : "Open Settings"}
+          {label}
         </Button>
       )}
     </div>
@@ -205,11 +205,11 @@ export function PermissionsPage() {
         />
         <SettingRow
           setting={SETTINGS.accessibility}
-          control={control(perms.accessibility, () => request("accessibility"))}
+          control={control(perms.accessibility, () => request("accessibility"), false, "Allow")}
         />
         <SettingRow
           setting={SETTINGS.screenRecording}
-          control={control(perms.screenRecording, () => request("screenRecording"))}
+          control={control(perms.screenRecording, () => request("screenRecording"), false, "Allow")}
         />
       </SettingsGroup>
 

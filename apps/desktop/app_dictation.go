@@ -55,13 +55,16 @@ func (a *App) RequestDictationAccess() dictation.Status {
 		a.startDictation()
 	}
 	resetDeniedDictationTCC(a.dictation.Status())
+	// Cleared, macOS asks in its own dialog, and its answer is the user's: they
+	// aren't sent to System Settings after it as well.
+	before := a.dictation.Status()
 	st := a.dictation.RequestAccess()
 	noteDictationGrants(st)
 	switch {
 	case !st.Supported:
-	case st.Speech == "denied":
+	case before.Speech == "denied":
 		sysperm.OpenPane(sysperm.TCCSpeechRecognition)
-	case st.Microphone == "denied":
+	case before.Microphone == "denied":
 		sysperm.OpenPane(sysperm.TCCMicrophone)
 	}
 	return st

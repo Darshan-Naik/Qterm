@@ -49,6 +49,26 @@ func (id ID) TCCService() TCCService {
 	}
 }
 
+// step is how to ask for a permission that isn't there.
+type step int
+
+const (
+	// bySystem has macOS ask in its own dialog, which leads to System Settings.
+	bySystem step = iota
+	// inSettings opens the page of System Settings where it is switched on.
+	inSettings
+)
+
+// nextStep is one of the two, never both at once: the dialog has a button to the
+// same page. The dialog comes first, as only what has asked is on that page;
+// asked again, the user has been there and wants the page.
+func nextStep(state State, asked bool) step {
+	if asked || state != Unset {
+		return inSettings
+	}
+	return bySystem
+}
+
 // Snapshot is everything the Permissions page shows.
 type Snapshot struct {
 	Accessibility        State `json:"accessibility"`
