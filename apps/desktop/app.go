@@ -163,6 +163,9 @@ type App struct {
 	worktreeMadeAt sync.Map
 	// botSweeping marks bots whose worktrees are being swept.
 	botSweeping sync.Map
+	// worktreesStuck are those the clean-up couldn't remove, and why (path ->
+	// string). They aren't tried again until the app starts next.
+	worktreesStuck sync.Map
 	// gateWaiters are team_request_gate calls held open for the user.
 	gateWaiters orchestratorGateWaiters
 	// gateTimeout overrides orchestratorGateTimeout (tests).

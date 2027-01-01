@@ -168,6 +168,13 @@ apps/desktop/internal/machines/, app_machines.go, packages/ui/src/features/machi
   # Hosts are published with the release and downloaded when first needed (hosts.go); the
   # app carries only their checksums.
 
+apps/desktop/app_worktree_cleanup.go, internal/git/worktree_state.go, packages/ui/src/features/worktrees/
+  # Going through worktrees to remove (Settings, Worktrees), and rules that do it hourly, off
+  # until the user says. What git knows of one is worktree_state.go: it never fetches or writes,
+  # and what it can't tell is an error, which keeps the worktree. What goes by itself goes
+  # through RemoveWorktree, never forced, looked at again right before; a new reason to keep
+  # one is a line in worktreeRow, which the page shows too. Branches are never deleted.
+
 apps/desktop/internal/browser/
   # The built-in browser: tabs, logs, notes, passwords; webkit/ is its native pages.
   # What an agent does in a tab is drawn over the page (presence.go), never into it.

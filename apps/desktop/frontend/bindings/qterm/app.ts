@@ -3588,6 +3588,13 @@ export function SaveUIPrefs(prefs: config$0.UIPrefs): $CancellablePromise<void> 
     return $Call.ByID(3756682988, prefs);
 }
 
+/**
+ * SaveWorktreeCleanup picks which worktrees are removed by themselves.
+ */
+export function SaveWorktreeCleanup(rules: config$0.WorktreeCleanup): $CancellablePromise<void> {
+    return $Call.ByID(3236201035, rules);
+}
+
 export function SearchMcpDirectory(query: string): $CancellablePromise<mcp$0.DirectorySearchResult> {
     return $Call.ByID(3079903974, query);
 }
@@ -4235,6 +4242,14 @@ export function UpdateSchedule(id: string, patch: schedules$0.Patch): $Cancellab
  */
 export function UseMacAccountPhoto(): $CancellablePromise<account$0.Profile> {
     return $Call.ByID(3579190466);
+}
+
+/**
+ * WorktreeReview is every project's worktrees and what is known of each, to
+ * decide which can go.
+ */
+export function WorktreeReview(): $CancellablePromise<$models.WorktreeRow[] | null> {
+    return $Call.ByID(2068755204);
 }
 
 export function WriteSession(id: string, data: string): $CancellablePromise<void> {

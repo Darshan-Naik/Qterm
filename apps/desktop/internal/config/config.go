@@ -719,6 +719,10 @@ type AppConfig struct {
 	// CommitMessages is what writes them. Nil is the default agent, on a quick
 	// model of its own.
 	CommitMessages *CommitMessageAgent `json:"commitMessages,omitempty"`
+	// WorktreeCleanup is which worktrees go by themselves. Nil is none.
+	WorktreeCleanup *WorktreeCleanup `json:"worktreeCleanup,omitempty"`
+	// WorktreeCleanupLast is the last time any did.
+	WorktreeCleanupLast *WorktreeCleanupRun `json:"worktreeCleanupLast,omitempty"`
 	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.

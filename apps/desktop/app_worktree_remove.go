@@ -44,7 +44,9 @@ func (a *App) RemoveWorktree(path, worktreePath string, choice WorktreeRemoveCho
 		})
 	}
 	res := git.RemoveWorktree(path, worktreePath, opts)
-	if !res.OK {
+	if res.OK {
+		a.worktreesStuck.Delete(worktreePath)
+	} else {
 		// The checkout stayed after all, so its sessions do too.
 		for _, id := range archived {
 			_, _ = a.UnarchiveSession(id)

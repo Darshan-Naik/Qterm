@@ -741,6 +741,50 @@ export interface WorktreeRemoveChoice {
     "skipCleanup": boolean;
 }
 
+/**
+ * WorktreeRow is a linked worktree to keep or remove.
+ */
+export interface WorktreeRow {
+    "projectId": string;
+    "projectName": string;
+
+    /**
+     * Root is the project's folder, which it is removed through.
+     */
+    "root": string;
+    "path": string;
+
+    /**
+     * Branch is "" for one on no branch.
+     */
+    "branch": string;
+
+    /**
+     * LastActive is when a session or git last did something in it.
+     */
+    "lastActive": number;
+
+    /**
+     * Sessions is how many are open in it.
+     */
+    "sessions": number;
+
+    /**
+     * State is merged, unchanged, inactive or active.
+     */
+    "state": string;
+
+    /**
+     * Matches are the rules that would remove it now, were they on.
+     */
+    "matches": string[] | null;
+
+    /**
+     * Keeps is why it isn't removed by itself, or what removing it loses.
+     */
+    "keeps": string[] | null;
+}
+
 export interface chatContextSnap {
     "used": number;
     "max": number;

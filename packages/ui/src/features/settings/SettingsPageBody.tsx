@@ -21,6 +21,7 @@ const PAGES: Record<SettingsPage, LazyPart<object>> = {
   machines: page(() => import("@/features/machines/MachinesPage"), "MachinesPage"),
   orchestrators: page(() => import("./pages/OrchestratorsPage"), "OrchestratorsPage"),
   browser: page(() => import("./pages/BrowserPage"), "BrowserPage"),
+  worktrees: page(() => import("@/features/worktrees"), "WorktreesPage"),
   terminal: page(() => import("./pages/TerminalPage"), "TerminalPage"),
 };
 

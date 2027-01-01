@@ -281,6 +281,26 @@ export const SETTINGS = {
     terms: ["notifications", "runtime", "threshold", "minimum"],
   },
 
+  // Worktrees
+  removeMergedWorktrees: {
+    page: "worktrees",
+    label: "Remove merged worktrees",
+    description: "Once all their work is in the default branch, squashed or rebased included.",
+    terms: ["git", "cleanup", "automatic", "delete", "branch"],
+  },
+  removeUnchangedWorktrees: {
+    page: "worktrees",
+    label: "Remove unchanged worktrees",
+    description: "Those nothing was ever committed in.",
+    terms: ["git", "cleanup", "automatic", "delete", "empty"],
+  },
+  removeUnusedWorktrees: {
+    page: "worktrees",
+    label: "Remove unused worktrees",
+    description: "Those not used for a while, with everything in them pushed.",
+    terms: ["git", "cleanup", "automatic", "delete", "inactive", "old", "days"],
+  },
+
   // Providers
   defaultSessionView: {
     page: "agent",

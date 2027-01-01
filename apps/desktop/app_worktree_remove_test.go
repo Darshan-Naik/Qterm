@@ -19,6 +19,8 @@ func worktreeApp(t *testing.T) (a *App, root, wt string) {
 	root = t.TempDir()
 	for _, args := range [][]string{
 		{"init", "-b", "main"}, {"config", "user.email", "t@t"}, {"config", "user.name", "t"},
+		// Whoever runs this may have hooks that leave files of their own.
+		{"config", "core.hooksPath", os.DevNull},
 		{"commit", "--allow-empty", "-m", "first"},
 	} {
 		cmd := exec.Command("git", args...)

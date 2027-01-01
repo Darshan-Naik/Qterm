@@ -270,12 +270,19 @@ func (h *controlHost) ListWorktrees(caller string, args map[string]any) (any, er
 		return nil, err
 	}
 	trees := git.ListWorktrees(path)
+	p, known := h.app.projects.Get(projectID)
+	review := known && argBool(args, "review", false)
 	out := make([]map[string]any, 0, len(trees))
 	for _, wt := range trees {
-		out = append(out, map[string]any{
+		view := map[string]any{
 			"path": wt.Path, "branch": wt.Branch, "main": wt.Main,
 			"bare": wt.Bare, "locked": wt.Locked,
-		})
+		}
+		if review && !wt.Main && !wt.Bare && !wt.Prunable {
+			row := h.app.worktreeRow(projectWorktree{project: p, tree: wt}, time.Now())
+			view["state"], view["keeps"], view["lastActive"] = row.State, row.Keeps, row.LastActive
+		}
+		out = append(out, view)
 	}
 	return map[string]any{"projectId": projectID, "worktrees": out}, nil
 }

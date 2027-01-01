@@ -141,6 +141,7 @@ func (a *App) runIdleSweep() {
 	time.Sleep(2 * time.Minute)
 	for !a.shuttingDown {
 		a.sweepIdleSessions(time.Now())
+		a.sweepWorktrees(time.Now())
 		time.Sleep(idleSweepEvery)
 	}
 }

@@ -10,7 +10,7 @@ import { SETTINGS, settingRowId } from "./settingsCatalog.ts";
 // rows are drawn by several features.
 
 const features = join(dirname(fileURLToPath(import.meta.url)), "..");
-const sources = ["settings", "updates", "provider-updates", "plugin-updates", "browser-passwords", "machines"].flatMap((feature) =>
+const sources = ["settings", "updates", "provider-updates", "plugin-updates", "browser-passwords", "machines", "worktrees"].flatMap((feature) =>
   readdirSync(join(features, feature), { recursive: true, encoding: "utf8" })
     .filter((name) => /\.tsx?$/.test(name) && !name.includes(".test.") && !name.endsWith("settingsCatalog.ts"))
     .map((name) => ({ name: `${feature}/${name}`, text: readFileSync(join(features, feature, name), "utf8") })),

@@ -58,5 +58,6 @@ export type {
     SystemHotkey,
     TextDraft,
     UnsavedFile,
-    WorktreeRemoveChoice
+    WorktreeRemoveChoice,
+    WorktreeRow
 } from "./models.js";

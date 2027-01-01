@@ -100,6 +100,9 @@ export function clampUiZoom(zoom: number) {
 
 export const NOTIFY_COMMAND_MIN_DEFAULT = 8;
 
+/** Days a worktree goes unused before it counts as left behind (`DefaultWorktreeInactiveDays` in Go). */
+export const WORKTREE_INACTIVE_DAYS_DEFAULT = 30;
+
 /** The chat box glows while the agent works (`DefaultComposerGlow` in Go). */
 export const COMPOSER_GLOW_DEFAULT = true;
 

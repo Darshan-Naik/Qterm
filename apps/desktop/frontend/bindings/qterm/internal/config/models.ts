@@ -271,6 +271,16 @@ export interface AppConfig {
     "commitMessages"?: CommitMessageAgent | null;
 
     /**
+     * WorktreeCleanup is which worktrees go by themselves. Nil is none.
+     */
+    "worktreeCleanup"?: WorktreeCleanup | null;
+
+    /**
+     * WorktreeCleanupLast is the last time any did.
+     */
+    "worktreeCleanupLast"?: WorktreeCleanupRun | null;
+
+    /**
      * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
      */
     "defaultSessionView"?: string;
@@ -976,6 +986,14 @@ export interface ProjectMeta {
 }
 
 /**
+ * RemovedWorktree is one of them, by what the user knows it as.
+ */
+export interface RemovedWorktree {
+    "project": string;
+    "branch": string;
+}
+
+/**
  * ScheduleChat is the model, effort and mode a run's chat uses.
  */
 export interface ScheduleChat {
@@ -1242,4 +1260,33 @@ export interface UIPrefs {
     "sidebarGroupBy": string;
     "sidebarLayout": string;
     "projectRailWidth": number;
+}
+
+/**
+ * WorktreeCleanup is which worktrees the app removes by itself. All of it is
+ * off until the user turns it on.
+ */
+export interface WorktreeCleanup {
+    /**
+     * Merged: those whose work is all in the default branch.
+     */
+    "merged"?: boolean;
+
+    /**
+     * Unchanged: those nothing was ever committed in.
+     */
+    "unchanged"?: boolean;
+
+    /**
+     * InactiveDays: those not used for this many days. 0 is off.
+     */
+    "inactiveDays"?: number;
+}
+
+/**
+ * WorktreeCleanupRun is what the app last removed by itself.
+ */
+export interface WorktreeCleanupRun {
+    "at": number;
+    "removed": RemovedWorktree[] | null;
 }

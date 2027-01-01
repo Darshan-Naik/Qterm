@@ -14,6 +14,8 @@ func worktreeRepo(t *testing.T) (root, wt string) {
 	gitCmd(t, root, "init", "-b", "main")
 	gitCmd(t, root, "config", "user.email", "t@t")
 	gitCmd(t, root, "config", "user.name", "t")
+	// Whoever runs this may have hooks that leave files of their own.
+	gitCmd(t, root, "config", "core.hooksPath", os.DevNull)
 	gitCmd(t, root, "commit", "--allow-empty", "-m", "first")
 	added := AddWorktree(root, "feat")
 	if !added.OK {

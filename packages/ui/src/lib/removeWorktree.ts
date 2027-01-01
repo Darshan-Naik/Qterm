@@ -5,7 +5,7 @@ import { detachTab } from "@/lib/panes";
 import { parsePanelTab } from "@/lib/panelTabs";
 import { invalidateGit } from "@/queries";
 import { collectSessionIds, uiStore } from "@/store/ui";
-import { RemoveWorktree } from "../../wailsjs/go/main/App";
+import { RemoveWorktree, UnsavedIn } from "../../wailsjs/go/main/App";
 
 /** Open sessions, files, diffs, reviews and pull requests of a worktree. */
 function tabsIn(worktree: string, knownSessionIds: Set<string>): string[] {
@@ -25,10 +25,18 @@ function tabsIn(worktree: string, knownSessionIds: Set<string>): string[] {
  * whether to delete it at all, is the caller's.
  *
  * Returns "" once it is gone, null when the user backed out, else what went
- * wrong.
+ * wrong. With `ask` off nothing is asked, and one with something to lose stays:
+ * for several at once, where the caller says which did.
  */
-export async function removeWorktree(repoPath: string, worktreePath: string, label: string): Promise<string | null> {
-  if (!(await settleFolders([worktreePath]))) return null;
+export async function removeWorktree(
+  repoPath: string,
+  worktreePath: string,
+  label: string,
+  { ask = true }: { ask?: boolean } = {}
+): Promise<string | null> {
+  if (!ask) {
+    if ((await UnsavedIn([worktreePath]))?.length) return "Unsaved changes";
+  } else if (!(await settleFolders([worktreePath]))) return null;
   const choice = { force: false, skipCleanup: false };
   for (;;) {
     // Capture before RemoveWorktree, since Go may remove these sessions from store before returning.
@@ -49,6 +57,7 @@ export async function removeWorktree(repoPath: string, worktreePath: string, lab
       void detachTab(...tabsIn(worktreePath, worktreeSessions));
       return "";
     }
+    if (!ask) return res.dirty ? "Uncommitted changes" : res.cleanupFailed ? "The cleanup script failed" : res.error || "Could not remove it";
     if (res.dirty && !choice.force) {
       const discard = await confirm({
         title: `“${label}” has uncommitted changes`,

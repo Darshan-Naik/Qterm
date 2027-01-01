@@ -69,7 +69,7 @@ func asking(settings ...control.Setting) []control.Setting {
 // agentSettings is every setting an agent can read, the ones that ask last.
 func (a *App) agentSettings() []control.Setting {
 	return slices.Concat(a.lookSettings(), a.machineSettings(), a.screenSettings(), a.behaviourSettings(), asking(a.askedSettings()...),
-		asking(a.providerSettings()...), asking(a.updateSettings()...))
+		asking(a.worktreeSettings()...), asking(a.providerSettings()...), asking(a.updateSettings()...))
 }
 
 func (a *App) editConfig(edit func(*config.AppConfig)) error { return a.store.Update(edit) }

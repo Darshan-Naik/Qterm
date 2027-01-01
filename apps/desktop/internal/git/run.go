@@ -90,14 +90,23 @@ func runLocked(dir string, timeout time.Duration, readOnly bool, args ...string)
 	return stdout, stderr, err
 }
 
+// runReadEnv is a read with variables of its own on top.
+func runReadEnv(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
+	return runOnceEnv(dir, timeout, env, append(append([]string{}, readFlags...), args...)...)
+}
+
 func runOnce(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
+	return runOnceEnv(dir, timeout, nil, args...)
+}
+
+func runOnceEnv(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = stopGrace
-	cmd.Env = append(os.Environ(), unattended...)
+	cmd.Env = append(append(os.Environ(), unattended...), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb

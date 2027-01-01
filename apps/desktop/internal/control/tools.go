@@ -378,11 +378,12 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "list_worktrees",
-			Description: "List a project's git worktrees as git reports them, the main checkout first: each path and the branch in it.",
+			Description: "List a project's git worktrees as git reports them, the main checkout first: each path and the branch in it. With review, also what became of each and what removing it would lose, for clearing out old ones.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"projectId": map[string]any{"type": "string", "description": "Defaults to your own."},
+					"review":    map[string]any{"type": "boolean", "description": "Adds state (merged, unchanged, inactive or active), keeps (what would be lost or is in the way) and lastActive. Default false."},
 				},
 			},
 		},

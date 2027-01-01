@@ -32,6 +32,9 @@ func (b *box) ListProjects() []map[string]any {
 func (b *box) SessionActivity() []map[string]any {
 	return []map[string]any{{"sessionId": "s1", "status": "working"}}
 }
+func (b *box) WorktreeReview() []map[string]any {
+	return []map[string]any{{"projectId": "p1", "root": "/srv/api", "path": "/srv/api/.worktree/x", "branch": "x"}}
+}
 func (b *box) Do(id, path string) string          { return id + " " + path }
 func (b *box) ReorderProjects(ids []string) error { b.got <- sprint(ids); return nil }
 func (b *box) SaveLayout(string, string) error    { b.got <- "SaveLayout"; return nil }
@@ -105,6 +108,10 @@ func TestListsTogether(t *testing.T) {
 	sessions, _ := m.Together(t.Context(), "ListSessions", json.RawMessage(`[]`))
 	if s := string(sessions); !strings.Contains(s, `"projectId":"home@devbox"`) || !strings.Contains(s, `"cwd":"/@devbox/srv/api"`) {
 		t.Errorf("sessions = %s", s)
+	}
+	review, _ := m.Together(t.Context(), "WorktreeReview", json.RawMessage(`[{"path":"/Users/me/x/.worktree/y"}]`))
+	if s := string(review); !strings.Contains(s, `"/Users/me/x/.worktree/y"`) || !strings.Contains(s, `"path":"/@devbox/srv/api/.worktree/x"`) || !strings.Contains(s, `"root":"/@devbox/srv/api"`) {
+		t.Errorf("worktrees = %s", s)
 	}
 	if _, ok := m.Together(t.Context(), "GetConfig", nil); ok {
 		t.Error("took a call that lists nothing")

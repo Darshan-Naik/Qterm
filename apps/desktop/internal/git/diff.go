@@ -309,7 +309,7 @@ func resolveReviewBase(root, requested string) string {
 	}
 	out, _, err := runRead(root, timeoutQuick, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
 	if err == nil {
-		if from := strings.TrimSpace(out); from != "" {
+		if from := strings.TrimSpace(out); from != "" && refExists(root, from) {
 			return from
 		}
 	}

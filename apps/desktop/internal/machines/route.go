@@ -259,6 +259,7 @@ func (m *Manager) Split(ctx context.Context, method string, args []json.RawMessa
 var lists = map[string]bool{
 	"ListSessions": true, "ListArchivedSessions": true, "ListProjects": true, "SessionActivity": true,
 	"ListProjectGroups": true, "ProjectWorktrees": true, "QuickEntryWorktrees": true,
+	"WorktreeReview": true,
 }
 
 // Together adds what the machines have to what this computer answers a call
@@ -275,39 +276,52 @@ func (m *Manager) Together(ctx context.Context, method string, here json.RawMess
 	case "ProjectWorktrees", "QuickEntryWorktrees":
 		out := map[string]json.RawMessage{}
 		_ = json.Unmarshal(here, &out)
-		var mu sync.Mutex
-		var asked sync.WaitGroup
-		for _, mc := range m.all() {
-			client, err := mc.connected()
-			if err != nil {
+		// One slow machine doesn't hold the rest up.
+		for _, answer := range m.askAll(ctx, method, 4*time.Second) {
+			var theirs map[string]json.RawMessage
+			if json.Unmarshal(answer, &theirs) != nil {
 				continue
 			}
-			asked.Go(func() {
-				// One slow machine doesn't hold the rest up.
-				ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-				defer cancel()
-				raw, err := client.Call(ctx, method)
-				if err != nil {
-					return
+			for id, list := range theirs {
+				if id != "home" {
+					out[id] = list
 				}
-				var theirs map[string]json.RawMessage
-				if json.Unmarshal(mc.answer(method, raw), &theirs) != nil {
-					return
-				}
-				mu.Lock()
-				defer mu.Unlock()
-				for id, list := range theirs {
-					if id != "home" {
-						out[id] = list
-					}
-				}
-			})
+			}
 		}
-		asked.Wait()
 		raw, _ := json.Marshal(out)
 		return raw, true
+	case "WorktreeReview":
+		// Git is asked a lot for this one.
+		return Join(append([]json.RawMessage{here}, m.askAll(ctx, method, 30*time.Second)...)...), true
 	}
 	return nil, false
+}
+
+// askAll asks every machine that can be reached the same, at once. One that
+// doesn't answer in time is left out.
+func (m *Manager) askAll(ctx context.Context, method string, within time.Duration) []json.RawMessage {
+	var mu sync.Mutex
+	var asked sync.WaitGroup
+	var answers []json.RawMessage
+	ctx, cancel := context.WithTimeout(ctx, within)
+	defer cancel()
+	for _, mc := range m.all() {
+		client, err := mc.connected()
+		if err != nil {
+			continue
+		}
+		asked.Go(func() {
+			raw, err := client.Call(ctx, method)
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			answers = append(answers, mc.answer(method, raw))
+		})
+	}
+	asked.Wait()
+	return answers
 }
 
 func marshalList(list []json.RawMessage) json.RawMessage {

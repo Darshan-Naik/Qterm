@@ -34,6 +34,7 @@ export type {
     OrchestratorRoleMeta,
     ProjectGroup,
     ProjectMeta,
+    RemovedWorktree,
     ScheduleChat,
     ScheduleMeta,
     ScheduleRunMeta,
@@ -41,5 +42,7 @@ export type {
     SessionMeta,
     Snippet,
     SplitNode,
-    UIPrefs
+    UIPrefs,
+    WorktreeCleanup,
+    WorktreeCleanupRun
 } from "./models.js";

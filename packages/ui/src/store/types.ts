@@ -57,6 +57,7 @@ export type SettingsPage =
   | "agent"
   | "shortcuts"
   | "snippets"
+  | "worktrees"
   | "extensions"
   | "memory"
   | "orchestrators"
