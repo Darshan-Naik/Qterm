@@ -80,7 +80,7 @@ type asMetadata struct {
 
 var (
 	errNoSignIn = errors.New("This server doesn’t say how to sign in to it. It may need a key in a header instead.")
-	errNoClient = errors.New("This server doesn’t let apps register themselves. Create an OAuth client for it, and add its client ID here.")
+	errNoClient = errors.New("This server doesn’t let apps register themselves. Create an OAuth client for it, and add its client ID to the server’s settings.")
 )
 
 // secure takes an address a sign-in may go to: https, or plain http on this

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { agentsLine, configToSave, foundLine, serverStatus, serverTarget, usesSignIn, whatIsMissing } from "./serverLines.ts";
+import { agentsLine, configToSave, foundLine, serverStatus, serverTarget, signInEnd, usesSignIn, whatIsMissing } from "./serverLines.ts";
 
 it("counts the agents that have a server, whatever else it is off for", () => {
   const agents = [{ adapterId: "a" }, { adapterId: "b" }, { adapterId: "c" }];
@@ -37,4 +37,24 @@ it("says what is missing", () => {
   assert.match(whatIsMissing("a", { type: "stdio", command: " " }, []), /command/);
   assert.match(whatIsMissing("a", { type: "http", url: "x.dev" }, []), /https/);
   assert.equal(whatIsMissing("a", { type: "http", url: "https://x.dev/mcp" }, ["b"]), "");
+});
+
+it("knows how a sign-in ended, and doesn't take a check for its end", () => {
+  const out = { signedIn: false, checkedAt: 10 };
+  const now = (part: object) => ({ status: "needs-auth" as const, detail: "", signedIn: false, checkedAt: 10, ...part });
+  assert.equal(signInEnd(out, now({})), "");
+  assert.equal(signInEnd(out, now({ checkedAt: 20 })), "", "asked again meanwhile");
+  assert.equal(signInEnd(out, now({ checkedAt: 20, detail: "The sign-in was declined." })), "failed");
+  assert.equal(signInEnd(out, now({ checkedAt: 20, status: "unknown", signedIn: true })), "done");
+  const again = { signedIn: true, checkedAt: 10 };
+  assert.equal(signInEnd(again, now({ signedIn: true, status: "connected" })), "");
+  assert.equal(signInEnd(again, now({ signedIn: true, status: "connected", checkedAt: 20 })), "done");
+  assert.equal(signInEnd(again, now({ signedIn: true, checkedAt: 20, detail: "Too late." })), "failed", "the old one still works");
+});
+
+it("sends a client only for a server that has one", () => {
+  assert.deepEqual(configToSave({ type: "http", url: " https://a.dev/mcp ", clientId: " " }), { type: "http", url: "https://a.dev/mcp", headers: {} });
+  assert.deepEqual(configToSave({ type: "http", url: "https://a.dev/mcp", clientId: "x", clientSecret: "y" }), {
+    type: "http", url: "https://a.dev/mcp", headers: {}, clientId: "x", clientSecret: "y",
+  });
 });

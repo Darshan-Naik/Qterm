@@ -8,6 +8,9 @@ export type ServerConfig = {
   env?: Record<string, string>;
   url?: string;
   headers?: Record<string, string>;
+  /** The user's own OAuth client, for a shared server that doesn't let apps register. */
+  clientId?: string;
+  clientSecret?: string;
 };
 
 /** One server from the public MCP directory. */

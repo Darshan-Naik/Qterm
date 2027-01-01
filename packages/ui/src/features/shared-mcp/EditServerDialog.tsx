@@ -20,7 +20,7 @@ type EditServerDialogProps = {
 export function EditServerDialog({ server, machineId, taken, onClose }: EditServerDialogProps) {
   const [draft, setDraft] = useState<ServerDraft>(() => ({
     name: server.name,
-    config: { type: server.type, command: server.command, args: server.args, env: server.env, url: server.url, headers: server.headers },
+    config: { type: server.type, command: server.command, args: server.args, env: server.env, url: server.url, headers: server.headers, clientId: server.clientId },
   }));
   // As it was opened: the server may be checked meanwhile.
   const [saved] = useState(() => Object.keys({ ...server.env, ...server.headers }));
@@ -47,7 +47,7 @@ export function EditServerDialog({ server, machineId, taken, onClose }: EditServ
   };
 
   return (
-    <Dialog open dirty={draft.config.type !== server.type || count !== keys} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open dirty={draft.config.type !== server.type || count !== keys || !!draft.config.clientSecret} onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Edit {server.name}</DialogTitle>

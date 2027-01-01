@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/errorMessage";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { signInEnd } from "./serverLines";
 import { startServerSignIn, type SharedServer } from "./sharedServers";
 
 export type ServerSignInRun = {
@@ -18,11 +19,15 @@ export function useServerSignIn(machineId: string, server: SharedServer): Server
   const [starting, setStarting] = useState(false);
   // How it stood before. One that was signed in already is done once it was asked again.
   const before = useRef({ signedIn: false, checkedAt: 0 });
-  const { signedIn, checkedAt } = server;
+  const { name, status, detail, signedIn, checkedAt } = server;
 
   useEffect(() => {
-    if (signedIn && (!before.current.signedIn || checkedAt > before.current.checkedAt)) setPage("");
-  }, [signedIn, checkedAt]);
+    if (!page) return;
+    const end = signInEnd(before.current, { status, detail, signedIn, checkedAt });
+    if (!end) return;
+    setPage("");
+    if (end === "failed") toast.error(`Couldn't sign in to ${name}`, { description: detail });
+  }, [page, name, status, detail, signedIn, checkedAt]);
 
   const start = async () => {
     before.current = { signedIn, checkedAt };

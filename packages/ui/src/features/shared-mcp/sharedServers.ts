@@ -18,6 +18,8 @@ export type SharedServer = {
   /** Which there are. Their values stay with the app and come empty. */
   env: Record<string, string>;
   headers: Record<string, string>;
+  /** The user's own OAuth client, if it has one. */
+  clientId?: string;
   /** Agents it is switched off for, by adapter. */
   offFor: string[];
   /** It is signed in to in a browser. */

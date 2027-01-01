@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { formatArgs, parseArgs } from "@/features/mcp/serverText";
 import type { McpServerType, ServerConfig } from "@/features/mcp/types";
+import { ClientFields } from "./ClientFields";
 import { KeyValueFields } from "./KeyValueFields";
 
 const TYPES = [
@@ -110,6 +111,7 @@ export function ServerFields({ value: { name, config }, onChange, saved, require
             required={required}
             onChange={(headers) => set({ headers })}
           />
+          <ClientFields id={config.clientId ?? ""} secret={config.clientSecret ?? ""} onChange={set} />
         </>
       )}
     </div>

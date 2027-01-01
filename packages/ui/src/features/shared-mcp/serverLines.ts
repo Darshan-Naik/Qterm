@@ -24,6 +24,19 @@ export function serverStatus(s: Pick<SharedServer, "status" | "type">): { label:
 export const usesSignIn = (s: Pick<SharedServer, "oauth" | "status" | "type">): boolean =>
   s.type !== "stdio" && (s.oauth || s.status === "needs-auth");
 
+/**
+ * How a sign-in under way ended, or "" while it is waited for. One that failed
+ * says why; a server merely asked again meanwhile has nothing to say.
+ */
+export function signInEnd(
+  before: Pick<SharedServer, "signedIn" | "checkedAt">,
+  now: Pick<SharedServer, "status" | "detail" | "signedIn" | "checkedAt">
+): "done" | "failed" | "" {
+  const moved = now.checkedAt > before.checkedAt;
+  if (moved && now.status === "needs-auth" && now.detail) return "failed";
+  return now.signedIn && (moved || !before.signedIn) ? "done" : "";
+}
+
 /** What it runs or connects to, in a line. */
 export const serverTarget = (c: Pick<ServerConfig, "type" | "command" | "args" | "url">): string =>
   c.type === "stdio" ? [c.command, formatArgs(c.args)].filter(Boolean).join(" ") : (c.url ?? "");
@@ -50,7 +63,15 @@ export const foundKey = (s: FoundServer): string => JSON.stringify([s.name, s.ta
 /** What of it is sent when it is saved: what its kind has no use for goes. */
 export function configToSave(c: ServerConfig): ServerConfig {
   if (c.type === "stdio") return { type: c.type, command: (c.command ?? "").trim(), args: c.args ?? [], env: c.env ?? {} };
-  return { type: c.type, url: (c.url ?? "").trim(), headers: c.headers ?? {} };
+  const clientId = (c.clientId ?? "").trim();
+  const clientSecret = (c.clientSecret ?? "").trim();
+  return {
+    type: c.type,
+    url: (c.url ?? "").trim(),
+    headers: c.headers ?? {},
+    ...(clientId ? { clientId } : {}),
+    ...(clientSecret ? { clientSecret } : {}),
+  };
 }
 
 /** What keeps it from being saved, or "". */
