@@ -10,7 +10,7 @@ export const SITE = {
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",
   repo: "Darshan-Naik/Qterm",
-  url: "https://qterm.darshannaik.com",
+  url: "https://qterm.in",
   website: "https://darshannaik.com",
   releases: "https://github.com/Darshan-Naik/Qterm/releases/latest",
   author: "Darshan Naik",

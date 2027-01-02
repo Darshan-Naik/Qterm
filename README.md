@@ -4,7 +4,7 @@
 
 Claude Code, Codex and dozens more, on this Mac or on your other computers, with the subscriptions you already pay for. Free and open source.
 
-[Download for Mac](https://qterm.darshannaik.com) · [Latest release](https://github.com/Darshan-Naik/Qterm/releases/latest)
+[Download for Mac](https://qterm.in) · [Latest release](https://github.com/Darshan-Naik/Qterm/releases/latest)
 
 <p align="center">
   <img src="docs/images/hero.png" alt="Qterm with a shell and Claude side by side" width="920" />
@@ -31,10 +31,10 @@ Claude Code, Codex and dozens more, on this Mac or on your other computers, with
 On an Apple silicon Mac, run this in Terminal. It installs the latest Qterm and opens it:
 
 ```sh
-curl -fsSL https://qterm.darshannaik.com/install | bash
+curl -fsSL https://qterm.in/install | bash
 ```
 
-Or download it from [qterm](https://qterm.darshannaik.com). The build isn't signed by Apple, so macOS blocks a copy that came through a browser. Drag Qterm into Applications, then run this once before opening it:
+Or download it from [qterm](https://qterm.in). The build isn't signed by Apple, so macOS blocks a copy that came through a browser. Drag Qterm into Applications, then run this once before opening it:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Qterm.app
@@ -50,7 +50,7 @@ Qterm is built together with the community. ❤️
 
 Thanks to everyone who has contributed code, ideas, fixes, documentation, testing, and feedback.
 
-[View all contributors →](https://qterm.darshannaik.com/contributors)
+[View all contributors →](https://qterm.in/contributors)
 
 ## License
 

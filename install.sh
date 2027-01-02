@@ -2,7 +2,7 @@
 # Installs the latest Qterm, or replaces the installed copy with it, and opens
 # it:
 #
-#   curl -fsSL https://qterm.darshannaik.com/install | bash
+#   curl -fsSL https://qterm.in/install | bash
 #
 # The release workflow attaches this file to every release. The build has no
 # Developer ID signature, so macOS blocks a copy a browser downloaded. Browsers

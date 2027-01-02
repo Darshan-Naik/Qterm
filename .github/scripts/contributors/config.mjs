@@ -113,7 +113,7 @@ export function normalizeConfig(raw) {
     : DEFAULT_CATEGORIES.map((category) => ({ ...category, labels: [...category.labels] }));
 
   const repo = requiredString(raw.repo, "Darshan-Naik/Qterm", "repo");
-  const siteUrl = String(raw.site_url || "https://qterm.darshannaik.com").replace(/\/$/, "");
+  const siteUrl = String(raw.site_url || "https://qterm.in").replace(/\/$/, "");
   const maintainer = requiredString(raw.maintainer, "Darshan-Naik", "maintainer");
 
   return {

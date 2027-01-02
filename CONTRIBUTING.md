@@ -96,7 +96,7 @@ If this is your first pull request, Qterm bot leaves a short welcome. That messa
 
 Every contribution matters.
 
-When your first contribution is merged, you officially become part of the Qterm contributor community. Qterm bot comments on the pull request, and your name is added to the [contributors page](https://qterm.darshannaik.com/contributors).
+When your first contribution is merged, you officially become part of the Qterm contributor community. Qterm bot comments on the pull request, and your name is added to the [contributors page](https://qterm.in/contributors).
 
 We recognize people through contributor badges, release credits, and that page. Badges mark personal milestones, such as a first contribution or several merged pull requests. Nobody is ranked.
 

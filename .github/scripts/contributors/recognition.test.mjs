@@ -225,7 +225,7 @@ test("first merge is the long note and later merges stay short", () => {
   assert.match(first.comments[0].body, /#142/);
   assert.match(first.comments[0].body, /First Contribution/);
   assert.match(first.comments[0].body, /Performance Contributor/);
-  assert.match(first.comments[0].body, /https:\/\/qterm\.darshannaik\.com\/contributors\/alex/);
+  assert.match(first.comments[0].body, /https:\/\/qterm\.in\/contributors\/alex/);
   assert.match(first.comments[0].body, /My first contribution to Qterm just got merged!/);
   assert.equal(hasMarker([first.comments[0].body], MARKERS.firstMerge), true);
   assert.doesNotMatch(first.comments[0].body, /Sent by Qterm bot/);
