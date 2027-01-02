@@ -4,9 +4,9 @@ export const SITE = {
   name: "Qterm",
   tagline: "One app for your coding agents, wherever they run.",
   /** Under the headline. Claude Code and Codex are two of the count. */
-  description: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more agents side by side, on macOS, Linux, or your other computers over your own SSH. You keep the subscriptions you already pay for.`,
-  seoTitle: "Qterm: One App for All Your Coding Agents on macOS & Linux",
-  seoDescription: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more coding agents in one native app on macOS and Linux, or on your other computers over SSH. Free, open source, no token markup.`,
+  description: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more agents side by side, on macOS, Linux, Windows, or your other computers over your own SSH. You keep the subscriptions you already pay for.`,
+  seoTitle: "Qterm: One App for All Your Coding Agents on macOS, Linux & Windows",
+  seoDescription: `Run Claude Code, Codex and ${PROVIDER_COUNT - 2} more coding agents in one native app on macOS, Linux and Windows, or on your other computers over SSH. Free, open source, no token markup.`,
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",
   repo: "Darshan-Naik/Qterm",
@@ -16,10 +16,12 @@ export const SITE = {
   author: "Darshan Naik",
 } as const;
 
-/** The repo's install.sh, which every release carries. /install leads to it (next.config.ts). */
+/** The repo's install scripts, which every release carries. /install and /install.ps1 lead to them (next.config.ts). */
 export const INSTALL_SCRIPT = `${SITE.releases}/download/install.sh`;
+export const INSTALL_SCRIPT_WINDOWS = `${SITE.releases}/download/install.ps1`;
 
 export const INSTALL_COMMAND = `curl -fsSL ${SITE.url}/install | bash`;
+export const INSTALL_COMMAND_WINDOWS = `irm ${SITE.url}/install.ps1 | iex`;
 
 export function siteUrl() {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;

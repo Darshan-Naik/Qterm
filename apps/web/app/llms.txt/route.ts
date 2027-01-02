@@ -1,7 +1,7 @@
 import { HOME_FAQ } from "@/lib/faq";
 import { ALL_PROVIDERS, PROVIDER_COUNT, type ProviderMode } from "@/lib/providers";
 import { absUrl } from "@/lib/seo";
-import { FEATURES, INSTALL_COMMAND, MACHINE_POINTS, SITE } from "@/lib/site";
+import { FEATURES, INSTALL_COMMAND, INSTALL_COMMAND_WINDOWS, MACHINE_POINTS, SITE } from "@/lib/site";
 
 export const dynamic = "force-static";
 
@@ -36,7 +36,8 @@ export function GET() {
     `- Agent harness: ${absUrl("/agent-terminal")}`,
     `- Contributors: ${absUrl("/contributors")}`,
     `- Download: ${absUrl("/#download")}`,
-    `- Install: ${INSTALL_COMMAND}`,
+    `- Install (macOS & Linux): ${INSTALL_COMMAND}`,
+    `- Install (Windows PowerShell): ${INSTALL_COMMAND_WINDOWS}`,
     `- GitHub: ${SITE.github}`,
     "",
   ];

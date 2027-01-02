@@ -12,8 +12,8 @@ export async function DownloadSection() {
               Install {SITE.name}
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Free and open source for macOS (Apple Silicon) and Linux (x86_64, arm64). Open a folder, pick an
-              agent you already use, and start.
+              Free and open source for macOS (Apple Silicon), Linux (x86_64, arm64), and Windows (x64, ARM64).
+              Open a folder, pick an agent you already use, and start.
             </p>
             <InstallCommand className="mt-8" />
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

@@ -92,7 +92,7 @@ export default function AgentTerminalPage() {
           {
             href: "/#download",
             label: "Install",
-            body: "Install Qterm on macOS (Apple Silicon) or Linux.",
+            body: "Install Qterm on macOS, Linux, or Windows.",
           },
         ]}
       />
