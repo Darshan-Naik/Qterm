@@ -2,7 +2,7 @@
 # Installs the latest Qterm, or replaces the installed copy with it, and opens
 # it:
 #
-#   curl -fsSL https://github.com/Darshan-Naik/Qterm/releases/latest/download/install.sh | bash
+#   curl -fsSL https://qterm.darshannaik.com/install | bash
 #
 # The release workflow attaches this file to every release. The build has no
 # Developer ID signature, so macOS blocks a copy a browser downloaded. Browsers
@@ -108,6 +108,24 @@ folder() {
   fi
 }
 
+# Whether the app itself is open, from any of these executables. Agents run the
+# same one as a helper (commands.go), and theirs stay for as long as the agent
+# does, after Qterm has quit or been deleted. Replacing the app leaves those be.
+# ps, not pgrep: pgrep leaves out its own ancestors, and this may be running in
+# one of the app's own terminals. -ww, or ps cuts lines to the window's width.
+running() {
+  local line exe
+  while IFS= read -r line; do
+    for exe in "$@"; do
+      case "$line" in
+        "$exe mcp" | "$exe mcp "* | "$exe mcp-run "* | "$exe attach") ;;
+        "$exe" | "$exe "*) return 0 ;;
+      esac
+    done
+  done < <(ps -axww -o args=)
+  return 1
+}
+
 # All in a function, called on the last line, so a script cut off halfway
 # through its download does nothing.
 main() {
@@ -118,10 +136,7 @@ main() {
   dir="$(folder)"
   app="$dir/$NAME"
 
-  # ps, not pgrep: pgrep leaves out its own ancestors, and this may be running
-  # in one of the app's own terminals.
-  if ps -axo comm= | grep -Fx -e "$app/Contents/MacOS/$EXECUTABLE" \
-    -e "$own/Contents/MacOS/$EXECUTABLE" >/dev/null; then
+  if running "$app/Contents/MacOS/$EXECUTABLE" "$own/Contents/MacOS/$EXECUTABLE"; then
     fail "Qterm is open. Quit it, then run this from Terminal."
   fi
   # Installed from another account: only an admin can take that copy away.
