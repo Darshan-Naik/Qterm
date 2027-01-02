@@ -31,7 +31,7 @@ Claude Code, Codex and dozens more, on this Mac or on your other computers, with
 On an Apple silicon Mac, run this in Terminal. It installs the latest Qterm and opens it:
 
 ```sh
-curl -fsSL https://github.com/Darshan-Naik/Qterm/releases/latest/download/install.sh | bash
+curl -fsSL https://qterm.darshannaik.com/install | bash
 ```
 
 Or download it from [qterm](https://qterm.darshannaik.com). The build isn't signed by Apple, so macOS blocks a copy that came through a browser. Drag Qterm into Applications, then run this once before opening it:

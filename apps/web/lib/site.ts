@@ -18,8 +18,10 @@ export const SITE = {
 
 export const MAC_ASSET = "Qterm-macos-arm64.dmg";
 
-/** Runs the repo's install.sh, which every release carries. */
-export const INSTALL_COMMAND = `curl -fsSL ${SITE.releases}/download/install.sh | bash`;
+/** The repo's install.sh, which every release carries. /install leads to it (next.config.ts). */
+export const INSTALL_SCRIPT = `${SITE.releases}/download/install.sh`;
+
+export const INSTALL_COMMAND = `curl -fsSL ${SITE.url}/install | bash`;
 
 export function siteUrl() {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
