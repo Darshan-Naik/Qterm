@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -42,7 +43,7 @@ func (s *Store) runStdio(ctx context.Context, server Server, in io.Reader, out i
 	cmd := exec.Command(bin, config.Args...)
 	cmd.Dir, cmd.Env = opts.dir, env
 	cmd.Stdout, cmd.Stderr = out, stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	setProcGroup(cmd)
 	// What it leaves behind may hold its output open.
 	cmd.WaitDelay = closeGrace
 	stdin, err := cmd.StdinPipe()
@@ -54,19 +55,22 @@ func (s *Store) runStdio(ctx context.Context, server Server, in io.Reader, out i
 	}
 	// It is the first of its own group: npx and the like start the real server
 	// as a child, which would outlive them.
-	group := -cmd.Process.Pid
 	ended := make(chan struct{})
 	var ending sync.Once
-	end := func(wait time.Duration, sig syscall.Signal) {
+	end := func(wait time.Duration, sig os.Signal) {
 		ending.Do(func() {
 			go func() {
-				for _, step := range []syscall.Signal{sig, syscall.SIGKILL} {
+				for i, step := range []os.Signal{sig, os.Kill} {
 					select {
 					case <-ended:
 						return
 					case <-time.After(wait):
 					}
-					_ = syscall.Kill(group, step)
+					if i == 0 {
+						signalProcGroup(cmd, step)
+					} else {
+						killProcGroup(cmd)
+					}
 					wait = closeGrace
 				}
 			}()
@@ -85,12 +89,10 @@ func (s *Store) runStdio(ctx context.Context, server Server, in io.Reader, out i
 			case <-ctx.Done():
 				end(0, syscall.SIGTERM)
 				// It may be waiting its turn behind a quieter ending.
-				_ = syscall.Kill(group, syscall.SIGTERM)
+				signalProcGroup(cmd, syscall.SIGTERM)
 				return
 			case sig := <-opts.signals:
-				if sig, ok := sig.(syscall.Signal); ok {
-					_ = syscall.Kill(group, sig)
-				}
+				signalProcGroup(cmd, sig)
 				end(closeGrace, syscall.SIGTERM)
 			}
 		}
@@ -98,38 +100,64 @@ func (s *Store) runStdio(ctx context.Context, server Server, in io.Reader, out i
 	err = cmd.Wait()
 	stderr.Flush()
 	close(ended)
-	_ = syscall.Kill(group, syscall.SIGKILL)
-	if status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-		return 128 + int(status.Signal()), nil
-	}
-	if code := cmd.ProcessState.ExitCode(); code >= 0 {
-		return code, nil
-	}
-	return 1, err
+	killProcGroup(cmd)
+	return processExitCode(cmd.ProcessState, err)
 }
 
 // findCommand is where a command is on the user's own PATH.
 func findCommand(command, dir string, env []string) (string, error) {
 	command = core.ExpandHome(command)
-	if strings.Contains(command, "/") {
+	if strings.ContainsAny(command, `/\`) {
 		if !filepath.IsAbs(command) {
 			command = filepath.Join(dir, command)
 		}
-		if !runnable(command) {
-			return "", fmt.Errorf("There is no command at %s.", command)
+		if found := findRunnable(command, env); found != "" {
+			return found, nil
 		}
-		return command, nil
+		return "", fmt.Errorf("There is no command at %s.", command)
 	}
 	path, _ := envOf(env, "PATH")
 	for _, at := range filepath.SplitList(path) {
-		if found := filepath.Join(at, command); filepath.IsAbs(at) && runnable(found) {
+		if !filepath.IsAbs(at) {
+			continue
+		}
+		if found := findRunnable(filepath.Join(at, command), env); found != "" {
 			return found, nil
 		}
 	}
 	return "", fmt.Errorf("%s isn’t installed on this computer, or isn’t on your PATH.", command)
 }
 
+func findRunnable(candidate string, env []string) string {
+	if runnable(candidate) {
+		return candidate
+	}
+	if runtime.GOOS != "windows" {
+		return ""
+	}
+	pathext, _ := envOf(env, "PATHEXT")
+	if pathext == "" {
+		pathext = ".COM;.EXE;.BAT;.CMD"
+	}
+	for _, ext := range strings.Split(pathext, ";") {
+		ext = strings.TrimSpace(ext)
+		if ext == "" {
+			continue
+		}
+		if p := candidate + ext; runnable(p) {
+			return p
+		}
+	}
+	return ""
+}
+
 func runnable(path string) bool {
 	st, err := os.Stat(path)
-	return err == nil && !st.IsDir() && st.Mode()&0o111 != 0
+	if err != nil || st.IsDir() {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return true
+	}
+	return st.Mode()&0o111 != 0
 }

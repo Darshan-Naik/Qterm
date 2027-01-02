@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"qterm/internal/agentcli/core"
@@ -78,8 +77,7 @@ func (osSystem) Exists(p string) bool {
 // Writable reports whether the file and its folder can both be written, which
 // a self-updater replacing the binary needs.
 func (osSystem) Writable(p string) bool {
-	const wOK = 0x2
-	return syscall.Access(p, wOK) == nil && syscall.Access(filepath.Dir(p), wOK) == nil
+	return pathWritable(p)
 }
 
 func (osSystem) ReadSmall(p string) string {

@@ -100,7 +100,7 @@ func serve(dir string, web bool) error {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	retire := make(chan os.Signal, 1)
-	signal.Notify(retire, syscall.SIGUSR1)
+	notifyRetire(retire)
 	select {
 	case <-quit:
 	case <-retire:

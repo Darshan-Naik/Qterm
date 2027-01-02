@@ -2,6 +2,7 @@ package update
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"compress/gzip"
 	"errors"
 	"fmt"
@@ -58,6 +59,39 @@ func verifyTarGz(path string) error {
 	}
 	if !hasBinary {
 		return fmt.Errorf("archive missing qterm/q-term")
+	}
+	return nil
+}
+
+// verifyZip checks that a Windows release zip reads cleanly (verifying every
+// file's CRC32) and contains qterm/q-term.exe.
+func verifyZip(path string) error {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return err
+	}
+	defer zr.Close()
+	hasBinary := false
+	for _, f := range zr.File {
+		name := strings.TrimPrefix(strings.ReplaceAll(f.Name, "\\", "/"), "./")
+		if strings.EqualFold(name, "qterm/q-term.exe") && !f.FileInfo().IsDir() && f.UncompressedSize64 > 0 {
+			hasBinary = true
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		_, copyErr := io.Copy(io.Discard, rc)
+		closeErr := rc.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+	}
+	if !hasBinary {
+		return fmt.Errorf("archive missing qterm/q-term.exe")
 	}
 	return nil
 }

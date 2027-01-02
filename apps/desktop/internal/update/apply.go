@@ -65,7 +65,7 @@ func CanSelfUpdate() bool {
 	case "darwin":
 		_, ok := RunningAppBundle()
 		return ok
-	case "linux":
+	case "linux", "windows":
 		_, ok := RunningInstallDir()
 		return ok
 	default:
@@ -284,6 +284,88 @@ func writeLinuxApplyScript(dir string) (string, error) {
 	}
 	path := filepath.Join(dir, "qterm-apply-linux.sh")
 	if err := os.WriteFile(path, []byte(LinuxApplyScript()), 0o755); err != nil {
+		return "", fmt.Errorf("update helper: %w", err)
+	}
+	return path, nil
+}
+
+// WindowsApplyScript is the detached PowerShell update helper: it waits for
+// Qterm to quit, extracts the verified zip, swaps the install folder contents
+// with rollback on failure, and relaunches q-term.exe when requested.
+func WindowsApplyScript() string {
+	return `param(
+  [Parameter(Mandatory=$true)][int]$TargetPid,
+  [Parameter(Mandatory=$true)][string]$Archive,
+  [Parameter(Mandatory=$true)][string]$AppDir,
+  [string]$After = "open"
+)
+$ErrorActionPreference = "Stop"
+
+$Work = Join-Path ([System.IO.Path]::GetTempPath()) ("qterm-update-" + [System.Guid]::NewGuid().ToString("N"))
+$NewDir = Join-Path $Work "new"
+$OldDir = Join-Path $AppDir ".qterm-previous"
+
+function Put-Back {
+  if (-not (Test-Path $OldDir)) { return }
+  Get-ChildItem -LiteralPath $OldDir -Force | ForEach-Object {
+    $dest = Join-Path $AppDir $_.Name
+    if (Test-Path $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
+    Move-Item -LiteralPath $_.FullName -Destination $AppDir -Force
+  }
+  Remove-Item -LiteralPath $OldDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+try {
+  for ($i = 0; $i -lt 1500; $i++) {
+    if (-not (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue)) { break }
+    Start-Sleep -Milliseconds 200
+  }
+  if (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) {
+    $After = "none"
+    throw "Qterm is still open"
+  }
+
+  New-Item -ItemType Directory -Path $NewDir -Force | Out-Null
+  Expand-Archive -LiteralPath $Archive -DestinationPath $NewDir -Force
+  $Src = Join-Path $NewDir "qterm"
+  if (-not (Test-Path (Join-Path $Src "q-term.exe"))) {
+    throw "q-term.exe missing in update archive"
+  }
+
+  if (Test-Path $OldDir) { Remove-Item -LiteralPath $OldDir -Recurse -Force }
+  New-Item -ItemType Directory -Path $OldDir -Force | Out-Null
+
+  Get-ChildItem -LiteralPath $AppDir -Force | Where-Object { $_.Name -ne ".qterm-previous" } | ForEach-Object {
+    Move-Item -LiteralPath $_.FullName -Destination $OldDir -Force
+  }
+  Get-ChildItem -LiteralPath $Src -Force | ForEach-Object {
+    Move-Item -LiteralPath $_.FullName -Destination $AppDir -Force
+  }
+  Remove-Item -LiteralPath $OldDir -Recurse -Force -ErrorAction SilentlyContinue
+} catch {
+  Write-Error ("update: " + $_.Exception.Message)
+  Put-Back
+} finally {
+  if (Test-Path $Work) { Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue }
+  if ($After -eq "open" -or $After -eq "background") {
+    $exe = Join-Path $AppDir "q-term.exe"
+    if (Test-Path $exe) {
+      Start-Process -FilePath $exe -WorkingDirectory $AppDir | Out-Null
+    }
+  }
+}
+`
+}
+
+func writeWindowsApplyScript(dir string) (string, error) {
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "qterm-apply.ps1")
+	if err := os.WriteFile(path, []byte(WindowsApplyScript()), 0o644); err != nil {
 		return "", fmt.Errorf("update helper: %w", err)
 	}
 	return path, nil

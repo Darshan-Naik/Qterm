@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -59,7 +58,7 @@ func Hold(dataDir string) (release func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := lockFile(f); err != nil {
 		_ = f.Close()
 		return nil, errors.New("a host is running already")
 	}
@@ -75,7 +74,7 @@ func holder(dataDir string) int {
 		return 0
 	}
 	defer f.Close()
-	if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
+	if lockFile(f) == nil {
 		return 0
 	}
 	raw, _ := io.ReadAll(io.LimitReader(f, 32))
@@ -92,7 +91,7 @@ func Retire(dataDir string) error {
 	if pid <= 1 {
 		return nil
 	}
-	return syscall.Kill(pid, syscall.SIGUSR1)
+	return retirePID(pid)
 }
 
 // Stop ends the host of dataDir, and with it every session it runs.
@@ -101,7 +100,7 @@ func Stop(dataDir string) error {
 	if pid <= 1 {
 		return nil
 	}
-	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
+	if err := terminatePID(pid); err != nil {
 		return err
 	}
 	for end := time.Now().Add(stopWithin); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
@@ -178,7 +177,7 @@ func ServeDetached(dataDir string) Starter {
 		if home, err := os.UserHomeDir(); err == nil {
 			cmd.Dir = home
 		}
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		cmd.SysProcAttr = detachSysProcAttr()
 		if err := cmd.Start(); err != nil {
 			return nil, err
 		}

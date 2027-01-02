@@ -2,6 +2,7 @@ package update
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"compress/gzip"
 	"os"
 	"os/exec"
@@ -193,6 +194,63 @@ func TestVerifyTarGz(t *testing.T) {
 	write(t, corrupt, "not-a-gzip")
 	if err := verifyTarGz(corrupt); err == nil {
 		t.Fatal("corrupt archive should fail")
+	}
+}
+
+func makeWindowsArchive(t *testing.T, files map[string]string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "Qterm-windows-amd64.zip")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for name, body := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestVerifyZip(t *testing.T) {
+	good := makeWindowsArchive(t, map[string]string{"qterm/q-term.exe": "pe-binary", "qterm/VERSION": "2.13.1\n"})
+	if err := verifyZip(good); err != nil {
+		t.Fatalf("good zip failed: %v", err)
+	}
+	missing := makeWindowsArchive(t, map[string]string{"qterm/VERSION": "2.13.1\n"})
+	if err := verifyZip(missing); err == nil {
+		t.Fatal("zip without qterm/q-term.exe should fail")
+	}
+	corrupt := filepath.Join(t.TempDir(), "bad.zip")
+	write(t, corrupt, "not-a-zip")
+	if err := verifyZip(corrupt); err == nil {
+		t.Fatal("corrupt zip should fail")
+	}
+}
+
+func TestWriteWindowsApplyScript(t *testing.T) {
+	dir := t.TempDir()
+	path, err := writeWindowsApplyScript(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "Expand-Archive") || !strings.Contains(string(body), "q-term.exe") {
+		t.Fatalf("unexpected ps1 script: %q", body)
 	}
 }
 

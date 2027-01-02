@@ -180,11 +180,11 @@ func (m *Manager) HasDraft(id string) bool {
 }
 
 func (s *Session) write(data []byte) error {
-	ptmx := s.openFile()
-	if ptmx == nil {
+	term := s.openTerm()
+	if term == nil {
 		return io.ErrClosedPipe
 	}
-	_, err := ptmx.Write(data)
+	_, err := term.Write(data)
 	return err
 }
 

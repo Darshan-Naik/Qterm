@@ -16,9 +16,11 @@ const (
 	GitHubOwner = "Darshan-Naik"
 	GitHubRepo  = "Qterm"
 
-	AssetARM64      = "Qterm-macos-arm64.dmg"
-	AssetLinuxAMD64 = "Qterm-linux-amd64.tar.gz"
-	AssetLinuxARM64 = "Qterm-linux-arm64.tar.gz"
+	AssetARM64        = "Qterm-macos-arm64.dmg"
+	AssetLinuxAMD64   = "Qterm-linux-amd64.tar.gz"
+	AssetLinuxARM64   = "Qterm-linux-arm64.tar.gz"
+	AssetWindowsAMD64 = "Qterm-windows-amd64.zip"
+	AssetWindowsARM64 = "Qterm-windows-arm64.zip"
 
 	defaultAPI = "https://api.github.com/repos/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest"
 	defaultWeb = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest"
@@ -222,6 +224,13 @@ func platformAsset(goos, goarch string) string {
 		case "arm64":
 			return AssetLinuxARM64
 		}
+	case "windows":
+		switch goarch {
+		case "amd64":
+			return AssetWindowsAMD64
+		case "arm64":
+			return AssetWindowsARM64
+		}
 	}
 	return ""
 }
@@ -381,6 +390,8 @@ func PickAssetFor(assets []Asset, goos, goarch string) string {
 		suffix = "-" + goarch + ".dmg"
 	case "linux":
 		suffix = "-linux-" + goarch + ".tar.gz"
+	case "windows":
+		suffix = "-windows-" + goarch + ".zip"
 	}
 	if suffix != "" {
 		for _, a := range assets {

@@ -437,8 +437,14 @@ main() {
   case "$(uname -s)" in
     Darwin) install_macos ;;
     Linux)  install_linux ;;
+    MINGW*|MSYS*|CYGWIN*)
+      if command -v powershell.exe >/dev/null 2>&1; then
+        exec powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm https://qterm.in/install.ps1 | iex"
+      fi
+      fail "On Windows, run this in PowerShell: irm https://qterm.in/install.ps1 | iex"
+      ;;
     *)
-      fail "Qterm supports macOS (Apple silicon) and Linux (x86_64, arm64). Detected: $(uname -s)."
+      fail "Qterm supports macOS (Apple silicon), Linux (x86_64, arm64), and Windows (x64, arm64). Detected: $(uname -s)."
       ;;
   esac
 }

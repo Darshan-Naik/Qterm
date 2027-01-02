@@ -209,8 +209,65 @@ jobs:
           path: apps/desktop/build/bin/Qterm-linux-*.tar.gz
           if-no-files-found: error
 
+  build-windows:
+    needs: [meta, build-macos]
+    if: needs.meta.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache: true
+          cache-dependency-path: apps/desktop/go.sum
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.33.4 --activate
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pnpm-
+
+      - name: Install JS workspaces
+        run: pnpm install --frozen-lockfile
+
+      - name: Download hosts manifest
+        uses: actions/download-artifact@v8
+        with:
+          name: qterm-hosts-manifest
+          path: hosts-manifest
+
+      - name: Build Windows archives
+        working-directory: apps/desktop
+        run: |
+          chmod +x scripts/build-windows.sh
+          ./scripts/build-windows.sh amd64 "$GITHUB_WORKSPACE/hosts-manifest/hosts.json"
+          QTERM_SKIP_FRONTEND=1 ./scripts/build-windows.sh arm64 "$GITHUB_WORKSPACE/hosts-manifest/hosts.json"
+
+      - name: Upload Windows archives
+        uses: actions/upload-artifact@v7
+        with:
+          name: qterm-windows
+          path: apps/desktop/build/bin/Qterm-windows-*.zip
+          if-no-files-found: error
+
   publish:
-    needs: [meta, build-macos, build-linux]
+    needs: [meta, build-macos, build-linux, build-windows]
     if: needs.meta.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
@@ -230,7 +287,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -la
-          sha256sum *.dmg Qterm-linux-*.tar.gz qterm-host-*.gz | tee SHA256SUMS
+          sha256sum *.dmg Qterm-linux-*.tar.gz Qterm-windows-*.zip qterm-host-*.gz | tee SHA256SUMS
 
       - name: Publish GitHub Release
         env:
@@ -241,17 +298,17 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x .github/scripts/release-notes.sh
-          # install.sh goes with them: the install command in the README and on
-          # the site reads it from the latest release.
+          # install.sh and install.ps1 go with them: the install commands in the
+          # README and on the site read them from the latest release.
           .github/scripts/release-notes.sh "$TAG" "$VERSION" "$TARGET" > release-notes.md
           if ! node .github/scripts/contributors/release.mjs >> release-notes.md; then
             echo "Contributor release notes failed; publishing the changelog without them." >&2
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.dmg dist/Qterm-linux-*.tar.gz dist/qterm-host-*.gz dist/SHA256SUMS install.sh --clobber
+            gh release upload "$TAG" dist/*.dmg dist/Qterm-linux-*.tar.gz dist/Qterm-windows-*.zip dist/qterm-host-*.gz dist/SHA256SUMS install.sh install.ps1 --clobber
             gh release edit "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" dist/*.dmg dist/Qterm-linux-*.tar.gz dist/qterm-host-*.gz dist/SHA256SUMS install.sh \
+            gh release create "$TAG" dist/*.dmg dist/Qterm-linux-*.tar.gz dist/Qterm-windows-*.zip dist/qterm-host-*.gz dist/SHA256SUMS install.sh install.ps1 \
               --title "Qterm ${VERSION}" \
               --notes-file release-notes.md \
               --target "$TARGET"

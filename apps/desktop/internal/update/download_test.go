@@ -27,6 +27,12 @@ func TestIsInstallerURL(t *testing.T) {
 	if !IsInstallerURL("https://ex/Qterm-linux-arm64.tar.gz?sig=abc") {
 		t.Fatal("linux query")
 	}
+	if !IsInstallerURL("https://github.com/x/Qterm-windows-amd64.zip") {
+		t.Fatal("windows zip")
+	}
+	if !IsInstallerURL("https://ex/Qterm-windows-arm64.zip?sig=xyz") {
+		t.Fatal("windows query")
+	}
 	if IsInstallerURL("https://github.com/Darshan-Naik/Qterm/releases/tag/v1.6.4") {
 		t.Fatal("html")
 	}
@@ -94,6 +100,12 @@ func TestCacheVersion(t *testing.T) {
 	}
 	if got := cacheVersion("Qterm-2.12.13-linux-arm64.tar.gz.ok"); got != "2.12.13" {
 		t.Fatalf("linux arm64 ok %q", got)
+	}
+	if got := cacheVersion("Qterm-2.13.1-windows-amd64.zip"); got != "2.13.1" {
+		t.Fatalf("windows amd64 %q", got)
+	}
+	if got := cacheVersion("Qterm-2.13.1-windows-arm64.zip.part"); got != "2.13.1" {
+		t.Fatalf("windows arm64 part %q", got)
 	}
 	if got := cacheVersion("notes.txt"); got != "" {
 		t.Fatalf("other %q", got)

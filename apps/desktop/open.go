@@ -38,6 +38,8 @@ func (a *App) OpenInFinder(path string) error {
 	switch runtime.GOOS {
 	case "linux":
 		return exec.Command("xdg-open", path).Start()
+	case "windows":
+		return exec.Command("explorer.exe", path).Start()
 	default:
 		return exec.Command("open", path).Start()
 	}

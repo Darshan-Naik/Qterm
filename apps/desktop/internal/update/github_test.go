@@ -37,6 +37,8 @@ func TestPickAsset(t *testing.T) {
 		{Name: "Qterm-macos-amd64.dmg", BrowserDownloadURL: "https://ex/amd"},
 		{Name: "Qterm-linux-amd64.tar.gz", BrowserDownloadURL: "https://ex/linux-amd64"},
 		{Name: "Qterm-linux-arm64.tar.gz", BrowserDownloadURL: "https://ex/linux-arm64"},
+		{Name: "Qterm-windows-amd64.zip", BrowserDownloadURL: "https://ex/win-amd64"},
+		{Name: "Qterm-windows-arm64.zip", BrowserDownloadURL: "https://ex/win-arm64"},
 	}
 	if got := PickAssetFor(assets, "darwin", "arm64"); got != "https://ex/arm" {
 		t.Fatalf("darwin/arm64: %s", got)
@@ -46,6 +48,12 @@ func TestPickAsset(t *testing.T) {
 	}
 	if got := PickAssetFor(assets, "linux", "arm64"); got != "https://ex/linux-arm64" {
 		t.Fatalf("linux/arm64: %s", got)
+	}
+	if got := PickAssetFor(assets, "windows", "amd64"); got != "https://ex/win-amd64" {
+		t.Fatalf("windows/amd64: %s", got)
+	}
+	if got := PickAssetFor(assets, "windows", "arm64"); got != "https://ex/win-arm64" {
+		t.Fatalf("windows/arm64: %s", got)
 	}
 	if got := PickAsset(nil); got != "" {
 		t.Fatalf("empty: %s", got)

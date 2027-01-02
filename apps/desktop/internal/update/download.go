@@ -38,7 +38,7 @@ func IsInstallerURL(raw string) bool {
 	if i := strings.IndexByte(u, '?'); i >= 0 {
 		u = u[:i]
 	}
-	return strings.HasSuffix(u, ".dmg") || strings.HasSuffix(u, ".tar.gz")
+	return strings.HasSuffix(u, ".dmg") || strings.HasSuffix(u, ".tar.gz") || strings.HasSuffix(u, ".zip")
 }
 
 // CacheDir is ~/Library/Caches/Qterm/updates (or the OS cache equivalent).
@@ -51,10 +51,14 @@ func CacheDir() (string, error) {
 }
 
 func installerExt(goos string) string {
-	if goos == "linux" {
+	switch goos {
+	case "linux":
 		return ".tar.gz"
+	case "windows":
+		return ".zip"
+	default:
+		return ".dmg"
 	}
-	return ".dmg"
 }
 
 func cacheFileName(version, goos, goarch string) string {
@@ -62,10 +66,14 @@ func cacheFileName(version, goos, goarch string) string {
 	if v == "" {
 		v = "latest"
 	}
-	if goos == "linux" {
+	switch goos {
+	case "linux":
 		return "Qterm-" + v + "-linux-" + goarch + ".tar.gz"
+	case "windows":
+		return "Qterm-" + v + "-windows-" + goarch + ".zip"
+	default:
+		return "Qterm-" + v + "-macos-arm64.dmg"
 	}
-	return "Qterm-" + v + "-macos-arm64.dmg"
 }
 
 // CacheFile is the local installer path for a version.
@@ -142,7 +150,13 @@ func cacheVersion(name string) string {
 		return ""
 	}
 	rest := strings.TrimPrefix(name, prefix)
-	for _, suffix := range []string{"-macos-arm64.dmg", "-linux-amd64.tar.gz", "-linux-arm64.tar.gz"} {
+	for _, suffix := range []string{
+		"-macos-arm64.dmg",
+		"-linux-amd64.tar.gz",
+		"-linux-arm64.tar.gz",
+		"-windows-amd64.zip",
+		"-windows-arm64.zip",
+	} {
 		if strings.HasSuffix(rest, suffix) {
 			return Normalize(strings.TrimSuffix(rest, suffix))
 		}

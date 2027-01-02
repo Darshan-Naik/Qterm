@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"strings"
-	"syscall"
 	"time"
 
 	"qterm/internal/agentcli"
@@ -238,13 +237,13 @@ func (a *App) stopCLIInPTY(sessionID string) {
 		return
 	}
 	for _, pid := range children {
-		_ = syscall.Kill(pid, syscall.SIGTERM)
+		termProcess(pid)
 	}
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		alive := false
 		for _, pid := range children {
-			if syscall.Kill(pid, 0) == nil {
+			if processAlive(pid) {
 				alive = true
 				break
 			}

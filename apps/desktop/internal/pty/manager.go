@@ -12,11 +12,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/creack/pty"
 	"github.com/google/uuid"
 
 	"qterm/internal/shellint"
 )
+
+type terminal interface {
+	Read(p []byte) (int, error)
+	Write(p []byte) (int, error)
+	Resize(size Size) error
+	Wait() int
+	Kill()
+	PID() int
+	Close() error
+}
 
 type Session struct {
 	ID        string    `json:"id"`
@@ -26,8 +35,7 @@ type Session struct {
 	Pinned    bool      `json:"pinned"`
 	CreatedAt time.Time `json:"createdAt"`
 
-	cmd    *exec.Cmd
-	ptmx   *os.File
+	term   terminal
 	mu     sync.Mutex
 	closed bool
 	// drained closes once everything the program printed has been handed on,
@@ -88,11 +96,22 @@ func NewManager(shell string, onData DataHandler, onExit ExitHandler) *Manager {
 }
 
 func defaultShell() string {
+	if runtime.GOOS == "windows" {
+		if pwsh, err := exec.LookPath("pwsh.exe"); err == nil {
+			return pwsh
+		}
+		if ps, err := exec.LookPath("powershell.exe"); err == nil {
+			return ps
+		}
+		return "cmd.exe"
+	}
 	if sh := os.Getenv("SHELL"); sh != "" {
 		return sh
 	}
-	if runtime.GOOS == "windows" {
-		return "powershell.exe"
+	if runtime.GOOS == "linux" {
+		if _, err := os.Stat("/bin/bash"); err == nil {
+			return "/bin/bash"
+		}
 	}
 	return "/bin/zsh"
 }
@@ -190,8 +209,6 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		args, shellEnv := shellint.Wrap(shell, integDir, "")
 		argv, extra = append([]string{shell}, args...), shellEnv
 	}
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir = cwd
 	env := append(os.Environ(),
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
@@ -216,16 +233,15 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 	for k, v := range opts.Env {
 		env = append(env, k+"="+v)
 	}
-	cmd.Env = env
 	if len(extra) > 0 {
-		cmd.Env = append(cmd.Env, extra...)
+		env = append(env, extra...)
 	}
 
 	size := opts.Size
 	if size == (Size{}) {
 		size = DefaultSize
 	}
-	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: size.Rows, Cols: size.Cols})
+	term, err := startTerminal(argv, cwd, env, size)
 	if err != nil {
 		return nil, err
 	}
@@ -237,8 +253,7 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		Cwd:       cwd,
 		Pinned:    opts.Pinned,
 		CreatedAt: created,
-		cmd:       cmd,
-		ptmx:      ptmx,
+		term:      term,
 		drained:   make(chan struct{}),
 		done:      make(chan struct{}),
 		gate:      newInputGate(),
@@ -261,7 +276,7 @@ func (m *Manager) readLoop(sess *Session) {
 	defer close(sess.drained)
 	buf := make([]byte, 32<<10)
 	for {
-		n, err := sess.ptmx.Read(buf)
+		n, err := sess.term.Read(buf)
 		if n > 0 && m.onData != nil {
 			chunk := make([]byte, n)
 			copy(chunk, buf[:n])
@@ -275,15 +290,7 @@ func (m *Manager) readLoop(sess *Session) {
 
 func (m *Manager) waitLoop(sess *Session) {
 	defer close(sess.done)
-	err := sess.cmd.Wait()
-	code := 0
-	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			code = ee.ExitCode()
-		} else {
-			code = 1
-		}
-	}
+	code := sess.term.Wait()
 	// The program is gone, but its last lines may still be in the terminal:
 	// closing now would cut them off.
 	select {
@@ -291,9 +298,9 @@ func (m *Manager) waitLoop(sess *Session) {
 	case <-time.After(drainGrace):
 	}
 	sess.mu.Lock()
-	if !sess.closed && sess.ptmx != nil {
+	if !sess.closed && sess.term != nil {
 		sess.closed = true
-		_ = sess.ptmx.Close()
+		_ = sess.term.Close()
 	}
 	sess.mu.Unlock()
 	m.mu.Lock()
@@ -317,23 +324,23 @@ func (m *Manager) Write(id string, data []byte) error {
 	return sess.writeQuiet(data)
 }
 
-func (s *Session) openFile() *os.File {
+func (s *Session) openTerm() terminal {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
 		return nil
 	}
-	return s.ptmx
+	return s.term
 }
 
 // writeQuiet writes to the PTY if it is still open, treating a closed or
 // tearing-down PTY pipe as a clean no-op.
 func (s *Session) writeQuiet(data []byte) error {
-	ptmx := s.openFile()
-	if ptmx == nil {
+	term := s.openTerm()
+	if term == nil {
 		return nil
 	}
-	if _, err := ptmx.Write(data); err != nil {
+	if _, err := term.Write(data); err != nil {
 		if isClosedPTYErr(err) {
 			return nil
 		}
@@ -354,10 +361,10 @@ func (m *Manager) Resize(id string, cols, rows uint16) error {
 	}
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	if sess.closed || sess.ptmx == nil {
+	if sess.closed || sess.term == nil {
 		return nil
 	}
-	if err := pty.Setsize(sess.ptmx, &pty.Winsize{Rows: rows, Cols: cols}); err != nil {
+	if err := sess.term.Resize(Size{Cols: cols, Rows: rows}); err != nil {
 		if isClosedPTYErr(err) {
 			return nil
 		}
@@ -377,11 +384,13 @@ func (m *Manager) Kill(id string) error {
 	if !ok {
 		return nil
 	}
-	killSessionTree(sess.cmd)
+	if sess.term != nil {
+		sess.term.Kill()
+	}
 	sess.mu.Lock()
-	if !sess.closed && sess.ptmx != nil {
+	if !sess.closed && sess.term != nil {
 		sess.closed = true
-		_ = sess.ptmx.Close()
+		_ = sess.term.Close()
 	}
 	sess.mu.Unlock()
 	return nil
@@ -464,13 +473,10 @@ func (m *Manager) ShellPID(id string) (int, bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	s, ok := m.sessions[id]
-	if !ok {
+	if !ok || s.term == nil {
 		return 0, false
 	}
-	if s.cmd == nil || s.cmd.Process == nil {
-		return 0, false
-	}
-	pid := s.cmd.Process.Pid
+	pid := s.term.PID()
 	return pid, pid > 0
 }
 

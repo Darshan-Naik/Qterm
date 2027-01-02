@@ -2,13 +2,14 @@
 
 package pty
 
-import "os/exec"
+import (
+	"errors"
 
-func killSessionTree(cmd *exec.Cmd) {
-	if cmd == nil || cmd.Process == nil {
-		return
-	}
-	_ = cmd.Process.Kill()
+	"golang.org/x/sys/windows"
+)
+
+func isClosedPTYErrno(err error) bool {
+	return errors.Is(err, windows.ERROR_BROKEN_PIPE) ||
+		errors.Is(err, windows.ERROR_NO_DATA) ||
+		errors.Is(err, windows.ERROR_INVALID_HANDLE)
 }
-
-func isClosedPTYErrno(error) bool { return false }

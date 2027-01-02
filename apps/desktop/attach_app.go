@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"syscall"
 
 	"qterm/internal/config"
 	"qterm/internal/hostlink"
@@ -42,7 +41,7 @@ func openApp() (func() error, error) {
 			exe = resolved
 		}
 		cmd := exec.Command(exe)
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		detachCmd(cmd)
 		if err := cmd.Start(); err != nil {
 			return nil, fmt.Errorf("it isn't open, and couldn't be started")
 		}

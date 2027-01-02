@@ -15,7 +15,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -274,11 +273,11 @@ func (s *Store) locked(ctx context.Context, path string, fn func() error) error 
 	// Closing it gives the lock back.
 	defer f.Close()
 	for {
-		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-		if err == nil {
+		locked, retry, err := tryLockFile(f)
+		if locked {
 			return fn()
 		}
-		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR) {
+		if !retry {
 			return err
 		}
 		select {
