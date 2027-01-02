@@ -21,6 +21,12 @@ func TestIsInstallerURL(t *testing.T) {
 	if !IsInstallerURL("https://ex/Qterm-macos-arm64.dmg?token=1") {
 		t.Fatal("query")
 	}
+	if !IsInstallerURL("https://github.com/x/Qterm-linux-amd64.tar.gz") {
+		t.Fatal("linux tar.gz")
+	}
+	if !IsInstallerURL("https://ex/Qterm-linux-arm64.tar.gz?sig=abc") {
+		t.Fatal("linux query")
+	}
 	if IsInstallerURL("https://github.com/Darshan-Naik/Qterm/releases/tag/v1.6.4") {
 		t.Fatal("html")
 	}
@@ -82,6 +88,12 @@ func TestCacheVersion(t *testing.T) {
 	}
 	if got := cacheVersion("Qterm-1.6.2-macos-arm64.dmg.part"); got != "1.6.2" {
 		t.Fatalf("part %q", got)
+	}
+	if got := cacheVersion("Qterm-2.12.13-linux-amd64.tar.gz"); got != "2.12.13" {
+		t.Fatalf("linux amd64 %q", got)
+	}
+	if got := cacheVersion("Qterm-2.12.13-linux-arm64.tar.gz.ok"); got != "2.12.13" {
+		t.Fatalf("linux arm64 ok %q", got)
 	}
 	if got := cacheVersion("notes.txt"); got != "" {
 		t.Fatalf("other %q", got)

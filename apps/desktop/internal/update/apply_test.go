@@ -1,6 +1,8 @@
 package update
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -127,5 +129,131 @@ func TestWriteApplyScript(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(body), "#!/bin/bash") {
 		t.Fatalf("prefix: %q", body[:12])
+	}
+}
+
+func TestInstallDirFromExecutable(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "q-term")
+	write(t, exe, "bin")
+	if _, ok := InstallDirFromExecutable(exe); ok {
+		t.Fatal("should not match without VERSION marker")
+	}
+	write(t, filepath.Join(dir, "VERSION"), "2.12.12\n")
+	got, ok := InstallDirFromExecutable(exe)
+	if !ok || got != dir {
+		t.Fatalf("got %q %v, want %q true", got, ok, dir)
+	}
+}
+
+func makeLinuxArchive(t *testing.T, files map[string]string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "Qterm-linux-amd64.tar.gz")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	for name, body := range files {
+		hdr := &tar.Header{
+			Name: name,
+			Mode: 0o755,
+			Size: int64(len(body)),
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestVerifyTarGz(t *testing.T) {
+	good := makeLinuxArchive(t, map[string]string{"qterm/q-term": "elf-binary", "qterm/VERSION": "2.12.13\n"})
+	if err := verifyTarGz(good); err != nil {
+		t.Fatalf("good archive failed: %v", err)
+	}
+	missing := makeLinuxArchive(t, map[string]string{"qterm/VERSION": "2.12.13\n"})
+	if err := verifyTarGz(missing); err == nil {
+		t.Fatal("archive without qterm/q-term should fail")
+	}
+	corrupt := filepath.Join(t.TempDir(), "bad.tar.gz")
+	write(t, corrupt, "not-a-gzip")
+	if err := verifyTarGz(corrupt); err == nil {
+		t.Fatal("corrupt archive should fail")
+	}
+}
+
+func TestLinuxApplyScriptSwapsAndRollsBack(t *testing.T) {
+	run := func(archive string, after After) (appDir, launched string, err error) {
+		dir := t.TempDir()
+		appDir = filepath.Join(dir, "qterm")
+		write(t, filepath.Join(appDir, "q-term"), "old")
+		write(t, filepath.Join(appDir, "VERSION"), "1.0.0\n")
+		write(t, filepath.Join(appDir, "gone-in-new"), "x")
+		log := filepath.Join(dir, "launched")
+		launch := filepath.Join(dir, "launch")
+		write(t, launch, "#!/bin/bash\necho \"$@\" >> '"+log+"'\n")
+		script, werr := writeLinuxApplyScript(dir)
+		if werr != nil {
+			t.Fatal(werr)
+		}
+		done := exec.Command("true")
+		if rerr := done.Run(); rerr != nil {
+			t.Fatal(rerr)
+		}
+		cmd := exec.Command("/bin/bash", script, strconv.Itoa(done.Process.Pid), archive, appDir, string(after))
+		cmd.Env = append(os.Environ(), "QTERM_LAUNCH="+launch, "TMPDIR="+t.TempDir())
+		out, err := cmd.CombinedOutput()
+		t.Logf("linux helper: %s", out)
+		b, _ := os.ReadFile(log)
+		return appDir, strings.TrimSpace(string(b)), err
+	}
+
+	good := makeLinuxArchive(t, map[string]string{"qterm/q-term": "new", "qterm/VERSION": "2.0.0\n"})
+	for _, after := range []After{Open, OpenBehind, StayClosed} {
+		appDir, launched, err := run(good, after)
+		if err != nil {
+			t.Fatalf("%s: %v", after, err)
+		}
+		got, _ := os.ReadFile(filepath.Join(appDir, "q-term"))
+		if string(got) != "new" {
+			t.Fatalf("%s: binary %q, want new", after, got)
+		}
+		if _, err := os.Stat(filepath.Join(appDir, "gone-in-new")); err == nil {
+			t.Fatalf("%s: stale file remained", after)
+		}
+		wantLaunch := filepath.Join(appDir, "q-term")
+		if after == StayClosed {
+			wantLaunch = ""
+		}
+		if launched != wantLaunch {
+			t.Fatalf("%s: launched %q, want %q", after, launched, wantLaunch)
+		}
+	}
+
+	bad := makeLinuxArchive(t, map[string]string{"qterm/VERSION": "2.0.0\n"})
+	appDir, launched, err := run(bad, Open)
+	if err == nil {
+		t.Fatal("expected failure on archive missing q-term")
+	}
+	got, _ := os.ReadFile(filepath.Join(appDir, "q-term"))
+	if string(got) != "old" {
+		t.Fatalf("rollback failed: binary %q", got)
+	}
+	if launched != filepath.Join(appDir, "q-term") {
+		t.Fatalf("rollback did not relaunch: %q", launched)
 	}
 }

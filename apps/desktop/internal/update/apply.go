@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -29,6 +30,47 @@ func RunningAppBundle() (string, bool) {
 		exe = resolved
 	}
 	return AppBundleFromExecutable(exe)
+}
+
+// InstallDirFromExecutable returns the Linux install folder containing exe
+// when it holds a packaged Qterm installation (marked by VERSION).
+func InstallDirFromExecutable(exe string) (string, bool) {
+	if exe == "" {
+		return "", false
+	}
+	dir := filepath.Dir(exe)
+	st, err := os.Stat(filepath.Join(dir, "VERSION"))
+	if err != nil || st.IsDir() {
+		return "", false
+	}
+	return dir, true
+}
+
+// RunningInstallDir is the installed Linux Qterm folder when running from one.
+func RunningInstallDir() (string, bool) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", false
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return InstallDirFromExecutable(exe)
+}
+
+// CanSelfUpdate reports whether this running build is an installed app that
+// can replace itself on update.
+func CanSelfUpdate() bool {
+	switch runtime.GOOS {
+	case "darwin":
+		_, ok := RunningAppBundle()
+		return ok
+	case "linux":
+		_, ok := RunningInstallDir()
+		return ok
+	default:
+		return false
+	}
 }
 
 // After is what the helper does once the new version is in place.
@@ -144,6 +186,104 @@ func writeApplyScript(dir string) (string, error) {
 	}
 	path := filepath.Join(dir, "qterm-apply.sh")
 	if err := os.WriteFile(path, []byte(ApplyScript()), 0o755); err != nil {
+		return "", fmt.Errorf("update helper: %w", err)
+	}
+	return path, nil
+}
+
+// LinuxApplyScript is the detached Linux update helper: it waits for Qterm to
+// quit, unpacks the verified tarball, swaps the files inside the install
+// directory with rollback on failure, and relaunches q-term when requested.
+func LinuxApplyScript() string {
+	return `#!/bin/bash
+set -u
+PID="${1:?}"
+ARCHIVE="${2:?}"
+APP_DIR="${3:?}"
+AFTER="${4:-open}"
+TAR="${QTERM_TAR:-tar}"
+LAUNCH="${QTERM_LAUNCH:-}"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/qterm-update.XXXXXX")" || exit 1
+NEW="$WORK/new"
+OLD="$APP_DIR/.qterm-previous"
+
+running() {
+  local state
+  state="$(ps -o state= -p "$PID" 2>/dev/null)" || return 1
+  state="${state//[[:space:]]/}"
+  [[ -n "$state" && "$state" != Z* ]]
+}
+
+put_back() {
+  [[ -d "$OLD" ]] || return 0
+  for entry in "$OLD"/*; do
+    [[ -e "$entry" ]] || continue
+    rm -rf "$APP_DIR/$(basename "$entry")"
+    mv "$entry" "$APP_DIR/"
+  done
+  rm -rf "$OLD"
+}
+
+finish() {
+  put_back
+  rm -rf "$WORK"
+  case "$AFTER" in
+    open|background)
+      if [[ -n "$LAUNCH" ]]; then
+        "$LAUNCH" "$APP_DIR/q-term"
+      else
+        nohup "$APP_DIR/q-term" >/dev/null 2>&1 </dev/null &
+      fi
+      ;;
+  esac
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+
+fail() {
+  echo "update: $1" >&2
+  exit 1
+}
+
+for _ in $(seq 1 1500); do
+  running || break
+  sleep 0.2
+done
+if running; then
+  AFTER=none
+  fail "Qterm is still open"
+fi
+
+mkdir -p "$NEW"
+"$TAR" -xzf "$ARCHIVE" -C "$NEW" >/dev/null || fail "could not extract the update"
+SRC="$NEW/qterm"
+[[ -x "$SRC/q-term" ]] || fail "q-term missing in update archive"
+
+rm -rf "$OLD"
+mkdir "$OLD" || fail "no permission to change $APP_DIR"
+for entry in "$APP_DIR"/*; do
+  [[ -e "$entry" ]] || continue
+  mv "$entry" "$OLD/" || fail "could not move the old version aside"
+done
+for entry in "$SRC"/*; do
+  [[ -e "$entry" ]] || continue
+  mv "$entry" "$APP_DIR/" || fail "could not move the new version in"
+done
+chmod 755 "$APP_DIR/q-term"
+rm -rf "$OLD"
+`
+}
+
+func writeLinuxApplyScript(dir string) (string, error) {
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "qterm-apply-linux.sh")
+	if err := os.WriteFile(path, []byte(LinuxApplyScript()), 0o755); err != nil {
 		return "", fmt.Errorf("update helper: %w", err)
 	}
 	return path, nil

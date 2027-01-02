@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -34,7 +35,12 @@ var ideCatalog = []ide{
 }
 
 func (a *App) OpenInFinder(path string) error {
-	return exec.Command("open", path).Start()
+	switch runtime.GOOS {
+	case "linux":
+		return exec.Command("xdg-open", path).Start()
+	default:
+		return exec.Command("open", path).Start()
+	}
 }
 
 func (a *App) ListIDEs() []IDEInfo {
@@ -90,6 +96,9 @@ func (e ide) installed() bool {
 }
 
 func (e ide) appPath() string {
+	if runtime.GOOS != "darwin" {
+		return ""
+	}
 	dirs := []string{"/Applications"}
 	if home, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(home, "Applications"))
@@ -119,7 +128,7 @@ func (e ide) open(path string) error {
 	if p := e.cliPath(); p != "" {
 		return exec.Command(p, path).Start()
 	}
-	if e.app != "" {
+	if runtime.GOOS == "darwin" && e.app != "" {
 		return exec.Command("open", "-a", e.app, path).Start()
 	}
 	return fmt.Errorf("couldn't open %s", e.label)

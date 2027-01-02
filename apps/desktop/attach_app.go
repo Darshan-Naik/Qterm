@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
+	"syscall"
 
 	"qterm/internal/config"
 	"qterm/internal/hostlink"
@@ -27,6 +30,25 @@ func attachToApp() {
 }
 
 func openApp() (func() error, error) {
+	if runtime.GOOS == "linux" {
+		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+			return nil, fmt.Errorf("it isn't open")
+		}
+		exe, err := os.Executable()
+		if err != nil {
+			return nil, fmt.Errorf("it isn't open")
+		}
+		if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+			exe = resolved
+		}
+		cmd := exec.Command(exe)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("it isn't open, and couldn't be started")
+		}
+		_ = cmd.Process.Release()
+		return nil, nil
+	}
 	bundle, ok := update.RunningAppBundle()
 	if !ok {
 		return nil, fmt.Errorf("it isn't open")

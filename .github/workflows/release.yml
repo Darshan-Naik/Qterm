@@ -145,8 +145,72 @@ jobs:
           path: apps/desktop/build/bin/hosts/qterm-host-*.gz
           if-no-files-found: error
 
-  publish:
+      - name: Upload hosts manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: qterm-hosts-manifest
+          path: apps/desktop/build/bin/hosts/hosts.json
+          if-no-files-found: error
+
+  build-linux:
     needs: [meta, build-macos]
+    if: needs.meta.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache: true
+          cache-dependency-path: apps/desktop/go.sum
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.33.4 --activate
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pnpm-
+
+      - name: Install JS workspaces
+        run: pnpm install --frozen-lockfile
+
+      - name: Download hosts manifest
+        uses: actions/download-artifact@v8
+        with:
+          name: qterm-hosts-manifest
+          path: hosts-manifest
+
+      - name: Build Linux archives
+        working-directory: apps/desktop
+        run: |
+          chmod +x scripts/build-linux.sh
+          ./scripts/build-linux.sh amd64 "$GITHUB_WORKSPACE/hosts-manifest/hosts.json"
+          QTERM_SKIP_FRONTEND=1 ./scripts/build-linux.sh arm64 "$GITHUB_WORKSPACE/hosts-manifest/hosts.json"
+
+      - name: Upload Linux archives
+        uses: actions/upload-artifact@v7
+        with:
+          name: qterm-linux
+          path: apps/desktop/build/bin/Qterm-linux-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [meta, build-macos, build-linux]
     if: needs.meta.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
@@ -155,7 +219,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download DMGs
+      - name: Download release artifacts
         uses: actions/download-artifact@v8
         with:
           path: dist
@@ -166,7 +230,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -la
-          sha256sum *.dmg qterm-host-*.gz | tee SHA256SUMS
+          sha256sum *.dmg Qterm-linux-*.tar.gz qterm-host-*.gz | tee SHA256SUMS
 
       - name: Publish GitHub Release
         env:
@@ -184,10 +248,10 @@ jobs:
             echo "Contributor release notes failed; publishing the changelog without them." >&2
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.dmg dist/qterm-host-*.gz dist/SHA256SUMS install.sh --clobber
+            gh release upload "$TAG" dist/*.dmg dist/Qterm-linux-*.tar.gz dist/qterm-host-*.gz dist/SHA256SUMS install.sh --clobber
             gh release edit "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" dist/*.dmg dist/qterm-host-*.gz dist/SHA256SUMS install.sh \
+            gh release create "$TAG" dist/*.dmg dist/Qterm-linux-*.tar.gz dist/qterm-host-*.gz dist/SHA256SUMS install.sh \
               --title "Qterm ${VERSION}" \
               --notes-file release-notes.md \
               --target "$TARGET"

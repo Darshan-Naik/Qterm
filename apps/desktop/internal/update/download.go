@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -31,13 +32,13 @@ var (
 	downloadRetry = 5 * time.Second
 )
 
-// IsInstallerURL reports a GitHub DMG we can apply, not a release HTML page.
+// IsInstallerURL reports a release installer we can apply, not an HTML page.
 func IsInstallerURL(raw string) bool {
 	u := strings.ToLower(strings.TrimSpace(raw))
 	if i := strings.IndexByte(u, '?'); i >= 0 {
 		u = u[:i]
 	}
-	return strings.HasSuffix(u, ".dmg")
+	return strings.HasSuffix(u, ".dmg") || strings.HasSuffix(u, ".tar.gz")
 }
 
 // CacheDir is ~/Library/Caches/Qterm/updates (or the OS cache equivalent).
@@ -49,17 +50,31 @@ func CacheDir() (string, error) {
 	return filepath.Join(root, "Qterm", "updates"), nil
 }
 
-// CacheFile is the local DMG path for a version.
+func installerExt(goos string) string {
+	if goos == "linux" {
+		return ".tar.gz"
+	}
+	return ".dmg"
+}
+
+func cacheFileName(version, goos, goarch string) string {
+	v := Normalize(version)
+	if v == "" {
+		v = "latest"
+	}
+	if goos == "linux" {
+		return "Qterm-" + v + "-linux-" + goarch + ".tar.gz"
+	}
+	return "Qterm-" + v + "-macos-arm64.dmg"
+}
+
+// CacheFile is the local installer path for a version.
 func CacheFile(version string) (string, error) {
 	dir, err := CacheDir()
 	if err != nil {
 		return "", err
 	}
-	v := Normalize(version)
-	if v == "" {
-		v = "latest"
-	}
-	return filepath.Join(dir, "Qterm-"+v+"-macos-arm64.dmg"), nil
+	return filepath.Join(dir, cacheFileName(version, runtime.GOOS, runtime.GOARCH)), nil
 }
 
 // CachedReady reports a non-empty cached installer for version.
@@ -85,8 +100,9 @@ func NewestReady() (version, path string, ok bool) {
 	if err != nil {
 		return "", "", false
 	}
+	ext := installerExt(runtime.GOOS)
 	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".dmg") {
+		if !strings.HasSuffix(e.Name(), ext) {
 			continue
 		}
 		v := cacheVersion(e.Name())
@@ -121,13 +137,17 @@ func Fetch(ctx context.Context, found Status, progress func(bytes, total int64))
 func cacheVersion(name string) string {
 	name = strings.TrimSuffix(name, verifiedSuffix)
 	name = strings.TrimSuffix(name, ".part")
-	name = strings.TrimSuffix(name, ".dmg")
 	const prefix = "Qterm-"
-	const suffix = "-macos-arm64"
-	if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, suffix) {
+	if !strings.HasPrefix(name, prefix) {
 		return ""
 	}
-	return Normalize(strings.TrimSuffix(strings.TrimPrefix(name, prefix), suffix))
+	rest := strings.TrimPrefix(name, prefix)
+	for _, suffix := range []string{"-macos-arm64.dmg", "-linux-amd64.tar.gz", "-linux-arm64.tar.gz"} {
+		if strings.HasSuffix(rest, suffix) {
+			return Normalize(strings.TrimSuffix(rest, suffix))
+		}
+	}
+	return ""
 }
 
 // RemoveStaleCache deletes cached installers older than latest.

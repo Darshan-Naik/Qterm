@@ -1,10 +1,10 @@
 # Qterm
 
-**One Mac app for your coding agents, wherever they run.**
+**One app for your coding agents, wherever they run.**
 
-Claude Code, Codex and dozens more, on this Mac or on your other computers, with the subscriptions you already pay for. Free and open source.
+Claude Code, Codex and dozens more, on macOS, Linux, or your other computers, with the subscriptions you already pay for. Free and open source.
 
-[Download for Mac](https://qterm.in) · [Latest release](https://github.com/Darshan-Naik/Qterm/releases/latest)
+[Install Qterm](https://qterm.in/#download) · [Latest release](https://github.com/Darshan-Naik/Qterm/releases/latest)
 
 <p align="center">
   <img src="docs/images/hero.png" alt="Qterm with a shell and Claude side by side" width="920" />
@@ -28,17 +28,13 @@ Claude Code, Codex and dozens more, on this Mac or on your other computers, with
 
 ## Get started
 
-On an Apple silicon Mac, run this in Terminal. It installs the latest Qterm and opens it:
+On macOS (Apple silicon) or Linux (`x86_64`, `arm64`), run this in your terminal. It detects your platform, installs the latest Qterm, and opens it:
 
 ```sh
 curl -fsSL https://qterm.in/install | bash
 ```
 
-Or download it from [qterm](https://qterm.in). The build isn't signed by Apple, so macOS blocks a copy that came through a browser. Drag Qterm into Applications, then run this once before opening it:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Qterm.app
-```
+On Linux, Qterm uses WebKit2GTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu, `webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch). The installer checks for it and prints the exact command for your distro if it is missing.
 
 Create a terminal, or add a project folder and go. Newer versions download by themselves and install when you restart.
 

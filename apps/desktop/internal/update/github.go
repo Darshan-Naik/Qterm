@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -15,12 +16,15 @@ const (
 	GitHubOwner = "Darshan-Naik"
 	GitHubRepo  = "Qterm"
 
-	AssetARM64 = "Qterm-macos-arm64.dmg"
+	AssetARM64      = "Qterm-macos-arm64.dmg"
+	AssetLinuxAMD64 = "Qterm-linux-amd64.tar.gz"
+	AssetLinuxARM64 = "Qterm-linux-arm64.tar.gz"
 
 	defaultAPI = "https://api.github.com/repos/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest"
 	defaultWeb = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest"
 	preAPI     = "https://api.github.com/repos/" + GitHubOwner + "/" + GitHubRepo + "/releases"
 	defaultUA  = "Qterm (+https://github.com/" + GitHubOwner + "/" + GitHubRepo + ")"
+	tagAsset   = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/download/%s/%s"
 	tagDMG     = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/download/%s/" + AssetARM64
 
 	ChannelStable = "stable"
@@ -205,19 +209,44 @@ func (c *Client) latestWithRetry(ctx context.Context, fn func() (Release, error)
 	return Release{}, last
 }
 
+func platformAsset(goos, goarch string) string {
+	switch goos {
+	case "darwin":
+		if goarch == "arm64" {
+			return AssetARM64
+		}
+	case "linux":
+		switch goarch {
+		case "amd64":
+			return AssetLinuxAMD64
+		case "arm64":
+			return AssetLinuxARM64
+		}
+	}
+	return ""
+}
+
+func currentAsset() string {
+	return platformAsset(runtime.GOOS, runtime.GOARCH)
+}
+
 func webRelease(tag string) Release {
 	tag = strings.TrimSpace(tag)
 	if tag == "" {
 		return Release{}
 	}
 	html := "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/tag/" + tag
+	var assets []Asset
+	if name := currentAsset(); name != "" {
+		assets = []Asset{{
+			Name:               name,
+			BrowserDownloadURL: fmt.Sprintf(tagAsset, tag, name),
+		}}
+	}
 	return Release{
 		TagName: tag,
 		HTMLURL: html,
-		Assets: []Asset{{
-			Name:               AssetARM64,
-			BrowserDownloadURL: fmt.Sprintf(tagDMG, tag),
-		}},
+		Assets:  assets,
 	}
 }
 
@@ -330,17 +359,34 @@ func (e httpError) Error() string {
 
 var errNotFound = errors.New("github releases: not found")
 
-// PickAsset returns the Apple Silicon DMG download URL, or "".
+// PickAsset returns the installer download URL for this platform, or "".
 func PickAsset(assets []Asset) string {
+	return PickAssetFor(assets, runtime.GOOS, runtime.GOARCH)
+}
+
+// PickAssetFor returns the installer download URL for goos/goarch, or "".
+func PickAssetFor(assets []Asset, goos, goarch string) string {
+	want := platformAsset(goos, goarch)
+	if want == "" {
+		return ""
+	}
 	for _, a := range assets {
-		if a.Name == AssetARM64 {
+		if a.Name == want {
 			return a.BrowserDownloadURL
 		}
 	}
-	for _, a := range assets {
-		lower := strings.ToLower(a.Name)
-		if strings.HasSuffix(lower, "-arm64.dmg") {
-			return a.BrowserDownloadURL
+	var suffix string
+	switch goos {
+	case "darwin":
+		suffix = "-" + goarch + ".dmg"
+	case "linux":
+		suffix = "-linux-" + goarch + ".tar.gz"
+	}
+	if suffix != "" {
+		for _, a := range assets {
+			if strings.HasSuffix(strings.ToLower(a.Name), suffix) {
+				return a.BrowserDownloadURL
+			}
 		}
 	}
 	return ""

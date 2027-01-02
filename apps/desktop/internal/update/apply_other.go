@@ -1,13 +1,13 @@
-//go:build !darwin
+//go:build !darwin && !linux
 
 package update
 
 import "fmt"
 
-// Apply is Mac-only. The helper script is still unit-tested on all OSes.
-func Apply(dmgPath string, _ After) error {
-	if dmgPath == "" {
+// Apply is supported on macOS and Linux. Helper scripts are still unit-tested on all OSes.
+func Apply(installerPath string, _ After) error {
+	if installerPath == "" {
 		return fmt.Errorf("update: installer missing")
 	}
-	return fmt.Errorf("Restart to update is available in the installed Mac app")
+	return fmt.Errorf("Restart to update is not available on this platform")
 }

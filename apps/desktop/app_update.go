@@ -28,8 +28,7 @@ type AppUpdateResult struct {
 }
 
 func canSelfUpdate() bool {
-	_, inBundle := update.RunningAppBundle()
-	return inBundle && !appmode.IsDev
+	return update.CanSelfUpdate() && !appmode.IsDev
 }
 
 func updateUserAgent() string {

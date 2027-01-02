@@ -67,8 +67,13 @@ type shell struct {
 	apps []string
 }
 
-// appPlaces are where a Mac has the app.
-var appPlaces = []string{"/Applications/Qterm.app", "$HOME/Applications/Qterm.app"}
+// appPlaces are where Qterm desktop may be installed on a Mac or Linux computer.
+var appPlaces = []string{
+	"/Applications/Qterm.app",
+	"$HOME/Applications/Qterm.app",
+	"$HOME/.local/share/qterm",
+	"/opt/qterm",
+}
 
 // HostProgram is where the host is under a home folder.
 func HostProgram(home string) string { return filepath.Join(home, remoteDir, "qterm-host") }
@@ -180,7 +185,11 @@ func (s shell) attachScript() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `h="$HOME/%s/qterm-host"; [ -x "$h" ] && "$h" running && exec "$h" attach; `, remoteDir)
 	for _, app := range s.apps {
-		fmt.Fprintf(&b, `a="%s"; if [ -x "$a/Contents/MacOS/q-term" ]; then [ -f "$a/Contents/Resources/attach" ] || exit %d; exec "$a/Contents/MacOS/q-term" attach; fi; `, app, tooOld)
+		if strings.HasSuffix(app, ".app") {
+			fmt.Fprintf(&b, `a="%s"; if [ -x "$a/Contents/MacOS/q-term" ]; then [ -f "$a/Contents/Resources/attach" ] || exit %d; exec "$a/Contents/MacOS/q-term" attach; fi; `, app, tooOld)
+		} else {
+			fmt.Fprintf(&b, `a="%s"; if [ -x "$a/q-term" ]; then [ -f "$a/attach" ] || exit %d; exec "$a/q-term" attach; fi; `, app, tooOld)
+		}
 	}
 	fmt.Fprintf(&b, `[ -x "$h" ] || exit %d; exec "$h" attach`, notInstalled)
 	return b.String()

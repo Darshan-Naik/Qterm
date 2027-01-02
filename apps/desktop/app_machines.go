@@ -62,9 +62,22 @@ func hostPrograms(dataDir string) *machines.Hosts {
 	if err != nil {
 		return h
 	}
-	contents := filepath.Dir(filepath.Dir(exe))
+	if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+		exe = resolved
+	}
+	exeDir := filepath.Dir(exe)
+	contents := filepath.Dir(exeDir)
+	for _, candidate := range []string{
+		filepath.Join(contents, "Resources", "hosts.json"),
+		filepath.Join(exeDir, "hosts.json"),
+	} {
+		if _, err := os.Stat(candidate); err == nil {
+			h.Sums = candidate
+			return h
+		}
+	}
 	h.Sums = filepath.Join(contents, "Resources", "hosts.json")
-	if _, err := os.Stat(h.Sums); err == nil || h.Dir != "" {
+	if h.Dir != "" {
 		return h
 	}
 	// A dev build runs from somewhere under apps/desktop.
