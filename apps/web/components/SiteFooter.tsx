@@ -10,7 +10,7 @@ export function SiteFooter() {
             {SITE.name}: {SITE.tagline}
           </p>
           <p className="mt-1 max-w-sm">
-            Free and open source under MIT, for Apple Silicon Macs.
+            Free and open source under MIT, for macOS and Linux.
           </p>
         </div>
         <nav className="flex flex-wrap gap-x-5 gap-y-2">

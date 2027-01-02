@@ -1,12 +1,12 @@
 import { GithubLink } from "./GithubLink";
-import { MacDownloadActions } from "./MacDownloadActions";
+import { InstallCommand } from "./InstallCommand";
 
 export async function PageCta() {
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-20">
-      <div className="flex flex-wrap items-center justify-center gap-3">
+    <div className="mx-auto max-w-3xl px-5 pb-20">
+      <InstallCommand />
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <GithubLink />
-        <MacDownloadActions className="justify-center" />
       </div>
     </div>
   );

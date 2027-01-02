@@ -91,8 +91,8 @@ export default function AgentTerminalPage() {
           },
           {
             href: "/#download",
-            label: "Download",
-            body: "Get Qterm for Apple Silicon Macs.",
+            label: "Install",
+            body: "Install Qterm on macOS (Apple Silicon) or Linux.",
           },
         ]}
       />

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { NAV, SITE } from "@/lib/site";
 import { BrandMark } from "./BrandMark";
-import { MacDownloadActions } from "./MacDownloadActions";
 
 export async function SiteHeader() {
   return (
@@ -18,7 +17,12 @@ export async function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <MacDownloadActions buttonClassName="h-8 px-3 py-0 text-[13px]" />
+        <Link
+          href="/#download"
+          className="inline-flex h-8 items-center justify-center rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background transition hover:opacity-90"
+        >
+          Install
+        </Link>
       </div>
     </header>
   );

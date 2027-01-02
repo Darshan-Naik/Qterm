@@ -7,10 +7,10 @@ import { INSTALL_COMMAND } from "@/lib/site";
 
 const COPIED_MS = 2000;
 
-/** The one command that installs the app, with none of the Mac's security prompts. */
+/** The one command that detects your platform (macOS or Linux) and installs Qterm. */
 export function InstallCommand({
   className,
-  label = "Or paste this in Terminal. No security prompts:",
+  label = "Install on macOS (Apple Silicon) or Linux (x86_64, arm64):",
 }: {
   className?: string;
   label?: string;

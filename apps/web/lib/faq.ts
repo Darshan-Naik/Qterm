@@ -8,7 +8,7 @@ export type FaqItem = {
 export const HOME_FAQ: FaqItem[] = [
   {
     question: "What is Qterm?",
-    answer: `Qterm is a free, open source Mac app for working with coding agents. It runs ${PROVIDER_COUNT} of them, on your Mac or on your other computers, with projects, git worktrees, chat and terminal views, code review, a built-in browser, teams, bots and schedules.`,
+    answer: `Qterm is a free, open source app for macOS and Linux for working with coding agents. It runs ${PROVIDER_COUNT} of them locally or on your other computers, with projects, git worktrees, chat and terminal views, code review, a built-in browser on Mac, teams, bots and schedules.`,
   },
   {
     question: "Which coding agents work with Qterm?",
@@ -42,7 +42,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: "How do I install it?",
     answer:
-      "Qterm runs on Apple Silicon Macs with macOS 12 or later. Paste the install command into Terminal, or download the DMG. The build isn't signed by Apple, so macOS blocks a copy that came through a browser until you allow it.",
+      "Qterm runs on Apple Silicon Macs (macOS 12 or later) and Linux (x86_64 and arm64). Paste the install command into your terminal: it detects your operating system and architecture automatically and installs the latest release.",
   },
 ];
 

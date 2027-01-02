@@ -1,7 +1,6 @@
 import { SITE } from "@/lib/site";
 import { GithubLink } from "./GithubLink";
 import { InstallCommand } from "./InstallCommand";
-import { MacDownloadActions } from "./MacDownloadActions";
 
 export async function DownloadSection() {
   return (
@@ -10,17 +9,16 @@ export async function DownloadSection() {
         <div className="rounded-3xl border border-white/8 bg-card/45 px-6 py-16 sm:px-10">
           <div className="mx-auto max-w-xl text-center">
             <h2 className="text-[32px] font-semibold tracking-tight sm:text-[40px]">
-              Get {SITE.name}
+              Install {SITE.name}
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Free and open source for Apple Silicon Macs. Open a folder, pick an agent you already use, and
-              start.
+              Free and open source for macOS (Apple Silicon) and Linux (x86_64, arm64). Open a folder, pick an
+              agent you already use, and start.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <MacDownloadActions className="justify-center" />
+            <InstallCommand className="mt-8" />
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <GithubLink />
             </div>
-            <InstallCommand className="mt-8" />
           </div>
         </div>
       </div>

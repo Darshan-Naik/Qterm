@@ -4,7 +4,6 @@ import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { SITE, siteUrl } from "@/lib/site";
 import { SITE_KEYWORDS } from "@/lib/keywords";
 import { softwareApplicationLd, websiteLd } from "@/lib/seo";
-import { DownloadGuide } from "@/components/DownloadGuide";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { JsonLd } from "@/components/JsonLd";
@@ -83,11 +82,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <MixpanelProvider>
           <JsonLd data={softwareApplicationLd()} />
           <JsonLd data={websiteLd()} />
-          <DownloadGuide>
-            <SiteHeader />
-            {children}
-            <SiteFooter />
-          </DownloadGuide>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
         </MixpanelProvider>
       </body>
     </html>
