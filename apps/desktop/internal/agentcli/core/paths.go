@@ -45,6 +45,18 @@ func ScriptsDir(dataDir string) string {
 	return dir
 }
 
+// SessionPluginRoot is the plugin an agent loads for Qterm's own sessions, or
+// the script its hooks run, in the app's folder rather than the agent's:
+// nothing else on the computer finds it there. Dev builds have a folder, so a
+// plugin, of their own.
+func SessionPluginRoot(agent string) string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, appmode.DataDir, "agent", "plugins", agent)
+}
+
 func LoadOrCreateToken(dataDir string) (string, error) {
 	path := TokenPath(dataDir)
 	if b, err := os.ReadFile(path); err == nil {

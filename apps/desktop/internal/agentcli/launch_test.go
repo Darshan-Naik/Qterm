@@ -92,3 +92,25 @@ func TestLaunchCommandWithoutInstructions(t *testing.T) {
 		t.Error("a file was left for an agent that can't read it")
 	}
 }
+
+func TestAConnectedAgentsCommandBringsThePlugin(t *testing.T) {
+	fakeCLI(t, "claude")
+	data := t.TempDir()
+	before, err := LaunchCommand("claude", core.LaunchOptions{DataDir: data})
+	if err != nil || strings.Contains(before, "plugin-dir") {
+		t.Fatalf("not connected: %q (%v)", before, err)
+	}
+	if _, err := Install("claude", data, "/x/q-term"); err != nil {
+		t.Fatal(err)
+	}
+	want := "<--plugin-dir=" + core.SessionPluginRoot("claude") + ">"
+	for _, opts := range []core.LaunchOptions{{DataDir: data}, {DataDir: data, ResumeID: "abc-1"}} {
+		cmd, err := LaunchCommand("claude", opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := runTyped(t, cmd); !strings.Contains(got, want) {
+			t.Errorf("%s\ngot:\n%s\nwant %s", cmd, got, want)
+		}
+	}
+}

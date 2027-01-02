@@ -191,13 +191,17 @@ func chatArgs(opts core.ChatStartOptions, resume bool, withMCP bool) []string {
 	// their env (tokens) would be readable by other processes.
 	if withMCP {
 		args = append(args, "--await-initialize")
+		// Connected, the app's own tools are never asked about.
+		if pluginInstalled() {
+			args = append(args, "--allowedTools=mcp__"+core.PluginName)
+		}
 	}
 	return args
 }
 
 // mcpConfig turns the app's MCP servers (ACP shape: name/command/args and an
-// env list) into the agent's config map. One the installed plugin already
-// provides is left out so its tools aren't listed twice.
+// env list) into the agent's config map. One the plugin of an earlier version
+// already provides is left out so its tools aren't listed twice.
 func mcpConfig(servers []map[string]any, pluginLoaded bool) map[string]any {
 	out := map[string]any{}
 	for _, s := range servers {
@@ -277,7 +281,7 @@ func (chatProvider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (c
 	// Only resume a conversation the agent actually has on disk: a stale id
 	// would fail the whole start.
 	resume := opts.ResumeID != "" && transcriptPath(opts.Cwd, opts.ResumeID) != ""
-	servers := mcpConfig(opts.MCPServers, pluginInstalled())
+	servers := mcpConfig(opts.MCPServers, installedEverywhere())
 	if opts.SideChat || opts.Probe {
 		servers = nil
 	}

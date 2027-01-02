@@ -10,8 +10,7 @@ import (
 	"qterm/internal/jsonc"
 )
 
-// agy reads hooks only from ~/.gemini/config/hooks.json (a plugin's own
-// hooks.json is ignored, and there is no per-launch flag). That file is
+// agy reads hooks only from ~/.gemini/config/hooks.json: there is no per-launch flag. That file is
 // shared with the Antigravity app and the user's own hooks, so Qterm keeps its
 // handlers under its own key and leaves every other entry as it was. Each
 // command is guarded by hook.sh: it relays only inside a Qterm session and

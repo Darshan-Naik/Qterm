@@ -161,6 +161,9 @@ func pluginDirCurrent(dir string) bool {
 		return false
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "skills", "qterm-terminal", "SKILL.md"))
+	if os.IsNotExist(err) {
+		return true // a plugin of hooks alone
+	}
 	if err != nil {
 		return false
 	}

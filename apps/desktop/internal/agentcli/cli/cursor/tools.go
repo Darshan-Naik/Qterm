@@ -80,10 +80,7 @@ func listPlugins() []core.ToolItem {
 	return out
 }
 
-func listSkills() []core.ToolItem {
-	bundled := core.SkillStore{GlobalDirs: []string{filepath.Join(pluginRoot(), "skills")}}
-	return append(bundled.List(), skills().List()...)
-}
+func listSkills() []core.ToolItem { return skills().List() }
 
 func readPluginVersion(root string) string {
 	for _, p := range []string{

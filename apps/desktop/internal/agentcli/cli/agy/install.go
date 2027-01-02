@@ -8,9 +8,10 @@ import (
 	"qterm/internal/agentcli/core"
 )
 
-// Antigravity CLI plugin at ~/.gemini/antigravity-cli/plugins/qterm/
-// hooks.json + mcp_config.json at plugin root (not hooks/ subdirectory).
-// https://antigravity.google/docs/cli/plugins
+// The Antigravity CLI takes neither a plugin nor MCP servers for one session, so
+// all it has of Qterm is the hooks that say what it is doing (hooks.go). What
+// they run is in the app's own folder. Versions before 1.5.0 installed a plugin
+// for every session, in ~/.gemini/antigravity-cli/plugins/qterm.
 //
 // Antigravity hooks use a different schema than Gemini/Claude:
 //
@@ -32,9 +33,9 @@ func (a adapter) Available() (string, bool) {
 }
 func (adapter) Installed() bool    { return pluginInstalled() }
 func (adapter) PluginRoot() string { return pluginRoot() }
-func (adapter) SnapshotRoots() []string {
-	return []string{filepath.Join(core.UserHomeDir(), ".gemini", "antigravity-cli")}
-}
+
+// SnapshotRoots: there are no copies to keep up with.
+func (adapter) SnapshotRoots() []string { return nil }
 func (adapter) RelayPath() string {
 	return filepath.Join(pluginRoot(), "scripts", "relay.sh")
 }
@@ -106,7 +107,10 @@ func (adapter) Uninstall(core.InstallCtx) error {
 	return uninstall()
 }
 
-func pluginRoot() string {
+func pluginRoot() string { return core.SessionPluginRoot("agy") }
+
+// everywhereRoot is where an earlier version's plugin was.
+func everywhereRoot() string {
 	return filepath.Join(core.UserHomeDir(), ".gemini", "antigravity-cli", "plugins", core.PluginName)
 }
 
@@ -124,48 +128,37 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 		return core.InstallResult{CLI: "agy"}, err
 	}
 	if err := core.WriteConfigJSON(filepath.Join(root, "plugin.json"), map[string]any{
-		"$schema":     "https://antigravity.google/schemas/v1/plugin.json",
-		"name":        core.PluginName,
-		"version":     core.Version,
-		"description": "Connect Antigravity CLI to the Qterm macOS terminal — live status, rename, and app control.",
+		"name":    core.PluginName,
+		"version": core.Version,
 	}); err != nil {
 		return core.InstallResult{CLI: "agy"}, err
 	}
-	// agy ignores a plugin's hooks.json; the hooks live in its config file.
-	_ = os.Remove(filepath.Join(root, "hooks.json"))
 	if err := registerHooks(); err != nil {
 		return core.InstallResult{CLI: "agy"}, err
 	}
-	if err := core.WriteConfigJSON(filepath.Join(root, "mcp_config.json"), map[string]any{
-		"mcpServers": map[string]any{"qterm": core.QtermMCPServer(ctx.MCPCommand, ctx.DataDir, ctx.Token)},
-	}); err != nil {
-		return core.InstallResult{CLI: "agy"}, err
-	}
-	if err := core.WriteQtermSkill(filepath.Join(root, "skills", "qterm-terminal")); err != nil {
-		return core.InstallResult{CLI: "agy"}, err
-	}
-
-	_ = exec.Command("agy", "plugin", "install", root).Run()
-	_ = exec.Command("agy", "plugin", "enable", core.PluginName).Run()
-	_ = core.RemoveQtermHooks(legacyHooksJSON())
-	if err := core.PublishQtermPlugin(root, (adapter{}).SnapshotRoots()); err != nil {
-		return core.InstallResult{CLI: "agy"}, err
-	}
-
+	removeEverywhere()
 	return core.InstallResult{
 		CLI:       "agy",
 		Installed: true,
-		Message:   "Installed ~/.gemini/antigravity-cli/plugins/qterm. Restart Antigravity.",
+		Message:   "Antigravity sessions in Qterm show live status.",
 	}, nil
 }
 
 func uninstall() error {
-	_ = exec.Command("agy", "plugin", "uninstall", core.PluginName).Run()
-	_ = exec.Command("agy", "plugin", "disable", core.PluginName).Run()
-	_ = core.RemoveQtermHooks(legacyHooksJSON())
 	_ = unregisterHooks()
-	_ = os.RemoveAll(pluginRoot())
-	return nil
+	removeEverywhere()
+	return os.RemoveAll(pluginRoot())
+}
+
+func removeEverywhere() {
+	_ = core.RemoveQtermHooks(legacyHooksJSON())
+	if _, err := os.Stat(everywhereRoot()); err != nil {
+		return
+	}
+	_ = exec.Command("agy", "plugin", "uninstall", core.PluginName).Run()
+	_ = os.RemoveAll(everywhereRoot())
+	// Its own copy, should it have kept one.
+	_ = os.RemoveAll(filepath.Join(geminiConfigDir(), "plugins", core.PluginName))
 }
 
 func pluginInstalled() bool {

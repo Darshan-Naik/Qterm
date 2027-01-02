@@ -20,14 +20,6 @@ func WriteRelayScript(dataDir, token string) (string, error) {
 	return relay, nil
 }
 
-// WriteMCPConfig upserts the qterm MCP server into a JSON mcpServers file,
-// leaving the rest of it as the user wrote it.
-func WriteMCPConfig(path, mcpCommand, dataDir, token string) error {
-	return jsonc.EditFile(path, func(src []byte) ([]byte, error) {
-		return jsonc.Set(src, QtermMCPServer(mcpCommand, dataDir, token), "mcpServers", PluginName)
-	})
-}
-
 // RemoveMCP removes the qterm MCP server entry from a JSON mcpServers file.
 func RemoveMCP(path string) error {
 	return jsonc.EditFile(path, func(src []byte) ([]byte, error) {

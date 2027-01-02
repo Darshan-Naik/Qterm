@@ -192,7 +192,7 @@ func resumeCommand(a core.Adapter, opts core.LaunchOptions) (string, error) {
 
 // sessionArgs is what the app adds to a typed command.
 func sessionArgs(a core.Adapter, opts core.LaunchOptions) string {
-	return core.MCPArgs(a, opts.DataDir, opts.MCPServers) + core.InstructionArgs(a, opts.DataDir, opts.Instructions)
+	return core.SessionPluginArgs(a) + core.MCPArgs(a, opts.DataDir, opts.MCPServers) + core.InstructionArgs(a, opts.DataDir, opts.Instructions)
 }
 
 // GuardMissingCLI wraps a typed launch command so a missing agent CLI offers

@@ -4,15 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"qterm/internal/agentcli/core"
 )
 
-// Grok Build plugin at ~/.grok/plugins/qterm/ plus always-on user hooks at
-// ~/.grok/hooks/qterm.json. Dropping files under plugins/ is not enough: Grok
-// only treats a plugin as installed after `grok plugin install --trust`, and
-// CLI status still depends on global ~/.grok/hooks (always trusted).
+// The plugin is in the app's own folder, and a session gets it with
+// --plugin-dir (which its help leaves out): no other session has it, and none
+// asks whether to trust it. Versions before 1.5.0 installed it for every
+// session, in ~/.grok/plugins and ~/.grok/hooks/qterm.json.
 // https://docs.x.ai/docs/grok-cli/plugins
 // https://docs.x.ai/docs/grok-cli/hooks
 
@@ -29,13 +28,9 @@ func (a adapter) Available() (string, bool) {
 }
 func (adapter) Installed() bool    { return pluginInstalled() }
 func (adapter) PluginRoot() string { return pluginRoot() }
-func (adapter) SnapshotRoots() []string {
-	return []string{
-		filepath.Join(grokHome(), "plugins"),
-		filepath.Join(grokHome(), "installed-plugins"),
-		filepath.Join(grokHome(), "cache"),
-	}
-}
+
+// SnapshotRoots: there are no copies to keep up with.
+func (adapter) SnapshotRoots() []string { return nil }
 func (adapter) RelayPath() string {
 	return filepath.Join(pluginRoot(), "hooks", "relay.sh")
 }
@@ -69,8 +64,14 @@ func grokHome() string {
 	return filepath.Join(core.UserHomeDir(), ".grok")
 }
 
-func pluginRoot() string {
-	return filepath.Join(grokHome(), "plugins", core.PluginName)
+func pluginRoot() string { return core.SessionPluginRoot("grok") }
+
+// SessionPluginArgs implements core.SessionPlugin.
+func (adapter) SessionPluginArgs() string {
+	if !pluginInstalled() {
+		return ""
+	}
+	return "--plugin-dir=" + core.ShellQuote(pluginRoot())
 }
 
 func configToml() string {
@@ -156,49 +157,39 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 		return core.InstallResult{CLI: "grok"}, err
 	}
 
-	// Global hooks always load. Plugin hooks only run after `plugin install --trust`.
-	if err := writeGrokHooks(userHooksJSON(), relay); err != nil {
-		return core.InstallResult{CLI: "grok"}, err
-	}
-
-	if err := setPluginEnabledInToml(configToml(), core.PluginName, true); err != nil {
-		return core.InstallResult{CLI: "grok"}, err
-	}
-	if bin, err := core.FirstBinary("grok"); err == nil {
-		_, _ = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "install", root, "--trust")
-		_, _ = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "enable", core.PluginName)
-	}
-	if err := core.PublishQtermPlugin(root, (adapter{}).SnapshotRoots()); err != nil {
-		return core.InstallResult{CLI: "grok"}, err
-	}
-	if bin, err := core.FirstBinary("grok"); err == nil {
-		go core.RefreshCLI(bin, "plugin", "update", core.PluginName)
-	}
-
+	// Left on, it would say everything twice.
+	removeEverywhere()
 	return core.InstallResult{
 		CLI:       "grok",
 		Installed: true,
-		Message:   "Installed Grok Build hooks + ~/.grok/plugins/qterm. Restart Grok Build.",
+		Message:   "Grok Build sessions started in Qterm have its tools and live status.",
 	}, nil
 }
 
 func uninstall() error {
+	removeEverywhere()
+	return os.RemoveAll(pluginRoot())
+}
+
+// removeEverywhere removes what an earlier version installed for every session.
+func removeEverywhere() {
+	installed := filepath.Join(grokHome(), "plugins", core.PluginName)
+	_, noHooks := os.Stat(userHooksJSON())
+	_, noPlugin := os.Stat(installed)
+	if noHooks != nil && noPlugin != nil {
+		return
+	}
 	if bin, err := core.FirstBinary("grok"); err == nil {
 		_, _ = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "uninstall", core.PluginName, "--confirm")
-		_, _ = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "disable", core.PluginName)
 	}
 	_ = setPluginEnabledInToml(configToml(), core.PluginName, false)
 	_ = os.Remove(userHooksJSON())
-	_ = os.RemoveAll(pluginRoot())
-	return nil
+	_ = os.RemoveAll(installed)
 }
 
 func pluginInstalled() bool {
-	b, err := os.ReadFile(userHooksJSON())
-	if err != nil {
-		return false
-	}
-	return strings.Contains(string(b), core.HookMarker)
+	_, err := os.Stat(filepath.Join(pluginRoot(), "plugin.json"))
+	return err == nil
 }
 
 // CLIInstallCommand installs Grok Build with its own installer.

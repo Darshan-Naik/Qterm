@@ -4,18 +4,18 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/jsonc"
 )
 
-// Cursor Agent: official user hooks + MCP (CLI), plus local plugin package (IDE).
-// Hooks: https://cursor.com/docs/hooks
-// Plugins: https://cursor.com/docs/reference/plugins
-//
-// cursor-agent loads ~/.cursor/hooks.json (camelCase events, version: 1).
-// Local plugin at ~/.cursor/plugins/local/qterm provides mcp + skills for IDE.
+// Cursor Agent takes neither a plugin nor MCP servers for one session, so all it
+// has of Qterm is hooks in ~/.cursor/hooks.json (camelCase events, version: 1)
+// that say what it is doing. What they run is in the app's own folder. Versions
+// before 1.5.0 had a plugin and an MCP server there for every session.
+// https://cursor.com/docs/hooks
 
 type adapter struct{}
 
@@ -37,9 +37,9 @@ func (a adapter) Available() (string, bool) {
 }
 func (adapter) Installed() bool    { return pluginInstalled() }
 func (adapter) PluginRoot() string { return pluginRoot() }
-func (adapter) SnapshotRoots() []string {
-	return []string{filepath.Join(core.UserHomeDir(), ".cursor", "plugins")}
-}
+
+// SnapshotRoots: there are no copies to keep up with.
+func (adapter) SnapshotRoots() []string { return nil }
 func (adapter) RelayPath() string {
 	return filepath.Join(pluginRoot(), "scripts", "relay.sh")
 }
@@ -73,7 +73,10 @@ func (adapter) Uninstall(core.InstallCtx) error {
 	return uninstall()
 }
 
-func pluginRoot() string {
+func pluginRoot() string { return core.SessionPluginRoot("cursor") }
+
+// everywhereRoot is where an earlier version's plugin was.
+func everywhereRoot() string {
 	return filepath.Join(core.UserHomeDir(), ".cursor", "plugins", "local", core.PluginName)
 }
 
@@ -91,9 +94,6 @@ func permissionsJSON() string {
 
 func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	root := pluginRoot()
-	if err := os.MkdirAll(filepath.Join(root, ".cursor-plugin"), 0o755); err != nil {
-		return core.InstallResult{CLI: "cursor"}, err
-	}
 	if err := os.MkdirAll(filepath.Join(root, "scripts"), 0o755); err != nil {
 		return core.InstallResult{CLI: "cursor"}, err
 	}
@@ -101,76 +101,48 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	if err := core.WritePluginRelay(relay, ctx.DataDir, ctx.Token, "cursor"); err != nil {
 		return core.InstallResult{CLI: "cursor"}, err
 	}
-	if err := core.WriteConfigJSON(filepath.Join(root, ".cursor-plugin", "plugin.json"), map[string]any{
-		"name":        core.PluginName,
-		"version":     core.Version,
-		"description": "Connect Cursor Agent to the Qterm macOS terminal — live status, rename, and app control.",
-		"author":      map[string]any{"name": "Qterm"},
-		"keywords":    []string{"terminal", "hooks", "mcp"},
+	if err := core.WriteConfigJSON(filepath.Join(root, "plugin.json"), map[string]any{
+		"name":    core.PluginName,
+		"version": core.Version,
 	}); err != nil {
 		return core.InstallResult{CLI: "cursor"}, err
 	}
-
-	// Plugin hooks use CURSOR_PLUGIN_ROOT (IDE). CLI uses ~/.cursor/hooks.json below.
-	pluginCmd := `bash "${CURSOR_PLUGIN_ROOT}/scripts/relay.sh" cursor`
-	pluginEvents := []string{
-		"sessionStart", "sessionEnd", "beforeSubmitPrompt", "stop",
-		"preToolUse", "postToolUse", "beforeShellExecution", "afterShellExecution",
-	}
-	pluginHooks := map[string]any{}
-	for _, ev := range pluginEvents {
-		pluginHooks[ev] = []any{map[string]any{"command": pluginCmd}}
-	}
-	if err := core.WriteConfigJSON(filepath.Join(root, "hooks", "hooks.json"), map[string]any{"hooks": pluginHooks}); err != nil {
+	if err := upsertUserHooks(hookCommand(relay)); err != nil {
 		return core.InstallResult{CLI: "cursor"}, err
 	}
-	if err := core.WriteConfigJSON(filepath.Join(root, "mcp.json"), map[string]any{
-		"mcpServers": map[string]any{"qterm": core.QtermMCPServer(ctx.MCPCommand, ctx.DataDir, ctx.Token)},
-	}); err != nil {
-		return core.InstallResult{CLI: "cursor"}, err
-	}
-	if err := core.WriteQtermSkill(filepath.Join(root, "skills", "qterm-terminal")); err != nil {
-		return core.InstallResult{CLI: "cursor"}, err
-	}
-
-	// CLI path: absolute command in user hooks (cwd is ~/.cursor/).
-	userCmd := fmt.Sprintf(`/bin/bash %q cursor`, relay)
-	if err := upsertUserHooks(userCmd); err != nil {
-		return core.InstallResult{CLI: "cursor"}, err
-	}
-	if err := core.WriteMCPConfig(userMCPJSON(), ctx.MCPCommand, ctx.DataDir, ctx.Token); err != nil {
-		return core.InstallResult{CLI: "cursor"}, err
-	}
-	if err := ensureQtermPermissions(); err != nil {
-		return core.InstallResult{CLI: "cursor"}, err
-	}
-	if err := core.PublishQtermPlugin(root, (adapter{}).SnapshotRoots()); err != nil {
-		return core.InstallResult{CLI: "cursor"}, err
-	}
-
+	removeEverywhere()
 	return core.InstallResult{
 		CLI:       "cursor",
 		Installed: true,
-		Message:   "Installed ~/.cursor/plugins/local/qterm + user hooks/MCP (allowlisted). Restart Cursor Agent.",
+		Message:   "Cursor Agent sessions in Qterm show live status.",
 	}, nil
+}
+
+// hookCommand runs the relay, or with Qterm gone still answers.
+func hookCommand(relay string) string {
+	q := core.ShellQuote(relay)
+	return "/bin/sh -c " + core.ShellQuote("[ -r "+q+" ] && exec /bin/bash "+q+" cursor; cat >/dev/null; echo '{}'")
 }
 
 func uninstall() error {
 	_ = stripUserHooks()
+	removeEverywhere()
+	return os.RemoveAll(pluginRoot())
+}
+
+func removeEverywhere() {
 	_ = core.RemoveMCP(userMCPJSON())
-	_ = os.RemoveAll(pluginRoot())
-	return nil
+	_ = removeQtermPermissions()
+	_ = os.RemoveAll(everywhereRoot())
 }
 
 func pluginInstalled() bool {
-	if _, err := os.Stat(filepath.Join(pluginRoot(), ".cursor-plugin", "plugin.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(pluginRoot(), "plugin.json")); err != nil {
 		return false
 	}
+	// Ours, and not those of a development build beside it.
 	b, err := os.ReadFile(userHooksJSON())
-	if err != nil {
-		return false
-	}
-	return strings.Contains(string(b), core.HookMarker) || strings.Contains(string(b), "plugins/local/qterm")
+	return err == nil && strings.Contains(string(b), filepath.Join(pluginRoot(), "scripts"))
 }
 
 func upsertUserHooks(command string) error {
@@ -247,20 +219,19 @@ func stripQtermCommands(entries []any) []any {
 	return out
 }
 
-// ensureQtermPermissions adds qterm:* to ~/.cursor/permissions.json mcpAllowlist.
+// removeQtermPermissions takes qterm:* out of ~/.cursor/permissions.json.
 // https://cursor.com/docs/reference/permissions
-func ensureQtermPermissions() error {
+func removeQtermPermissions() error {
 	path := permissionsJSON()
 	root := map[string]any{}
 	if err := jsonc.ReadFile(path, &root); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	list := core.AsStringSlice(root["mcpAllowlist"])
-	list = core.AddUniqueString(list, "qterm:*")
-	root["mcpAllowlist"] = list
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
+	if !slices.Contains(list, "qterm:*") {
+		return nil
 	}
+	root["mcpAllowlist"] = core.RemoveStringExact(list, "qterm:*")
 	return core.SaveUserJSON(path, root)
 }
 

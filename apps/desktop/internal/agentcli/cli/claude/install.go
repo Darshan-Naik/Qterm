@@ -4,16 +4,19 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/jsonc"
 )
 
-// Claude Code plugin at ~/.claude/plugins/qterm/
-// Thin local marketplace catalog: ~/.claude/plugins/.claude-plugin/marketplace.json
-// Installs as qterm@local → copied into ~/.claude/plugins/cache/
+// The plugin is in the app's own folder, and a session gets it with
+// --plugin-dir: no other session on the computer has it.
 // https://code.claude.com/docs/en/plugins-reference
-// https://code.claude.com/docs/en/plugin-marketplaces
+//
+// Versions before 1.5.0 installed it for every session, as qterm@local from
+// ~/.claude/plugins/qterm. Connecting switches that one off; its files stay
+// until it is disconnected, for the sessions that are running with them.
 
 const localMarketplaceName = "local"
 
@@ -30,9 +33,9 @@ func (a adapter) Available() (string, bool) {
 }
 func (adapter) Installed() bool    { return pluginInstalled() }
 func (adapter) PluginRoot() string { return pluginRoot() }
-func (adapter) SnapshotRoots() []string {
-	return []string{pluginsDir()}
-}
+
+// SnapshotRoots: there are no copies to keep up with.
+func (adapter) SnapshotRoots() []string { return nil }
 func (adapter) RelayPath() string {
 	return filepath.Join(pluginRoot(), "hooks", "relay.sh")
 }
@@ -57,7 +60,24 @@ func pluginsDir() string {
 	return filepath.Join(core.UserHomeDir(), ".claude", "plugins")
 }
 
-func pluginRoot() string {
+func pluginRoot() string { return core.SessionPluginRoot("claude") }
+
+// SessionPluginArgs implements core.SessionPlugin. With "=" each flag takes the
+// one value; without, it takes every word that follows it.
+func (adapter) SessionPluginArgs() string {
+	if !pluginInstalled() {
+		return ""
+	}
+	return "--plugin-dir=" + core.ShellQuote(pluginRoot()) +
+		" --allowedTools=" + core.ShellQuote(strings.Join(pluginTools, ","))
+}
+
+// pluginTools are Qterm's tools and skill, which are never asked about.
+// https://code.claude.com/docs/en/mcp#plugin-provided-mcp-servers
+var pluginTools = []string{"mcp__plugin_qterm_qterm", "Skill(qterm:qterm-terminal)"}
+
+// everywhereRoot is where the plugin was while every session had it.
+func everywhereRoot() string {
 	return filepath.Join(pluginsDir(), core.PluginName)
 }
 
@@ -110,111 +130,60 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	if err := core.WriteQtermSkill(filepath.Join(root, "skills", "qterm-terminal")); err != nil {
 		return core.InstallResult{CLI: "claude"}, err
 	}
-	if err := upsertLocalMarketplace(); err != nil {
-		return core.InstallResult{CLI: "claude"}, err
+	if installedEverywhere() {
+		switchOffEverywhere()
 	}
-
-	_ = exec.Command("claude", "plugin", "marketplace", "add", pluginsDir()).Run()
-	_ = exec.Command("claude", "plugin", "install", "qterm@"+localMarketplaceName, "--scope", "user").Run()
-	_ = exec.Command("claude", "plugin", "enable", "qterm@"+localMarketplaceName).Run()
-	if err := enablePluginKey("qterm@" + localMarketplaceName); err != nil {
-		return core.InstallResult{CLI: "claude"}, err
-	}
-	if err := ensureQtermPermissions(); err != nil {
-		return core.InstallResult{CLI: "claude"}, err
-	}
-
-	// Clean legacy installs (root hooks, user MCP, skills-dir shortcut).
-	_ = core.RemoveQtermHooks(settingsJSON())
-	_ = core.RemoveMCP(userMCPJSON())
-	_ = disablePluginKey("qterm@skills-dir")
-	_ = os.RemoveAll(legacySkillsPluginRoot())
-	// Claude loads the copy under plugins/cache, not the marketplace source.
-	// `plugin install` is a no-op while that copy is registered, which is why a
-	// version bump alone never reached Claude until the user reconnected.
-	if err := forceClaudePluginReinstall(root); err != nil {
-		return core.InstallResult{CLI: "claude"}, err
-	}
-	if err := core.PublishQtermPlugin(root, (adapter{}).SnapshotRoots()); err != nil {
-		return core.InstallResult{CLI: "claude"}, err
-	}
-
 	return core.InstallResult{
 		CLI:       "claude",
 		Installed: true,
-		Message:   "Installed ~/.claude/plugins/qterm (hooks + MCP, auto-allowed). Restart Claude Code, then /reload-plugins if needed.",
+		Message:   "Claude Code sessions started in Qterm have its tools and live status.",
 	}, nil
 }
 
 func uninstall() error {
+	err := os.RemoveAll(pluginRoot())
+	if _, gone := os.Stat(everywhereRoot()); gone != nil {
+		return err
+	}
+	// The one an earlier version installed for every session.
 	_ = exec.Command("claude", "plugin", "uninstall", "qterm@"+localMarketplaceName).Run()
 	_ = exec.Command("claude", "plugin", "disable", "qterm@"+localMarketplaceName).Run()
-	_ = disablePluginKey("qterm@" + localMarketplaceName)
-	_ = disablePluginKey("qterm@skills-dir")
+	switchOffEverywhere()
 	_ = core.RemoveQtermHooks(settingsJSON())
 	_ = core.RemoveMCP(userMCPJSON())
-	_ = os.RemoveAll(pluginRoot())
+	_ = clearClaudePluginCache()
+	_ = os.RemoveAll(everywhereRoot())
 	_ = os.RemoveAll(legacySkillsPluginRoot())
 	_ = removeQtermFromMarketplace()
-	return nil
+	return err
 }
 
 func pluginInstalled() bool {
-	if _, err := os.Stat(filepath.Join(pluginRoot(), ".claude-plugin", "plugin.json")); err != nil {
-		return false
-	}
+	_, err := os.Stat(filepath.Join(pluginRoot(), ".claude-plugin", "plugin.json"))
+	return err == nil
+}
+
+// installedEverywhere reports the plugin an earlier version installed for every
+// session, while it is on.
+func installedEverywhere() bool {
 	b, err := os.ReadFile(settingsJSON())
 	if err != nil {
-		return true
+		return false
 	}
 	var root map[string]any
 	if jsonc.Unmarshal(b, &root) != nil {
-		return true
+		return false
 	}
-	ep, _ := root["enabledPlugins"].(map[string]any)
-	if ep == nil {
-		return true
-	}
-	if v, ok := ep["qterm@"+localMarketplaceName].(bool); ok {
-		return v
-	}
-	if v, ok := ep["qterm@skills-dir"].(bool); ok {
-		return v
-	}
-	return true
+	on, _ := root["enabledPlugins"].(map[string]any)
+	return on["qterm@"+localMarketplaceName] == true || on["qterm@skills-dir"] == true
 }
 
-func upsertLocalMarketplace() error {
-	path := marketplaceJSON()
-	root := map[string]any{}
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		if err := core.ReadUserJSON(path, b, &root); err != nil {
-			return err
-		}
-	}
-	root["name"] = localMarketplaceName
-	if _, ok := root["owner"]; !ok {
-		root["owner"] = map[string]any{"name": "Qterm"}
-	}
-	plugins, _ := root["plugins"].([]any)
-	out := make([]any, 0, len(plugins)+1)
-	for _, p := range plugins {
-		pm, ok := p.(map[string]any)
-		if ok {
-			if name, _ := pm["name"].(string); name == core.PluginName {
-				continue
-			}
-		}
-		out = append(out, p)
-	}
-	out = append(out, map[string]any{
-		"name":        core.PluginName,
-		"source":      "./" + core.PluginName,
-		"description": "Connect Claude Code to the Qterm macOS terminal",
-		"version":     core.Version,
-	})
-	root["plugins"] = out
-	return core.SaveUserJSON(path, root)
+// switchOffEverywhere has no new session load that one.
+func switchOffEverywhere() {
+	_ = disablePluginKey("qterm@" + localMarketplaceName)
+	_ = disablePluginKey("qterm@skills-dir")
+	_ = removeQtermPermissions()
+	_ = dropInstalledQtermEntries()
 }
 
 func removeQtermFromMarketplace() error {
@@ -246,26 +215,6 @@ func removeQtermFromMarketplace() error {
 	return core.SaveUserJSON(path, root)
 }
 
-func enablePluginKey(key string) error {
-	path := settingsJSON()
-	root := map[string]any{}
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		if err := core.ReadUserJSON(path, b, &root); err != nil {
-			return err
-		}
-	}
-	ep, _ := root["enabledPlugins"].(map[string]any)
-	if ep == nil {
-		ep = map[string]any{}
-	}
-	ep[key] = true
-	if key != "qterm@skills-dir" {
-		delete(ep, "qterm@skills-dir")
-	}
-	root["enabledPlugins"] = ep
-	return core.SaveUserJSON(path, root)
-}
-
 func disablePluginKey(key string) error {
 	path := settingsJSON()
 	b, err := os.ReadFile(path)
@@ -284,8 +233,7 @@ func disablePluginKey(key string) error {
 	return nil
 }
 
-// Claude plugin MCP tools are named mcp__plugin_<plugin>_<server>__<tool>.
-// https://code.claude.com/docs/en/mcp#plugin-provided-mcp-servers
+// qtermAllowRules are what the plugin for every session had in the user's settings.
 func qtermAllowRules() []string {
 	return []string{
 		"mcp__plugin_qterm_qterm",
@@ -296,40 +244,25 @@ func qtermAllowRules() []string {
 	}
 }
 
-// ensureQtermPermissions pre-allows Qterm MCP + skill so Connect doesn't
-// spam per-tool trust prompts for app-bridge internals.
-func ensureQtermPermissions() error {
+func removeQtermPermissions() error {
 	path := settingsJSON()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
 	root := map[string]any{}
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		if err := core.ReadUserJSON(path, b, &root); err != nil {
-			return err
-		}
+	if err := core.ReadUserJSON(path, b, &root); err != nil {
+		return err
 	}
 	perms, _ := root["permissions"].(map[string]any)
 	if perms == nil {
-		perms = map[string]any{}
+		return nil
 	}
 	allow := core.AsStringSlice(perms["allow"])
-	ask := core.AsStringSlice(perms["ask"])
-	deny := core.AsStringSlice(perms["deny"])
 	for _, rule := range qtermAllowRules() {
-		allow = core.AddUniqueString(allow, rule)
-		ask = core.RemoveStringExact(ask, rule)
-		deny = core.RemoveStringExact(deny, rule)
+		allow = core.RemoveStringExact(allow, rule)
 	}
 	perms["allow"] = allow
-	if len(ask) > 0 {
-		perms["ask"] = ask
-	} else {
-		delete(perms, "ask")
-	}
-	if len(deny) > 0 {
-		perms["deny"] = deny
-	} else {
-		delete(perms, "deny")
-	}
-	root["permissions"] = perms
 	return core.SaveUserJSON(path, root)
 }
 

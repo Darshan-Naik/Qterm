@@ -220,9 +220,8 @@ func TestABlockedAgentSaysWhy(t *testing.T) {
 }
 
 func TestStopKeyIsLeftToAnAgentThatReportsItsStops(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	dir := filepath.Join(home, ".claude", "plugins", "qterm", "hooks")
+	t.Setenv("HOME", t.TempDir())
+	dir := filepath.Join(core.SessionPluginRoot("claude"), "hooks")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

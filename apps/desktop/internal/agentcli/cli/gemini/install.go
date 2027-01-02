@@ -8,7 +8,9 @@ import (
 	"qterm/internal/agentcli/core"
 )
 
-// Gemini CLI extension at ~/.gemini/extensions/qterm/
+// Gemini CLI extension at ~/.gemini/extensions/qterm/, with the hooks that say
+// what it is doing and nothing else: every session loads it, as the CLI takes no
+// extension for one alone.
 // https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/reference.md
 
 type adapter struct{}
@@ -24,9 +26,9 @@ func (a adapter) Available() (string, bool) {
 }
 func (adapter) Installed() bool    { return extensionInstalled() }
 func (adapter) PluginRoot() string { return extensionRoot() }
-func (adapter) SnapshotRoots() []string {
-	return []string{filepath.Join(core.UserHomeDir(), ".gemini", "extensions")}
-}
+
+// SnapshotRoots: there are no copies to keep up with.
+func (adapter) SnapshotRoots() []string { return nil }
 func (adapter) RelayPath() string {
 	return filepath.Join(extensionRoot(), "hooks", "relay.sh")
 }
@@ -62,6 +64,10 @@ func settingsJSON() string {
 
 func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	root := extensionRoot()
+	// Earlier versions had tools and a skill in it too.
+	if err := os.RemoveAll(root); err != nil {
+		return core.InstallResult{CLI: "gemini"}, err
+	}
 	if err := os.MkdirAll(filepath.Join(root, "hooks"), 0o755); err != nil {
 		return core.InstallResult{CLI: "gemini"}, err
 	}
@@ -71,10 +77,7 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	if err := core.WriteConfigJSON(filepath.Join(root, "gemini-extension.json"), map[string]any{
 		"name":        core.PluginName,
 		"version":     core.Version,
-		"description": "Connect Gemini CLI to the Qterm macOS terminal — live status, rename, and app control.",
-		"mcpServers": map[string]any{
-			"qterm": core.QtermMCPServer(ctx.MCPCommand, ctx.DataDir, ctx.Token),
-		},
+		"description": "Shows in Qterm what Gemini CLI is doing. Does nothing outside Qterm.",
 	}); err != nil {
 		return core.InstallResult{CLI: "gemini"}, err
 	}
@@ -90,23 +93,12 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	if err := core.WriteConfigJSON(filepath.Join(root, "hooks", "hooks.json"), map[string]any{"hooks": hooks}); err != nil {
 		return core.InstallResult{CLI: "gemini"}, err
 	}
-	if err := core.WriteQtermSkill(filepath.Join(root, "skills", "qterm-terminal")); err != nil {
-		return core.InstallResult{CLI: "gemini"}, err
-	}
-	_ = os.WriteFile(filepath.Join(root, "GEMINI.md"), []byte(
-		"# Qterm\n\nUse the Qterm MCP `rename_terminal` tool to rename this terminal. Do not use printf/OSC title hacks.\n",
-	), 0o644)
-
 	_ = exec.Command("gemini", "extensions", "enable", core.PluginName).Run()
 	_ = core.RemoveQtermHooks(settingsJSON())
-	if err := core.PublishQtermPlugin(root, (adapter{}).SnapshotRoots()); err != nil {
-		return core.InstallResult{CLI: "gemini"}, err
-	}
-
 	return core.InstallResult{
 		CLI:       "gemini",
 		Installed: true,
-		Message:   "Installed ~/.gemini/extensions/qterm (hooks + MCP). Restart Gemini CLI.",
+		Message:   "Gemini CLI sessions in Qterm show live status.",
 	}, nil
 }
 

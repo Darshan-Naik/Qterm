@@ -20,7 +20,7 @@ func TestConnectingTwiceLeavesTheConfigAlone(t *testing.T) {
 	}
 	connect := func() string {
 		t.Helper()
-		for _, err := range []error{ensurePersonalMarketplaceRegistered("home"), ensureQtermMCPApproval("home"), removeMCPToml()} {
+		for _, err := range []error{ensurePersonalMarketplaceRegistered("home"), keepPluginOff("home"), removeMCPToml()} {
 			if err != nil {
 				t.Fatal(err)
 			}

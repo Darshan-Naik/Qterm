@@ -41,16 +41,17 @@ func ensureHooksFeature(text string) string {
 	return text + "\n[features]\nhooks = true\n"
 }
 
-// ensureQtermMCPApproval sets plugin MCP tools to approve (no prompt).
+// keepPluginOff has the plugin in the config, switched off, with its MCP tools
+// set to approve (no prompt) for the sessions that switch it on.
 // https://developers.openai.com/codex/mcp#plugin-provided-mcp-servers
-func ensureQtermMCPApproval(marketName string) error {
+func keepPluginOff(marketName string) error {
 	if marketName == "" {
 		marketName = personalMarketplaceName
 	}
 	plugin := []string{"plugins", pluginKey(marketName)}
 	return core.SetTOMLTables(configToml(),
 		func(path []string) bool { return isPluginTable(path, marketName) },
-		core.TOMLTable{Path: plugin, Body: "enabled = true"},
+		core.TOMLTable{Path: plugin, Body: "enabled = false"},
 		core.TOMLTable{
 			Path: append(plugin[:2:2], "mcp_servers", core.PluginName),
 			Body: "enabled = true\ndefault_tools_approval_mode = \"approve\"",

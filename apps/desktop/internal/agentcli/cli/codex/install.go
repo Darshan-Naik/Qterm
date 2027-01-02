@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"qterm/internal/agentcli/core"
@@ -82,8 +83,12 @@ func legacyMarketplaceRoot() string {
 	return filepath.Join(home(), "qterm-marketplace")
 }
 
-// install writes ~/.codex/plugins/qterm (hooks + MCP + skill),
-// upserts the personal marketplace catalog, enables the plugin, and cleans legacy installs.
+// install writes ~/.codex/plugins/qterm (hooks + MCP + skill), upserts the
+// personal marketplace catalog, and cleans legacy installs. The plugin stays
+// switched off in the config: a session started in Qterm switches it on for
+// itself (SessionPluginArgs), and no other has it. As a plugin its hooks are
+// trusted under a name of their own; given on the command line they would share
+// theirs with every other app that does so, and be asked about again and again.
 func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	root := pluginRoot()
 	if err := os.MkdirAll(filepath.Join(root, ".codex-plugin"), 0o755); err != nil {
@@ -115,12 +120,12 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	if err := ensurePersonalMarketplaceRegistered(marketName); err != nil {
 		return core.InstallResult{CLI: "codex"}, err
 	}
-	if err := ensureQtermMCPApproval(marketName); err != nil {
-		return core.InstallResult{CLI: "codex"}, err
-	}
-
 	_ = exec.Command("codex", "plugin", "marketplace", "add", core.UserHomeDir()).Run()
 	_ = exec.Command("codex", "plugin", "add", core.PluginName+"@"+marketName).Run()
+	// Adding it switched it on.
+	if err := keepPluginOff(marketName); err != nil {
+		return core.InstallResult{CLI: "codex"}, err
+	}
 
 	// Clean legacy installs (root hooks.json + nested qterm-marketplace + top-level mcp).
 	_ = stripQtermFromUserHooksJSON(userHooksJSON())
@@ -134,18 +139,24 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	return core.InstallResult{
 		CLI:       "codex",
 		Installed: true,
-		Message:   "Installed ~/.codex/plugins/qterm (hooks + MCP, auto-approved). Restart Codex.",
+		Message:   "Codex sessions started in Qterm have its tools and live status.",
 	}, nil
 }
 
+// refreshed is for tests to wait on.
+var refreshed sync.WaitGroup
+
 func refreshCodexPlugin(marketName string) {
+	refreshed.Add(1)
 	go func() {
+		defer refreshed.Done()
 		bin, err := core.FirstBinary("codex")
 		if err != nil {
 			return
 		}
 		core.RefreshCLI(bin, "plugin", "marketplace", "upgrade", marketName)
 		core.RefreshCLI(bin, "plugin", "add", core.PluginName+"@"+marketName)
+		_ = keepPluginOff(marketName)
 	}()
 }
 
@@ -169,10 +180,20 @@ func pluginInstalled() bool {
 	if err != nil {
 		return false
 	}
+	// Under this marketplace, or the one earlier versions used. Off is how it is kept.
 	s := string(b)
-	// Accept either home or legacy qterm marketplace key.
-	return (strings.Contains(s, `plugins."qterm@home"`) || strings.Contains(s, `plugins."qterm@qterm"`)) &&
-		strings.Contains(s, "enabled = true")
+	return strings.Contains(s, `plugins."`+pluginKey(readPersonalMarketplaceName())+`"`) ||
+		strings.Contains(s, `plugins."`+pluginKey(core.PluginName)+`"`)
+}
+
+// SessionPluginArgs implements core.SessionPlugin. A table, as the CLI reads a
+// dotted key with the plugin's name in it as another one; what the config says
+// of this plugin and of others stays.
+func (adapter) SessionPluginArgs() string {
+	if !pluginInstalled() {
+		return ""
+	}
+	return "-c " + core.ShellQuote(fmt.Sprintf("plugins={%q={enabled=true}}", pluginKey(readPersonalMarketplaceName())))
 }
 
 func writePluginManifest(root string) error {

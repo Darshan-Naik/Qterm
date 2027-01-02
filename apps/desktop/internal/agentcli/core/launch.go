@@ -52,6 +52,29 @@ func InstructionArgs(a Adapter, dataDir, text string) string {
 	return " " + option + `"$(cat ` + ShellQuote(path) + `)"`
 }
 
+// SessionPlugin is an adapter that loads Qterm's plugin (tools, hooks, skill)
+// for the one session it is started for. One whose CLI can't has only the hooks
+// that say what it is doing, which do nothing outside Qterm: never the tools,
+// whose server every session on the computer would start. Its chats have them.
+type SessionPlugin interface {
+	// SessionPluginArgs go on the command line, as the shell reads them; ""
+	// when the agent isn't connected.
+	SessionPluginArgs() string
+}
+
+// SessionPluginArgs is what a typed launch command gets so its agent has
+// Qterm's plugin, a leading space included.
+func SessionPluginArgs(a Adapter) string {
+	p, ok := a.(SessionPlugin)
+	if !ok {
+		return ""
+	}
+	if args := p.SessionPluginArgs(); args != "" {
+		return " " + args
+	}
+	return ""
+}
+
 // MCPTaker is an adapter whose terminal command takes MCP servers for the one
 // session, besides those in its own configuration.
 type MCPTaker interface {

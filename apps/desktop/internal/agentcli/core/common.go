@@ -15,7 +15,7 @@ const PluginName = "qterm"
 // After an app update, connected CLIs still on an older version are reinstalled
 // so their Qterm skills, hooks, and MCP match this build. Bump this when those
 // artifacts change, and update TestPluginVersionBumped with the new value.
-const Version = "1.4.7"
+const Version = "1.5.0"
 
 // EnvRun names the run of the app an agent was started in. What it inherits
 // tells a hook that comes late, from an agent the last run left, from this

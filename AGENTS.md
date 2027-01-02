@@ -49,6 +49,13 @@ apps/desktop/internal/agentcli/
   api.go         # app/bridge facade — ListCLIs, Install, ListSessions, Resume
   bridge/        # HTTP hook server + stdio MCP
 
+  # Nothing for every session on the computer: Qterm's plugin (tools, hooks, skill) is for those
+  # started in Qterm. An adapter that can is a core.SessionPlugin, and the launch command brings it:
+  # Claude's and Grok's from the app's folder (--plugin-dir); Codex's is installed but switched off,
+  # and a session switches it on. Antigravity, Cursor and Gemini have no way to do that, so in a
+  # terminal they have only hooks that do nothing outside Qterm. Never register the MCP server in an
+  # agent's own files: every session would start it. A chat of any agent is handed it (acpMCPServers).
+
 apps/desktop/app_checkouts.go, packages/ui/src/lib/checkout.ts
   # A project's files are in its own folder or one of its worktrees: a checkout.
   # What works on files takes a checkout id, never a bare path, and follows
